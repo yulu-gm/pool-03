@@ -1,7 +1,7 @@
 import { build } from 'esbuild'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 
-const read = name => readFileSync(name, 'utf8')
+const read = (name) => readFileSync(name, 'utf8')
 const result = await build({
   entryPoints: ['src/main.ts'],
   bundle: true,
@@ -30,6 +30,10 @@ const credits = [
   read('node_modules/@dimforge/rapier3d-compat/LICENSE'),
 ].join('\n')
 const html = read('index.html')
+  .replace(
+    './assets/leader.webp',
+    () => 'data:image/webp;base64,' + readFileSync('assets/leader.webp').toString('base64')
+  )
   .replace(
     '<link rel="stylesheet" href="./src/style.css">',
     () => '<style>' + read('src/style.css') + '</style>'

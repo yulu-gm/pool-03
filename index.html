@@ -9,7 +9,7 @@
  <link rel="icon" href="data:,">
  <link rel="stylesheet" href="./src/style.css">
 </head>
-<body data-mode="loading">
+<body data-mode="loading" data-picture="tape">
  <main id="frame">
    <canvas id="view" aria-label="第一人称漫游，点击进入，使用 WASD 移动，按 Esc 查看控制选项"></canvas>
    <div id="finder" aria-hidden="true">
@@ -42,7 +42,15 @@
    <button id="use" type="button" hidden><kbd>X</kbd><span id="interaction"></span></button>
    <div id="status" role="status"></div>
    <div id="saving" hidden><span class="dot"></span>正在录制片段</div>
-   <div id="boot"><span class="bootdot"></span><span id="load-text">正在载入 03 号池</span></div>
+   <div id="boot">
+     <img src="./assets/leader.webp" alt="" fetchpriority="high" width="768" height="576">
+     <div class="standby"><span class="bootdot"></span>STANDBY</div>
+     <a id="reload" href="">重新加载</a>
+     <div id="load-panel">
+       <div class="boot-state"><span id="load-text" role="status">正在载入 03 号池</span><span id="load-count"></span></div>
+       <div class="tape-track" aria-hidden="true"><i></i></div>
+     </div>
+   </div>
  </main>
  <dialog id="panel" aria-labelledby="head">
    <header><div class="eyebrow"><i></i> PAUSE <span id="area">03 号池</span></div><div class="heads"><h1 id="head">拍摄暂停</h1><nav><button id="map-link" title="Tab">地图</button><button id="open-guide" title="I">磁带 <b id="entries">0 / 6</b></button></nav></div></header>

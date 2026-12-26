@@ -43,7 +43,11 @@ function impulse(ctx: BaseAudioContext) {
   return buffer
 }
 function bytes(url: string) {
-  if (!url.startsWith('data:')) return fetch(url).then((r) => r.arrayBuffer())
+  if (!url.startsWith('data:'))
+    return fetch(url).then((r) => {
+      if (!r.ok) throw Error('Sound unavailable')
+      return r.arrayBuffer()
+    })
   const s = atob(url.slice(url.indexOf(',') + 1))
   const raw = new Uint8Array(s.length)
   for (let i = 0; i < s.length; i++) raw[i] = s.charCodeAt(i)
@@ -101,7 +105,10 @@ export function soundStage(walls: AABB[] = []) {
     water = 0,
     moving = false
   let heardDry = -1,
-    heardWet = -1
+    heardWet = -1,
+    ready = false,
+    unavailable = 0,
+    loaded = 0
   let listener = { x: 0, z: 0, yaw: 0 },
     industrial = 0,
     hotel = 0,
@@ -135,7 +142,9 @@ export function soundStage(walls: AABB[] = []) {
     set(e.filter.frequency, cutoff)
   }
   function emit(clip: Cue, x: number, z: number, gain = 0.5, rate = 1, offset = 0, length = 0, loop = false) {
-    if (!ctx || !stepsBank || !calls || (!moving && !loop)) return
+    const isStep = clip === 'step' || clip === 'splash'
+    const bank = isStep ? stepsBank : calls
+    if (!ctx || !bank || (!moving && !loop)) return
     const src = ctx.createBufferSource(),
       level = ctx.createGain(),
       pan = ctx.createStereoPanner(),
@@ -143,8 +152,7 @@ export function soundStage(walls: AABB[] = []) {
     filter.type = 'lowpass'
     filter.Q.value = 0.28
     const e = { x, z, src, pan, gain: level, filter, power: gain }
-    const isStep = clip === 'step' || clip === 'splash'
-    src.buffer = isStep ? stepsBank : calls
+    src.buffer = bank
     src.playbackRate.value = rate
     src.connect(filter)
     filter.connect(level)
@@ -262,22 +270,6 @@ export function soundStage(walls: AABB[] = []) {
     echo.buffer = impulse(ac)
     wetSend.connect(echo)
     echo.connect(bus)
-    const decoded = await Promise.all(
-      [ambience, ballast, steps, drips, servo, airshaft, carpeted, shore, noises].map(async (url) =>
-        ac.decodeAudioData(await bytes(url))
-      )
-    )
-    stepsBank = decoded[2]
-    drops = decoded[3]
-    shuttle = decoded[4]
-    whir = ac.createBufferSource()
-    whir.buffer = motorBed(ac, shuttle)
-    whir.loop = true
-    drive = ac.createGain()
-    drive.gain.value = 0
-    whir.connect(drive)
-    drive.connect(bus)
-    whir.start()
     fan = ac.createGain()
     hall = ac.createGain()
     sea = ac.createGain()
@@ -285,15 +277,65 @@ export function soundStage(walls: AABB[] = []) {
       g.gain.value = 0
       g.connect(bus)
     }
-    calls = decoded[8]
-    vapour = emit('steam', 40.29, 17.73, 0, 0.78, 0.3, 4.68, true)
-    for (const [i, dest] of [outdoor, indoor, fan, hall, sea].entries()) {
-      const loop = ac.createBufferSource()
-      loop.buffer = decoded[i < 2 ? i : i + 3]
-      loop.loop = true
-      loop.connect(dest)
-      loop.start()
+    update()
+    // Keep the same mix bus and recording track throughout startup. A slow
+    // sea loop must not silence the pool, the footfalls or a recording.
+    const loop = (dest: GainNode) => (clip: AudioBuffer) => {
+      const src = ac.createBufferSource()
+      const fade = ac.createGain()
+      const t = ac.currentTime
+      fade.gain.setValueAtTime(0, t)
+      fade.gain.linearRampToValueAtTime(1, t + 0.106)
+      src.buffer = clip
+      src.loop = true
+      src.connect(fade)
+      fade.connect(dest)
+      src.start()
     }
+    const connect = async (url: string, install: (clip: AudioBuffer) => void) => {
+      const decode = async () => ac.decodeAudioData(await bytes(url))
+      let clip: AudioBuffer
+      try {
+        clip = await decode()
+      } catch (error) {
+        if (url.startsWith('data:')) throw error
+        clip = await decode()
+      }
+      install(clip)
+      loaded++
+    }
+    const results = await Promise.allSettled([
+      connect(ambience, loop(outdoor)),
+      connect(ballast, loop(indoor)),
+      connect(steps, (b) => {
+        stepsBank = b
+      }),
+      connect(drips, (b) => {
+        drops = b
+      }),
+      connect(servo, (b) => {
+        const motor = motorBed(ac, b)
+        shuttle = b
+        whir = ac.createBufferSource()
+        whir.buffer = motor
+        whir.loop = true
+        drive = ac.createGain()
+        drive.gain.value = 0
+        whir.connect(drive)
+        drive.connect(bus)
+        whir.start()
+      }),
+      connect(airshaft, loop(fan)),
+      connect(carpeted, loop(hall)),
+      connect(shore, loop(sea)),
+      connect(noises, (b) => {
+        calls = b
+        vapour = emit('steam', 40.29, 17.73, 0, 0.78, 0.3, 4.68, true)
+      }),
+    ])
+    unavailable = results.filter((r) => r.status === 'rejected').length
+    if (!loaded) throw Error('Audio sources unavailable')
+    ready = true
     update()
   }
   async function activate() {
@@ -420,6 +462,16 @@ export function soundStage(walls: AABB[] = []) {
       update()
     },
     recordingTrack: () => record?.stream.getAudioTracks()[0],
-    status: () => ({ state: ctx?.state, ready: !!stepsBank, wet, water, enabled, volume, motorSpeed }),
+    status: () => ({
+      state: ctx?.state,
+      ready,
+      loaded,
+      unavailable,
+      wet,
+      water,
+      enabled,
+      volume,
+      motorSpeed,
+    }),
   }
 }

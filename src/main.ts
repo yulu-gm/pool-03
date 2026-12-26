@@ -2,7 +2,7 @@ import { encounters } from './encounters'
 import { guide } from './guide'
 import { afterHours } from './afterhours'
 import { buildPlan } from './plan'
-import { createRenderer } from './render'
+import { createRenderer, TextureLoadError } from './render'
 import { createWalker, shots, clamp, smooth, type Controls, type Pose } from './simulation'
 import { soundStage } from './audio'
 import { cameraCapture } from './capture'
@@ -16,7 +16,11 @@ const body = document.body
 function fail(e: unknown) {
   console.error(e)
   body.dataset.mode = 'loading'
-  $('load-text').innerText = '无法启动三维画面。请使用已启用硬件加速的新版 Chrome、Edge 或 Safari 打开。'
+  $('boot').classList.add('failed')
+  $('load-text').innerText =
+    e instanceof TextureLoadError
+      ? '无法载入场馆材质，请重新加载。'
+      : '无法启动三维画面。请使用已启用硬件加速的新版 Chrome、Edge 或 Safari 打开。'
 }
 async function boot() {
   const testing = new URLSearchParams(location.search).has('qa')
@@ -51,8 +55,16 @@ async function boot() {
   const coarse = matchMedia('(pointer: coarse)').matches
   body.classList.toggle('coarse', coarse)
   let footCount = 0
+  const progress = (done: number, total: number) => {
+    const page = $('boot')
+    if (page.classList.contains('failed')) return
+    page.classList.add('measured')
+    page.style.setProperty('--loaded', (100 * done) / total + '%')
+    $('load-count').textContent = done + ' / ' + total
+    $('load-text').textContent = done === total ? '正在启动摄像机' : '正在载入场馆材质'
+  }
   const [engine, walker] = await Promise.all([
-    createRenderer(canvas, plan),
+    createRenderer(canvas, plan, progress),
     createWalker(plan, (e) => {
       footCount++
       sound.step(e)
@@ -192,7 +204,12 @@ async function boot() {
       drag = true
       body.classList.add('dragging')
     }
-    void sound.activate().catch(() => text('浏览器未能开启环境音'))
+    void sound
+      .activate()
+      .then(() => {
+        if (sound.status().unavailable && mode === 'live' && !record.live()) text('部分环境音暂时不可用')
+      })
+      .catch(() => text('浏览器未能开启环境音'))
     last = performance.now()
   }
   function pause() {
@@ -242,13 +259,15 @@ async function boot() {
       record.afterFrame()
     }
   }
-  async function recording() {
+  function recording() {
     if (record.live()) {
       record.stop()
       return
     }
     if (mode !== 'live') play()
-    await sound.activate().catch(() => {})
+    else void sound.activate().catch(() => {})
+    // The mixer creates a stable MediaStream track before fetching any
+    // samples. Never enqueue an R press behind an unrelated file transfer.
     if (mode === 'live') {
       record.start()
       if (record.live()) text(coarse ? '暂停时保存片段' : '再按 R 或暂停，保存片段')

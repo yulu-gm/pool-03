@@ -82,7 +82,12 @@ function makeShadow(
   scene.overrideMaterial = null
   return rt
 }
-export async function createRenderer(canvas: HTMLCanvasElement, plan: Plan) {
+export class TextureLoadError extends Error {}
+export async function createRenderer(
+  canvas: HTMLCanvasElement,
+  plan: Plan,
+  progress?: (done: number, total: number) => void
+) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: false,
@@ -102,11 +107,25 @@ export async function createRenderer(canvas: HTMLCanvasElement, plan: Plan) {
   const field = gypsum(),
     waves = waveField()
   const loader = new T.TextureLoader()
-  const [lm, pile, paint, ceramic, damage, sheen, lm2, probes] = await Promise.all(
-    [lightingMap, carpet, plaster, wornTile, tileNormal, glaze, nightMap, lightProbes].map((u) =>
-      loader.loadAsync(u)
-    )
-  )
+  const maps = [lightingMap, carpet, plaster, wornTile, tileNormal, glaze, nightMap, lightProbes]
+  let done = 0
+  progress?.(0, maps.length)
+  const read = async (url: string) => {
+    let image: T.Texture
+    try {
+      image = await loader.loadAsync(url)
+    } catch {
+      if (url.startsWith('data:')) throw new TextureLoadError()
+      try {
+        image = await loader.loadAsync(url)
+      } catch {
+        throw new TextureLoadError()
+      }
+    }
+    progress?.(++done, maps.length)
+    return image
+  }
+  const [lm, pile, paint, ceramic, damage, sheen, lm2, probes] = await Promise.all(maps.map(read))
   for (const tex of [pile, paint, ceramic, damage, sheen]) {
     tex.wrapS = tex.wrapT = T.RepeatWrapping
     tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())

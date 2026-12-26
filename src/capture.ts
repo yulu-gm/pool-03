@@ -41,7 +41,7 @@ export function cameraCapture(
       notify('此浏览器不支持录制片段')
       return
     }
-    if (recording) return
+    if (recording && recording.state !== 'inactive') return
     try {
       const mimeType = [
         'video/mp4;codecs=avc1.420033,mp4a.40.2',
@@ -64,18 +64,23 @@ export function cameraCapture(
         if (e.data.size) parts.push(e.data)
       }
       recorder.onerror = () => {
-        stop()
-        notify('录制中断')
+        if (recording === recorder) {
+          stop()
+          notify('录制中断')
+        }
       }
       recorder.onstop = () => {
-        label.hidden = true
+        // A new take can start before the browser delivers the previous file.
+        if (recording === recorder) {
+          label.hidden = true
+          recording = null
+        }
         stream.getTracks().forEach((t) => t.stop())
         const fmt = recorder.mimeType || parts[0]?.type || 'video/webm'
         if (parts.length) {
           save(new Blob(parts, { type: fmt }), fmt.includes('mp4') ? 'mp4' : 'webm')
           notify('已导出片段')
         }
-        recording = null
       }
       recorder.start(1000)
       recording = recorder
