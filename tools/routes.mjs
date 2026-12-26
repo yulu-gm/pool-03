@@ -1,0 +1,207 @@
+import { build } from 'esbuild'
+import { mkdirSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import { buildPlan, ground } from '../src/plan.ts'
+mkdirSync('bake/tmp', { recursive: true })
+await build({
+  entryPoints: ['src/simulation.ts'],
+  bundle: true,
+  format: 'esm',
+  platform: 'node',
+  packages: 'external',
+  outfile: 'bake/tmp/sim.mjs',
+})
+const { createWalker, START, shots } = await import('../bake/tmp/sim.mjs')
+const plan = buildPlan(),
+  log = []
+const walker = await createWalker(plan, e => log.push(e))
+let highest = -10,
+  lowest = 10
+const none = { turn: 0, tilt: 0, fast: false, crouch: false, zoom: false, forward: 0, right: 0 }
+const tick = (input, dt = 1 / 60) => {
+  walker.step(dt, input)
+  const s = walker.position()
+  assert.ok(Number.isFinite(s.x) && Number.isFinite(s.z) && Number.isFinite(s.y))
+  lowest = Math.min(lowest, s.y)
+  highest = Math.max(highest, s.y)
+  return s
+}
+function reach([x, z]) {
+  let s = walker.position()
+  let last = 1e6,
+    stuck = 0
+  for (let i = 0; i < 2600; i++) {
+    let dx = x - s.x,
+      dz = z - s.z,
+      dist = Math.hypot(dx, dz)
+    if (dist < 0.113) return
+    if (Math.abs(last - dist) < 0.0001) stuck++
+    else stuck = 0
+    if (stuck > 50) break
+    last = dist
+    const { sin, cos } = Math
+    const a = s.yaw
+    let right = (dx * cos(a) - dz * sin(a)) / 0.89
+    let forward = -dx * sin(a) - dz * cos(a)
+    if (forward < 0) forward /= 0.72
+    right /= Math.max(0.46, dist)
+    forward /= Math.max(0.46, dist)
+    s = tick({ ...none, forward, right, fast: dist > 1.36 })
+  }
+  throw Error('Unable to reach ' + [x, z] + ' from ' + JSON.stringify(s))
+}
+const routes = [
+  [
+    0,
+    [
+      [-1.4, 7.1],
+      [-1.23, 4.5],
+      [-3.5, -5.5],
+      [-3.5, -10],
+      [-3.5, -13.7],
+      [-3.5, -18],
+      [-3.5, -28.4],
+      [-3.5, -32.5],
+      [-3.5, -38.5],
+      [-3.5, -49],
+      [-3.5, -51],
+      [1, -51],
+      [7, -51],
+      [10.7, -51],
+      [10.7, -46],
+      [10.7, -38.1],
+      [10.7, -35.84],
+      [14.8, -35.7],
+      [15.15, -33.7],
+      [16.22, -32.48],
+      [16.2, -29.07],
+    ],
+  ],
+  [
+    0,
+    [
+      [0.98, 8.68],
+      [4.7, 8.62],
+      [7.14, 8.52],
+      [11.3, 8.54],
+      [14.4, 8.54],
+      [15, 6.6],
+    ],
+  ],
+  [
+    0,
+    [
+      [-5.86, 9.8],
+      [-6.8, 11.39],
+      [-6.8, 14.22],
+      [-6.8, 18.06],
+      [-6.8, 21.7],
+      [-1.9, 22.8],
+      [1.7, 22.8],
+      [4.6, 21.63],
+      [8.7, 21.69],
+      [12.5, 21.69],
+    ],
+  ],
+  [
+    0,
+    [
+      [6.83, 9.44],
+      [6.8, 13.78],
+      [7.48, 16.9],
+      [7.46, 21.32],
+      [11.91, 21.52],
+    ],
+  ],
+  [
+    4,
+    [
+      [27.19, 7.2],
+      [27.21, 2.69],
+      [27.1, -7.7],
+      [26.77, -10.43],
+      [22.85, -10.59],
+    ],
+  ],
+  [
+    1,
+    [
+      [1.69, -14.32],
+      [5.46, -14.45],
+      [6.91, -12.44],
+      [6.83, -7.56],
+      [6.85, -1.39],
+      [11.86, -1.2],
+    ],
+  ],
+  [
+    1,
+    [
+      [-3.54, -27.9],
+      [2.12, -28.51],
+      [3.45, -27.49],
+      [6.52, -27.43],
+    ],
+  ],
+  [
+    1,
+    [
+      [-3.57, -8.41],
+      [-3.44, -7.53],
+      [-5.15, -6.2],
+      [-6.28, -4.1],
+      [-8.12, -4.1],
+      [-8.06, 8.87],
+    ],
+  ],
+  [
+    6,
+    [
+      [15.96, -32.3],
+      [16.2, -30.1],
+      [16.04, -28.86],
+    ],
+  ],
+]
+for (const [idx, places] of routes) {
+  walker.moveTo(...shots[idx])
+  for (const p of places) reach(p)
+  console.log(
+    'Checked',
+    places.length,
+    'waypoints',
+    places[0],
+    'to',
+    places.at(-1),
+    'length',
+    walker.position().travel.toFixed(1),
+    'm'
+  )
+}
+assert.equal(shots.length, 7)
+assert.ok(highest > 2.68 && lowest < -0.848)
+assert.ok(log.some(e => e.water > 0) && log.some(e => e.office && !e.water))
+walker.reset()
+let s = walker.position()
+const yseq = []
+for (let i = 0; i < 300; i++) {
+  s = tick({ ...none, forward: 1 })
+  yseq.push(ground(plan, s.x, s.z))
+}
+assert.ok(s.z < 4 && s.water > 0.99)
+console.log('Start straight ahead, elevations', Array.from(new Set(yseq)))
+assert.ok(new Set(yseq).size >= 5)
+walker.moveTo(-8.5, 5, Math.PI / 2, 0)
+for (let i = 0; i < 120; i++) s = tick({ ...none, forward: 1, fast: true })
+assert.ok(s.x > -9.8 && s.x < -9.6)
+const near = s.x
+for (let i = 0; i < 120; i++) s = tick({ ...none, forward: 1, right: 0.93, fast: true })
+assert.ok(Math.abs(s.x - near) < 0.025 && s.z < 2)
+walker.moveTo(-3.86, -50.11, Math.PI / 2, 0)
+for (let i = 0; i < 80; i++) s = tick({ ...none, forward: 1 })
+assert.ok(s.y > 2.6)
+walker.moveTo(-6.31, -50.17, Math.PI, 0)
+for (let i = 0; i < 120; i++) s = tick({ ...none, forward: 1, fast: true })
+assert.ok(s.y > 2.65 && s.z < -48.6)
+console.log(log.length + ' actual step events. Collision, sliding, water, carpet and upper gallery passed.')
+walker.dispose()

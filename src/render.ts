@@ -1,0 +1,451 @@
+import * as T from 'three'
+import { tracks } from './tracks'
+import { createOperator, type Operator } from './operator'
+import { decodeDV } from './dv'
+import { createWater } from './water'
+import { particles } from './particles'
+import { makeFittings } from './fittings'
+import { architecture } from './geometry'
+import { buildingFrag, buildingVert } from './surfaces'
+import { screenVert, airFrag, composite, filmFrag, adaptFrag, reduceFrag } from './post'
+import { gypsum, waveField } from './micro'
+import { type Plan, SEA, SUN } from './plan'
+import atlas from '../assets/atlas.json'
+import lightingMap from '../assets/lm.png?inline'
+import carpet from '../assets/dirty_carpet.jpg?inline'
+import wornTile from '../assets/worn_tile_floor.jpg?inline'
+import tileNormal from '../assets/worn_tile_floor_normal.jpg?inline'
+import glaze from '../assets/interior_tiles_rough.jpg?inline'
+import plaster from '../assets/painted_plaster_wall.jpg?inline'
+
+type Uniforms = Record<string, T.IUniform>
+const val = (value: any) => ({ value })
+const vec = (...p: [number, number, number]) => new T.Vector3(...p)
+const canvasSize = (canvas: HTMLCanvasElement) => {
+  const b = canvas.getBoundingClientRect()
+  return [Math.max(1, b.width), Math.max(1, b.height)]
+}
+function shader(uniforms: Uniforms, fragmentShader: string, vertexShader: string = screenVert) {
+  const pass = vertexShader === screenVert
+  return new T.ShaderMaterial({
+    uniforms,
+    fragmentShader,
+    vertexShader,
+    depthTest: !pass,
+    depthWrite: !pass,
+    toneMapped: false,
+  })
+}
+function target(w = 2, h = 2, depth = false, type: T.TextureDataType = T.HalfFloatType) {
+  const rt = new T.WebGLRenderTarget(w, h, {
+    type,
+    depthBuffer: depth,
+    minFilter: T.LinearFilter,
+    magFilter: T.LinearFilter,
+  })
+  if (depth) rt.depthTexture = new T.DepthTexture(w, h)
+  return rt
+}
+function vp(cam: T.Camera, into: T.Matrix4) {
+  return into.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+}
+function makeShadow(
+  renderer: T.WebGLRenderer,
+  scene: T.Scene,
+  sun: T.Vector3,
+  matrix: T.Matrix4,
+  size: number
+) {
+  const light = new T.OrthographicCamera(-45, 45, 22, -22, 0.1, 112)
+  const center = vec(0.5, 2.92, -13.6)
+  light.position.copy(center).addScaledVector(sun, 49)
+  light.lookAt(center)
+  light.layers.set(1)
+  light.updateMatrixWorld()
+  vp(light, matrix)
+  const rt = new T.WebGLRenderTarget(size, size, { format: T.RedFormat, depthBuffer: true })
+  const depth = (rt.depthTexture = new T.DepthTexture(size, size))
+  depth.compareFunction = T.LessEqualCompare
+  depth.magFilter = depth.minFilter = T.LinearFilter
+  scene.overrideMaterial = new T.MeshBasicMaterial({ side: T.DoubleSide, colorWrite: false })
+  renderer.setRenderTarget(rt)
+  renderer.clear()
+  renderer.render(scene, light)
+  renderer.setRenderTarget(null)
+  scene.overrideMaterial.dispose()
+  scene.overrideMaterial = null
+  return rt
+}
+export async function createRenderer(canvas: HTMLCanvasElement, plan: Plan) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: false,
+    alpha: false,
+    preserveDrawingBuffer: false,
+    powerPreference: 'high-performance',
+  })
+  renderer.setClearColor(0x000000, 1)
+  renderer.info.autoReset = false
+  const mobile = matchMedia('(pointer: coarse)').matches
+  const hdr = renderer.extensions.has('EXT_color_buffer_float')
+  const type = hdr ? T.HalfFloatType : T.UnsignedByteType
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(66, 1, 0.035, 85),
+    reflected = new T.PerspectiveCamera()
+  camera.rotation.order = 'YXZ'
+  const field = gypsum(),
+    waves = waveField()
+  const loader = new T.TextureLoader()
+  const [lm, pile, paint, ceramic, damage, sheen] = await Promise.all(
+    [lightingMap, carpet, plaster, wornTile, tileNormal, glaze].map(u => loader.loadAsync(u))
+  )
+  for (const tex of [pile, paint, ceramic, damage, sheen]) {
+    tex.wrapS = tex.wrapT = T.RepeatWrapping
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+  }
+  lm.flipY = false
+  lm.generateMipmaps = false
+  lm.minFilter = lm.magFilter = T.LinearFilter
+  if (plan.faces.length !== atlas.rects.length) throw Error('Rebuild static lighting with npm run bake')
+  const depthSize = Math.min(renderer.capabilities.maxTextureSize, mobile ? 2048 : 4096)
+  const u: Uniforms = {
+    tLight: val(lm),
+    tPile: val(pile),
+    tCeramic: val(ceramic),
+    tDamage: val(damage),
+    tSheen: val(sheen),
+    tPaint: val(paint),
+    tField: val(field),
+    tWave: val(waves),
+    tSun: val(null),
+    sunMatrix: val(new T.Matrix4()),
+    toSun: val(vec(...SUN).normalize()),
+    sunColor: val(new T.Vector3().fromArray(atlas.strength)),
+    time: val(0),
+    wet: val(1),
+    mirror: val(0),
+    mirrorVP: val(new T.Matrix4()),
+    tMirror: val(null),
+    flash: val(0),
+    beamOrigin: val(new T.Vector3()),
+    beamDir: val(new T.Vector3()),
+    flicker: val(1),
+    quality: val(mobile ? 1 : 2),
+    eye: val(camera.position),
+    cam: val(new T.Matrix3()),
+    lens: val(new T.Vector2()),
+    clipZ: val(new T.Vector2(camera.near, camera.far)),
+    size: val(new T.Vector2()),
+    mist: val(1),
+    wake: val(Array.from({ length: 8 }, () => new T.Vector2())),
+    ripples: val(Array.from({ length: 8 }, () => new T.Vector4(0, 0, -20, 0))),
+  }
+  const shadowBody = createOperator(plan, u.toSun.value, mobile)
+  const marks = tracks(plan)
+  Object.assign(u, shadowBody.uniforms, marks.uniforms)
+  const water = createWater(renderer, plan, u, mobile, hdr)
+  const mat = shader(u, buildingFrag, buildingVert)
+  const room = new T.Mesh(architecture(plan, false), mat),
+    sky = new T.Mesh(architecture(plan, true), mat)
+  room.layers.enable(1)
+  scene.add(room, sky)
+  u.tEnv = val(null)
+  const fittings = makeFittings(plan, u)
+  scene.add(fittings)
+  const shadow = makeShadow(renderer, scene, u.toSun.value, u.sunMatrix.value, depthSize)
+  u.tSun.value = shadow.depthTexture
+  const probeTex = new T.WebGLCubeRenderTarget(mobile ? 128 : 256, {
+    type,
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+  })
+  const probe = new T.CubeCamera(0.045, 68, probeTex)
+  probe.position.set(-1.6, 1.36, 4.6)
+  fittings.visible = false
+  u.mirror.value = 1
+  probe.update(renderer, scene)
+  u.mirror.value = 0
+  u.tEnv.value = probeTex.texture
+  fittings.visible = true
+  const airFX = particles(u)
+  scene.add(airFX)
+  const base = target(2, 2, true, type),
+    mirror = target(2, 2, true, type),
+    combined = target(2, 2, false, type)
+  const blur = Array.from({ length: 5 }, () => target(2, 2, false, type))
+  const sensor = [target(2, 2, false, T.UnsignedByteType), target(2, 2, false, T.UnsignedByteType)]
+  const video = val(1)
+  const decode = shader(
+    {
+      sensor: val(null),
+      otherField: val(null),
+      tAuto: val(null),
+      size: u.size,
+      time: u.time,
+      previous: val(0),
+      period: val(0),
+      mode: video,
+    },
+    decodeDV
+  )
+  const levels = [target(1, 1, false, type), target(1, 1, false, type)]
+  const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial())
+  const quadCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2)
+  quad.frustumCulled = false
+  const pass = (m: T.ShaderMaterial, rt: T.WebGLRenderTarget | null) => {
+    quad.material = m
+    renderer.setRenderTarget(rt)
+    renderer.render(quad, quadCam)
+  }
+  const air = target(2, 2, false, type)
+  const fog = shader({ ...u, tDepth: val(base.depthTexture) }, airFrag)
+  const mix = shader(
+    {
+      ...u,
+      tMirrorDepth: val(mirror.depthTexture),
+      tAir: val(air.texture),
+      tBase: val(base.texture),
+      tDepth: val(base.depthTexture),
+    },
+    composite(plan)
+  )
+  const down = shader({ source: val(null), pitch: val(new T.Vector2()) }, reduceFrag)
+  const meter = shader(
+    {
+      source: val(blur[4].texture),
+      history: val(null),
+      tDepth: val(base.depthTexture),
+      clipZ: u.clipZ,
+      dt: val(0),
+    },
+    adaptFrag
+  )
+  const spray = Array.from({ length: 5 }, () => new T.Vector4(0.5, 0.5, 0.0, -20))
+  let splashed = -20
+  const film = shader(
+    {
+      droplets: val(spray),
+      splash: val(0),
+      source: val(combined.texture),
+      oldFromNew: val(new T.Matrix4()),
+      shutter: val(0),
+      tDepth: val(base.depthTexture),
+      tAuto: val(null),
+      blur0: val(blur[0].texture),
+      blur1: val(blur[1].texture),
+      blur2: val(blur[2].texture),
+      blur3: val(blur[3].texture),
+      blur4: val(blur[4].texture),
+      grade: val(1),
+      lensFactor: val(0),
+      clipZ: u.clipZ,
+      pitch: val(new T.Vector2()),
+      time: u.time,
+      tField: u.tField,
+      video,
+      quality: u.quality,
+      exposure: val(1.04),
+    },
+    filmFrag
+  )
+  const previousVP = new T.Matrix4(),
+    currentVP = new T.Matrix4(),
+    tmpMatrix = new T.Matrix4()
+  let scale = 1,
+    width = 1,
+    height = 1,
+    ping = 0,
+    rippleID = 0,
+    sampleReady = false
+  function resize(requested = scale) {
+    scale = requested
+    const [w, h] = canvasSize(canvas)
+    const pxBudget = mobile ? 1_700_000 : 3_680_000
+    const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(pxBudget / (w * h))) * scale
+    // Even pixel dimensions allow hardware video encoders to record the full
+    // frame. The tape setting keeps an exact 4:3 sample aspect at every DPR.
+    if (video.value === 2 && Math.abs(w / h - 4 / 3) < 0.01) {
+      const units = Math.max(1, Math.round((w * dpr) / 8))
+      width = 8 * units
+      height = 6 * units
+    } else {
+      width = Math.max(2, Math.round((w * dpr) / 2) * 2)
+      height = Math.max(2, Math.round((h * dpr) / 2) * 2)
+    }
+    renderer.setSize(width, height, false)
+    sensor.forEach(t => t.setSize(width, height))
+    base.setSize(width, height)
+    combined.setSize(width, height)
+    air.setSize(Math.max(1, width >> 1), Math.max(1, height >> 1))
+    const ref = mobile ? 0.56 : u.quality.value === 2 ? 0.8 : 0.58
+    mirror.setSize(Math.max(1, Math.round(width * ref)), Math.max(1, Math.round(height * ref)))
+    blur.forEach((r, i) => r.setSize(Math.max(1, width >> (i + 1)), Math.max(1, height >> (i + 1))))
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+    u.size.value.set(width, height)
+    film.uniforms.pitch.value.set(1 / width, 1 / height)
+    mix.uniforms.tMirrorDepth.value = mirror.depthTexture
+    mix.uniforms.tDepth.value = base.depthTexture
+    fog.uniforms.tDepth.value = base.depthTexture
+    film.uniforms.tDepth.value = base.depthTexture
+    meter.uniforms.tDepth.value = base.depthTexture
+    sampleReady = false
+  }
+  resize()
+  // Save the second scene render when the dry office fills the view.
+  const frustum = new T.Frustum()
+  const inView = (box: T.Box3) => frustum.intersectsBox(box)
+  const basins = plan.water.map(
+    ([x0, x1, z0, z1]) =>
+      new T.Box3(vec(x0 - 0.01, SEA - 0.01, z0 - 0.01), vec(x1 + 0.01, SEA + 0.01, z1 + 0.01))
+  )
+  const targetPos = new T.Vector3()
+  function prepareMirror() {
+    const e = camera.position
+    reflected.position.set(e.x, 2 * SEA - e.y, e.z)
+    reflected.up.set(0, 1, 0).applyQuaternion(camera.quaternion)
+    reflected.up.y *= -1
+    camera.getWorldDirection(targetPos)
+    targetPos.y *= -1
+    reflected.lookAt(targetPos.add(reflected.position))
+    reflected.projectionMatrix.copy(camera.projectionMatrix)
+    reflected.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
+    reflected.updateMatrixWorld()
+    vp(reflected, u.mirrorVP.value)
+    airFX.visible = false
+    u.mirror.value = 1
+    u.tMirror.value = null
+    renderer.setRenderTarget(mirror)
+    renderer.render(scene, reflected)
+    u.mirror.value = 0
+    u.tMirror.value = mirror.texture
+    airFX.visible = true
+  }
+  function ripple(x: number, z: number, now: number, power: number, vx = 0, vz = 0) {
+    water.impact(x, z, now, power, vx, vz)
+    // Only a lens held within splash range catches spray. Most of the time
+    // there is no moisture between the camera and the scene.
+    const h = camera.position.y - SEA
+    if (
+      h < 0.555 &&
+      power > 0.564 &&
+      Math.hypot(vx, vz) > 0.49 &&
+      now - splashed > 9.3 &&
+      Math.hypot(camera.position.x - x, camera.position.z - z) < 0.52
+    ) {
+      splashed = now + 0.128
+      let seed = Math.floor(x * 4153 + z * 3117 + now * 157)
+      const pick = () => {
+        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+        return seed / 4294967296
+      }
+      const left = pick() > 0.5
+      spray.forEach((drop, i) => {
+        const along = pick() * 0.29 + 0.087
+        drop.set(
+          i > 2 !== left ? along : 1 - along,
+          0.073 + pick() * 0.554,
+          (i === 0 ? 0.037 : 0.009) + pick() * 0.019,
+          splashed + 0.136 * pick()
+        )
+      })
+    }
+    u.wake.value[rippleID].set(vx, vz)
+    u.ripples.value[rippleID].set(x, z, now, power)
+    rippleID = (rippleID + 1) % 8
+  }
+  function draw(now: number, dt: number, wet: number, light: number, body?: Operator) {
+    renderer.info.reset()
+    u.time.value = now
+    u.wet.value = wet
+    u.flash.value = light
+    u.flicker.value =
+      1 +
+      Math.sin(now * 13.5) * 0.004 +
+      Math.sin(now * 97.1) * 0.009 -
+      0.045 * Math.pow(Math.max(0, Math.sin(now * 0.71)), 32) * Math.sin(now * 51)
+    camera.updateMatrixWorld()
+    vp(camera, currentVP)
+    film.uniforms.oldFromNew.value.multiplyMatrices(previousVP, tmpMatrix.copy(currentVP).invert())
+    const continuous = sampleReady && dt > 0.00001 && dt < 0.098
+    film.uniforms.splash.value = now >= splashed && now - splashed < 8.5 ? 1 : 0
+    const shutter = video.value ? (video.value === 2 ? 0.0167 : 0.01365) : 0.0072
+    film.uniforms.shutter.value = continuous ? Math.min(1.45, shutter / dt) : 0
+    previousVP.copy(currentVP)
+    const proj = camera.projectionMatrix.elements
+    u.lens.value.set(1 / proj[0], 1 / proj[5])
+    const focusRamp = T.MathUtils.smoothstep(proj[5], 1.66, 2.14)
+    film.uniforms.lensFactor.value = 0.00025 * height * proj[5] * proj[5] * focusRamp
+    u.cam.value.setFromMatrix4(camera.matrixWorld)
+    u.beamOrigin.value.copy(camera.position)
+    camera.getWorldDirection(u.beamDir.value)
+    frustum.setFromProjectionMatrix(currentVP)
+    const reflecting = wet > 0.004 || basins.some(inView)
+    marks.tick(now)
+    shadowBody.draw(renderer, camera, u.quality.value > 0.5 ? body : undefined)
+    water.tick(now, dt, camera, reflecting)
+    if (reflecting) prepareMirror()
+    renderer.setRenderTarget(base)
+    renderer.render(scene, camera)
+    pass(fog, air)
+    pass(mix, combined)
+    let last = combined
+    for (const dest of blur) {
+      down.uniforms.source.value = last.texture
+      down.uniforms.pitch.value.set(1 / last.width, 1 / last.height)
+      pass(down, dest)
+      last = dest
+    }
+    meter.uniforms.history.value = levels[ping].texture
+    meter.uniforms.dt.value = sampleReady ? dt : 10
+    sampleReady = true
+    ping = 1 - ping
+    pass(meter, levels[ping])
+    film.uniforms.tAuto.value = levels[ping].texture
+    if (video.value === 0) pass(film, null)
+    else {
+      pass(film, sensor[ping])
+      decode.uniforms.sensor.value = sensor[ping].texture
+      decode.uniforms.otherField.value = sensor[1 - ping].texture
+      decode.uniforms.tAuto.value = levels[ping].texture
+      decode.uniforms.previous.value = continuous ? 1 : 0
+      decode.uniforms.period.value = Math.max(0.001, dt)
+      pass(decode, null)
+    }
+  }
+  function clearWaves() {
+    water.clear()
+    marks.clear()
+    splashed = -20
+    for (const d of spray) d.set(0.5, 0.5, 0, -20)
+    for (const e of u.ripples.value) e.set(0, 0, -20, 0)
+    for (const v of u.wake.value) v.set(0, 0)
+  }
+  function setVideoMode(m: string) {
+    const n = m === 'clean' ? 0 : m === 'tape' ? 2 : 1
+    if (n !== video.value) {
+      video.value = n
+      sampleReady = false
+    }
+  }
+  function setQuality(q: number, factor = scale) {
+    u.quality.value = q
+    resize(factor)
+  }
+  function setLook(grade: number, exposure: number) {
+    film.uniforms.grade.value = grade
+    film.uniforms.exposure.value = exposure
+  }
+  return {
+    camera,
+    renderer,
+    draw,
+    resize,
+    ripple,
+    footprint: marks.step,
+    setLook,
+    setVideoMode,
+    setQuality,
+    clearWaves,
+  }
+}

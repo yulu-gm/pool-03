@@ -1,0 +1,635 @@
+import { buildPlan } from './plan'
+import { createRenderer } from './render'
+import { createWalker, shots, clamp, smooth, type Controls, type Pose } from './simulation'
+import { soundStage } from './audio'
+import { cameraCapture } from './capture'
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
+const input = (id: string) => $<HTMLInputElement>(id)
+const select = (id: string) => $<HTMLSelectElement>(id)
+const canvas = $<HTMLCanvasElement>('view')
+const gauge = $('magnification')
+const panel = $<HTMLDialogElement>('panel')
+const body = document.body
+function fail(e: unknown) {
+  console.error(e)
+  body.dataset.mode = 'loading'
+  $('load-text').innerText = '无法启动三维画面。请使用已启用硬件加速的新版 Chrome、Edge 或 Safari 打开。'
+}
+async function boot() {
+  const testing = new URLSearchParams(location.search).has('qa')
+  let time = 0,
+    duration = 0,
+    last = 0,
+    frame = 0,
+    statusTimer = 0,
+    introTime = 0,
+    zoomUntil = -1,
+    zoomValue = 1
+  let mode: 'intro' | 'paused' | 'live' = 'intro',
+    light = 0,
+    lightOn = false,
+    muted = false
+  // Apply the chosen aspect before WebGL measures the viewfinder for the first time.
+  const picture = select('picture')
+  const steady = select('steady')
+  body.dataset.picture = picture.value
+  let previousHandheld = steady.value === '1' ? '2' : steady.value
+  const sound = soundStage()
+  const plan = buildPlan()
+  const setMode = (m: typeof mode) => {
+    body.dataset.mode = mode = m
+  }
+  function text(note: string) {
+    $('status').textContent = note
+    $('status').classList.add('up')
+    clearTimeout(statusTimer)
+    statusTimer = window.setTimeout(() => $('status').classList.remove('up'), 1650)
+  }
+  const coarse = matchMedia('(pointer: coarse)').matches
+  body.classList.toggle('coarse', coarse)
+  let footCount = 0
+  const [engine, walker] = await Promise.all([
+    createRenderer(canvas, plan),
+    createWalker(plan, e => {
+      footCount++
+      sound.step(e)
+      engine.footprint(e, time)
+      if (e.water > 0)
+        engine.ripple(
+          e.x,
+          e.z,
+          time,
+          Math.min(1.38, (0.91 + 0.091 * e.water) * e.impulse),
+          e.velocityX,
+          e.velocityZ
+        )
+    }),
+  ])
+  const { camera } = engine
+  const record = cameraCapture(canvas, sound.recordingTrack, text)
+  const keys = new Set<string>(),
+    stick = $('joystick'),
+    knob = stick.firstElementChild as HTMLElement
+  let dx = 0,
+    dy = 0,
+    stickId = -1,
+    aimId = -1,
+    ox = 0,
+    oy = 0,
+    px = 0,
+    py = 0,
+    previousZoom = false,
+    zoomHeld = false
+  let drag = false,
+    hadLock = false,
+    failedLock = false,
+    mouseGrip = false,
+    pausedAt = 0
+  const follow = () => document.pointerLockElement === canvas
+  const resetInput = () => {
+    keys.clear()
+    stickId = aimId = -1
+    dx = dy = 0
+    zoomHeld = mouseGrip = false
+    stick.style.display = 'none'
+  }
+  const settings = () => {
+    body.classList.toggle('clean', !input('overlay').checked)
+    if (steady.value !== '1') previousHandheld = steady.value
+    walker.configure(
+      steady.value === '1',
+      +input('sensitivity').value / 100,
+      steady.value === '2' ? 0.45 : 1
+    )
+    sound.set(!muted, +input('volume').value / 100)
+  }
+  function torch() {
+    lightOn = !lightOn
+    $('light-button').classList.toggle('on', lightOn)
+  }
+  let sizeFactor = 1,
+    quality = coarse ? 1 : 2,
+    auto = true,
+    times: number[] = [],
+    grace = performance.now() + 2800
+  function resolution(level = select('detail').value) {
+    auto = level === '-1'
+    quality = auto ? (coarse ? 1 : 2) : Number(level)
+    sizeFactor = [0.61, 0.815, 1][quality]
+    engine.setQuality(quality, sizeFactor)
+    times = []
+    grace = performance.now() + 2000
+  }
+  function monitor(s: number) {
+    if (!auto || mode !== 'live' || performance.now() < grace || record.live() || testing) return
+    times.push(s)
+    if (times.length < 125) return
+    times.sort((a, b) => a - b)
+    const p = times[70]
+    times = []
+    if (p > 0.027 && sizeFactor > 0.595) {
+      sizeFactor = Math.max(0.58, sizeFactor * 0.835)
+      quality = sizeFactor < 0.74 ? 0 : 1
+    } else if (p < 0.018 && sizeFactor < 0.99 && !coarse) {
+      sizeFactor = Math.min(1, sizeFactor + 0.059)
+      quality = sizeFactor < 0.75 ? 0 : sizeFactor < 0.91 ? 1 : 2
+    } else return
+    grace = performance.now() + 4000
+    engine.setQuality(quality, sizeFactor)
+  }
+  function dragFallback() {
+    if (mode !== 'live' || follow()) return
+    drag = true
+    body.classList.add('dragging')
+    if (!failedLock) text('按住鼠标拖动环视 · Esc 暂停')
+    failedLock = true
+  }
+  function lock() {
+    if (coarse || follow()) return
+    if (!canvas.requestPointerLock) {
+      dragFallback()
+      return
+    }
+    try {
+      const result = canvas.requestPointerLock()
+      if (result) result.catch(dragFallback)
+    } catch {
+      dragFallback()
+    }
+  }
+  function play(pointer = true) {
+    if (mode === 'live') return
+    if (mode === 'intro') introTime = time * 0.54
+    if (panel.open) panel.close()
+    setMode('live')
+    resetInput()
+    drag = false
+    body.classList.remove('dragging')
+    if (pointer) lock()
+    else if (!coarse) {
+      drag = true
+      body.classList.add('dragging')
+    }
+    void sound.activate().catch(() => text('浏览器未能开启环境音'))
+    last = performance.now()
+  }
+  function pause() {
+    if (mode !== 'live') return
+    resetInput()
+    record.stop()
+    sound.pause()
+    pausedAt = performance.now()
+    setMode('paused')
+    if (follow()) document.exitPointerLock()
+    $('area').textContent = walker.position().zone
+    $('fullscreen').textContent = document.fullscreenElement ? '退出全屏' : '全屏'
+    select('jump').selectedIndex = 0
+    panel.showModal()
+    panel.scrollTop = 0
+  }
+  function resetZoom() {
+    previousZoom = false
+    walker.clearZoom()
+    $('zoom-button').innerText = '1×'
+  }
+  function go(i: number) {
+    const t = shots[i] || shots[0]
+    walker.moveTo(t[0], t[1], t[2], t[3])
+    introTime = 0
+    wet = walker.position().wet
+    zoomValue = 1
+    zoomUntil = -1
+    gauge.classList.remove('up')
+    resetInput()
+    resetZoom()
+    engine.clearWaves()
+    inFlight = undefined
+    nextLeak = time + 4
+    $('area').textContent = walker.position().zone
+    engine.resize(sizeFactor)
+  }
+  function photo() {
+    record.shot()
+    if (mode === 'paused') {
+      engine.draw(time, 0, walker.position().wet, light, walker.operator())
+      record.afterFrame()
+    }
+  }
+  async function recording() {
+    if (record.live()) {
+      record.stop()
+      return
+    }
+    if (mode !== 'live') play()
+    await sound.activate().catch(() => {})
+    if (mode === 'live') {
+      record.start()
+      if (record.live()) text(coarse ? '暂停时保存片段' : '再按 R 或暂停，保存片段')
+    }
+  }
+  function full() {
+    const task = document.fullscreenElement
+      ? document.exitFullscreen()
+      : document.documentElement.requestFullscreen?.()
+    task?.catch(() => text('当前窗口不支持全屏'))
+  }
+  engine.setVideoMode(picture.value)
+  settings()
+  resolution()
+  for (const id of ['steady', 'sensitivity', 'overlay', 'volume'])
+    $(id).addEventListener('input', () => {
+      if (id === 'volume') muted = false
+      settings()
+    })
+  select('detail').onchange = () => {
+    resolution()
+    if (mode === 'paused') drawView(0)
+  }
+  picture.onchange = () => {
+    const next = picture.value
+    body.dataset.picture = next
+    engine.setVideoMode(next)
+    engine.resize(sizeFactor)
+    if (mode === 'paused') drawView(0)
+  }
+  select('jump').onchange = () => {
+    if (select('jump').value !== '') {
+      go(+select('jump').value)
+      play()
+    }
+  }
+  $('record').hidden = !record.supported
+  $('record').onclick = recording
+  $('photo').onclick = photo
+  $('fullscreen').hidden = !document.fullscreenEnabled
+  $('fullscreen').onclick = full
+  $('start').onclick = () => play()
+  $('resume').onclick = () => play()
+  $('pause-button').onclick = pause
+  $('light-button').onclick = torch
+  $('zoom-button').onclick = () => {
+    if (previousZoom) resetZoom()
+    else {
+      previousZoom = true
+      walker.zoom(Math.log(2))
+      $('zoom-button').innerText = '2×'
+    }
+  }
+  panel.addEventListener('cancel', e => {
+    e.preventDefault()
+    if (performance.now() - pausedAt > 240) play()
+  })
+  panel.addEventListener('click', e => {
+    if (e.target === panel) {
+      const r = panel.getBoundingClientRect()
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) play()
+    }
+  })
+  document.addEventListener('pointerlockchange', () => {
+    if (follow()) {
+      if (mode !== 'live') {
+        document.exitPointerLock()
+        return
+      }
+      hadLock = true
+      drag = false
+      body.classList.remove('dragging')
+    } else if (hadLock) {
+      hadLock = false
+      pause()
+    }
+  })
+  document.addEventListener('pointerlockerror', dragFallback)
+  window.addEventListener('blur', () => {
+    resetInput()
+    if (mode === 'live') pause()
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pause()
+    last = 0
+  })
+  window.addEventListener('resize', () => {
+    engine.resize(sizeFactor)
+    grace = performance.now() + 2000
+    if (mode === 'paused') drawView(0)
+  })
+  window.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || mode === 'paused') return
+    const c = e.code
+    if (mode === 'intro') {
+      if (['Enter', 'Space'].includes(c)) {
+        e.preventDefault()
+        play()
+        return
+      }
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(c))
+        play(false)
+      else if (c === 'Escape') {
+        play(false)
+        pause()
+        return
+      } else if (c === 'KeyH') {
+        input('overlay').checked = !input('overlay').checked
+        settings()
+        return
+      } else return
+    }
+    if (c === 'Escape') {
+      e.preventDefault()
+      pause()
+      return
+    }
+    if (
+      [
+        'Tab',
+        'Space',
+        'ArrowUp',
+        'ArrowDown',
+        'ArrowLeft',
+        'ArrowRight',
+        'Home',
+        'PageUp',
+        'PageDown',
+      ].includes(c)
+    )
+      e.preventDefault()
+    if (e.repeat) return
+    keys.add(c)
+    if (c === 'KeyF') torch()
+    if (c === 'KeyH') {
+      input('overlay').checked = !input('overlay').checked
+      settings()
+    }
+    if (c === 'KeyM') {
+      muted = !muted
+      if (!muted && +input('volume').value === 0) input('volume').value = '83'
+      settings()
+      text(muted ? '已静音' : '环境音已开启')
+    }
+    if (c === 'KeyP') photo()
+    if (c === 'KeyR') void recording()
+    if (c === 'KeyV') {
+      steady.value = steady.value === '1' ? previousHandheld : '1'
+      settings()
+      text(steady.value === '1' ? '稳定镜头' : steady.value === '2' ? '轻微手持' : '手持镜头')
+    }
+    if (c === 'Home') {
+      go(0)
+      text('已返回 03 号池')
+    }
+    if (c === 'Digit0') resetZoom()
+    if (c === 'Equal' || c === 'NumpadAdd') walker.zoom(0.173)
+    if (c === 'Minus' || c === 'NumpadSubtract') walker.zoom(-0.173)
+    if (c === 'KeyG') full()
+  })
+  window.addEventListener('keyup', e => keys.delete(e.code))
+  const pressed = (...codes: string[]) => codes.some(k => keys.has(k))
+  const control = (): Controls => ({
+    forward: Number(pressed('KeyW', 'ArrowUp')) - Number(pressed('KeyS', 'ArrowDown')) - dy,
+    right: Number(pressed('KeyD')) - Number(pressed('KeyA')) + dx,
+    turn: Number(pressed('ArrowRight', 'KeyE')) - Number(pressed('ArrowLeft', 'KeyQ')),
+    tilt: Number(pressed('PageDown')) - Number(pressed('PageUp')),
+    fast: pressed('ShiftLeft', 'ShiftRight') || Math.hypot(dx, dy) > 1.14,
+    crouch: pressed('KeyC'),
+    zoom: zoomHeld || pressed('KeyZ', 'Space'),
+  })
+  document.addEventListener('mousemove', e => {
+    if (mode === 'live' && (follow() || (mouseGrip && drag))) {
+      if (Math.abs(e.movementX) < 1500 && Math.abs(e.movementY) < 1200)
+        walker.look(e.movementX, e.movementY)
+    }
+  })
+  // With a 4:3 picture the unused margins are still within thumb reach.
+  // Keep look / walk usable there without routing button presses to the camera.
+  body.addEventListener('pointerdown', e => {
+    const outside = e.target === body && picture.value === 'tape' && e.pointerType !== 'mouse'
+    if (e.target !== canvas && !outside) return
+    if (mode === 'intro') {
+      play(e.pointerType === 'mouse')
+      return
+    }
+    if (mode !== 'live') return
+    if (e.pointerType === 'mouse') {
+      if (e.button === 2) zoomHeld = true
+      else if (e.button === 1) resetZoom()
+      else {
+        mouseGrip = true
+        if (!follow() && !failedLock) lock()
+      }
+      return
+    }
+    body.classList.add('coarse')
+    canvas.setPointerCapture(e.pointerId)
+    const rect = canvas.getBoundingClientRect()
+    if (e.clientX < rect.left + rect.width * 0.47 && stickId === -1) {
+      stickId = e.pointerId
+      ox = e.clientX
+      oy = e.clientY
+      stick.style.left = ox + 'px'
+      stick.style.top = oy + 'px'
+      stick.style.display = 'block'
+    } else if (aimId === -1) {
+      aimId = e.pointerId
+      px = e.clientX
+      py = e.clientY
+    }
+  })
+  canvas.addEventListener('pointermove', e => {
+    if (mode !== 'live') return
+    if (stickId === e.pointerId) {
+      let x = e.clientX - ox,
+        y = e.clientY - oy
+      const d = Math.max(1, Math.hypot(x, y))
+      const k = Math.min(1, 42 / d)
+      knob.style.transform = 'translate(' + x * k + 'px,' + y * k + 'px)'
+      const s = clamp((d - 5) / 39, 0, 1.35) / d
+      dx = x * s
+      dy = y * s
+    } else if (aimId === e.pointerId) {
+      const factor = Math.max(1.7, 1590 / Math.max(400, canvas.clientWidth))
+      walker.look((e.clientX - px) * factor, (e.clientY - py) * factor)
+      px = e.clientX
+      py = e.clientY
+    }
+  })
+  const release = (e: PointerEvent) => {
+    if (e.pointerType === 'mouse') {
+      if (e.button === 2) zoomHeld = false
+      else mouseGrip = false
+    }
+    if (e.pointerId === stickId) {
+      stickId = -1
+      dx = dy = 0
+      stick.style.display = 'none'
+    }
+    if (e.pointerId === aimId) aimId = -1
+  }
+  window.addEventListener('pointerup', release)
+  window.addEventListener('pointercancel', release)
+  canvas.addEventListener('lostpointercapture', release)
+  canvas.addEventListener(
+    'wheel',
+    e => {
+      if (mode === 'live') {
+        e.preventDefault()
+        walker.zoom(clamp(-e.deltaY * 0.0017, -0.196, 0.196))
+      }
+    },
+    { passive: false }
+  )
+  canvas.oncontextmenu = e => e.preventDefault()
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault()
+    pause()
+    $('load-text').textContent = '正在恢复画面'
+    body.dataset.mode = 'loading'
+  })
+  canvas.addEventListener('webglcontextrestored', () => location.reload())
+  let override: number[] | undefined,
+    freeze = false,
+    wet = 1,
+    current: Pose | undefined
+  const view = () => walker.pose(camera.aspect, mode === 'intro' ? time * 0.54 : introTime)
+  function drawView(dt: number) {
+    const p = view()
+    let [x, y, z, yaw, pitch, roll, fov, room = wet, led = light] = override || [
+      p.x,
+      p.y,
+      p.z,
+      p.yaw,
+      p.pitch,
+      p.roll,
+      p.fov,
+      wet,
+      light,
+    ]
+    current = { x, y, z, yaw, pitch, roll, fov }
+    camera.position.set(x, y, z)
+    camera.rotation.set(pitch, yaw, roll)
+    if (camera.fov !== fov) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
+    engine.draw(time, dt, room, led, walker.operator())
+    record.afterFrame()
+    frame++
+  }
+  const two = (n: number) => String(n).padStart(2, '0')
+  const leaks = [
+    [-2.74, 1.94],
+    [3.06, -2.64],
+    [-3.96, -21.31],
+    [-5.46, 22.24],
+    [-1.97, -36.19],
+    [12.38, -34.94],
+    [12.97, -43.17],
+  ]
+  let nextLeak = 3.38,
+    inFlight: { x: number; z: number; at: number } | undefined
+  function waterFromAbove() {
+    const p = walker.position()
+    if (inFlight && time >= inFlight.at) {
+      const a = inFlight.x - p.x,
+        b = inFlight.z - p.z
+      const distance = Math.hypot(a, b)
+      if (distance < 14)
+        sound.drip(
+          (a * Math.cos(p.yaw) - b * Math.sin(p.yaw)) / Math.max(1, distance),
+          distance,
+          Math.floor(Math.random() * 4)
+        )
+      inFlight = undefined
+    }
+    if (time < nextLeak) return
+    nextLeak = time + 4.1 + Math.random() * 8.3
+    if (p.wet < 0.19) return
+    const choices = leaks.filter(([x, z]) => Math.hypot(x - p.x, z - p.z) < 9.8)
+    if (!choices.length) return
+    const [x, z] = choices[Math.floor(Math.random() * choices.length)]
+    inFlight = { x, z, at: time + 0.606 }
+    engine.ripple(x, z, inFlight.at, 0.265)
+  }
+  let stamp = -1
+  function loop(ms: number) {
+    if (mode === 'paused' || document.hidden || freeze) {
+      last = ms
+      requestAnimationFrame(loop)
+      return
+    }
+    if (mode === 'intro' && !testing && last && ms - last < 30) {
+      requestAnimationFrame(loop)
+      return
+    }
+    const raw = last === 0 ? 1 / 60 : Math.max(0, (ms - last) / 1000),
+      dt = Math.min(0.094, raw)
+    last = ms
+    time += dt
+    if (mode === 'live') {
+      monitor(raw)
+      duration += dt
+      walker.step(dt, control())
+      sound.motor(walker.motor())
+      const power = walker.zoomLevel()
+      if (Math.abs(power - zoomValue) > 0.00067) {
+        zoomValue = power
+        zoomUntil = duration + 1.03
+        gauge.style.setProperty('--reading', ((Math.log(power) / Math.log(3.65)) * 100).toFixed(2) + '%')
+        gauge.classList.add('up')
+      } else if (zoomUntil > 0 && duration > zoomUntil) {
+        gauge.classList.remove('up')
+        zoomUntil = -1
+      }
+      const pos = walker.position()
+      wet = pos.wet
+      sound.mix(wet, pos.water)
+      waterFromAbove()
+      light = smooth(light, lightOn ? 1 : 0, 32, dt)
+      if (stamp !== Math.floor(duration)) {
+        stamp = Math.floor(duration)
+        $('counter').textContent =
+          Math.floor(stamp / 3600) + ':' + two(Math.floor(stamp / 60) % 60) + ':' + two(stamp % 60)
+      }
+    }
+    drawView(dt)
+    requestAnimationFrame(loop)
+  }
+  if (testing) {
+    Object.assign(window, {
+      point: (arr: number[]) => {
+        override = arr
+      },
+      engine,
+      walker,
+      info: () => ({
+        count: frame,
+        mode,
+        pose: current,
+        pos: walker.position(),
+        footCount,
+        locked: follow(),
+        sound: sound.status(),
+        recording: record.live(),
+        quality,
+        sizeFactor,
+      }),
+      freeCamera: () => {
+        override = undefined
+      },
+      shotFrame: (a: number[], t: number, dt: number) => {
+        freeze = true
+        override = a
+        time = t
+        drawView(dt)
+      },
+      resumeFrames: () => {
+        freeze = false
+        override = undefined
+      },
+      audioStage: sound,
+    })
+  }
+  drawView(1 / 60)
+  setMode('intro')
+  requestAnimationFrame(loop)
+}
+boot().catch(fail)

@@ -1,0 +1,44 @@
+import { build } from 'esbuild'
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+
+const read = name => readFileSync(name, 'utf8')
+const result = await build({
+  entryPoints: ['src/main.ts'],
+  bundle: true,
+  platform: 'browser',
+  format: 'iife',
+  target: ['es2022'],
+  minify: true,
+  splitting: false,
+  legalComments: 'inline',
+  write: false,
+  loader: { '.png': 'dataurl', '.jpg': 'dataurl', '.mp3': 'dataurl' },
+})
+const js = result.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')
+const credits = [
+  '03 号池   /   POOL 03',
+  'Environment, light transport solver and shaders created for this project.',
+  'Location sound effects and ambience created with Sound. No microphone input is used.',
+  'CC0 material maps supplied by Poly Haven',
+  'Painted Plaster Wall — Amal Kumar   https://polyhaven.com/a/painted_plaster_wall',
+  'Dirty Carpet — Rohit Seervi   https://polyhaven.com/a/dirty_carpet',
+  'Worn Tile Floor — Dimitrios Savva   https://polyhaven.com/a/worn_tile_floor',
+  'Interior Tiles — Charlotte Baglioni   https://polyhaven.com/a/interior_tiles',
+  'Three.js and examples',
+  read('node_modules/three/LICENSE'),
+  'Rapier 3D compatibility build, Dimforge',
+  read('node_modules/@dimforge/rapier3d-compat/LICENSE'),
+].join('\n')
+const html = read('index.html')
+  .replace(
+    '<link rel="stylesheet" href="./src/style.css">',
+    () => '<style>' + read('src/style.css') + '</style>'
+  )
+  .replace(
+    '<script type="module" src="./src/main.ts"></script>',
+    () => '<script type="text/plain" id="licenses">' + credits + '</script>\n<script>' + js + '</script>'
+  )
+mkdirSync('dist', { recursive: true })
+writeFileSync('dist/POOL-03.html', html)
+writeFileSync('dist/THIRD-PARTY.txt', credits)
+console.log('Offline build • ' + (Buffer.byteLength(html) / 1024 / 1024).toFixed(2) + ' MiB')
