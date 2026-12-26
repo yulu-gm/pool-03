@@ -20,32 +20,51 @@ let missing = 0,
   roof = 0,
   seen = 0
 const places = []
-for (let i = 0; i < 417; i++)
-  for (let j = 0; j < 792; j++) {
-    let x = -9.917 + i * 0.1,
-      z = -53.451 + j * 0.1
-    if (x > 20.48 && z < -30) continue
-    if (plan.walls.some(w => inside(x, z, w, 0.195))) continue
-    let h = ground(plan, x, z)
-    if (!floors.some(f => Math.abs(f[4] - h) < 0.013 && inside(x, z, f, 1e-6))) {
-      if (missing < 14) places.push(['floor', x, z, h])
-      missing++
-    }
-    if (!roofs.some(f => f[4] - h > 1.87 && inside(x, z, f, 1e-6))) {
-      if (roof < 14) places.push(['ceiling', x, z, h])
-      roof++
-    }
-    seen++
+// Test every reachable tenth of a metre, including both elevator landings.
+// Rasterise the same minimum capsule clearance used for wall junctions.
+const width = 760,
+  height = 1040
+const clear = new Uint8Array(width * height)
+const sx = -11.317,
+  sz = -57.551
+const queue = []
+for (const [x0, x1, z0, z1] of plan.walls) {
+  for (let j = Math.ceil((z0 - 0.19 - sz) * 10); j <= (z1 + 0.19 - sz) * 10; j++)
+    for (let i = Math.ceil((x0 - 0.19 - sx) * 10); i <= (x1 + 0.19 - sx) * 10; i++) clear[i + j * width] = 1
+}
+const start = (x, z) => queue.push(Math.round((x - sx) * 10) + Math.round((z - sz) * 10) * width)
+start(-2, 9)
+start(31, -43.32)
+for (let i = 0; i < queue.length; i++) {
+  const id = queue[i]
+  if (clear[id]) continue
+  const xx = id % width,
+    zz = Math.floor(id / width)
+  assert.ok(xx > 0 && xx < width - 1 && zz > 0 && zz < height - 1, 'Open perimeter at ' + [xx, zz])
+  const x = sx + xx * 0.1,
+    z = sz + zz * 0.1
+  clear[id] = 2
+  for (const next of [id - 1, id + 1, id - width, id + width]) if (!clear[next]) queue.push(next)
+  let h = ground(plan, x, z)
+  if (!floors.some((f) => Math.abs(f[4] - h) < 0.013 && inside(x, z, f, 1e-6))) {
+    if (missing < 14) places.push(['floor', x, z, h])
+    missing++
   }
+  if (!roofs.some((f) => f[4] - h > 1.87 && inside(x, z, f, 1e-6))) {
+    if (roof < 14) places.push(['ceiling', x, z, h])
+    roof++
+  }
+  seen++
+}
 console.log('Walkable floor samples', seen, 'unsupported', missing, 'exposed', roof, places)
 const d2 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const bound = v => Math.min(1, Math.max(0, v))
+const bound = (v) => Math.min(1, Math.max(0, v))
 let wallSamples = 0
 for (const { kind, p, r } of plan.prop) {
   if (!['shower', 'number', 'arrow', 'ring', 'locker', 'socket', 'serviceDoor'].includes(kind)) continue
   const n = [Math.sin(r), 0, Math.cos(r)]
   const contact = kind === 'shower' ? p.map((v, i) => v - 0.66 * n[i]) : p
-  const mounted = plan.faces.some(f => {
+  const mounted = plan.faces.some((f) => {
     if (d2(f.n, n) < 0.999) return false
     const delta = contact.map((v, i) => v - f.p[i])
     const u = bound(d2(delta, f.u) / d2(f.u, f.u)),

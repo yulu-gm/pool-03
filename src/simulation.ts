@@ -1,3 +1,5 @@
+import { atriumFloor, stairFloor, STOREY } from './towers'
+import { LOBBY, MOON } from './annex'
 import { handheld } from './handheld'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { ground, type Plan, SEA, type AABB } from './plan'
@@ -18,6 +20,15 @@ export const shots = [
   [26.92, 11.74, -0.028, -0.06],
   [-3.46, -32.35, -0.015, 0.15],
   [16.14, -31.15, 0.34, -0.081],
+  [34.43, -0.13, -0.658, -0.092],
+  [42.87, 24.99, 0.056, -0.094],
+  [12.24, 28.11, -1.61, -0.045],
+  [27.13, 28.64, 2.978, 0.131],
+  [-2.16, 29.17, -3.086, -0.147],
+  [58.46, 6.65, -3.164, -0.076],
+  [31.69, -43.17, 1.14, 0.071],
+  [15.35, 30.61, -3.34, 0.81],
+  [40.22, 30.77, -2.828, 0.319],
 ] as const
 export type Controls = {
   forward: number
@@ -41,19 +52,31 @@ export type FootContact = {
   velocityZ: number
   stair: number
 }
-export type Pose = {
-  x: number
-  y: number
-  z: number
-  yaw: number
-  pitch: number
-  roll: number
-  fov: number
-}
+export type Pose = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; fov: number }
 const inside = (x: number, z: number, [a, b, c, d]: AABB) => x >= a && x <= b && z >= c && z <= d
 
 // The acoustic boundary extends into each passage. Low-pass air and reverb transition before the floor changes.
 export function atmosphere(x: number, z: number) {
+  if (stairFloor(x, z)) return { wet: 0, office: false, zone: '循环楼梯' }
+  if (atriumFloor(x, z)) return { wet: 0, office: false, zone: '188 中庭' }
+  if (z < -30.5 && x > 21) return { wet: 1, office: false, zone: x > 32.71 ? '电梯' : '00 号池' }
+  if (z > 26.16 || x > 31.96) {
+    if (z > 26.16 && x < 9.62) return { wet: 0, office: false, zone: '宴会厅' }
+    if ((x > 56.74 && z > 5.16) || (z > 26.16 && x > 50.26))
+      return { wet: 0, office: false, zone: '疏散长廊' }
+    if (z > 26.16)
+      return {
+        wet: 0,
+        office: !(x > 21.12 && x < 32.62 && z > 29.62 && z < 41.02),
+        zone:
+          x > 32.71 && x < 36 && Math.abs(z - 35.32) < 1.45
+            ? '电梯'
+            : x > 21.12 && x < 32.62 && z > 29.62 && z < 41.02
+              ? '旅馆大堂'
+              : '旅馆客房层',
+      }
+    return { wet: 0, office: false, zone: z > 5.16 ? '管道间' : '地下停车层' }
+  }
   const dryN = Math.min(x - 3.7, -9.5 - z),
     dryE = x - 10.5
   const dry = max(dryE, dryN)
@@ -81,9 +104,25 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
       1,
       (c + d) / 2
     )
-    world.createCollider(col)
+    return world.createCollider(col)
   }
   for (const wall of plan.walls) addWall(wall)
+  const gates = [LOBBY, MOON].map((center) => addWall([32.713, 32.852, center - 0.89, center + 0.89]))
+  function car(at: number, gap: number) {
+    gates.forEach((gate, i) => {
+      const blocked = gap < 0.86 || (i === 0 ? LOBBY : MOON) !== at
+      if (gate.isEnabled() !== blocked) {
+        gate.setEnabled(blocked)
+        world.step()
+      }
+    })
+  }
+  function ride(deltaZ: number) {
+    z += deltaZ
+    vx = vz = 0
+    player.setTranslation({ x, y: 0.85, z })
+    world.step()
+  }
   // The stems and curved portions of rails are continuous obstacles. Collision for a ladder
   // leaves the centre clear so the operator can walk out along it.
   for (const o of plan.prop) {
@@ -106,6 +145,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     RAPIER.ColliderDesc.capsule(0.47, 0.215).setTranslation(START.x, 0.85, START.z)
   )
   world.step()
+  let laps = 0
   let x: number = START.x,
     z: number = START.z,
     floor = 0,
@@ -115,7 +155,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     targetYaw: number = yaw,
     targetPitch: number = pitch
   const rig = handheld()
-  const flights = plan.steps.filter(t => t[3] - t[2] < 0.52)
+  const flights = plan.steps.filter((t) => t[3] - t[2] < 0.52)
   let vx = 0,
     vz = 0,
     strafe = 0,
@@ -138,8 +178,9 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0
     return rng / 4294967296
   }
-  const position = () => ({ x, z, y: floor, water, yaw, pitch, travel, ...atmosphere(x, z) })
+  const position = () => ({ x, z, y: floor, water, yaw, pitch, travel, laps, ...atmosphere(x, z) })
   function moveTo(nx: number, nz: number, nyaw: number, npitch: number) {
+    laps = 0
     x = nx
     z = nz
     yaw = targetYaw = nyaw
@@ -199,7 +240,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
       const d = kcc.computedMovement()
       const tx = x + d.x,
         tz = z + d.z
-      if (inside(tx, tz, [-9.8, 31.6, -53.36, 25.8])) {
+      if (inside(tx, tz, [-9.8, 61.92, -55.76, 44.12])) {
         dx = d.x / dt
         dz = d.z / dt
         delta = hypot(d.x, d.z)
@@ -210,6 +251,13 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
       }
     }
     const groundY = ground(plan, x, z)
+    if (groundY - floor > 3.8 && stairFloor(x, z)) {
+      floor += STOREY
+      laps--
+    } else if (floor - groundY > 3.8 && stairFloor(x, z)) {
+      floor -= STOREY
+      laps++
+    }
     const before = water
     water = smooth(water, blend(0, 0.4, SEA - groundY), 11, dt)
     // A damped vertical travel keeps individual treads visible, with a softer lift at the coping.
@@ -334,6 +382,8 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     pose,
     look,
     moveTo,
+    car,
+    ride,
     zoomLevel: () => zoom,
     motor: () => rack,
     operator,

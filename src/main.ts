@@ -1,3 +1,6 @@
+import { encounters } from './encounters'
+import { guide } from './guide'
+import { afterHours } from './afterhours'
 import { buildPlan } from './plan'
 import { createRenderer } from './render'
 import { createWalker, shots, clamp, smooth, type Controls, type Pose } from './simulation'
@@ -34,8 +37,8 @@ async function boot() {
   const steady = select('steady')
   body.dataset.picture = picture.value
   let previousHandheld = steady.value === '1' ? '2' : steady.value
-  const sound = soundStage()
   const plan = buildPlan()
+  const sound = soundStage(plan.walls)
   const setMode = (m: typeof mode) => {
     body.dataset.mode = mode = m
   }
@@ -50,7 +53,7 @@ async function boot() {
   let footCount = 0
   const [engine, walker] = await Promise.all([
     createRenderer(canvas, plan),
-    createWalker(plan, e => {
+    createWalker(plan, (e) => {
       footCount++
       sound.step(e)
       engine.footprint(e, time)
@@ -66,6 +69,21 @@ async function boot() {
     }),
   ])
   const { camera } = engine
+  const estate = afterHours(walker, engine.objects, sound)
+  const residents = encounters(plan, engine.objects, walker, (...args) => sound.emit(...args), engine.ripple)
+  const notebook = guide(plan, walker, canvas, (i) => {
+    go(i)
+    play()
+  })
+  const use = $<HTMLButtonElement>('use')
+  use.onclick = () => {
+    if (mode === 'live') estate.act()
+  }
+  function syncAction() {
+    const label = estate.nearby()
+    use.hidden = !label
+    if ($('interaction').textContent !== label) $('interaction').textContent = label
+  }
   const record = cameraCapture(canvas, sound.recordingTrack, text)
   const keys = new Set<string>(),
     stick = $('joystick'),
@@ -96,11 +114,8 @@ async function boot() {
   const settings = () => {
     body.classList.toggle('clean', !input('overlay').checked)
     if (steady.value !== '1') previousHandheld = steady.value
-    walker.configure(
-      steady.value === '1',
-      +input('sensitivity').value / 100,
-      steady.value === '2' ? 0.45 : 1
-    )
+    residents.configure(+select('residents').value)
+    walker.configure(steady.value === '1', +input('sensitivity').value / 100, steady.value === '2' ? 0.45 : 1)
     sound.set(!muted, +input('volume').value / 100)
   }
   function torch() {
@@ -180,6 +195,9 @@ async function boot() {
     sound.pause()
     pausedAt = performance.now()
     setMode('paused')
+    // The exit notification can arrive after a fast menu selection.
+    // A release requested here must never pause the next walk.
+    hadLock = false
     if (follow()) document.exitPointerLock()
     $('area').textContent = walker.position().zone
     $('fullscreen').textContent = document.fullscreenElement ? '退出全屏' : '全屏'
@@ -195,6 +213,8 @@ async function boot() {
   function go(i: number) {
     const t = shots[i] || shots[0]
     walker.moveTo(t[0], t[1], t[2], t[3])
+    estate.reset()
+    residents.reset()
     introTime = 0
     wet = walker.position().wet
     zoomValue = 1
@@ -252,6 +272,11 @@ async function boot() {
     engine.resize(sizeFactor)
     if (mode === 'paused') drawView(0)
   }
+  select('residents').onchange = () => {
+    if (!Number(select('residents').value)) sound.stopCues()
+    settings()
+    if (mode === 'paused') drawView(0)
+  }
   select('jump').onchange = () => {
     if (select('jump').value !== '') {
       go(+select('jump').value)
@@ -275,11 +300,11 @@ async function boot() {
       $('zoom-button').innerText = '2×'
     }
   }
-  panel.addEventListener('cancel', e => {
+  panel.addEventListener('cancel', (e) => {
     e.preventDefault()
     if (performance.now() - pausedAt > 240) play()
   })
-  panel.addEventListener('click', e => {
+  panel.addEventListener('click', (e) => {
     if (e.target === panel) {
       const r = panel.getBoundingClientRect()
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) play()
@@ -313,10 +338,17 @@ async function boot() {
     grace = performance.now() + 2000
     if (mode === 'paused') drawView(0)
   })
-  window.addEventListener('keydown', e => {
+  window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || mode === 'paused') return
     const c = e.code
     if (mode === 'intro') {
+      if (c === 'KeyI' || (c === 'Tab' && !e.shiftKey && e.target === body)) {
+        e.preventDefault()
+        play(false)
+        pause()
+        notebook.open(c === 'Tab')
+        return
+      }
       if (['Enter', 'Space'].includes(c)) {
         e.preventDefault()
         play()
@@ -339,6 +371,12 @@ async function boot() {
       pause()
       return
     }
+    if (c === 'KeyI' || c === 'Tab') {
+      e.preventDefault()
+      pause()
+      notebook.open(c === 'Tab')
+      return
+    }
     if (
       [
         'Tab',
@@ -356,6 +394,10 @@ async function boot() {
     if (e.repeat) return
     keys.add(c)
     if (c === 'KeyF') torch()
+    if (c === 'KeyX') {
+      estate.act()
+      syncAction()
+    }
     if (c === 'KeyH') {
       input('overlay').checked = !input('overlay').checked
       settings()
@@ -382,8 +424,8 @@ async function boot() {
     if (c === 'Minus' || c === 'NumpadSubtract') walker.zoom(-0.173)
     if (c === 'KeyG') full()
   })
-  window.addEventListener('keyup', e => keys.delete(e.code))
-  const pressed = (...codes: string[]) => codes.some(k => keys.has(k))
+  window.addEventListener('keyup', (e) => keys.delete(e.code))
+  const pressed = (...codes: string[]) => codes.some((k) => keys.has(k))
   const control = (): Controls => ({
     forward: Number(pressed('KeyW', 'ArrowUp')) - Number(pressed('KeyS', 'ArrowDown')) - dy,
     right: Number(pressed('KeyD')) - Number(pressed('KeyA')) + dx,
@@ -393,15 +435,14 @@ async function boot() {
     crouch: pressed('KeyC'),
     zoom: zoomHeld || pressed('KeyZ', 'Space'),
   })
-  document.addEventListener('mousemove', e => {
+  document.addEventListener('mousemove', (e) => {
     if (mode === 'live' && (follow() || (mouseGrip && drag))) {
-      if (Math.abs(e.movementX) < 1500 && Math.abs(e.movementY) < 1200)
-        walker.look(e.movementX, e.movementY)
+      if (Math.abs(e.movementX) < 1500 && Math.abs(e.movementY) < 1200) walker.look(e.movementX, e.movementY)
     }
   })
   // With a 4:3 picture the unused margins are still within thumb reach.
   // Keep look / walk usable there without routing button presses to the camera.
-  body.addEventListener('pointerdown', e => {
+  body.addEventListener('pointerdown', (e) => {
     const outside = e.target === body && picture.value === 'tape' && e.pointerType !== 'mouse'
     if (e.target !== canvas && !outside) return
     if (mode === 'intro') {
@@ -434,7 +475,7 @@ async function boot() {
       py = e.clientY
     }
   })
-  canvas.addEventListener('pointermove', e => {
+  canvas.addEventListener('pointermove', (e) => {
     if (mode !== 'live') return
     if (stickId === e.pointerId) {
       let x = e.clientX - ox,
@@ -469,7 +510,7 @@ async function boot() {
   canvas.addEventListener('lostpointercapture', release)
   canvas.addEventListener(
     'wheel',
-    e => {
+    (e) => {
       if (mode === 'live') {
         e.preventDefault()
         walker.zoom(clamp(-e.deltaY * 0.0017, -0.196, 0.196))
@@ -477,8 +518,8 @@ async function boot() {
     },
     { passive: false }
   )
-  canvas.oncontextmenu = e => e.preventDefault()
-  canvas.addEventListener('webglcontextlost', e => {
+  canvas.oncontextmenu = (e) => e.preventDefault()
+  canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault()
     pause()
     $('load-text').textContent = '正在恢复画面'
@@ -504,13 +545,15 @@ async function boot() {
       light,
     ]
     current = { x, y, z, yaw, pitch, roll, fov }
-    camera.position.set(x, y, z)
+    camera.position.set(x, y + (override ? 0 : estate.offset()), z)
     camera.rotation.set(pitch, yaw, roll)
     if (camera.fov !== fov) {
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
     engine.draw(time, dt, room, led, walker.operator())
+    if (mode === 'live' && !override)
+      notebook.record(residents.subject(camera), duration, dt, walker.zoomLevel(), estate.events.night)
     record.afterFrame()
     frame++
   }
@@ -523,6 +566,9 @@ async function boot() {
     [-1.97, -36.19],
     [12.38, -34.94],
     [12.97, -43.17],
+    [25.51, -43.55],
+    [27.52, -38.1],
+    [27.08, -49.16],
   ]
   let nextLeak = 3.38,
     inFlight: { x: number; z: number; at: number } | undefined
@@ -567,7 +613,12 @@ async function boot() {
     if (mode === 'live') {
       monitor(raw)
       duration += dt
-      walker.step(dt, control())
+      const motion = control()
+      if (estate.inTransit()) motion.forward = motion.right = 0
+      walker.step(dt, motion)
+      estate.tick(time, dt)
+      syncAction()
+      residents.tick(time, dt, light, estate.events)
       sound.motor(walker.motor())
       const power = walker.zoomLevel()
       if (Math.abs(power - zoomValue) > 0.00067) {
@@ -626,6 +677,9 @@ async function boot() {
         override = undefined
       },
       audioStage: sound,
+      estate,
+      residents,
+      notebook,
     })
   }
   drawView(1 / 60)

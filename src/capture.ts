@@ -25,7 +25,7 @@ export function cameraCapture(
   function afterFrame() {
     if (!shot) return
     shot = false
-    canvas.toBlob(blob => {
+    canvas.toBlob((blob) => {
       if (blob) {
         save(blob, 'png')
         notify('已导出照片')
@@ -49,7 +49,7 @@ export function cameraCapture(
         'video/webm;codecs=vp9,opus',
         'video/webm;codecs=vp8,opus',
         'video/webm',
-      ].find(t => MediaRecorder.isTypeSupported(t))
+      ].find((t) => MediaRecorder.isTypeSupported(t))
       const stream = canvas.captureStream(30),
         audio = track()
       if (audio) stream.addTrack(audio.clone())
@@ -60,7 +60,7 @@ export function cameraCapture(
       })
       const parts: Blob[] = []
       const label = document.getElementById('saving')!
-      recorder.ondataavailable = e => {
+      recorder.ondataavailable = (e) => {
         if (e.data.size) parts.push(e.data)
       }
       recorder.onerror = () => {
@@ -69,7 +69,7 @@ export function cameraCapture(
       }
       recorder.onstop = () => {
         label.hidden = true
-        stream.getTracks().forEach(t => t.stop())
+        stream.getTracks().forEach((t) => t.stop())
         const fmt = recorder.mimeType || parts[0]?.type || 'video/webm'
         if (parts.length) {
           save(new Blob(parts, { type: fmt }), fmt.includes('mp4') ? 'mp4' : 'webm')

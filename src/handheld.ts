@@ -74,7 +74,7 @@ export function handheld() {
     plantIndex = 0,
     lastWalking = 0
   function reset() {
-    states.forEach(x => x.reset())
+    states.forEach((x) => x.reset())
     weight = 1
     time = scatter = previousFore = previousSide = previousVY = jerk = plantIndex = lastWalking = 0
   }
@@ -187,8 +187,7 @@ export function handheld() {
           grip * (0.0031 * breathing + 0.0033 * noise(t * 1.31 + 66.1) + 0.85 * arm) -
           hand),
       roll:
-        scale *
-        (roll.x + twist.x - 0.0054 + 0.0053 * adjust + 0.0026 * noise(t * 2.13 + 109) + hand * 0.54),
+        scale * (roll.x + twist.x - 0.0054 + 0.0053 * adjust + 0.0026 * noise(t * 2.13 + 109) + hand * 0.54),
     }
   }
   return {

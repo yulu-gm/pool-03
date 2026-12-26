@@ -1,3 +1,4 @@
+import { buildAnnex } from './annex.ts'
 // Architectural drawing. The baker, render mesh and collision model share one set of dimensions.
 export type V = [number, number, number]
 export type Axis = 'x' | 'z'
@@ -39,6 +40,31 @@ export const M = {
   glass: 19,
   emergency: 20,
   rubber: 21,
+  cement: 22,
+  tarmac: 23,
+  pier: 24,
+  masonry: 25,
+  iron: 26,
+  passage: 27,
+  vinyl: 28,
+  brocade: 29,
+  velvet: 30,
+  oak: 31,
+  terrazzo: 32,
+  candy: 33,
+  party: 34,
+  granite: 35,
+  night: 36,
+  opal: 37,
+  panelling: 38,
+  lift: 39,
+  vault: 40,
+  gold: 41,
+  facade: 42,
+  service: 43,
+  riser: 44,
+  skylit: 45,
+  coping: 46,
 } as const
 export const albedo: V[] = [
   [0.665, 0.69, 0.649],
@@ -63,6 +89,31 @@ export const albedo: V[] = [
   [0.22, 0.34, 0.32],
   [0.25, 0.37, 0.22],
   [0.111, 0.099, 0.072],
+  [0.403, 0.412, 0.391],
+  [0.19, 0.2, 0.192],
+  [0.53, 0.54, 0.505],
+  [0.33, 0.347, 0.331],
+  [0.13, 0.129, 0.122],
+  [0.575, 0.558, 0.503],
+  [0.39, 0.383, 0.35],
+  [0.323, 0.236, 0.159],
+  [0.24, 0.071, 0.049],
+  [0.119, 0.055, 0.028],
+  [0.43, 0.375, 0.304],
+  [0.712, 0.624, 0.47],
+  [0.365, 0.39, 0.35],
+  [0.19, 0.205, 0.215],
+  [0, 0, 0],
+  [0.9, 0.8, 0.6],
+  [0.125, 0.06, 0.03],
+  [0.22, 0.199, 0.161],
+  [0.41, 0.388, 0.33],
+  [0.49, 0.33, 0.14],
+  [0.587, 0.583, 0.531],
+  [0.378, 0.402, 0.386],
+  [0.217, 0.231, 0.219],
+  [0.531, 0.652, 0.783],
+  [0.273, 0.306, 0.264],
 ]
 const len = (a: V) => Math.hypot(...a)
 const skyColor: V = [2.35, 3.23, 4.45]
@@ -73,6 +124,7 @@ export function buildPlan() {
     steps: [...AABB, number][] = []
   const lamps: { p: V; c: V; sz: [number, number] }[] = [],
     offices: AABB[] = []
+  const screens: [Axis, number, number, number][] = []
   const prop: { kind: string; p: V; r: number; size: number; tag: string }[] = []
   const add = (
     p: V,
@@ -88,16 +140,7 @@ export function buildPlan() {
     if (len(u) < 0.0002 || len(v) < 0.0002) return
     faces.push({ p, u, v, n, m, hole, emit, bend, phase })
   }
-  function flat(
-    x0: number,
-    x1: number,
-    z0: number,
-    z1: number,
-    y = 0,
-    m: number = M.deck,
-    up = 1,
-    emit?: V
-  ) {
+  function flat(x0: number, x1: number, z0: number, z1: number, y = 0, m: number = M.deck, up = 1, emit?: V) {
     if (x1 <= x0 || z1 <= z0) return
     add([x0, y, z0], [x1 - x0, 0, 0], [0, 0, z1 - z0], [0, up, 0], m, 0, emit)
   }
@@ -151,6 +194,7 @@ export function buildPlan() {
       if (y > 0.01) roof(...bounds, y, m)
     }
     if (collide) walls.push(bounds)
+    if (collide && y <= 0.001 && h >= 2.7 && b - a > 2.1) screens.push([d, t, a, b])
   }
   const thing = (kind: string, p: V, r = 0, size = 1, tag = '') => prop.push({ kind, p, r, size, tag })
   const arch = (
@@ -175,6 +219,7 @@ export function buildPlan() {
       side(d, l, a, b, y, h, -1, m)
       side(d, r, a, b, y, h, 1, other)
       walls.push(zone(d, a, b, l, r))
+      if (y <= 0.001 && h >= 2.7 && b - a > 1.2) screens.push([d, t, a, b])
     }
     for (const [c, span, spring, round] of opens) {
       const rad = span / 2,
@@ -268,17 +313,7 @@ export function buildPlan() {
     side('z', x1, z0, z1, h, h + well, -1, M.plaster)
     flat(x0, x1, z0, z1, h + well, M.sky, -1, skyColor)
     for (let i = 1; i <= frame; i++)
-      block(
-        'x',
-        z0 + ((z1 - z0) * i) / (frame + 1),
-        x0,
-        x1,
-        h + well - 0.16,
-        h + well,
-        0.078,
-        M.steel,
-        false
-      )
+      block('x', z0 + ((z1 - z0) * i) / (frame + 1), x0, x1, h + well - 0.16, h + well, 0.078, M.steel, false)
   }
   function basin(x0: number, x1: number, z0: number, z1: number, depth = 0.83) {
     water.push([x0, x1, z0, z1])
@@ -421,8 +456,8 @@ export function buildPlan() {
   arch('z', 10.25, 12.5, 26, 0, 4.18, 0.5, M.mint, [[21.8, 3.24, 2.42]])
   side('z', -10, 12.5, 26, 0, 4.18, 1, M.tile)
   walls.push([-10.35, -10, 12.5, 26])
-  side('x', 26, -10, 10, 0, 4.18, -1, M.mint)
-  walls.push([-10, 10, 26, 26.3])
+  arch('x', 26.16, -10, 10, 0, 4.18, 0.32, M.mint, [[-6.8, 2.42, 2.42]], false, M.candy)
+  flat(-8.01, -5.59, 26, 26.32, 0, M.mint)
   flat(-10, 10, 16.36, 17.3)
   flat(-10, 10, 24.54, 26)
   flat(-10, -8.75, 17.3, 24.54)
@@ -503,8 +538,31 @@ export function buildPlan() {
   // Sealed perimeter and returns at the wall junctions.
   arch('x', -30.28, 3.3, 32.1, 0, oh, 0.56, M.paper, [[16.2, 2.93, 2.38]])
   flat(3.3, 32.1, -30.56, -30, 0, M.carpet)
-  paper('x', 26.16, 10.24, 32.1)
-  paper('z', ox + 0.16, -30, 26)
+  arch('x', 26.16, 10, 32.12, 0, 3.16, 0.32, M.paper, [[27.1, 2.06, 2.45]], false, M.brocade)
+  flat(26.07, 28.13, 26, 26.32, 0, M.velvet)
+  arch(
+    'z',
+    ox + 0.16,
+    -30,
+    5.16,
+    0,
+    3.56,
+    0.32,
+    M.paper,
+    [
+      [-22.08, 2.6, 2.45],
+      [-0.77, 2.28, 2.38],
+    ],
+    false,
+    M.cement
+  )
+  arch('z', ox + 0.16, 5.16, 26, 0, 3.04, 0.32, M.paper, [[13.34, 1.96, 2.34]], false, M.masonry)
+  for (const [c, w] of [
+    [-22.08, 2.6],
+    [-0.77, 2.28],
+    [13.34, 1.96],
+  ])
+    flat(ox, 32.12, c - w / 2, c + w / 2, 0, M.tarmac)
   paper('x', -9.25, 10, 10.5, 0.5)
   paper('x', 12.25, 10, 10.5, 0.5)
   // Short walls alternate between long sight lines, niches and false twin rooms.
@@ -558,7 +616,7 @@ export function buildPlan() {
       let x = 6.6 + i * 3.6
       if (x < 10.5 && z > -9.5) continue
       const fits = (x: number, z: number) =>
-        !walls.some(w => x > w[0] - 0.74 && x < w[1] + 0.74 && z > w[2] - 0.42 && z < w[3] + 0.42)
+        !walls.some((w) => x > w[0] - 0.74 && x < w[1] + 0.74 && z > w[2] - 0.42 && z < w[3] + 0.42)
       let [a, b] =
         [
           [x, z],
@@ -595,10 +653,10 @@ export function buildPlan() {
     [27.6, 23.1],
     [28.8, 14.1],
   ]) {
-    if (lamps.every(l => Math.abs(x - l.p[0]) > 1.35 || Math.abs(z - l.p[2]) > 0.65))
+    if (lamps.every((l) => Math.abs(x - l.p[0]) > 1.35 || Math.abs(z - l.p[2]) > 0.65))
       light(x, z, oh, [18.2, 16.9, 9.42])
   }
-  for (const f of faces.filter(f => f.m === M.paper && f.p[1] === 0)) {
+  for (const f of faces.filter((f) => f.m === M.paper && f.p[1] === 0)) {
     if (len(f.u) < 1.1 || rnd() > 0.41) continue
     const k = 0.12 + rnd() * 0.71
     thing(
@@ -615,7 +673,6 @@ export function buildPlan() {
   for (const [x, z, r] of [
     [29.6, -29.98, 0],
     [22.15, 25.98, pi],
-    [31.79, 0.29, -pi / 2],
     [5.74, -29.99, 0],
     [13.34, -6.87, pi / 2],
   ])
@@ -707,8 +764,7 @@ export function buildPlan() {
   walls.push([west, east, north - 0.38, north])
   // Projecting piers keep the entry in deep shade next to the tall, washed-out stair.
   for (const x of [-7.71, 0.71, 3.85])
-    for (const z of [-45.52, -39.77, -34.02])
-      block('x', z, x - 0.68, x + 0.68, bottom, height, 1.36, M.tile)
+    for (const z of [-45.52, -39.77, -34.02]) block('x', z, x - 0.68, x + 0.68, bottom, height, 1.36, M.tile)
   thing('number', [-7.73, 4.83, north + 0.017], 0, 1.12, '01')
   thing('clerestory', [-3.5, 3.05, north + 0.013])
   thing('ring', [-9.98, 1.18, -36.86], pi / 2)
@@ -742,12 +798,15 @@ export function buildPlan() {
   ])
     light(x, z, lowCeil, [12.6, 11.45, 6.48])
   for (const z of [-37.7, -33.45])
-    for (const x of [9.47, 13.28, 17.66])
-      block('x', z, x - 0.523, x + 0.523, bottom, lowCeil, 1.12, M.paper)
+    for (const x of [9.47, 13.28, 17.66]) block('x', z, x - 0.523, x + 0.523, bottom, lowCeil, 1.12, M.paper)
   block('z', 14.48, -46.65, -41.72, bottom, eastCeil, 0.43, M.paper)
   block('x', -45.98, 17.12, east, bottom, eastCeil, 0.34, M.paper)
   thing('exit', [16.2, 2.12, -30.73], pi)
-  return { faces, walls, water, steps, lamps, offices, prop }
+  const annexStart = faces.length
+  const sets: typeof prop = []
+  const fixture: typeof thing = (kind, p, r = 0, size = 1, tag = '') => sets.push({ kind, p, r, size, tag })
+  buildAnnex({ flat, roof, side, block, arch, light, basin, stairs, fixture, steps, walls })
+  return { faces, walls, water, steps, lamps, offices, prop, annexStart, sets, screens }
 }
 export type Plan = ReturnType<typeof buildPlan>
 export const contains = (a: AABB, x: number, z: number) => x >= a[0] && x <= a[1] && z >= a[2] && z <= a[3]

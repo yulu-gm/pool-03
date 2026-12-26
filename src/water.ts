@@ -2,13 +2,14 @@ import * as T from 'three'
 import { SEA, type Plan } from './plan'
 
 // A metre in one pool always occupies the same area of the solver texture as a metre
-// in another. The narrow empty border keeps the four independent domains apart.
-const extent = 32.4
+// in another. The narrow empty border keeps the five independent domains apart.
+const extent = 41.4
 const islands = [
   [0.12, 18.48],
   [12.62, 18.48],
   [21.85, 18.48],
   [0.13, 0.2],
+  [32.7, 0.17],
 ]
 type Params = Record<string, T.IUniform>
 const param = (value: any) => ({ value })
@@ -151,12 +152,12 @@ void main(){
 // Shared by the caustic grid, wall illumination and the optical surface pass.
 export const liquid = /* glsl */ `
 uniform sampler2D tBasin,tActivity,tSurface,tFocusField;
-uniform vec2 chartOffset[4];
+uniform vec2 chartOffset[5];
 uniform vec4 lightRect;
 uniform float fieldReady;
 vec2 bathUV(vec2 p){
-  int index=p.y< -29.5?3:(p.y< -12.?1:(p.y>13.?2:0));
-  return (p+chartOffset[index])*(1./32.4);
+  int index=p.y< -29.5?(p.x>21.?4:3):(p.y< -12.?1:(p.y>13.?2:0));
+  return (p+chartOffset[index])*(1./41.4);
 }
 vec4 readSurface(vec2 p,float lod){
  vec2 coords=bathUV(p);
@@ -297,14 +298,8 @@ function makeBands() {
   }
   return { x, z, amp, speed, phase }
 }
-export function createWater(
-  renderer: T.WebGLRenderer,
-  plan: Plan,
-  u: Params,
-  mobile: boolean,
-  hdr: boolean
-) {
-  const n = mobile ? 704 : 1024
+export function createWater(renderer: T.WebGLRenderer, plan: Plan, u: Params, mobile: boolean, hdr: boolean) {
+  const n = mobile ? 832 : 1280
   const unit = extent / n,
     cellRate = mobile ? 53 : 74
   const h = 1 / cellRate
@@ -494,6 +489,7 @@ export function createWater(
     const p = eye.position,
       f = u.beamDir.value
     const canLight =
+      p.x < 21 &&
       hdr &&
       u.quality.value > 0.5 &&
       plan.water.some(([a, b, c, d]) => p.x > a - 8 && p.x < b + 8 && p.z > c - 8 && p.z < d + 8)
@@ -520,7 +516,7 @@ export function createWater(
 export const apparentPosition = /* glsl */ `
 uniform float mirror;
 vec3 throughSurface(vec3 p){
- if(mirror>.5 || p.y>=-.115 || cameraPosition.y<=-.115)return p;
+ if((p.x>36.&&p.z>29.)||mirror>.5 || p.y>=-.115 || cameraPosition.y<=-.115)return p;
  float d=-.115-p.y;
  const float eta=.7502;
  float eyeHeight=cameraPosition.y+.115;

@@ -1,3 +1,10 @@
+import airshaft from '../assets/plant.mp3?inline'
+import carpeted from '../assets/clock.mp3?inline'
+import shore from '../assets/sea.mp3?inline'
+import noises from '../assets/calls.mp3?inline'
+import times from './calls.json'
+import { obscured } from './visibility'
+import type { AABB } from './plan'
 import ambience from '../assets/pool.mp3?inline'
 import ballast from '../assets/office.mp3?inline'
 import drips from '../assets/droplets.mp3?inline'
@@ -36,7 +43,7 @@ function impulse(ctx: BaseAudioContext) {
   return buffer
 }
 function bytes(url: string) {
-  if (!url.startsWith('data:')) return fetch(url).then(r => r.arrayBuffer())
+  if (!url.startsWith('data:')) return fetch(url).then((r) => r.arrayBuffer())
   const s = atob(url.slice(url.indexOf(',') + 1))
   const raw = new Uint8Array(s.length)
   for (let i = 0; i < s.length; i++) raw[i] = s.charCodeAt(i)
@@ -58,7 +65,26 @@ function motorBed(ac: BaseAudioContext, sample: AudioBuffer) {
   }
   return output
 }
-export function soundStage() {
+export type Cue = keyof typeof times | 'step' | 'splash'
+export type Effect = (
+  clip: Cue,
+  x: number,
+  z: number,
+  gain?: number,
+  rate?: number,
+  offset?: number,
+  length?: number
+) => void
+type Emitter = {
+  x: number
+  z: number
+  power: number
+  pan: StereoPannerNode
+  gain: GainNode
+  filter: BiquadFilterNode
+  src: AudioBufferSourceNode
+}
+export function soundStage(walls: AABB[] = []) {
   let ctx: AudioContext | null = null,
     boot: Promise<void> | undefined
   let indoor: GainNode,
@@ -76,6 +102,122 @@ export function soundStage() {
     moving = false
   let heardDry = -1,
     heardWet = -1
+  let listener = { x: 0, z: 0, yaw: 0 },
+    industrial = 0,
+    hotel = 0,
+    ocean = 0,
+    ride = 0
+  let fan: GainNode, hall: GainNode, sea: GainNode, calls: AudioBuffer | undefined
+  const emitters = new Set<Emitter>()
+  let lastSpatial = -5,
+    lastZone = -5,
+    vapour: Emitter | undefined
+  const ramp = (a: number, b: number, t: number) => {
+    const f = clamp((t - a) / (b - a), 0, 1)
+    return f * f * (3 - 2 * f)
+  }
+  function locate(e: Emitter, immediate = false) {
+    const dx = e.x - listener.x,
+      dz = e.z - listener.z,
+      d = Math.hypot(dx, dz)
+    const angle = listener.yaw
+    const leftRight = (dx * Math.cos(angle) - dz * Math.sin(angle)) / Math.max(d, 1.14)
+    const ahead = (-dz * Math.cos(angle) - dx * Math.sin(angle)) / Math.max(1.14, d)
+    const blocked = d > 2.6 && obscured(walls, listener.x, listener.z, e.x, e.z, -0.028)
+    const power = (e.power * (blocked ? 0.265 : 1) * (1 - ramp(18, 29, d))) / (1 + 0.103 * d + 0.0085 * d * d)
+    const cutoff = ((blocked ? 1440 : 9870) * (ahead < 0 ? 1 + 0.473 * ahead : 1)) / (1 + 0.061 * d)
+    const set = (p: AudioParam, n: number) => {
+      if (immediate) p.value = n
+      else reach(p, n, 0.067)
+    }
+    set(e.pan.pan, clamp(leftRight * 0.917, -0.959, 0.959))
+    set(e.gain.gain, power)
+    set(e.filter.frequency, cutoff)
+  }
+  function emit(clip: Cue, x: number, z: number, gain = 0.5, rate = 1, offset = 0, length = 0, loop = false) {
+    if (!ctx || !stepsBank || !calls || (!moving && !loop)) return
+    const src = ctx.createBufferSource(),
+      level = ctx.createGain(),
+      pan = ctx.createStereoPanner(),
+      filter = ctx.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.Q.value = 0.28
+    const e = { x, z, src, pan, gain: level, filter, power: gain }
+    const isStep = clip === 'step' || clip === 'splash'
+    src.buffer = isStep ? stepsBank : calls
+    src.playbackRate.value = rate
+    src.connect(filter)
+    filter.connect(level)
+    level.connect(pan)
+    pan.connect(bus)
+    pan.connect(wetSend)
+    const [start, duration] = isStep
+      ? [(clip === 'step' ? Math.floor(rand() * 6) : 6 + Math.floor(rand() * 10)) * 0.75 + 0.01, 0.67]
+      : times[clip]
+    const at = start + offset,
+      count = length || Math.max(0.01, duration - offset)
+    locate(e, true)
+    emitters.add(e)
+    if (loop) {
+      src.loop = true
+      src.loopStart = at
+      src.loopEnd = at + count
+      src.start(0, at)
+    } else {
+      src.start(0, at, count)
+      if (length) {
+        const fade = ctx.createGain()
+        src.disconnect()
+        src.connect(fade)
+        fade.connect(filter)
+        const t = ctx.currentTime
+        fade.gain.setValueAtTime(0.0, t)
+        fade.gain.linearRampToValueAtTime(1, t + 0.012)
+        fade.gain.setValueAtTime(1, t + Math.max(0.02, count / rate - 0.047))
+        fade.gain.linearRampToValueAtTime(0, t + count / rate)
+      }
+    }
+    src.onended = () => {
+      src.disconnect()
+      level.disconnect()
+      pan.disconnect()
+      filter.disconnect()
+      emitters.delete(e)
+    }
+    return e
+  }
+  function at(pos: { x: number; z: number; yaw: number }, steam: number, lift: number) {
+    listener = pos
+    if (!ctx || !fan) return
+    const t = ctx.currentTime
+    if (t - lastSpatial > 0.042) {
+      lastSpatial = t
+      if (vapour) vapour.power = 0.34 * steam
+      for (const e of emitters) locate(e)
+    }
+    if (t - lastZone < 0.086) return
+    lastZone = t
+    const factory = ramp(28.89, 34.71, pos.x) * ramp(-33.4, -28.4, pos.z) * (1 - ramp(24.1, 29.3, pos.z))
+    const lodge = ramp(23.8, 28.41, pos.z)
+    const moon = pos.x > 21 && pos.z < -30.48
+    const salt = moon ? 1 - ramp(30.82, 35.24, pos.x) : 0
+    if (
+      Math.abs(factory - industrial) +
+        Math.abs(lodge - hotel) +
+        Math.abs(ocean - salt) +
+        Math.abs(ride - lift) >
+      0.002
+    ) {
+      industrial = factory
+      hotel = lodge
+      ocean = salt
+      ride = lift
+      update()
+    }
+  }
+  function stopCues() {
+    for (const e of emitters) if (e !== vapour) e.src.stop()
+  }
   let whir: AudioBufferSourceNode | undefined,
     drive: GainNode,
     shuttle: AudioBuffer | undefined,
@@ -84,9 +226,18 @@ export function soundStage() {
   function update() {
     if (!ctx || !bus) return
     reach(bus.gain, enabled && moving ? volume : 0, 0.048)
-    reach(indoor.gain, 0.35 * Math.sqrt(Math.max(0, 1 - wet)) + 0.014)
-    reach(outdoor.gain, (0.704 + 0.166 * water) * Math.sqrt(wet) + 0.014)
-    reach(wetSend.gain, 0.042 + 0.69 * wet, 0.23)
+    const other = Math.max(industrial, hotel, ocean)
+    reach(indoor.gain, (0.35 * Math.sqrt(Math.max(0, 1 - wet)) + 0.014) * (1 - 0.92 * other))
+    reach(
+      outdoor.gain,
+      ((0.704 + 0.166 * water) * Math.sqrt(wet) + 0.014) * (1 - 0.742 * ocean) * (1 - 0.77 * ride)
+    )
+    reach(wetSend.gain, 0.042 + 0.655 * wet + 0.263 * industrial + 0.087 * hotel, 0.23)
+    if (fan) {
+      reach(fan.gain, 0.415 * industrial + 0.636 * ride, 0.241)
+      reach(hall.gain, 0.298 * hotel, 0.18)
+      reach(sea.gain, 0.584 * ocean * (1 - 0.896 * ride), 0.25)
+    }
   }
   async function load(ac: AudioContext) {
     bus = ac.createGain()
@@ -112,7 +263,9 @@ export function soundStage() {
     wetSend.connect(echo)
     echo.connect(bus)
     const decoded = await Promise.all(
-      [ambience, ballast, steps, drips, servo].map(async url => ac.decodeAudioData(await bytes(url)))
+      [ambience, ballast, steps, drips, servo, airshaft, carpeted, shore, noises].map(async (url) =>
+        ac.decodeAudioData(await bytes(url))
+      )
     )
     stepsBank = decoded[2]
     drops = decoded[3]
@@ -125,9 +278,18 @@ export function soundStage() {
     whir.connect(drive)
     drive.connect(bus)
     whir.start()
-    for (const [i, dest] of [outdoor, indoor].entries()) {
+    fan = ac.createGain()
+    hall = ac.createGain()
+    sea = ac.createGain()
+    for (const g of [fan, hall, sea]) {
+      g.gain.value = 0
+      g.connect(bus)
+    }
+    calls = decoded[8]
+    vapour = emit('steam', 40.29, 17.73, 0, 0.78, 0.3, 4.68, true)
+    for (const [i, dest] of [outdoor, indoor, fan, hall, sea].entries()) {
       const loop = ac.createBufferSource()
-      loop.buffer = decoded[i]
+      loop.buffer = decoded[i < 2 ? i : i + 3]
       loop.loop = true
       loop.connect(dest)
       loop.start()
@@ -181,8 +343,7 @@ export function soundStage() {
       (splash ? 0.94 : e.office ? 0.742 : 0.87) * (0.946 + 0.12 * rand()) * (1 + 0.034 * (e.pace - 1.6))
     const filter = ctx.createBiquadFilter()
     filter.type = 'lowpass'
-    filter.frequency.value =
-      (splash ? 5960 + 1420 * e.water : e.office ? 1250 : 5160) * (1 + e.side * 0.045)
+    filter.frequency.value = (splash ? 5960 + 1420 * e.water : e.office ? 1250 : 5160) * (1 + e.side * 0.045)
     filter.Q.value = 0.35
     const level = ctx.createGain()
     level.gain.value =
@@ -250,6 +411,9 @@ export function soundStage() {
     step,
     drip,
     motor,
+    at,
+    emit,
+    stopCues,
     set: (state: boolean, gain: number) => {
       enabled = state
       volume = gain

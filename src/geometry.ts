@@ -4,7 +4,7 @@ import { albedo, M, SEA } from './plan'
 import atlas from '../assets/atlas.json'
 
 // Every quad has metric surface coordinates and a second, independently packed lightmap.
-export function architecture(plan: Plan, glass: boolean) {
+export function architecture(plan: Plan, glass: boolean, night = false) {
   const position: number[] = [],
     normal: number[] = [],
     uv: number[] = [],
@@ -15,7 +15,7 @@ export function architecture(plan: Plan, glass: boolean) {
   const mag = (p: V) => Math.hypot(...p)
   const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   for (const [id, f] of plan.faces.entries()) {
-    if ((f.m === M.sky) !== glass) continue
+    if (id >= plan.annexStart !== night || (f.m === M.sky) !== glass) continue
     const [x, y, w, h] = atlas.rects[id]
     const { u, v, p, n } = f
     const U = mag(u),
@@ -33,7 +33,10 @@ export function architecture(plan: Plan, glass: boolean) {
         normal.push(v[2] ? Math.cos(angle) : 0, -Math.sin(angle), v[0] ? Math.cos(angle) : 0)
       } else normal.push(...n)
       uv.push(f.bend ? f.phase + s * U : dot(p, u) / U + s * U, dot(p, v) / V + t * V)
-      lightUV.push((x + 0.5 + s * (w - 1)) / atlas.width, (y + 0.5 + t * (h - 1)) / atlas.height)
+      lightUV.push(
+        (x + 0.5 + s * (w - 1)) / atlas.width,
+        (y + 0.5 + t * (h - 1)) / (night ? atlas.nightHeight : atlas.height)
+      )
       info.push(f.m, s, t, f.bend ? 1 : 0)
       tint.push(...c)
       return i
@@ -53,7 +56,7 @@ export function architecture(plan: Plan, glass: boolean) {
         lo = a
         hi = b
       }
-    } else if (p[1] < SEA - 0.0001 && !f.bend) {
+    } else if (p[1] < SEA - 0.0001 && !f.bend && !(p[0] > 36 && p[2] > 29)) {
       // The apparent depth with respect to an air camera is non-linear in range.
       // Subdivide below the waterline only, with a shared row precisely at the surface.
       const cols = Math.ceil(U / 0.145)

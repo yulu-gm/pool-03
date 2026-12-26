@@ -2,13 +2,13 @@
 // Compiles with clang++ -O3 -ffast-math -std=c++20. No runtime dependency.
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
 #include <thread>
 #include <vector>
-#include <chrono>
 using namespace std;
 using Clock = chrono::steady_clock;
 auto epoch = Clock::now();
@@ -203,6 +203,8 @@ template <bool any> inline Hit shoot(V o, V d, float t = 1e4f) {
 V sun, solar;
 int threads = 8, baseSamples = 20, finalSamples = 42, passes = 4;
 V water(V p, V dir, float length) {
+  if (p.x > 36.f && p.z > 29.f)
+    return white;
   float h = sea - p.y, k = h - dir.y * length;
   if (h <= 0 && k <= 0)
     return white;
@@ -331,6 +333,75 @@ void report(const char *msg) {
   printf("%6.2fs  %s\n", timer(), msg);
   fflush(stdout);
 }
+// Six hemispherical irradiance lobes at each point in the air. Filtered
+// along xz on the GPU, then interpolated across height and surface normal.
+// This lets a moving face or a rotating pipe wheel pass from light into shade.
+void bakeVolume() {
+  constexpr int W = 111, D = 152, H = 6;
+  const int stride = W * 6;
+  vector<unsigned char> data(stride * D * H * 3);
+  atomic<int> row(0);
+  vector<thread> pool;
+  const int count = clamp(baseSamples * 2, 72, 384);
+  const float levels[] = {.18f, 1.03f, 1.87f, 2.68f, 3.86f, 5.93f};
+  vector<V> dir;
+  for (int i = 0; i < count; i++) {
+    float y = 2 * (i + .5f) / count - 1, r = sqrtf(1 - y * y), a = 2.399963f * i;
+    dir.push_back({r * sinf(a), y, r * cosf(a)});
+  }
+  for (int k = 0; k < threads; k++)
+    pool.emplace_back([&]() {
+      for (int id; (id = row.fetch_add(1)) < D * H;) {
+        for (int x = 0; x < W; x++) {
+          V p = {-10.33f + x * (2.f / 3), levels[id / D], -56.f + (id % D) * (2.f / 3)};
+          if (p.z < -30.3f && p.x > 36.6f)
+            continue;
+          V l[6]{};
+          auto scatter = [&](V d, V c) {
+            for (int j = 0; j < 3; j++)
+              l[j * 2 + int(d[j] < 0)] += c * abs(d[j]);
+          };
+          for (V d : dir) {
+            auto hit = shoot<false>(p, d);
+            if (hit.i == -1)
+              continue;
+            const auto &f = surfaces[hit.i];
+            if (f.n.dot(d) >= 0)
+              continue;
+            if (!f.light)
+              scatter(d, f.flux.sample(hit.u, hit.v) * water(p, d, hit.t) * (4.f / count));
+            else if (f.sky || f.m == 36)
+              scatter(d, f.emission * (4.f / count));
+          }
+          // Direct light from compact sources converges faster by sampling area.
+          for (int i : lamps) {
+            const auto &f = surfaces[i];
+            V b = f.mid - p;
+            if (f.sky || f.m == 36 || b.dot(b) > 170.f || f.n.dot(b) >= 0)
+              continue;
+            int n = clamp((int)(f.area * 19.f / max(.26f, b.dot(b))), 4, 24);
+            for (int a = 0; a < n; a++) {
+              V d = b + f.u * ((a + .5f) / n - .5f) + f.v * (fract((a + .5f) * .618034f) - .5f);
+              float D2 = max(.021f, d.dot(d));
+              if (shoot<true>(p, d, .99995f).i >= 0)
+                continue;
+              scatter(d, f.emission * (f.area * (-f.n.dot(d)) / (D2 * D2 * n * pi)));
+            }
+          }
+          for (int i = 0; i < 6; i++)
+            for (int ch = 0; ch < 3; ch++) {
+              float e = log2f(1.f + 30.f * l[i][ch]) / 8.f;
+              data[(id * stride + x + i * W) * 3 + ch] = (unsigned char)roundf(255.f * saturate(e));
+            }
+        }
+      }
+    });
+  for (auto &t : pool)
+    t.join();
+  FILE *file = fopen("bake/tmp/light-volume.raw", "wb");
+  fwrite(data.data(), 1, data.size(), file);
+  fclose(file);
+}
 int main(int argc, char **argv) {
   threads = clamp(int(thread::hardware_concurrency()) - 2, 1, 14);
   int n;
@@ -430,5 +501,7 @@ int main(int argc, char **argv) {
       }
   }
   fclose(output);
+  report("lighting volume");
+  bakeVolume();
   report("done");
 }

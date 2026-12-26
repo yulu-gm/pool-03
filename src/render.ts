@@ -1,10 +1,15 @@
 import * as T from 'three'
+import { scenery } from './scenery'
+import lightProbes from '../assets/volume.png?inline'
+import { floral, nightFrag } from './night'
+import nightMap from '../assets/annex.png?inline'
 import { tracks } from './tracks'
 import { createOperator, type Operator } from './operator'
 import { decodeDV } from './dv'
 import { createWater } from './water'
 import { particles } from './particles'
 import { makeFittings } from './fittings'
+import { behindWall, spatialBatches } from './batches'
 import { architecture } from './geometry'
 import { buildingFrag, buildingVert } from './surfaces'
 import { screenVert, airFrag, composite, filmFrag, adaptFrag, reduceFrag } from './post'
@@ -96,20 +101,38 @@ export async function createRenderer(canvas: HTMLCanvasElement, plan: Plan) {
   const field = gypsum(),
     waves = waveField()
   const loader = new T.TextureLoader()
-  const [lm, pile, paint, ceramic, damage, sheen] = await Promise.all(
-    [lightingMap, carpet, plaster, wornTile, tileNormal, glaze].map(u => loader.loadAsync(u))
+  const [lm, pile, paint, ceramic, damage, sheen, lm2, probes] = await Promise.all(
+    [lightingMap, carpet, plaster, wornTile, tileNormal, glaze, nightMap, lightProbes].map((u) =>
+      loader.loadAsync(u)
+    )
   )
   for (const tex of [pile, paint, ceramic, damage, sheen]) {
     tex.wrapS = tex.wrapT = T.RepeatWrapping
     tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   }
+  probes.flipY = false
+  probes.generateMipmaps = false
+  probes.minFilter = probes.magFilter = T.LinearFilter
+  lm2.flipY = false
+  lm2.generateMipmaps = false
+  lm2.minFilter = lm2.magFilter = T.LinearFilter
   lm.flipY = false
   lm.generateMipmaps = false
   lm.minFilter = lm.magFilter = T.LinearFilter
   if (plan.faces.length !== atlas.rects.length) throw Error('Rebuild static lighting with npm run bake')
   const depthSize = Math.min(renderer.capabilities.maxTextureSize, mobile ? 2048 : 4096)
   const u: Uniforms = {
+    contacts: val(Array.from({ length: 6 }, () => new T.Vector4(0, 0, 0, 0))),
     tLight: val(lm),
+    tProbes: val(probes),
+    tFloral: val(floral()),
+    floorMirror: val(0),
+    emergency: val(0),
+    steam: val(1),
+    blackout: val(0),
+    candle: val(1),
+    corridor: val(0),
+    warden: val(vec(0, 0, 0)),
     tPile: val(pile),
     tCeramic: val(ceramic),
     tDamage: val(damage),
@@ -148,9 +171,16 @@ export async function createRenderer(canvas: HTMLCanvasElement, plan: Plan) {
   const room = new T.Mesh(architecture(plan, false), mat),
     sky = new T.Mesh(architecture(plan, true), mat)
   room.layers.enable(1)
-  scene.add(room, sky)
+  const other = new T.Mesh(
+    architecture(plan, false, true),
+    shader({ ...u, tLight: val(lm2) }, nightFrag, buildingVert)
+  )
+  const dry = spatialBatches(room, plan, true),
+    annex = spatialBatches(other, plan, true)
+  scene.add(dry.root, sky, annex.root)
   u.tEnv = val(null)
-  const fittings = makeFittings(plan, u)
+  const furniture = spatialBatches(makeFittings(plan, u), plan)
+  const fittings = furniture.root
   scene.add(fittings)
   const shadow = makeShadow(renderer, scene, u.toSun.value, u.sunMatrix.value, depthSize)
   u.tSun.value = shadow.depthTexture
@@ -167,6 +197,8 @@ export async function createRenderer(canvas: HTMLCanvasElement, plan: Plan) {
   u.mirror.value = 0
   u.tEnv.value = probeTex.texture
   fittings.visible = true
+  const objects = scenery(plan, u)
+  scene.add(objects.group)
   const airFX = particles(u)
   scene.add(airFX)
   const base = target(2, 2, true, type),
@@ -251,6 +283,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, plan: Plan) {
   const previousVP = new T.Matrix4(),
     currentVP = new T.Matrix4(),
     tmpMatrix = new T.Matrix4()
+  let prevHeight = 0
   let scale = 1,
     width = 1,
     height = 1,
@@ -273,7 +306,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, plan: Plan) {
       height = Math.max(2, Math.round((h * dpr) / 2) * 2)
     }
     renderer.setSize(width, height, false)
-    sensor.forEach(t => t.setSize(width, height))
+    sensor.forEach((t) => t.setSize(width, height))
     base.setSize(width, height)
     combined.setSize(width, height)
     air.setSize(Math.max(1, width >> 1), Math.max(1, height >> 1))
@@ -300,9 +333,9 @@ export async function createRenderer(canvas: HTMLCanvasElement, plan: Plan) {
       new T.Box3(vec(x0 - 0.01, SEA - 0.01, z0 - 0.01), vec(x1 + 0.01, SEA + 0.01, z1 + 0.01))
   )
   const targetPos = new T.Vector3()
-  function prepareMirror() {
+  function prepareMirror(plane: number) {
     const e = camera.position
-    reflected.position.set(e.x, 2 * SEA - e.y, e.z)
+    reflected.position.set(e.x, 2 * plane - e.y, e.z)
     reflected.up.set(0, 1, 0).applyQuaternion(camera.quaternion)
     reflected.up.y *= -1
     camera.getWorldDirection(targetPos)
@@ -367,11 +400,13 @@ export async function createRenderer(canvas: HTMLCanvasElement, plan: Plan) {
     camera.updateMatrixWorld()
     vp(camera, currentVP)
     film.uniforms.oldFromNew.value.multiplyMatrices(previousVP, tmpMatrix.copy(currentVP).invert())
-    const continuous = sampleReady && dt > 0.00001 && dt < 0.098
+    const continuous =
+      sampleReady && Math.abs(camera.position.y - prevHeight) < 2 && dt > 0.00001 && dt < 0.098
     film.uniforms.splash.value = now >= splashed && now - splashed < 8.5 ? 1 : 0
     const shutter = video.value ? (video.value === 2 ? 0.0167 : 0.01365) : 0.0072
     film.uniforms.shutter.value = continuous ? Math.min(1.45, shutter / dt) : 0
     previousVP.copy(currentVP)
+    prevHeight = camera.position.y
     const proj = camera.projectionMatrix.elements
     u.lens.value.set(1 / proj[0], 1 / proj[5])
     const focusRamp = T.MathUtils.smoothstep(proj[5], 1.66, 2.14)
@@ -380,11 +415,30 @@ export async function createRenderer(canvas: HTMLCanvasElement, plan: Plan) {
     u.beamOrigin.value.copy(camera.position)
     camera.getWorldDirection(u.beamDir.value)
     frustum.setFromProjectionMatrix(currentVP)
-    const reflecting = wet > 0.004 || basins.some(inView)
+    const x = camera.position.x,
+      z = camera.position.z
+    const moon = x > 21 && z < -30.43
+    const wing = !moon && (x > 31.82 || z > 26)
+    const stairs = x > 36.34 && x < 47.12 && z > 29.66 && z < 40.84
+    const reflectedFloor = !moon && !stairs && (wing || x > 29.13 || (z > 23.82 && x > 10.2))
+    // Looking back through the birthday room doorway can reveal the fourth
+    // pool even with both feet on the dry side of the opening.
+    const reflecting =
+      (!wing && wet > 0.004) ||
+      ((!wing || x < 9.68) && basins.some((b) => inView(b) && !behindWall(plan, b, camera.position)))
+    u.floorMirror.value = reflectedFloor ? 1 : 0
+    // The dividing walls belong to the first atlas on both sides. They can
+    // still be seen from the ends of the two new wings.
+    dry.root.visible = sky.visible = !moon
+    fittings.visible = !moon
+    dry.tick(camera.position)
+    annex.tick(camera.position)
+    furniture.tick(camera.position)
+    objects.tick(now, camera.position)
     marks.tick(now)
     shadowBody.draw(renderer, camera, u.quality.value > 0.5 ? body : undefined)
     water.tick(now, dt, camera, reflecting)
-    if (reflecting) prepareMirror()
+    if (reflecting || reflectedFloor) prepareMirror(reflectedFloor ? 0 : SEA)
     renderer.setRenderTarget(base)
     renderer.render(scene, camera)
     pass(fog, air)
@@ -439,6 +493,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, plan: Plan) {
   return {
     camera,
     renderer,
+    objects,
     draw,
     resize,
     ripple,

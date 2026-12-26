@@ -630,15 +630,7 @@ export function makeFittings(plan: Plan, uniforms: Record<string, T.IUniform>) {
         box([0, 0.001, 0.184], [0.172, 0.002, 0.172], rubber)
         box([0, 0.002, 0.184], [0.16, 0.002, 0.16], brushed, 2)
         for (const x of [-0.032, 0.032]) {
-          add(
-            new T.PlaneGeometry(0.136, 0.059),
-            [x, 0.0034, 0.184],
-            brushed,
-            5,
-            [-pi / 2, 0, pi / 2],
-            -1,
-            9
-          )
+          add(new T.PlaneGeometry(0.136, 0.059), [x, 0.0034, 0.184], brushed, 5, [-pi / 2, 0, pi / 2], -1, 9)
         }
         for (const x of [-0.065, 0.065])
           for (const z of [0.119, 0.249]) {
@@ -659,15 +651,7 @@ export function makeFittings(plan: Plan, uniforms: Record<string, T.IUniform>) {
         box([0, 0, 0], [1.14, 0.023, 0.54], rubber)
         for (let i = 0; i < 7; i++)
           box([0, -0.006, 0], [1.13 - i * 0.072, 0.018, 0.522 - i * 0.072], [0.321, 0.291, 0.241])
-        add(
-          new T.PlaneGeometry(1.09, 0.487),
-          [0, -0.019, 0],
-          [0.211, 0.19, 0.141],
-          5,
-          [pi / 2, 0, 0],
-          -1,
-          46
-        )
+        add(new T.PlaneGeometry(1.09, 0.487), [0, -0.019, 0], [0.211, 0.19, 0.141], 5, [pi / 2, 0, 0], -1, 46)
         break
       }
       case 'exit': {

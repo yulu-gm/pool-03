@@ -55,7 +55,7 @@ void main(){
   float jitter=rnd(gl_FragCoord.xy);
   float ao=contact(P,jitter*6.2831);
   float scatter=0.;
-  if(wet>.005&&mist>.005){
+  if(wet>.005&&mist>.005&&eye.x<21.){
     vec3 ray=cam*vec3((st*2.-1.)*lens,-1.);
     float tv=-P.z;
     if(eye.y+ray.y*tv<-.115)tv=(-.115-eye.y)/ray.y;
@@ -220,6 +220,12 @@ vec3 water(vec3 opaque,vec3 ray,float t,vec3 hit){
  path=mix(path,clamp(length(qS-p)/.7502,.0,1.7),trust*.73);
  vec3 absorption=exp(-vec3(2.07,.503,.32)*path);
  vec3 scatter=vec3(.014,.163,.198)*(.66+.67*s)*(1.-exp(-.94*path));
+ bool midnight=eye.x>21.&&eye.z< -30.;
+ if(midnight){
+    scatter*=vec3(.059,.098,.14);
+    absorption*=exp(-vec3(.78,.474,.32)*path);
+    F=mix(F,sqrt(F),.4);
+ }
  vec3 beneath=bottom*absorption+scatter;
  vec3 color=mix(beneath,reflected,F);
  float sparkle=dot(R,toSun);

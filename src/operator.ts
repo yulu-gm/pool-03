@@ -130,7 +130,7 @@ export function createOperator(plan: Plan, sun: T.Vector3, mobile: boolean) {
     const head = local(eye, -0.064, -0.017, -0.198)
     const chest = local(head, 0.006, -0.276, -0.05 - 0.02 * p.crouch)
     const mid = chest.clone().lerp(root, 0.59)
-    all.forEach(m => (m.count = 0))
+    all.forEach((m) => (m.count = 0))
     // Skull, hair, chin, neck and a loose jacket.
     ell(head, 0.092, 0.126, 0.11)
     ell(local(head, 0, 0.051, -0.016), 0.098, 0.083, 0.108)
@@ -174,7 +174,7 @@ export function createOperator(plan: Plan, sun: T.Vector3, mobile: boolean) {
     line(shift(eye, dir, 0.105), shift(eye, dir, 0.166), 0.047)
     ell(shift(eye, dir, -0.094), 0.034, 0.029, 0.048, camera.quaternion)
     ell(shift(housing, top, 0.065), 0.037, 0.018, 0.07, camera.quaternion)
-    all.forEach(m => (m.instanceMatrix.needsUpdate = true))
+    all.forEach((m) => (m.instanceMatrix.needsUpdate = true))
     light.position.copy(root).addScaledVector(sun, 4.5)
     light.lookAt(root)
     light.updateMatrixWorld()

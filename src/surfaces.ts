@@ -59,6 +59,19 @@ vec3 torch(vec3 pos,vec3 n){
   float pat=1.6*exp(-r*10.)+5.8*exp(-r*79.)+.7*exp(-sq((r-.034)*46.));
   return vec3(1.05,1.,.825)*pat*max(0.,dot(n,l))*flash/(1.+.35*d*d);
 }
+uniform vec4 contacts[6];
+float occlusion(vec3 p){
+ float blocked=0.;
+ for(int i=0;i<6;i++){
+   vec4 c=contacts[i];
+   if(c.w>.0&&abs(p.y-c.y)<.12){
+     vec2 dr=p.xz-c.xz;
+     float k=dot(dr,dr)/(c.w*c.w);
+     blocked+=.48*exp(-k*1.62)+.16*exp(-k*.35);
+   }
+ }
+ return 1.-clamp(blocked,0.,.83);
+}
 float surge(vec2 p){
   vec2 f=p*.216;
   vec3 a=texture2D(tWave,f+vec2(.011,-.014)*time).rgb;
@@ -452,6 +465,7 @@ void main(){
       color=mix(color,reflected,min(.71,moist*max(.122,fres*1.42)*f*wet));
     }
   }
+  if(n.y>.95&&P.y<.02)color*=occlusion(P);
   gl_FragColor=vec4(haze(max(color,vec3(0.)),P),1.);
 }
 `
