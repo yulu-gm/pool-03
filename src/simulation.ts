@@ -1,4 +1,5 @@
 import { atriumFloor, stairFloor, STOREY } from './towers'
+import { GATE, SILL, inLibrary, inService } from './archive'
 import { LOBBY, MOON } from './annex'
 import { handheld } from './handheld'
 import RAPIER from '@dimforge/rapier3d-compat'
@@ -29,6 +30,8 @@ export const shots = [
   [31.69, -43.17, 1.14, 0.071],
   [15.35, 30.61, -3.34, 0.81],
   [40.22, 30.77, -2.828, 0.319],
+  [47.13, -25.771, 0.003, -0.079],
+  [47.14, -38.184, -0.006, -0.043],
 ] as const
 export type Controls = {
   forward: number
@@ -57,6 +60,8 @@ const inside = (x: number, z: number, [a, b, c, d]: AABB) => x >= a && x <= b &&
 
 // The acoustic boundary extends into each passage. Low-pass air and reverb transition before the floor changes.
 export function atmosphere(x: number, z: number) {
+  if (inLibrary(x, z)) return { wet: 0, office: true, zone: '录像资料室' }
+  if (inService(x, z)) return { wet: 0, office: false, zone: '停电通道' }
   if (stairFloor(x, z)) return { wet: 0, office: false, zone: '循环楼梯' }
   if (atriumFloor(x, z)) return { wet: 0, office: false, zone: '188 中庭' }
   if (z < -30.5 && x > 21) return { wet: 1, office: false, zone: x > 32.71 ? '电梯' : '00 号池' }
@@ -107,6 +112,14 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     return world.createCollider(col)
   }
   for (const wall of plan.walls) addWall(wall)
+  const shutter = addWall([GATE - 1.46, GATE + 1.46, SILL - 0.119, SILL + 0.119])
+  function hatch(raised: number) {
+    const block = raised < 0.884
+    if (shutter.isEnabled() !== block) {
+      shutter.setEnabled(block)
+      world.step()
+    }
+  }
   const gates = [LOBBY, MOON].map((center) => addWall([32.713, 32.852, center - 0.89, center + 0.89]))
   function car(at: number, gap: number) {
     gates.forEach((gate, i) => {
@@ -382,6 +395,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     pose,
     look,
     moveTo,
+    hatch,
     car,
     ride,
     zoomLevel: () => zoom,

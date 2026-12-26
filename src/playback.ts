@@ -1,0 +1,216 @@
+import * as T from 'three'
+import { READER } from './archive'
+import type { Uniforms } from './workshop'
+
+type Frame = { stamp: string; jpg: string } | null
+const vert = /* glsl */ `
+varying vec2 coords;
+varying vec3 facing;
+void main(){
+ coords=uv;
+ vec3 local=position;
+ vec2 l=uv*2.-1.;
+ local.z+=.047-.021*dot(l,l);
+ vec4 world=modelMatrix*vec4(local,1.);
+ facing=cameraPosition-world.xyz;
+ gl_Position=projectionMatrix*viewMatrix*world;
+}`
+const frag = /* glsl */ `
+varying vec2 coords;
+varying vec3 facing;
+uniform sampler2D tape, security;
+uniform float time, splice, watch, scan;
+float rand(vec2 x){
+ vec3 h=fract(x.xyx*vec3(.1313,.1157,.1193));
+ h+=dot(h,h.zyx+23.71);
+ return fract((h.x+h.y)*h.z);
+}
+void main(){
+ vec2 u=coords*2.-1.;
+ vec2 bevel=abs(u)-vec2(.844,.791);
+ float corner=length(max(vec2(0.),bevel)*vec2(1.,.746));
+ if(corner>.156)discard;
+ float roll=fract(time*.643);
+ float bar=exp(-abs(fract(coords.y-roll)-.5)*17.);
+ float age=max(0.,time-splice);
+ float seek=1.-smoothstep(.21*scan,1.13*scan,age);
+ float tick=floor(time*29.97);
+ vec2 tc=.5+u*(.478+.017*dot(u,u));
+ float l=floor(tc.y*258.);
+ float drift=(rand(vec2(tick,l))-.5);
+ float noise=rand(vec2(floor(tc.x*391.)+tick,l+.53*tick));
+ tc.y=fract(tc.y+seek*.797*sin(age*13.7));
+ tc.x+=(.0027+.119*seek)*drift+.023*bar*seek;
+ float shift=(.0024+.013*seek)*(.78+.63*bar);
+ vec3 c=texture2D(tape,tc).rgb;
+ c.r=mix(c.r,texture2D(tape,tc+vec2(shift,0.)).r,.69);
+ c.b=mix(c.b,texture2D(tape,tc-vec2(shift*.84,0.)).b,.58);
+ if(watch>.5){
+    vec2 point=(tc-.5);
+    point=.5+point*(.907+.272*dot(point,point));
+    vec3 feed=texture2D(security,point).rgb;
+    float lum=dot(feed,vec3(.23,.68,.09));
+    float grey=sqrt(smoothstep(.003,1.,lum/(.244+lum)));
+    c=max(c,vec3(.84,1.,.887)*grey+.024+(noise-.5)*.11);
+ }
+ c=mix(c,vec3(noise),.59*seek+.021);
+ c*=.897-.102*bar;
+ float sharp=1.-smoothstep(.26,1.,fwidth(tc.y)*248.);
+ c*=1.+sharp*(.119*sin(1558.23*tc.y)+.014*cos(1997.*tc.x));
+ c=pow(max(c,.0),vec3(1.84))*vec3(.74,1.12,1.18);
+ c*=1.-.193*dot(u,u);
+ c+=vec3(.019,.047,.041)*.67;
+ vec3 n=normalize(vec3(u.x*.175,u.y*.152,1.));
+ vec3 r=reflect(-normalize(facing),n);
+ // A ceiling fixture reflected in the curved front glass.
+ float glint=dot(r,normalize(vec3(.341,.468,1.)));
+ c+=mix(vec3(.218,.233,.19),vec3(.102,.133,.099),watch)*smoothstep(.983,.9999,glint);
+ c+=vec3(.021,.023,.022)*smoothstep(.909,.996,glint);
+ gl_FragColor=vec4(c*(1.-.477*smoothstep(.105,.155,corner)),1.);
+}`
+
+// The monitor samples a private canvas, never the render buffer it is being
+// drawn into. Offline captures and stored shots share the same colour path.
+export function playback(u: Uniforms) {
+  const stock = document.createElement('canvas'),
+    lead = document.createElement('canvas')
+  stock.width = lead.width = 544
+  stock.height = lead.height = 408
+  const g = stock.getContext('2d')!,
+    first = lead.getContext('2d')!
+  const tape = new T.CanvasTexture(stock)
+  tape.anisotropy = 4
+  const splice = { value: -10 },
+    scan = { value: 1 },
+    watch = { value: 0 },
+    security = { value: null as T.Texture | null }
+  const screen = new T.Mesh(
+    new T.PlaneGeometry(0.852, 0.639, 34, 26),
+    new T.ShaderMaterial({
+      vertexShader: vert,
+      fragmentShader: frag,
+      uniforms: { time: u.time, tape: { value: tape }, splice, security, watch, scan },
+    })
+  )
+  screen.position.set(READER[0] - 0.073, READER[1] + 0.017, READER[2] + 0.291)
+  const draw = (g: CanvasRenderingContext2D, p: HTMLCanvasElement | HTMLImageElement) => {
+    g.fillStyle = '#060a09'
+    g.fillRect(0, 0, 544, 408)
+    const ratio = Math.min(544 / p.width, 408 / p.height)
+    const w = p.width * ratio,
+      h = p.height * ratio
+    g.drawImage(p, (544 - w) * 0.5, (408 - h) * 0.5, w, h)
+  }
+  function standby() {
+    watch.value = 0
+    const bars = ['#cfcfbf', '#c8bb36', '#3dc5c3', '#46aa56', '#ae4b9a', '#c53c35', '#3044a2']
+    bars.forEach((col, i) => {
+      g.fillStyle = col
+      g.fillRect(Math.floor((i * 544) / 7), 0, 79, 266)
+    })
+    g.fillStyle = '#121820'
+    g.fillRect(0, 266, 544, 142)
+    g.fillStyle = '#c1d7cb'
+    g.font = 'bold 32px monospace'
+    g.fillText('LINE  03   /   SP', 91, 328)
+    g.font = 'bold 26px monospace'
+    g.fillText('STANDBY', 215, 367)
+    tape.needsUpdate = true
+  }
+  standby()
+  let current = -1,
+    order = 0,
+    frames: Frame[] = [],
+    ready = false
+  const count = () => frames.filter(Boolean).length
+  function addCover(view: HTMLCanvasElement) {
+    if (!ready && view.width > 16) {
+      draw(first, view)
+      ready = true
+    }
+  }
+  function sync(entries: Frame[]) {
+    const before = count()
+    frames = entries.slice()
+    if (current > 0 && (current === 7 ? before > count() : !frames[current - 1])) {
+      current = -1
+      order++
+      standby()
+    }
+  }
+  function play(now: number) {
+    const choices = [0, ...frames.flatMap((f, i) => (f ? [i + 1] : [])), 7]
+    current = choices[(choices.indexOf(current) + 1) % choices.length]
+    const target = current,
+      serial = ++order
+    splice.value = now
+    scan.value = target === 0 ? 1 : target === 7 ? 0.46 : 0.64
+    watch.value = target === 7 ? 1 : 0
+    if (target === 7) {
+      // An OSD layer for a second virtual camera inside the archive.
+      g.save()
+      g.fillStyle = '#000'
+      g.fillRect(0, 0, 544, 408)
+      g.font = 'bold 24px monospace'
+      g.fillStyle = '#edf9e2'
+      g.fillText('CAM 07', 33, 50)
+      g.fillText('● LIVE', 417, 50)
+      g.fillText('18.07.98', 33, 371)
+      g.restore()
+      tape.needsUpdate = true
+      return
+    }
+    const write = (picture: HTMLCanvasElement | HTMLImageElement, stamp: string) => {
+      if (serial !== order) return
+      draw(g, picture)
+      g.save()
+      g.font = 'bold 23px monospace'
+      g.fillStyle = '#ffffff'
+      g.shadowOffsetX = 1
+      g.shadowOffsetY = 1
+      g.shadowBlur = 3
+      g.shadowColor = '#0f1716'
+      g.fillText('PLAY  ►', 26, 47)
+      g.fillText(target ? 'INDEX 0' + target : 'POOL 03', 405, 47)
+      g.fillText('1998. 7.18', 25, 377)
+      g.fillText(stamp, 395, 377)
+      g.restore()
+      tape.needsUpdate = true
+    }
+    const selected = frames[target - 1]
+    if (!selected) {
+      write(lead, '00:00:00')
+      return
+    }
+    const picture = new Image()
+    picture.onload = () => write(picture, selected.stamp)
+    picture.onerror = () => {
+      if (order === serial) standby()
+    }
+    picture.src = selected.jpg
+  }
+  const label = () =>
+    current < 0
+      ? '播放录像带'
+      : current === 7
+        ? count()
+          ? '倒带至片头'
+          : '重播 03 号池'
+        : frames.some((f, i) => i >= current && f)
+          ? '下一张记录'
+          : '切换至 07 号监控'
+  let visitors = true
+  return {
+    screen,
+    addCover,
+    sync,
+    play,
+    label,
+    security,
+    allowVisitors: (enabled: boolean) => {
+      visitors = enabled
+    },
+    monitor: () => ({ live: current === 7, since: splice.value, visitors }),
+    state: () => ({ current, count: count(), ready }),
+  }
+}

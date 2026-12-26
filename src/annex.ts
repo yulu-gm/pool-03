@@ -1,3 +1,4 @@
+import { archive } from './archive.ts'
 import { towers } from './towers.ts'
 import { M, type AABB, type Axis, type Opening, type V } from './plan.ts'
 
@@ -106,7 +107,7 @@ export function buildAnnex({
   // B1. Vertical pairs of stall lanes, with one shutter left a hand span open.
   const H = 3.56
   slab(32.12, 62.12, -30, 5, H, M.tarmac, M.cement)
-  barrier('x', -30, 32.12, 62.12, H, 1, M.cement)
+  archive({ flat, roof, side, block, arch, light, basin, stairs, fixture, steps, walls })
   barrier('z', 62.12, -30, 5, H, -1, M.cement)
   partition(
     'x',

@@ -16,15 +16,21 @@ const rects = plan.faces.map((f, id) => {
   const density =
     f.m === M.sky || f.m === M.lamp || f.m === M.opal || f.m === M.skylit
       ? 0.025
-      : f.m === M.service || f.m === M.riser
-        ? ppm * 0.49
-        : f.m === M.facade
-          ? ppm * 0.636
-          : f.m === M.steel || f.m === M.white || f.m === M.plaster || f.m === M.ceiling
-            ? ppm * 0.65
-            : f.m === M.paper || f.m === M.carpet
-              ? ppm * 0.84
-              : ppm
+      : f.m === M.shelves
+        ? ppm * 0.51
+        : f.m === M.conduit
+          ? ppm * 0.669
+          : f.m === M.weave || f.m === M.parchment
+            ? ppm * 0.837
+            : f.m === M.service || f.m === M.riser
+              ? ppm * 0.49
+              : f.m === M.facade
+                ? ppm * 0.636
+                : f.m === M.steel || f.m === M.white || f.m === M.plaster || f.m === M.ceiling
+                  ? ppm * 0.65
+                  : f.m === M.paper || f.m === M.carpet
+                    ? ppm * 0.84
+                    : ppm
   const w = Math.max(2, Math.ceil(Math.hypot(...f.u) * density))
   const h = Math.max(2, Math.ceil(Math.hypot(...f.v) * density))
   return { id, w, h, x: 0, y: 0 }
@@ -52,6 +58,7 @@ const halls = rects.slice(0, plan.annexStart),
 const height = pack(halls),
   nightHeight = pack(annex)
 console.log('Baking', mode, width, height, nightHeight, plan.faces.length)
+if (process.argv.includes('--layout')) process.exit(0)
 const tmp = 'bake/tmp'
 mkdirSync(tmp, { recursive: true })
 const input = [plan.faces.length, coarse, samples, count, bounces, ...SUN, ...strength]

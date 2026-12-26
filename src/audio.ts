@@ -198,8 +198,8 @@ export function soundStage(walls: AABB[] = []) {
     if (t - lastZone < 0.086) return
     lastZone = t
     const factory = ramp(28.89, 34.71, pos.x) * ramp(-33.4, -28.4, pos.z) * (1 - ramp(24.1, 29.3, pos.z))
-    const lodge = ramp(23.8, 28.41, pos.z)
-    const moon = pos.x > 21 && pos.z < -30.48
+    const lodge = ramp(23.8, 28.41, pos.z) + (pos.x > 36.5 ? 0.475 * ramp(-35.6, -38.4, pos.z) : 0)
+    const moon = pos.x > 21 && pos.x < 36.4 && pos.z < -30.48
     const salt = moon ? 1 - ramp(30.82, 35.24, pos.x) : 0
     if (
       Math.abs(factory - industrial) +

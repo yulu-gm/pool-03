@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { ground, type Plan } from './plan'
 
-// A shadow-only articulated operator. Lighting and reflection cameras can see
-// this mask. No part of the body is drawn over the picture in the viewfinder.
+// A single articulated operator drives both the pool shadow and the low-light
+// security feed. Never add the body to the first-person scene.
 export interface Operator {
   x: number
   z: number
@@ -103,16 +103,7 @@ export function createOperator(plan: Plan, sun: T.Vector3, mobile: boolean) {
     pole.addScaledVector(axis, -axis.dot(pole)).normalize()
     return a.clone().lerp(b, 0.5).addScaledVector(pole, radius)
   }
-  function draw(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, p: Operator | undefined) {
-    uniforms.hasOperator.value = 0
-    if (
-      !p ||
-      p.x > 10.7 ||
-      p.z > 12.35 ||
-      (p.z < -10.6 && p.z > -29.3) ||
-      Math.hypot(camera.position.x - p.x, camera.position.z - p.z) > 0.35
-    )
-      return
+  function pose(camera: T.PerspectiveCamera, p: Operator) {
     const k = camera.rotation.y
     const right = new T.Vector3(Math.cos(k), 0, -Math.sin(k)),
       fore = new T.Vector3(-Math.sin(k), 0, -Math.cos(k))
@@ -175,6 +166,19 @@ export function createOperator(plan: Plan, sun: T.Vector3, mobile: boolean) {
     ell(shift(eye, dir, -0.094), 0.034, 0.029, 0.048, camera.quaternion)
     ell(shift(housing, top, 0.065), 0.037, 0.018, 0.07, camera.quaternion)
     all.forEach((m) => (m.instanceMatrix.needsUpdate = true))
+    return root
+  }
+  function draw(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, p: Operator | undefined) {
+    uniforms.hasOperator.value = 0
+    if (
+      !p ||
+      p.x > 10.7 ||
+      p.z > 12.35 ||
+      (p.z < -10.6 && p.z > -29.3) ||
+      Math.hypot(camera.position.x - p.x, camera.position.z - p.z) > 0.35
+    )
+      return
+    const root = pose(camera, p)
     light.position.copy(root).addScaledVector(sun, 4.5)
     light.lookAt(root)
     light.updateMatrixWorld()
@@ -183,5 +187,43 @@ export function createOperator(plan: Plan, sun: T.Vector3, mobile: boolean) {
     renderer.render(scene, light)
     uniforms.hasOperator.value = 1
   }
-  return { uniforms, draw }
+  // Keep the room depth when drawing the operator into the security feed.
+  const monitorMaterial = new T.ShaderMaterial({
+    vertexShader: `
+     varying vec3 n;
+     varying vec3 world;
+     void main(){
+       world=(instanceMatrix*vec4(position,1.)).xyz;
+       n=normalize(mat3(instanceMatrix)*normal);
+       gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+     }`,
+    fragmentShader: `
+     varying vec3 n;
+     varying vec3 world;
+     void main(){
+       float shade=.031+.027*clamp(world.y,.0,1.);
+       float facing=max(.0,dot(normalize(n),vec3(-.12,.963,.228)));
+       float fleck=fract(sin(dot(floor(world*157.),vec3(56.251,18.65,33.267)))*4582.);
+       float rim=1.-abs(dot(normalize(cameraPosition-world),normalize(n)));
+       gl_FragColor=vec4(vec3(shade*(.076+.421*facing+.297*rim*rim)*(.89+fleck*.22)),1.);
+     }`,
+  })
+  function monitor(
+    renderer: T.WebGLRenderer,
+    viewer: T.PerspectiveCamera,
+    security: T.PerspectiveCamera,
+    p: Operator
+  ) {
+    pose(viewer, p)
+    const clearing = renderer.autoClear
+    scene.overrideMaterial = monitorMaterial
+    renderer.autoClear = false
+    try {
+      renderer.render(scene, security)
+    } finally {
+      renderer.autoClear = clearing
+      scene.overrideMaterial = null
+    }
+  }
+  return { uniforms, draw, monitor }
 }

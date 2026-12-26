@@ -1,3 +1,4 @@
+import { GATE, READER, SILL, TRANSFER } from './archive'
 import { LOBBY, MOON, VALVE, BIRTHDAY, COUNTER } from './annex'
 import type { Walker } from './simulation'
 import { clamp, smooth } from './simulation'
@@ -36,6 +37,11 @@ export function afterHours(
     candles = 1
   let shift = 0,
     shake = 0
+  let opening = -1,
+    raised = 0,
+    power = 0,
+    on = false
+  let lastFeed = -1
   const events: Moments = {
     ring: -50,
     extinguish: -50,
@@ -50,7 +56,7 @@ export function afterHours(
   function reset() {
     phase = 'closed'
     door = shift = shake = 0
-    floor = walker.position().z < -30.43 ? MOON : LOBBY
+    floor = walker.position().z < -30.43 && walker.position().x < 36.4 ? MOON : LOBBY
     walker.car(floor, door)
     audio.stopCues()
     props.control(floor, door, steam, valve, candles)
@@ -70,6 +76,12 @@ export function afterHours(
         dz = tz - z,
         d = hypot(dx, dz)
       return d < limit && (-sin(yaw) * dx - cos(yaw) * dz > -0.08 * d || d < 0.68)
+    }
+    if (x > 36.5 && z < -27.16) {
+      if (opening < 0 && sees(GATE, SILL, 2.411)) return '升起卷帘门'
+      if (z < SILL - 0.11 && z > -33.789 && sees(GATE, TRANSFER[2] + 0.374, 1.955))
+        return on ? '切断照明' : '接通照明'
+      if (z > -51.82 && sees(READER[0], READER[2] + 0.32, 2.32)) return props.reader.label()
     }
     if (
       x < 32.7 &&
@@ -94,7 +106,21 @@ export function afterHours(
     const p = walker.position()
     if (!action) return
     cooling = seconds + 0.73
-    if (action === '呼叫电梯') {
+    if (action === '升起卷帘门') {
+      opening = seconds
+      audio.emit('roll', GATE, SILL, 0.74, 0.914)
+    } else if (action === '接通照明' || action === '切断照明') {
+      on = !on
+      audio.emit('switch', GATE, TRANSFER[2] + 0.428, 0.373, on ? 0.81 : 0.93)
+    } else if (action === props.reader.label()) {
+      const slot = props.reader.state().current
+      props.reader.play(seconds)
+      if (slot < 0) audio.emit('load', GATE, READER[2], 0.577, 1)
+      else if (props.reader.state().current === 7) audio.emit('switch', GATE, READER[2], 0.32, 1.316)
+      else if (props.reader.state().current === 0) audio.emit('rewind', GATE, READER[2], 0.328, 1.85)
+      else audio.emit('load', GATE, READER[2], 0.443, 1.05, 1.94, 1.33)
+      cooling = seconds + (slot < 0 ? 2.88 : 1.451)
+    } else if (action === '呼叫电梯') {
       floor = p.z < -30.45 ? MOON : LOBBY
       beginOpening(seconds)
     } else if (phase === 'open' && p.x > 33.2 && p.x < 35.74 && abs(p.z - floor) < 1.47) {
@@ -121,6 +147,21 @@ export function afterHours(
     seconds = now
     const t = now - started,
       p = walker.position()
+    if (opening >= 0 && raised < 1) {
+      raised = ease((now - opening - 0.088) / 2.603)
+      walker.hatch(raised)
+      if (raised === 1) audio.emit('knock', GATE, SILL, 0.47, 0.829)
+    }
+    power = smooth(power, on ? 1 : 0, on ? 8 : 13, dt)
+    props.archive(raised, power)
+    if (p.x > 36.5 && p.z < -37.17) {
+      const channel = props.reader.monitor()
+      const t = now - channel.since
+      if (channel.live && channel.visitors && lastFeed !== channel.since && t > 4.063 && t < 4.43) {
+        lastFeed = channel.since
+        audio.emit('drag', READER[0], READER[2] + 0.29, 0.226, 0.894, 0.371, 3.17)
+      }
+    }
     if (phase === 'opening') {
       door = ease((t - 0.171) / 1.463)
       if (door >= 1) {
@@ -163,7 +204,7 @@ export function afterHours(
     events.steam = steam
     events.candles = candles
     events.ride = inTransit() ? 1 : 0
-    events.night = walker.position().x > 21 && walker.position().z < -30.48
+    events.night = walker.position().x > 21 && walker.position().x < 36.4 && walker.position().z < -30.48
     walker.car(floor, door)
     props.control(floor, door, steam, valve, candles)
     audio.at(walker.position(), steam, events.ride)
@@ -176,6 +217,17 @@ export function afterHours(
     inTransit,
     events,
     offset: () => shift + shake,
-    report: () => ({ phase, floor, door, steam, valve, candles, action: nearby() }),
+    report: () => ({
+      phase,
+      floor,
+      door,
+      steam,
+      valve,
+      candles,
+      raised,
+      power,
+      reader: props.reader.state(),
+      action: nearby(),
+    }),
   }
 }

@@ -71,10 +71,16 @@ async function boot() {
   const { camera } = engine
   const estate = afterHours(walker, engine.objects, sound)
   const residents = encounters(plan, engine.objects, walker, (...args) => sound.emit(...args), engine.ripple)
-  const notebook = guide(plan, walker, canvas, (i) => {
-    go(i)
-    play()
-  })
+  const notebook = guide(
+    plan,
+    walker,
+    canvas,
+    (i) => {
+      go(i)
+      play()
+    },
+    engine.objects.reader.sync
+  )
   const use = $<HTMLButtonElement>('use')
   use.onclick = () => {
     if (mode === 'live') estate.act()
@@ -115,6 +121,7 @@ async function boot() {
     body.classList.toggle('clean', !input('overlay').checked)
     if (steady.value !== '1') previousHandheld = steady.value
     residents.configure(+select('residents').value)
+    engine.objects.reader.allowVisitors(+select('residents').value !== 0)
     walker.configure(steady.value === '1', +input('sensitivity').value / 100, steady.value === '2' ? 0.45 : 1)
     sound.set(!muted, +input('volume').value / 100)
   }
@@ -683,6 +690,7 @@ async function boot() {
     })
   }
   drawView(1 / 60)
+  engine.objects.reader.addCover(canvas)
   setMode('intro')
   requestAnimationFrame(loop)
 }

@@ -55,7 +55,7 @@ try {
       },
       [x, z, yaw, pitch]
     )
-    await check(() => residents.state().region.length > 0)
+    await check(() => residents.state().region.length > 0 || info().pos.zone === '录像资料室')
   }
   const waitIndex = async (i) => {
     try {
@@ -135,6 +135,24 @@ try {
   await p.reload({ waitUntil: 'networkidle' })
   await check(() => window.info && info().count > 2)
   assert.deepEqual(await p.evaluate(() => notebook.report()), report)
+  await key('w')
+  await check(() => info().mode === 'live')
+  await move(47.06, -50.51, 0.006, -0.064)
+  const samples = new Set()
+  for (const n of [0, 1, 2, 3, 4, 5, 6, 7, 0]) {
+    await check(() => estate.report().action.length > 0)
+    await key('x')
+    await check((k) => estate.report().reader.current === k && estate.report().action.length > 0, n)
+    const bit = await p.evaluate(() => {
+      const img = engine.objects.reader.screen.material.uniforms.tape.value.image
+      return img.getContext('2d').getImageData(270, 130, 18, 13).data.join(',')
+    })
+    if (n === 7) assert.ok(await p.evaluate(() => engine.monitor.state().frames > 0))
+    else samples.add(bit)
+    await shot('replay-' + n)
+  }
+  assert.equal(samples.size, 7)
+  console.log('Cover, six distinct CRT frames, live security feed and rewind passed')
   await key('Tab')
   await p.locator('#blueprint').waitFor({ state: 'visible' })
   await shot('map')

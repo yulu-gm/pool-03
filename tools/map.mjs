@@ -92,7 +92,7 @@ push(
     W +
     ' ' +
     H +
-    '" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif"><title>03 号池 · 闭馆以后</title><desc>上方为北。A 到 P 标示 16 处取景起点。月池与旅馆之间乘电梯往返。</desc>'
+    '" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif"><title>03 号池 · 闭馆以后</title><desc>上方为北。A 到 R 标示 18 处取景起点。月池与旅馆之间乘电梯往返。</desc>'
 )
 push(
   '<defs><pattern id="grid" width="85.1" height="85.1" x="80" y="221" patternUnits="userSpaceOnUse"><path d="M85.1 0H0V85.1" fill="none" stroke="#264d49" stroke-opacity=".14" stroke-width="1.2"/></pattern><pattern id="high" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#d9e2e1"/><path fill="none" stroke="#a5b8b6" stroke-width="1.2" d="M0 9L9 0"/></pattern><pattern id="plant" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#344547"/><path d="M0 7L7 0" stroke="#516867" stroke-width="1.15"/></pattern></defs>'
@@ -107,6 +107,8 @@ line(77, 175, 1682, 175, ink, 2.2)
 area([-10, 31.98, -30.56, 26.32], tile)
 area([-10, 20.48, -53.56, -30.56], tile)
 for (const r of plan.offices) area(r, paper)
+area([36.91, 62.12, -55.96, -37.17], '#dfcdb2')
+area([36.91, 62.12, -37.17, -30.16], '#8eaaa8')
 area([31.96, 62.12, -30, 5.16], garage)
 area([31.96, 56.74, 5.16, 26.16], plant)
 area([56.74, 60.34, 5.16, 44.32], alert)
@@ -136,6 +138,8 @@ for (const {
   if (kind === 'stop') area([x - 0.76, x + 0.76, z - 0.08, z + 0.08], '#758982')
 }
 for (const [x, z, name] of [
+  [47.16, -51.75, '带'],
+  [47.16, -33.55, '闸'],
   [39.78, 17.73, '阀'],
   [-1.44, 36.14, '烛'],
   [23.56, 35.39, '铃'],
@@ -164,7 +168,7 @@ for (const [i, [x, z, yaw]] of shots.entries()) {
 for (const [x, z] of [
   [-10, -53.56],
   [32.62, -55.96],
-  [62.12, -30],
+  [62.12, -55.96],
   [-10, 44.32],
   [60.34, 44.32],
 ]) {
@@ -173,19 +177,14 @@ for (const [x, z] of [
   line(X(x) + dx * 10, Y(z), X(x) + dx * 23, Y(z), dim)
   line(X(x), Y(z) + 10 * dz, X(x), Y(z) + 23 * dz, dim)
 }
-// Reserve the blank upper right for the scale and the two-floor lift key.
-t(909, 274, '方位与比例', 22, ink, 650)
-t(1270, 273, 'N', 20, ink, 690, mid)
-push('<path fill="' + ink + '" d="M1270 285l-20 65 20-13 20 13z"/>')
-for (const i of [0, 1, 2]) t(909 + S * i * 5, 320, String(i * 5) + (i === 2 ? ' m' : ''), 16, dim, 560)
-rect(909, 332, S * 5, 13, ink)
-rect(909 + S * 5, 332, S * 5, 13, page, 'stroke="' + ink + '" stroke-width="1.4"')
-t(909, 393, '每格 5 米，三角指向初始视线。', 18, dim)
-line(909, 429, 1293, 429, '#a7b2ab')
-t(909, 482, '05   ⇄   00', 28, ink, 650, 'letter-spacing="2"')
-t(909, 527, '先到旅馆大堂，走向前台对面的电梯。', 18, dim)
-t(909, 561, '按 X 叫梯，进门后再按一次。', 18, dim)
-t(909, 595, '抵达月池后，可在地图上直接前往。', 18, dim)
+// Keep the scale clear of the north-east stacks.
+t(869, 91, 'N', 20, ink, 690, mid)
+push('<path fill="' + ink + '" d="M869 98l-14 42 14-8 14 8z"/>')
+for (const i of [0, 1, 2]) t(937 + S * i * 5, 102, String(i * 5) + (i === 2 ? ' m' : ''), 16, dim, 560)
+rect(937, 117, S * 5, 13, ink)
+rect(937 + S * 5, 117, S * 5, 13, page, 'stroke="' + ink + '" stroke-width="1.4"')
+t(1169, 102, '每格 5 米', 17, dim)
+t(1169, 133, '三角指向初始视线', 17, dim)
 const col = 1374
 line(1346, 224, 1346, 1930, '#a4b5af', 1.3)
 t(col, 256, '取景点', 30, ink, 680)
@@ -201,15 +200,17 @@ const labels = [
   ['B1 · 地下停车层', '留意停车位旁的方柱。'],
   ['02 · 管道间', '红色阀门可以转动。'],
   ['05 · 客房走廊', '看清门牌，再找出去的路。'],
-  ['05 · 旅馆大堂', '只按一次前台铃。'],
+  ['05 · 旅馆大堂', '前台对面是电梯，按 X 叫梯。'],
   ['FUN · 宴会厅', '数一数桌上的蜡烛。'],
   ['！ · 疏散长廊', '红灯下有两条横廊通往旅馆。'],
-  ['00 · 月池', '从电梯出来，隔着拱门看海。'],
+  ['00 · 月池', '走进电梯，按 X 抵达月池。'],
   ['188 · 采光中庭', '听见敲击声时，抬头。'],
   ['05 · 循环楼梯', '拐过楼梯平台，再看层号。'],
+  ['06 · 停电通道入口', '向北走到卷帘门前，按 X 升起。'],
+  ['END · 录像资料室', '在长桌前按 X 回看磁带。'],
 ]
 for (const [i, [name, hint]] of labels.entries()) {
-  const y = 362 + i * 99.6
+  const y = 356 + i * 89.45
   mark(i, col + 19, y)
   t(col + 56, y + 7, name, 22.3, ink, 640)
   t(col + 56, y + 43, hint, 17.5, dim)
@@ -224,10 +225,12 @@ const legend = [
   [alert, '疏散通道'],
   [velvet, '旅馆'],
   [rose, '宴会厅'],
+  ['#8eaaa8', '停电通道'],
+  ['#dfcdb2', '资料室'],
   [gold, '互动点'],
 ]
 for (const [i, [c, name]] of legend.entries()) {
-  const x = 78 + i * 182
+  const x = 78 + i * 148
   rect(x, 2026, 31, 23, c, 'stroke="#19363c" stroke-opacity=".24"')
   t(x + 47, 2046, name, 19, dim, 540)
 }
@@ -242,7 +245,7 @@ for (const [i, [title, detail]] of [
 }
 line(77, 2215, 1682, 2215, ink, 1.8)
 t(77, 2262, 'POOL 03    /    AFTER HOURS', 18, dim, 610, 'letter-spacing="3"')
-t(1682, 2262, '场馆导览     02.00', 18, dim, 600, right + ' letter-spacing="3"')
+t(1682, 2262, '场馆导览     02.10', 18, dim, 600, right + ' letter-spacing="3"')
 push('</svg>')
 mkdirSync('docs', { recursive: true })
 mkdirSync('dist', { recursive: true })

@@ -65,6 +65,10 @@ export const M = {
   riser: 44,
   skylit: 45,
   coping: 46,
+  conduit: 47,
+  weave: 48,
+  parchment: 49,
+  shelves: 50,
 } as const
 export const albedo: V[] = [
   [0.665, 0.69, 0.649],
@@ -114,6 +118,10 @@ export const albedo: V[] = [
   [0.217, 0.231, 0.219],
   [0.531, 0.652, 0.783],
   [0.273, 0.306, 0.264],
+  [0.247, 0.28, 0.246],
+  [0.15, 0.099, 0.102],
+  [0.61, 0.566, 0.399],
+  [0.145, 0.077, 0.038],
 ]
 const len = (a: V) => Math.hypot(...a)
 const skyColor: V = [2.35, 3.23, 4.45]

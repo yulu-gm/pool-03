@@ -91,12 +91,18 @@ float failingTube(vec3 p){
    float chase=mix(1.,.027,smoothstep(0.,2.7,(abs(corridor)-p.z)*sign(corridor)));
    buzz*=slope*mix(1.,chase,emergency);
  }
+ if(p.x>36.55&&p.z< -30.265&&p.z>= -37.16){
+   float bars=smoothstep(0.,.94,blackout);
+   float glow=.011+.0091*(1.-smoothstep(.12,1.211,p.y));
+   if(p.y>2.31)glow=.000047;
+   buzz*=mix(1.,glow,bars);
+ }
  if(p.x<9.6&&p.z>26.32)buzz*=mix(.24,1.,candle);
  return buzz;
 }
 vec3 airOf(vec3 color,vec3 p){
  float d=distance(p,cameraPosition);
- vec3 dust=p.z< -30.?vec3(.047,.076,.139):p.z>26.16&&p.x<50.?vec3(.127,.088,.055):p.x>56.8&&p.z>5.16?vec3(.247,.014,.009):vec3(.072,.094,.104);
+ vec3 dust=p.x>36.45&&p.z< -30.1?(p.z< -37.?vec3(.078,.061,.032):vec3(.009,.017,.014)):p.z< -30.?vec3(.047,.076,.139):p.z>26.16&&p.x<50.?vec3(.127,.088,.055):p.x>56.8&&p.z>5.16?vec3(.247,.014,.009):vec3(.072,.094,.104);
  float k=1.-exp(-d*d*(p.z< -30.?.00123:p.z>5.&&p.z<26.&&p.x>32.?.00119:.000562));
  return mix(color,dust,k*.71);
 }
@@ -223,7 +229,41 @@ void main(){
  vec3 spec=vec3(.0);
  vec2 smear=(grain.rg-.5)*.46+(medium.rg-.5)*.89+scratch*.95;
  bool wall=abs(up)<.1;
- if(m>41.5&&m<47.){
+ if(m>46.5){
+   if(m<47.5){
+     a*=.45+.81*medium.g+.47*grain.r+.21*dust.r-.48*rot;
+     a*=1.-.26*seam(q.x/1.206,.003,dd.x/1.206);
+     if(wall){
+       a*=1.-.39*edge(P.y-.224,dd.y)-.265*edge(abs(P.y-1.43)-.094,dd.y);
+       a*=1.-.407*dirt;
+     }else if(up>.9){
+       gloss=.613*polish;rough=.434;
+     }
+   }else if(m<48.5){
+     vec3 carpet=texture2D(tPile,q*.771).rgb;
+     float crosshatch=seam((q.x+q.y)*2.3,.021,px*2.4)*seam((q.x-q.y)*2.3,.169,px*2.4);
+     float border=abs(abs(P.x-47.16)-1.413);
+     float stripe=edge(abs(border-.086)-.021,px);
+     a*=.547+.77*carpet.g+.367*grain.r+.16*medium.y+.181*crosshatch-.24*rot;
+     a=mix(a,vec3(.31,.216,.083),stripe*.91);
+     a*=1.-.347*edge(border-.053,px)-.304*dirt;
+   }else if(m<49.5){
+     a*=.744+.179*grain.r+.27*medium.g+.04*hash21(floor(q*1.6))-.31*rot+pit;
+     a*=1.-.19*seam(q.x/.74,.002,dd.x/.74)-.311*foot-.164*dirt;
+     if(P.y<.152||P.y>3.484)a=vec3(.081,.043,.021);
+     if(P.z< -55.91&&P.x>44.48&&P.x<49.843){
+        a*=.71+.27*seam(q.x*9.6,.041,dd.x*9.6);
+     }
+   }else{
+     float grain=texture2D(tField,q*vec2(1.62,.096)).g;
+     a*=.43+grain*.58+.14*medium.x;
+     if(P.z< -39.94&&P.z> -50.969&&abs(n.x)>.9){
+        float shelf=fract((P.y-.164)/.322);
+        a*=.41+.485*sin(shelf*3.1416);
+        a*=1.-.61*exp(-abs(shelf-.87)*6.);
+     }
+   }
+ }else if(m>41.5&&m<47.){
    if(m>42.5&&m<44.5){
      float y=mod(P.y+.01,4.08);
      bool halfFloor=P.z>37.66;
@@ -457,6 +497,11 @@ void main(){
    vec2 g=q/pitch;
    float join=max(seam(g.x,.006,dd.x/pitch.x),seam(g.y,.008,dd.y/pitch.y));
    a*=damage+.077*hash21(floor(g))-.476*join-.306*rot-.231*dirt;
+   if(P.x>36.5&&P.z< -37.13){
+      vec2 perforation=q*43.;
+      a*=1.-.409*edge(length(fract(perforation)-.5)-.178,.102)*(1.-smoothstep(.31,.926,43.*px));
+      a*=1.-.198*seam(g.x+.5,.004,dd.x/1.21);
+   }
    a*=1.+pit*.61;
  }else a*=damage-rot*.31;
  if(hasTracks>.5&&up>.9&&P.y>=-.002){

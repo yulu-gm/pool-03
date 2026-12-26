@@ -199,7 +199,8 @@ void main(){
  vec3 probes=diffuseAt(P+n*.149,n);
  vec3 lum=probes+.0019+.048*max(.0,n.y)*sqrt(probes);
  vec3 lit=lum*pulse+torch(P,n)+sunColor*sunAt(P,n)*max(.0,dot(n,toSun));
- vec3 color=c*lit+emit*pulse;
+ float indicator=(P.x>36.5&&P.z< -30.25&&P.z> -37.2&&m>3.5&&m<5.5)?1.:pulse;
+ vec3 color=c*lit+emit*indicator;
  if(shine>.002){
    vec3 r=reflect(-v,n);
    float grazing=pow(1.-sat(dot(n,v)),4.);

@@ -354,8 +354,6 @@ void bakeVolume() {
       for (int id; (id = row.fetch_add(1)) < D * H;) {
         for (int x = 0; x < W; x++) {
           V p = {-10.33f + x * (2.f / 3), levels[id / D], -56.f + (id % D) * (2.f / 3)};
-          if (p.z < -30.3f && p.x > 36.6f)
-            continue;
           V l[6]{};
           auto scatter = [&](V d, V c) {
             for (int j = 0; j < 3; j++)

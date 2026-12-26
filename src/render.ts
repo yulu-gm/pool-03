@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { scenery } from './scenery'
+import { securityMonitor } from './monitor'
 import lightProbes from '../assets/volume.png?inline'
 import { floral, nightFrag } from './night'
 import nightMap from '../assets/annex.png?inline'
@@ -199,6 +200,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, plan: Plan) {
   fittings.visible = true
   const objects = scenery(plan, u)
   scene.add(objects.group)
+  const monitor = securityMonitor(renderer, scene, objects, shadowBody, u)
   const airFX = particles(u)
   scene.add(airFX)
   const base = target(2, 2, true, type),
@@ -417,10 +419,11 @@ export async function createRenderer(canvas: HTMLCanvasElement, plan: Plan) {
     frustum.setFromProjectionMatrix(currentVP)
     const x = camera.position.x,
       z = camera.position.z
-    const moon = x > 21 && z < -30.43
+    const moon = x > 21 && x < 36.4 && z < -30.43
     const wing = !moon && (x > 31.82 || z > 26)
     const stairs = x > 36.34 && x < 47.12 && z > 29.66 && z < 40.84
-    const reflectedFloor = !moon && !stairs && (wing || x > 29.13 || (z > 23.82 && x > 10.2))
+    const reflectedFloor =
+      !moon && !stairs && !(x > 36.5 && z < -37.27) && (wing || x > 29.13 || (z > 23.82 && x > 10.2))
     // Looking back through the birthday room doorway can reveal the fourth
     // pool even with both feet on the dry side of the opening.
     const reflecting =
@@ -437,6 +440,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, plan: Plan) {
     objects.tick(now, camera.position)
     marks.tick(now)
     shadowBody.draw(renderer, camera, u.quality.value > 0.5 ? body : undefined)
+    monitor.update(now, camera, body)
     water.tick(now, dt, camera, reflecting)
     if (reflecting || reflectedFloor) prepareMirror(reflectedFloor ? 0 : SEA)
     renderer.setRenderTarget(base)
@@ -494,6 +498,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, plan: Plan) {
     camera,
     renderer,
     objects,
+    monitor,
     draw,
     resize,
     ripple,

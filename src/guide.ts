@@ -21,6 +21,8 @@ const stops: Landing[] = [
   [26.95, -43.36, '00', '月池', 13],
   [15.38, 35.3, '188', '中庭', 14],
   [43.11, 35.3, '05', '楼梯', 15],
+  [47.16, -31.991, '06', '停电通道', 16],
+  [48.36, -45.47, 'END', '资料室', 17],
 ]
 const indexStops = [4, 7, 8, 10, 11, 1]
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -48,7 +50,13 @@ function timecode(seconds: number) {
     two(Math.floor(seconds) % 60)
   )
 }
-export function guide(plan: Plan, walker: Walker, view: HTMLCanvasElement, visit: (i: number) => void) {
+export function guide(
+  plan: Plan,
+  walker: Walker,
+  view: HTMLCanvasElement,
+  visit: (i: number) => void,
+  sync: (e: (Entry | null)[]) => void
+) {
   const dialog = get<HTMLDialogElement>('journal'),
     map = get<HTMLCanvasElement>('blueprint')
   const tape = get('tape'),
@@ -85,6 +93,7 @@ export function guide(plan: Plan, walker: Walker, view: HTMLCanvasElement, visit
     }
   } catch {}
   function stats() {
+    sync(entries)
     count = entries.filter(Boolean).length
     ix.textContent = count + ' / ' + entries.length
     get('index-label').textContent = '磁带索引　' + count + ' / 6'
@@ -204,6 +213,8 @@ export function guide(plan: Plan, walker: Walker, view: HTMLCanvasElement, visit
     [[-10, 10.25, -9.25, 26.16], '#1b4855'],
     [[3.51, 31.96, -30.28, -9.25], '#55492e'],
     [[10.25, 31.96, -9.25, 26.16], '#55492e'],
+    [[36.91, 62.12, -55.96, -37.17], '#584139'],
+    [[36.91, 62.12, -37.17, -30.16], '#162222'],
     [[31.96, 62.12, -30, 5.16], '#273a3b'],
     [[31.96, 56.76, 5.16, 26.16], '#4a382d'],
     [[56.74, 60.34, 5.16, 44.32], '#643230'],
@@ -236,7 +247,7 @@ export function guide(plan: Plan, walker: Walker, view: HTMLCanvasElement, visit
     }
     for (const a of plan.water) if (a[0] < 21 || secret) box(a, '#286370')
     for (const a of plan.walls) {
-      if (!secret && a[0] > 20.9 && a[2] < -30.4) continue
+      if (!secret && a[0] > 20.9 && a[0] < 36.5 && a[2] < -30.4) continue
       box(a, Math.min(a[1] - a[0], a[3] - a[2]) < 1.42 ? '#98aaa7' : '#0b1417')
     }
     for (const [a, b, c, d, h] of plan.steps) {
@@ -264,6 +275,7 @@ export function guide(plan: Plan, walker: Walker, view: HTMLCanvasElement, visit
     g.font = 'bold 19px system-ui'
     g.textAlign = 'left'
     for (const [x, z, label] of [
+      [46.39, -50.328, '带'],
       [39.37, 18.74, '阀'],
       [22.29, 35.39, '铃'],
       [33.12, 34.78, '梯'],
@@ -272,16 +284,6 @@ export function guide(plan: Plan, walker: Walker, view: HTMLCanvasElement, visit
       g.fillStyle = '#ffcc86'
       g.fillText(label, ux(x), uz(z))
     }
-    g.textAlign = 'center'
-    g.fillStyle = '#b4c9c6'
-    g.font = 'bold 34px monospace'
-    g.fillText('↑ N', 812, 68)
-    g.fillStyle = '#6b8586'
-    g.font = '21px monospace'
-    g.fillText('POOL  03', 816, 118)
-    g.fillRect(755, 167, 120, 3)
-    for (let i = 0; i < 3; i++) g.fillRect(755 + i * 60, 156, 2, 14)
-    g.fillText('10 m', 814, 197)
     const p = walker.position()
     g.save()
     g.translate(ux(p.x), uz(p.z))
