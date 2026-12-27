@@ -65,8 +65,43 @@ export const itinerary: Leg[] = [
     [26.92, -55.04],
     [24.958, -55.04],
   ],
+  [
+    [24.958, -55.04],
+    [26.431, -54.57],
+    [26.431, -53.531],
+  ],
+  [
+    [26.431, -53.531],
+    [26.92, -52.71],
+    [26.92, -43.32],
+    [31.451, -43.32],
+    [34.1, -43.32],
+  ],
+  [
+    [34.1, 35.32],
+    [26.35, 35.32],
+    [24.812, 36.394],
+  ],
+  [
+    [24.853, 35.391],
+    [24.83, 34.123],
+  ],
+  [
+    [24.83, 34.123],
+    [24.813, 36.394],
+  ],
 ]
-export function leg(s: { stage: number; open: boolean; power: boolean; arrived: boolean }) {
+export function leg(s: {
+  stage: number
+  open: boolean
+  power: boolean
+  arrived: boolean
+  line?: number
+  returned?: boolean
+}) {
+  if (s.stage === 3 && s.line) return itinerary[10 + s.line]
+  if (s.stage === 6) return itinerary[8]
+  if (s.stage === 7) return itinerary[s.returned ? 10 : 9]
   const i =
     s.stage <= 1
       ? 0

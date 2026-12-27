@@ -92,7 +92,8 @@ async function boot() {
     (...args) => sound.emit(...args),
     canvas,
     plan,
-    sound.silenceDeck
+    sound,
+    () => go(0)
   )
   const notebook = guide(
     plan,
@@ -112,10 +113,45 @@ async function boot() {
       syncAction()
     }
   }
+  const nouns: Record<string, string> = {
+    查看检修牌: '检修牌',
+    按响前台铃: '铜铃',
+    接听总机电话: '听筒',
+    重听电话录音: '听筒',
+    翻看值班簿: '值班簿',
+    重读值班簿: '值班簿',
+    取下红绳铜牌: '红绳',
+    交还原带和铜牌: '移交',
+    复看签收回执: '回执',
+    对照录像里的钟: '对时',
+    回放机内录像: '回放',
+    放下寻像器: '■',
+    离开电视: '■',
+    '拉开 17 号柜': '17 号柜',
+    查看柜内: '17 号柜',
+    '取出 17 号带': '17 号带',
+    升起卷帘门: '卷帘门',
+    接通照明: '电闸',
+    切断照明: '电闸',
+    '查看 06 号机电源': '电源',
+    '回放 17 号带': '播放',
+    '重播 17 号带': '重播',
+    关闭蒸汽阀: '阀门',
+    打开蒸汽阀: '阀门',
+    呼叫电梯: '电梯',
+    '前往 00 层': '00',
+    '返回 05 层': '05',
+    吹灭蜡烛: '蜡烛',
+    重新点燃: '火柴',
+  }
   function syncAction() {
     const label = handoff.label()
     use.hidden = !label
-    if ($('interaction').textContent !== label) $('interaction').textContent = label
+    if ($('interaction').textContent !== label) {
+      $('interaction').textContent = label
+      $('short-label').textContent = nouns[label] ?? (label ? '录像机' : '')
+      use.setAttribute('aria-label', label)
+    }
   }
   const record = cameraCapture(canvas, sound.recordingTrack, text)
   const keys = new Set<string>(),
@@ -145,6 +181,7 @@ async function boot() {
     stick.style.display = 'none'
   }
   const settings = () => {
+    body.dataset.hints = select('hints').value
     body.classList.toggle('clean', !input('overlay').checked)
     if (steady.value !== '1') previousHandheld = steady.value
     residents.configure(+select('residents').value)
@@ -298,7 +335,7 @@ async function boot() {
   engine.setVideoMode(picture.value)
   settings()
   resolution()
-  for (const id of ['steady', 'sensitivity', 'overlay', 'volume'])
+  for (const id of ['steady', 'sensitivity', 'overlay', 'volume', 'hints'])
     $(id).addEventListener('input', () => {
       if (id === 'volume') muted = false
       settings()
@@ -603,10 +640,13 @@ async function boot() {
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
-    engine.draw(time, dt, room, led, walker.operator())
+    engine.draw(time, dt, room, Math.max(led, handoff.fill()), walker.operator())
     if (mode === 'live' && !override) handoff.expose(dt)
-    if (mode === 'live' && !override)
-      notebook.record(residents.subject(camera), duration, dt, walker.zoomLevel(), estate.events.night)
+    if (mode === 'live' && !override) {
+      const subject = residents.subject(camera)
+      notebook.record(subject, duration, dt, walker.zoomLevel(), estate.events.night)
+      handoff.witness(subject)
+    }
     record.afterFrame()
     frame++
   }
@@ -675,7 +715,7 @@ async function boot() {
       monitor(raw)
       duration += dt
       const motion = control()
-      if (estate.inTransit()) motion.forward = motion.right = 0
+      if (estate.inTransit() || handoff.stationary()) motion.forward = motion.right = 0
       walker.step(dt, motion)
       estate.tick(time, dt)
       handoff.tick(time, dt, duration, Math.hypot(motion.right, motion.forward) > 0.09)

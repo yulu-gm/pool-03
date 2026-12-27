@@ -5,13 +5,25 @@ import type { Operator, createOperator } from './operator'
 import { around } from './blocking'
 import { hingeX, hingeZ, leafAngle } from './swivel'
 import { unit, dial } from './deposition'
+import {
+  tape04,
+  cutToB1,
+  cutToDesk,
+  cutToPool,
+  ringAt,
+  end17,
+  end07,
+  lockerRun,
+  rollOver,
+  catchAt,
+} from './incident'
+import { original } from './lasttake'
 
 const { sin, cos, min, max, PI } = Math
 const ramp = (a: number, b: number, t: number) => T.MathUtils.smoothstep(t, a, b)
 type View = (at: T.Vector3) => void
 export type Negative = number[]
-export const end17 = 10.59
-export const end07 = 7.41
+export { end17, end07 } from './incident'
 
 // The LCD has its own transfer curve, scan jitter and overlaid date. It
 // exists in the room, so a zoom or an exported clip records the display.
@@ -25,12 +37,12 @@ function lcd(clock: T.IUniform) {
   const signal = { value: null as T.Texture | null },
     lit = { value: 0 }
   const material = new T.ShaderMaterial({
-    uniforms: { stamp: { value: stamp }, clock, signal, lit },
+    uniforms: { stamp: { value: stamp }, clock, signal, lit, band: { value: 0 } },
     vertexShader: /* glsl */ `varying vec2 tc;
  void main(){tc=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: /* glsl */ `varying vec2 tc;
  uniform sampler2D stamp,signal;
- uniform float clock,lit;
+ uniform float clock,lit,band;
  float hash(vec2 p){vec3 v=fract(vec3(p.xyx)*vec3(.197,.246,.132));v+=dot(v,v.zyx+9.337);return fract((v.x+v.y)*v.z);}
  void main(){
     vec2 line=floor(tc*vec2(354.,252.));
@@ -40,7 +52,16 @@ function lcd(clock: T.IUniform) {
     q.x+=.004*(hash(vec2(field,line.y))-.5)+.003*step(.946,tc.y)*sin(19.*clock);
     vec3 p=texture2D(signal,q).rgb;
     float l=dot(p,vec3(.227,.687,.086));
-    vec3 c=vec3(.41,.591,.532)*(l/(l+.307))+.029*n;
+    vec3 c=vec3(.41,.591,.532)*(l/(l+.207))+.029*n;
+    // The first fragment is monochrome security line video. The subsequent
+    // fields are from the camera's own colour CCD in very poor light.
+    if(band>.0){
+       vec3 d=p/(p+.263);
+       c=mix(c,mix(vec3(dot(d,vec3(.22,.69,.09))),d,.82)*vec3(.81,.868,.916),band);
+       c+=n*.032;
+    }else if(band<-.01){
+       c=vec3(.05,.082,.117)+vec3(.098+.137*n)*step(.72,hash(vec2(line.y,field)));
+    }
     c=mix(c,c.bgr,.26);
     c=max(c,texture2D(stamp,q).rgb*.694);
     c*=.96+.067*cos(1578.*tc.y);
@@ -51,18 +72,23 @@ function lcd(clock: T.IUniform) {
   const mesh = new T.Mesh(new T.PlaneGeometry(0.174, 0.1305), material)
   mesh.position.set(0, 0.004, 0.0298)
   let shown = -1
-  function print(second: number, freeze: boolean) {
-    const key = second + (freeze ? 100 : 0)
+  function print(elapsed: number, freeze: boolean) {
+    const { label, clock, age } = tape04(elapsed)
+    const key = Math.floor(elapsed * 12) + (freeze ? 990 : 0)
     if (shown === key) return
     shown = key
+    const dropout = elapsed > lockerRun + 0.091 && age < 0.043
+    material.uniforms.band.value = dropout ? -1 : age >= 0 ? 1 : 0
     g.fillStyle = '#000'
     g.fillRect(0, 0, 360, 270)
-    g.fillStyle = '#e7eee2'
+    g.fillStyle = '#edf0e5'
     g.font = 'bold 19px monospace'
-    g.fillText('CAM 04', 14, 29)
-    g.fillText(freeze ? 'STILL' : 'PLAY ►', 269, 29)
-    g.fillText('1998. 7.17', 14, 253)
-    g.fillText('23:10:' + second, 248, 253)
+    if (!dropout) {
+      g.fillText(label, 14, 29)
+      g.fillText(freeze ? 'STILL' : 'PLAY ►', 269, 29)
+      g.fillText('1998. 7.17', 14, 253)
+      g.fillText(clock, 248, 253)
+    }
     stamp.needsUpdate = true
   }
   return { mesh, signal, lit, print }
@@ -79,6 +105,7 @@ export function historian(
   showRoom: View
 ) {
   const { evidence, reader } = objects
+  let originalRoll: ReturnType<typeof original> | undefined
   const film = new T.PerspectiveCamera(46, 4 / 3, 0.043, 52)
   const witness = new T.PerspectiveCamera(66, 4 / 3, 0.081, 54)
   const view = lcd(u.time)
@@ -120,6 +147,8 @@ export function historian(
     if (history[0]?.[16] > 0.93) doorAt = -Infinity
     started = now
     finalFrame = -1
+    paused = -1
+    if (!originalRoll) originalRoll = original(scene, objects.studio)
     view.lit.value = 1
   }
   function stop() {
@@ -129,46 +158,72 @@ export function historian(
     clipAge = -1
   }
   function configureLobby(t: number) {
-    // Four short, imperfect reframings. Mid-pan field loss is timed to
-    // the old counter and the hotel bell. The last eleven fields repeat.
-    const time = Math.floor(min(10.453, t) * 24) / 24
-    const jolt = 0.0029 * sin(time * 2.826) + 0.0016 * sin(time * 15.476)
-    const hand = 0.0042 * cos(time * 3.564) + 0.0029 * sin(time * 6.618 + cos(time))
-    if (time < 1.989) {
-      film.position.set(29.423, 1.591, 35.539)
-      film.rotation.set(0.229 + hand + jolt, -1.485 + hand, -0.027 + jolt, 'YXZ')
-      film.fov = 32.37
-    } else if (time < 5.709) {
-      const dip = ramp(2.071, 3.127, time),
-        step = ramp(0.712, 3.716, time)
-      const bow = 0.039 * sin(step * PI)
-      film.position.set(26.322 - 1.437 * step, 1.611 - bow + 0.016 * sin(step * 13), 35.674 - 0.416 * step)
-      film.rotation.set(
-        0.117 - 0.402 * dip + jolt,
-        1.468 + 0.129 * dip + hand,
-        -0.017 + 0.023 * sin(time * 1.49),
-        'YXZ'
+    const time = Math.floor(min(end17, t) * 24) / 24
+    const dr = 0.0019 * sin(time * 6.287) + 0.0021 * cos(time * 3.317)
+    const grip = 0.00132 * cos(time * 4.673) + 0.00187 * sin(time * 9.12)
+    if (time < cutToB1) {
+      // Fixed domed security camera, aimed down the empty counter.
+      film.position.set(25.41, 2.46, 32.673)
+      anchor.set(23.49, 1.234, 34.202)
+      film.lookAt(anchor)
+      film.rotateZ(0.026)
+      film.fov = 25.1
+    } else if (time < cutToDesk) {
+      film.position.set(46.041, 2.686, -10.438)
+      anchor.set(44.32, 1.177, -5.193)
+      film.lookAt(anchor)
+      film.rotateZ(-0.021)
+      film.fov = 34.984
+    } else if (time < cutToPool) {
+      const dt = time - cutToDesk,
+        r = time - ringAt
+      const come = ramp(0.1, 3.067, dt),
+        bow = ramp(0.39, 2.942, dt)
+      const follow = ramp(0.892, 3.156, r),
+        jerk = ramp(4.876, 5.577, r)
+      film.position.set(
+        26.493 - 1.499 * come + 0.31 * follow,
+        1.621 - 0.076 * bow + 0.079 * follow + 0.017 * sin(come * 14.3),
+        35.62 - 0.28 * come + 0.084 * follow
       )
-      film.fov = 51.6 - 21.9 * ramp(2.929, 4.791, time)
+      anchor.set(
+        22.39 + 1.17 * bow - 1.021 * follow,
+        1.906 - 0.736 * bow + 0.39 * follow - 0.162 * jerk,
+        35.294 + 0.071 * bow - 0.52 * jerk
+      )
+      film.lookAt(anchor)
+      film.rotateX(grip + 0.0084 * sin(come * 12.12))
+      film.rotateY(dr + 0.008 * sin(dt * 2.174))
+      film.rotateZ(-0.031 + 0.017 * sin(2.071 * dt) + 0.041 * jerk)
+      film.fov = 48.67 - 21.93 * bow + 6.5 * follow - 4.61 * jerk
     } else {
-      const rise = ramp(6.71, 8.877, time)
-      film.position.set(29.342 + 0.384 * rise, 1.152 + 0.136 * rise, -43.237 + 0.063 * cos(time * 1.461))
+      const r = time - cutToPool,
+        rise = ramp(0.721, 3.476, r)
+      film.position.set(29.342 + 0.384 * rise, 1.152 + 0.136 * rise, -43.237 + 0.063 * cos(r * 1.461))
       anchor.set(dial[0], 1.851 + 1.42 * rise, dial[2])
       film.lookAt(anchor)
       film.rotateZ(-0.022 + 0.007 * sin(time * 2.841))
-      film.rotateY(jolt)
-      film.rotateX(hand)
-      film.fov = 46 - 29.4 * ramp(7.31, 9.847, time)
+      film.rotateY(dr)
+      film.rotateX(grip)
+      film.fov = 46 - 29.4 * ramp(1.632, 4.097, r)
     }
+    film.updateProjectionMatrix()
+    film.updateMatrixWorld()
+  }
+  function landing(age: number) {
+    film.position.set(unit[0] + 0.156, 1.312, unit[2] + 0.369)
+    film.lookAt(25.778, 0.491, -52.409)
+    film.rotateZ(0.012)
+    film.fov = 43.9
     film.updateProjectionMatrix()
     film.updateMatrixWorld()
   }
   function configureRoom(age: number) {
     const end = history[history.length - 1][0]
-    const recordLength = min(end07, Math.max(0.06, end - history[0][0]))
+    const recordLength = min(lockerRun, Math.max(0.06, end - history[0][0]))
     // Keep the original clock rate even if the visitor used a shortcut.
     // A short leader holds its first field until the door sequence starts.
-    const seek = max(end - recordLength, end - end07 + min(age, end07))
+    const seek = max(end - recordLength, end - lockerRun + min(age, lockerRun))
     let n = 0
     while (n < history.length - 2 && history[n + 1][0] < seek) n++
     const a = history[n],
@@ -264,37 +319,95 @@ export function historian(
     const floor = u.liftSignal.value.x
     const old = objects.parts.cap.position.y
     const door = objects.leaves.map((v) => v.mesh.position.z)
-    const previous = u.contacts.value[1].clone()
+    const night = tripod && time >= rollOver
+    const role = reader.monitor().visitors
+    const r = time - ringAt
+    const b4 = !tripod && time >= cutToB1 && time < cutToDesk
+    const bell = !tripod && time >= cutToDesk && time < cutToPool
+    const guest = role && bell && r > 0.35
+    const current = objects.cast.figures.map((f) => f.root.visible)
+    const marks = u.contacts.value.map((v: T.Vector4) => v.clone())
+    const flow = u.slipstream.value.clone()
     try {
       u.flash.value = u.floorMirror.value = u.hasOperator.value = 0
-      if (tripod) configureRoom(time)
+      // Live inhabitants never leak into the security channel.
+      objects.cast.clear()
+      if (night) landing(time - rollOver)
+      else if (tripod) configureRoom(time)
       else configureLobby(time)
       showRoom(film.position)
       if (tripod) evidence.restore()
       objects.tick(now, film.position)
-      if (tripod) {
+      objects.casework.archival(
+        true,
+        0,
+        night ? time - rollOver - catchAt : -1,
+        night && time >= rollOver + 6.998
+      )
+      if (night) {
+        originalRoll!.play(time - rollOver, role)
+      } else if (tripod) {
         configureRoom(time)
         u.contacts.value[1].set(operator.x, operator.floor, operator.z, 0.41)
       } else {
-        u.liftSignal.value.x = time < 5.709 ? 5 : 0
+        u.liftSignal.value.x = time < cutToPool ? 5 : 0
         for (const v of objects.leaves) v.mesh.position.z = v.z + 0.432 * v.sign
-        if (time > 3.313 && time < 3.616)
-          objects.parts.cap.position.y -= 0.019 * sin(((time - 3.313) * PI) / 0.303)
+        if (b4) {
+          const age = time - cutToB1
+          if (!originalRoll) originalRoll = original(scene, objects.studio)
+          const { x, z } = originalRoll.corridor(age)
+          if (role) {
+            const lurk = ramp(2.692, 3.318, age) * (1 - ramp(3.963, 4.439, age))
+            objects.cast.show(
+              1,
+              [43.246, 1.25, -4.566],
+              2.689,
+              age,
+              0.821 * lurk,
+              0.913,
+              -0.167 * lurk,
+              -0.39 * lurk
+            )
+          }
+          u.contacts.value[1].set(x, 0, z, 0.411)
+        }
+        if (bell && r > 0 && r < 0.303) objects.parts.cap.position.y -= 0.019 * sin((r * PI) / 0.303)
+        if (guest) {
+          const q = ramp(0.51, 3.351, r)
+          objects.cast.show(
+            3,
+            [22.314 + 0.182 * q, 0, 33.417 + 1.931 * q],
+            PI * 0.5 * (0.037 + 0.963 * ramp(2.081, 3.269, r)),
+            r,
+            q * 10.54,
+            sin(PI * q),
+            -0.125 + 0.904 * ramp(4.796, 5.53, r),
+            ramp(3.966, 5.587, r)
+          )
+        }
       }
       reader.screen.visible = false
       view.mesh.visible = false
+      if (night) originalRoll!.reflect(renderer, scene, film, u.mirror)
       renderer.setRenderTarget(target)
       renderer.render(scene, film)
-      if (tripod) {
+      if (tripod && !night) {
         body.monitor(renderer, witness, film, operator)
         locks++
-      } else frames++
+      } else if (night) locks++
+      else frames++
     } finally {
       u.flash.value = flash
       u.floorMirror.value = mirror
       u.hasOperator.value = held
       u.liftSignal.value.x = floor
-      u.contacts.value[1].copy(previous)
+      originalRoll?.hide()
+      objects.casework.archival(false)
+      objects.cast.figures.forEach((f, i) => {
+        f.root.visible = current[i]
+      })
+      u.contacts.value.forEach((v: T.Vector4, i: number) => v.copy(marks[i]))
+      u.slipstream.value.copy(flow)
       for (let i = 0; i < door.length; i++) objects.leaves[i].mesh.position.z = door[i]
       objects.parts.cap.position.y = old
       renderer.setRenderTarget(save)
@@ -316,7 +429,7 @@ export function historian(
           clipAge = -1
         }
         const age = max(0, now - clip.since)
-        const id = age >= end17 ? 160 : Math.floor(age * 15)
+        const id = age >= end17 ? 1000 : Math.floor(age * 15)
         if (id !== firstFrame) {
           if (!shelf) shelf = new T.WebGLRenderTarget(448, 336, { depthBuffer: true })
           reader.osd(age)
@@ -329,11 +442,11 @@ export function historian(
     }
     if (started >= 0 && history.length && Math.hypot(p.x - unit[0], p.z - unit[2]) < 5.71) {
       const age = max(0, now - started)
-      const id = age >= end07 ? 90 : Math.floor(age * 12)
+      const id = age >= end07 ? 1000 : Math.floor(age * 12)
       if (id !== finalFrame) {
         if (!field) field = new T.WebGLRenderTarget(404, 303, { depthBuffer: true })
         view.signal.value = field.texture
-        view.print(min(32, 25 + Math.floor(age)), age >= end07 - 0.02)
+        view.print(age, age >= end07 - 0.02)
         shoot(now, viewer, true, age, field)
         finalFrame = id
         projected = now

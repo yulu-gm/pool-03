@@ -1,26 +1,9 @@
+import { listening } from './compare'
+import { entries, note as remark, sequence, marks } from './incident'
 import { destination, evidenceLabels, type CaseFile, type NightShift, type Capture } from './handoff'
 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
-const notes = [
-  '交班时间过了。我从门卫室拿了钥匙，下面压着一张更衣室的领用单。',
-  '柜门虚掩着。锁上插着一把和我兜里一模一样的钥匙。',
-  '锁上那把也是 17 号。柜里有盘带子，标签上写着今晚的日期和「B1　06 资料室回放」。',
-  '带头拍到了 05 层的铜铃。最后一帧是只钟。画面上是 7 月 17 日，23:10:32。',
-  '前台的簿子上有陈师傅的笔迹。「00 层，站在水里，回头拍门上的钟。」',
-  '秒针一动不动，和带子里一样。北岸有台摄像机，录制灯还亮着。',
-  '7 月 17 日，23:10:32。画面里的人拿走了 17 号柜里的带子。我是 18 日才拿到钥匙的。',
-]
 const count = (n: number) => String(n).padStart(2, '0')
-const marks = [
-  '',
-  '04  /  KEY',
-  '04  /  E-180',
-  '06  /  STILL',
-  '05  /  FOLIO 142',
-  '00  /  DIAL',
-  '00  /  CAM 04',
-]
-
 function fibres() {
   const grain = document.createElement('canvas')
   grain.width = 173
@@ -48,11 +31,26 @@ export function dossier(
     photos = get('attachments'),
     btn = get<HTMLButtonElement>('save-case')
   const local = get('case-local')
+  const compare = listening(handoff, get('sound-reel'))
   function lay() {
     const state = handoff.current(),
       goal = destination(state)
     const n = state.stills.filter(Boolean).length
-    get('case-note').textContent = notes[state.stage]
+    get('case-note').textContent = remark(state)
+    get('issued').textContent =
+      state.stage === 8 ? '04 机原带一盘、041 号铜牌一块' : '04 更衣室　17 号柜备用钥匙'
+    get('nameplate').textContent = state.stage === 8 ? '接班人签字　许　川' : '接班人签字　____________'
+    const list = get('notebook')
+    list.replaceChildren()
+    for (const [label, note] of entries(state)) {
+      const a = document.createElement('dt'),
+        b = document.createElement('dd')
+      a.textContent = label
+      b.textContent = note
+      list.append(a, b)
+    }
+    compare(state.stage)
+    get<HTMLDetailsElement>('requests').open = document.body.dataset.hints === 'full'
     get('case-clue').hidden = !goal
     if (goal) {
       get('case-place').textContent = goal.name
@@ -61,17 +59,18 @@ export function dossier(
     if (!paper.style.getPropertyValue('--fibres'))
       paper.style.setProperty('--fibres', 'url(' + fibres().toDataURL() + ')')
     get('file-count').textContent = n ? '附照　' + count(n) + ' 张' : '附照　—'
-    paper.classList.toggle('sealed', state.stage === 6)
+    paper.classList.toggle('sealed', state.stage === 8)
     photos.replaceChildren()
     photos.hidden = !n
-    state.stills.forEach((f, i) => {
+    sequence.forEach((i) => {
+      const f = state.stills[i]
       if (!i || !f) return
       const pick = document.createElement('button'),
         img = new Image(),
         tag = document.createElement('span')
       img.alt = evidenceLabels[i]
       img.src = f.jpg
-      tag.textContent = count(i) + '　' + evidenceLabels[i]
+      tag.textContent = count(photos.children.length + 1) + '　' + evidenceLabels[i]
       pick.title = '放大　' + img.alt + '  /  ' + f.stamp
       pick.append(img, tag)
       pick.onclick = () => enlarge(f, i)
@@ -81,14 +80,15 @@ export function dossier(
       ? '浏览器存储不足，部分记录只能在本次拍摄中查看。'
       : n
         ? '点照片可放大。记录仅保存在本机。'
-        : '靠近物件按 X 或轻触提示。进度保存在本机。'
+        : '这张交班单只留存在本机。'
     get('reset-case').hidden = state.stage === 0
     btn.hidden = !n
   }
   get('case-visit').onclick = get('plan-visit').onclick = travel
   get('case-plan').onclick = showMap
   get('reset-case').onclick = () => {
-    if (!confirm('重新开始这次交班？交班单和附照将被清空，实体索引与已发现的地点都会保留。')) return
+    if (!confirm('重新交班会回到 03 号池，清空这张交班单和附照。实体索引和已发现的地点会保留。要继续吗？'))
+      return
     handoff.reset()
     lay()
     get('journal').scrollTop = 0
@@ -116,7 +116,8 @@ export function dossier(
 // bundle. Each print comes from the player's own colour buffer, before HUD.
 async function contact(file: CaseFile) {
   const frames = await Promise.all(
-    file.stills.map(async (f, i) => {
+    sequence.map(async (i) => {
+      const f = file.stills[i]
       if (!i || !f) return null
       const img = new Image()
       img.src = f.jpg
@@ -171,10 +172,16 @@ async function contact(file: CaseFile) {
   for (const y of [246, 251, 313, 420, 425]) stroke(80, y, 1160, y)
   for (const x of [81, 226, 1159]) stroke(x, 246, x, 425)
   type('交 班 人', 108, 293, '25px ' + serif)
-  type('陈师傅　　未到岗', 256, 293, '25px ' + serif, pen)
-  type('移交物　　更衣柜钥匙一把　 17 号', 679, 293, '25px ' + serif, pen)
+  type('陈建平　　未归', 256, 293, '25px ' + serif, pen)
+  type(
+    file.stage === 8 ? '移交物　　04 机原带、041 号铜牌' : '移交物　　更衣柜钥匙一把　 17 号',
+    679,
+    293,
+    '25px ' + serif,
+    pen
+  )
   type('备　  注', 108, 376, '25px ' + serif)
-  const note = notes[file.stage]
+  const note = remark(file)
   const line =
     note.search(/^.{17,30}[。！？，]/u) === -1 ? 30 : note.match(/^.{17,30}[。！？，]/u)?.[0].length || 30
   type(note.slice(0, line), 256, note.length <= line ? 375 : 357, '26px ' + serif, pen, 864)
@@ -184,7 +191,7 @@ async function contact(file: CaseFile) {
       y = 466 + 493 * Math.floor(n / 2)
     g.save()
     g.translate(x + 253, y + 216)
-    g.rotate([-0.014, 0.011, 0.004, -0.013, -0.006, 0.016][i - 1])
+    g.rotate([-0.014, 0.011, 0.004, -0.013, -0.006, 0.016][n % 6])
     g.translate(-253, -216)
     g.shadowOffsetY = 4
     g.shadowBlur = 10
@@ -193,14 +200,14 @@ async function contact(file: CaseFile) {
     g.fillRect(0, 0, 516, 442)
     g.shadowColor = 'transparent'
     g.drawImage(img, 18, 18, 480, 360)
-    type(count(i) + '　' + evidenceLabels[i], 19, 417, 'bold 22px ' + serif, pen, 228)
+    type(count(n + 1) + '　' + evidenceLabels[i], 19, 417, 'bold 22px ' + serif, pen, 228)
     type(marks[i], 497, 416, '19px monospace', pen, 232, 'right')
     type(f.stamp, 475, 356, '600 19px monospace', '#fff8e5', 200, 'right')
     g.restore()
   })
   const y = sheet.height - 99
   stroke(80, y, 1160, y)
-  type('接班人签字　_______________', 87, y + 47, '24px ' + serif)
+  type(file.stage === 8 ? '接班人签字　　许　川' : '接班人签字　_______________', 87, y + 47, '24px ' + serif)
   type(
     '照片共 ' + film.length + ' 张　　POOL–03   /   AV–17',
     1158,

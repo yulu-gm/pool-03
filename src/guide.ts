@@ -100,7 +100,7 @@ export function guide(
     sync(entries)
     count = entries.filter(Boolean).length
     ix.textContent = count + ' / ' + entries.length
-    get('index-label').textContent = '磁带索引　' + count + ' / 6'
+    get('tape-count').textContent = '　' + ix.textContent
     get('erase').hidden = !count
     get('sheet').hidden = count < entries.length
     const jump = get<HTMLSelectElement>('jump')

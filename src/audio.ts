@@ -79,7 +79,7 @@ export type Effect = (
   rate?: number,
   offset?: number,
   length?: number,
-  source?: 'tv' | 'lcd'
+  source?: 'tv' | 'lcd' | 'ear' | 'bell'
 ) => void
 type Emitter = {
   x: number
@@ -90,7 +90,7 @@ type Emitter = {
   filter: BiquadFilterNode
   src: AudioBufferSourceNode
   speaker?: BiquadFilterNode
-  unit?: 'tv' | 'lcd'
+  unit?: 'tv' | 'lcd' | 'ear' | 'bell'
 }
 export function soundStage(walls: AABB[] = []) {
   let ctx: AudioContext | null = null,
@@ -120,6 +120,8 @@ export function soundStage(walls: AABB[] = []) {
     ride = 0
   let fan: GainNode, hall: GainNode, sea: GainNode, calls: AudioBuffer | undefined
   const emitters = new Set<Emitter>()
+  let offHook = false,
+    closed = false
   let lastSpatial = -5,
     lastZone = -5,
     vapour: Emitter | undefined
@@ -134,16 +136,19 @@ export function soundStage(walls: AABB[] = []) {
     const angle = listener.yaw
     const leftRight = (dx * Math.cos(angle) - dz * Math.sin(angle)) / Math.max(d, 1.14)
     const ahead = (-dz * Math.cos(angle) - dx * Math.sin(angle)) / Math.max(1.14, d)
-    const blocked = d > 2.6 && obscured(walls, listener.x, listener.z, e.x, e.z, -0.028)
+    const blocked = e.unit !== 'ear' && d > 2.6 && obscured(walls, listener.x, listener.z, e.x, e.z, -0.028)
     const power = (e.power * (blocked ? 0.265 : 1) * (1 - ramp(18, 29, d))) / (1 + 0.103 * d + 0.0085 * d * d)
     const cutoff = ((blocked ? 1440 : 9870) * (ahead < 0 ? 1 + 0.473 * ahead : 1)) / (1 + 0.061 * d)
     const set = (p: AudioParam, n: number) => {
       if (immediate) p.value = n
       else reach(p, n, 0.067)
     }
-    set(e.pan.pan, clamp(leftRight * 0.917, -0.959, 0.959))
-    set(e.gain.gain, power)
-    set(e.filter.frequency, Math.min(cutoff, e.unit === 'tv' ? 5160 : e.unit === 'lcd' ? 3190 : 12000))
+    set(e.pan.pan, e.unit === 'ear' ? -0.28 : clamp(leftRight * 0.917, -0.959, 0.959))
+    set(e.gain.gain, e.unit === 'ear' ? e.power : power)
+    set(
+      e.filter.frequency,
+      Math.min(cutoff, e.unit === 'tv' ? 5160 : e.unit === 'ear' ? 2810 : e.unit === 'lcd' ? 3910 : 12000)
+    )
   }
   function emit(
     clip: Cue,
@@ -153,7 +158,7 @@ export function soundStage(walls: AABB[] = []) {
     rate = 1,
     offset = 0,
     length = 0,
-    source: boolean | 'tv' | 'lcd' = false
+    source: boolean | 'tv' | 'lcd' | 'ear' | 'bell' = false
   ) {
     const loop = source === true,
       unit = typeof source === 'string' ? source : undefined
@@ -168,10 +173,10 @@ export function soundStage(walls: AABB[] = []) {
     filter.Q.value = 0.28
     // The sound on the reel comes through a small mono speaker before
     // it reaches the listener, at the position of the playback device.
-    const speaker = unit ? ctx.createBiquadFilter() : undefined
+    const speaker = unit && unit !== 'bell' ? ctx.createBiquadFilter() : undefined
     if (speaker) {
       speaker.type = 'highpass'
-      speaker.frequency.value = unit === 'lcd' ? 451 : 254
+      speaker.frequency.value = unit === 'ear' ? 472 : unit === 'lcd' ? 421 : 254
       speaker.Q.value = unit === 'lcd' ? 1.67 : 1.173
       speaker.connect(filter)
     }
@@ -183,7 +188,7 @@ export function soundStage(walls: AABB[] = []) {
     filter.connect(level)
     level.connect(pan)
     pan.connect(bus)
-    pan.connect(wetSend)
+    if (unit !== 'ear') pan.connect(wetSend)
     const [start, duration] = isStep
       ? [(clip === 'step' ? Math.floor(rand() * 6) : 6 + Math.floor(rand() * 10)) * 0.75 + 0.01, 0.67]
       : times[clip]
@@ -249,11 +254,11 @@ export function soundStage(walls: AABB[] = []) {
       update()
     }
   }
-  function silenceDeck() {
+  function silenceDeck(only?: 'ear' | 'bell') {
     if (!ctx) return
     const t = ctx.currentTime
     for (const e of emitters)
-      if (e.unit) {
+      if (e.unit && (!only || e.unit === only)) {
         e.power = 0
         e.gain.gain.setTargetAtTime(0, t, 0.015)
         e.src.stop(t + 0.085)
@@ -269,7 +274,7 @@ export function soundStage(walls: AABB[] = []) {
   const reach = (p: AudioParam, v: number, t = 0.11) => p.setTargetAtTime(v, ctx!.currentTime, t)
   function update() {
     if (!ctx || !bus) return
-    reach(bus.gain, enabled && moving ? volume : 0, 0.048)
+    reach(bus.gain, enabled && moving && !closed ? volume : 0, 0.048)
     const other = Math.max(industrial, hotel, ocean)
     reach(indoor.gain, (0.35 * Math.sqrt(Math.max(0, 1 - wet)) + 0.014) * (1 - 0.92 * other))
     reach(
@@ -279,7 +284,7 @@ export function soundStage(walls: AABB[] = []) {
     reach(wetSend.gain, 0.042 + 0.655 * wet + 0.263 * industrial + 0.087 * hotel, 0.23)
     if (fan) {
       reach(fan.gain, 0.415 * industrial + 0.636 * ride, 0.241)
-      reach(hall.gain, 0.298 * hotel, 0.18)
+      reach(hall.gain, (offHook ? 0.045 : 0.298) * hotel, 0.18)
       reach(sea.gain, 0.584 * ocean * (1 - 0.896 * ride), 0.25)
     }
   }
@@ -493,11 +498,18 @@ export function soundStage(walls: AABB[] = []) {
     emit,
     stopCues,
     silenceDeck,
+    monitor: (receiver: boolean, stop: boolean) => {
+      if (receiver === offHook && closed === stop) return
+      offHook = receiver
+      closed = stop
+      update()
+    },
     set: (state: boolean, gain: number) => {
       enabled = state
       volume = gain
       update()
     },
+    sample: () => ({ bank: calls, level: enabled ? volume : 0 }),
     recordingTrack: () => record?.stream.getAudioTracks()[0],
     status: () => ({
       state: ctx?.state,
@@ -509,6 +521,11 @@ export function soundStage(walls: AABB[] = []) {
       enabled,
       volume,
       motorSpeed,
+      offHook,
+      closed,
+      signals: Array.from(emitters)
+        .map((e) => e.unit)
+        .filter(Boolean),
     }),
   }
 }

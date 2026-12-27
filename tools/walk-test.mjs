@@ -80,6 +80,7 @@ try {
           cam.updateMatrixWorld()
           const spot = residents.subject(cam),
             stamp = residents.state().region + '-' + spot
+          handoff.witness(spot)
           if (spot >= 0) {
             const v = (seen[stamp] ??= { first: t, last: t, held: 0, samples: 0 })
             v.held += dt
@@ -93,8 +94,8 @@ try {
             t - lastDraw >
               (handoff.report().stage === 4 && current.zone === '00 号池'
                 ? 0.073
-                : handoff.report().looking
-                  ? 0.36
+                : handoff.report().looking || handoff.report().detail
+                  ? 0.184
                   : 0.94) ||
             screen
           ) {
@@ -158,7 +159,8 @@ try {
           wait(1.68)
           record('video')
           interact('取出')
-          wait(1)
+          wait(1.62)
+          record('slip')
           go(1)
           wait(0.88, 0, 0.031)
           record('gate')
@@ -173,7 +175,13 @@ try {
           wait(0.65, 0, -0.045)
           record('table')
           interact('回放 17')
-          wait(11.5)
+          wait(1.36)
+          record('old-telephone')
+          wait(6.682)
+          record('old-pillar')
+          wait(10.542)
+          record('old-bell')
+          wait(6.66)
           record('crt')
           interact('离开电视')
           wait(0.95)
@@ -183,6 +191,10 @@ try {
           interact('按响')
           wait(5.91)
           record('desk-key')
+          interact('接听')
+          wait(4.163)
+          record('phone')
+          wait(4.43)
           interact('值班簿')
           wait(1.34)
           record('paper')
@@ -209,9 +221,56 @@ try {
           wait(0.815, 1.335, -0.256)
           record('tripod')
           interact('回放机内')
-          wait(8.21)
+          wait(7.22)
           record('lcd')
-          if (handoff.report().stage !== 6) throw Error('Ending failed')
+          wait(3.24)
+          record('backwash')
+          wait(3.64)
+          record('brass')
+          wait(7.14)
+          record('lost')
+          if (handoff.report().stage !== 6) throw Error('Original did not play')
+          interact('放下')
+          wait(2.47)
+          record('original')
+          wait(2.133)
+          wait(2.171, -PI + 0.32, -0.467)
+          record('again')
+          wait(1.263, -PI + 0.32, -0.417)
+          record('reprise')
+          go(8)
+          wait(1.142, 2.32, -0.767)
+          record('caught')
+          interact('取下')
+          wait(2.66)
+          record('badge')
+          wait(3.879)
+          for (const c of paths[9].slice(0, -1)) reach(...c)
+          wait(0.734, -PI / 2, -0.118)
+          interact('呼叫')
+          wait(2.193)
+          reach(...paths[9][4])
+          wait(0.463)
+          interact('返回 05')
+          wait(7.31)
+          go(10)
+          wait(0.981, 1.57, -0.216)
+          record('return')
+          interact('交还')
+          wait(1.161)
+          record('live')
+          wait(2.718)
+          wait(1.18)
+          record('returning')
+          wait(4.374)
+          record('stamp')
+          wait(2.18)
+          record('receipt')
+          wait(4.577)
+          record('blue')
+          wait(4.173)
+          record('empty')
+          if (handoff.report().stage !== 8) throw Error('Ending failed')
         } catch (e) {
           record('fault')
           return { fault: e.message, h: handoff.report(), p: current, flags, seen, named, moments }
@@ -224,11 +283,11 @@ try {
     delete walk.moments
     writeFileSync(dir + '/report.json', JSON.stringify(walk, null, 2))
     if (walk.fault) throw Error(walk.fault)
-    assert.equal(walk.h.stage, 6)
-    assert.equal(walk.h.evidence, 6)
-    assert.ok(walk.p.travel > 290 && walk.p.travel < 310)
+    assert.equal(walk.h.stage, 8)
+    assert.equal(walk.h.evidence, 16)
+    assert.ok(walk.p.travel > 315 && walk.p.travel < 354)
     assert.ok(walk.seen['hotel-3'].held > 1)
-    assert.ok(walk.flags.length === 12)
+    assert.ok(walk.flags.length === 18)
     assert.deepEqual(errors, [])
     console.log(
       quick ? 'Brisk walk' : 'Normal walk',

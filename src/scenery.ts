@@ -2,6 +2,7 @@ import * as T from 'three'
 import { wetProps, plumbing } from './plumbing'
 import { locker, outlet, airGrille } from './utility'
 import { waxSmoke } from './bakery'
+import { exhibits } from './receiver'
 import { bellButton } from './reservations'
 import { officeDoor } from './doors'
 import { halfLoaded, playKey } from './analogue'
@@ -96,6 +97,7 @@ export function scenery(plan: Plan, u: Uniforms) {
   const { sections, contact } = dress(plan, studio, group)
   const reader = playback(u)
   const evidence = items(studio, group)
+  const casework = exhibits(studio, group)
   const tapeKit = studio.kit(),
     playKit = studio.kit(),
     storyKit = studio.kit()
@@ -171,6 +173,7 @@ export function scenery(plan: Plan, u: Uniforms) {
   function tick(now: number, eye: T.Vector3) {
     smoke.tick(now, eye)
     evidence.tick(now, eye)
+    casework.tick(now, eye)
     const elapsed = now - rang
     cap.visible = eye.z > 18 && eye.x < 42
     const spring =
@@ -265,6 +268,7 @@ export function scenery(plan: Plan, u: Uniforms) {
     tick,
     chime,
     evidence,
+    casework,
     parts: { tape, keycap, cap, lever, key, hands, plumes: smoke.plumes },
     sections,
     contact,

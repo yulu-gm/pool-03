@@ -146,7 +146,7 @@ function rotary(k: Kit) {
     7
   )
 }
-function cord(k: Kit) {
+export function cord(k: Kit) {
   // Build the coil around a parallel-transport frame so it can settle
   // on the counter in front of the phone without kinking at the bends.
   const path = new T.CatmullRomCurve3(
@@ -176,6 +176,47 @@ function cord(k: Kit) {
     points.push(v.toArray() as V)
   }
   k.pipe(points, 0.00264, 0x191715, 47, 340, 6)
+}
+// Separate moving handset and flexible coil. The plunger and cradle stay bolted down.
+export function handset(k: Kit) {
+  const { at, lathe, ring, pipe, bevel } = k
+  for (const s of [-1, 1]) {
+    at([0.126 * s, 0.195, -0.079], [0.117, 0, 0.114 * s], () => {
+      lathe(
+        X,
+        [
+          [0, -0.031],
+          [0.04, -0.031],
+          [0.045, -0.026],
+          [0.046, -0.009],
+          [0.044, 0.006],
+          [0.039, 0.014],
+          [0.033, 0.022],
+          [0.028, 0.026],
+          [0, 0.03],
+        ],
+        0x231f1d,
+        47
+      )
+      ring([0, -0.018, 0], 0.046, 0.0016, 0x473d33, 47, dirZ, 28, 6)
+    })
+  }
+  pipe(
+    [
+      [-0.134, 0.203, -0.081],
+      [-0.099, 0.219, -0.082],
+      [-0.06, 0.229, -0.082],
+      [0.06, 0.229, -0.082],
+      [0.1, 0.219, -0.082],
+      [0.134, 0.203, -0.081],
+    ],
+    0.021,
+    0x24211e,
+    47,
+    24,
+    16
+  )
+  bevel([0, 0.226, -0.082], [0.133, 0.041, 0.042], 0x24211e, 47, 0.018)
 }
 export function rotaryPhone(k: Kit) {
   const { at, cyl, bevel, pipe, ring, lathe } = k
@@ -218,43 +259,7 @@ export function rotaryPhone(k: Kit) {
     bevel([x, 0.201, -0.107], [0.026, 0.049, 0.022], sable, 47, 0.008, [-0.123, 0, 0])
     bevel([x, 0.192, -0.051], [0.026, 0.043, 0.019], sable, 47, 0.008, [0.227, 0, 0])
     cyl([x, 0.207, -0.081], 0.0067, 0.016, 0x949480, 1)
-    at([0.126 * s, 0.195, -0.079], [0.117, 0, 0.114 * s], () => {
-      lathe(
-        X,
-        [
-          [0, -0.031],
-          [0.04, -0.031],
-          [0.045, -0.026],
-          [0.046, -0.009],
-          [0.044, 0.006],
-          [0.039, 0.014],
-          [0.033, 0.022],
-          [0.028, 0.026],
-          [0, 0.03],
-        ],
-        0x231f1d,
-        47
-      )
-      ring([0, -0.018, 0], 0.046, 0.0016, 0x473d33, 47, dirZ, 28, 6)
-    })
   }
-  pipe(
-    [
-      [-0.134, 0.203, -0.081],
-      [-0.099, 0.219, -0.082],
-      [-0.06, 0.229, -0.082],
-      [0.06, 0.229, -0.082],
-      [0.1, 0.219, -0.082],
-      [0.134, 0.203, -0.081],
-    ],
-    0.021,
-    0x24211e,
-    47,
-    24,
-    16
-  )
-  bevel([0, 0.226, -0.082], [0.133, 0.041, 0.042], 0x24211e, 47, 0.018)
-  cord(k)
   pipe(
     [
       [0.039, 0.047, -0.108],
@@ -278,10 +283,10 @@ const register = (right: boolean) =>
     const rnd = seeded(right ? 85 : 32)
     fill(g, beige, 0, 0, w, h)
     type(g, 'G R A N D', w / 2, 29, 29, '#513924', 213, 'bold serif')
-    type(g, right ? 'D E P A R T U R E S' : 'A R R I V A L S', w / 2, 54, 15, carbon, 199, 'serif')
-    type(g, '18 JUL 1998', w - 62, 24, 12, burgundy, 87, 'bold monospace')
+    type(g, right ? 'NIGHT    REGISTER' : 'A R R I V A L S', w / 2, 54, 15, carbon, 199, 'serif')
+    type(g, '17 JUL 1998', w - 62, 24, 12, burgundy, 87, 'bold monospace')
     const cuts = [21, 53, 107, 224, 307, 366]
-    const rows = ['Nº', 'ROOM', 'NAME', 'TIME', right ? 'PAID' : 'KEY']
+    const rows = ['Nº', 'ROOM', 'NAME', 'TIME', right ? 'OUT' : 'KEY']
     for (const x of cuts) line(g, rules, 1.25, x, 76, x, 439)
     for (let j = 0; j <= 14; j++) line(g, rules, j === 1 ? 2.8 : 1, 21, 76 + j * 25.9, 366, 76 + j * 25.9)
     for (let j = 0; j < 5; j++)
@@ -289,6 +294,12 @@ const register = (right: boolean) =>
     for (let j = 0; j < 13; j++) {
       const y = 117 + j * 25.9
       type(g, String(1 + j), 37, y, 12, rules, 22, 'monospace')
+      if (right && j === 3) {
+        type(g, '00', 80, y, 19, pen, 47, 'italic serif')
+        type(g, '陈建平    1 人', 160, y, 17, pen, 114, 'italic serif')
+        type(g, '22  54', 265, y, 17, pen, 69, 'italic serif')
+        continue
+      }
       if (j >= (right ? 4 : 9) || j === 2 || j === 6) continue
       type(g, '' + (501 + Math.floor(rnd() * 36)), 80, y, 17, pen, 41, 'italic serif')
       type(
@@ -324,13 +335,13 @@ const register = (right: boolean) =>
       fill(g, '#f2dfb7', -151, -101, 305, 197)
       fill(g, '#622f2421', -151, -101, 305, 5)
       for (let i = 0; i < 4; i++) line(g, '#8c716642', 1.6, -142, -58 + i * 47, 145, -58 + i * 47)
-      type(g, '夜班交接', -84, -79, 18, burgundy, 117, 'bold serif')
+      type(g, '陈建平  041', -84, -79, 18, burgundy, 117, 'bold serif')
       type(g, '17 / 07 / 98', 73, -78, 18, burgundy, 130, 'bold monospace')
       g.rotate(0.018)
-      type(g, '00 层，站在水里', -9, -32, 29, pen, 241, 'italic serif')
-      type(g, '回头拍门上的钟。', 4, 16, 28, pen, 268, 'italic serif')
+      type(g, '00 池，北岸架了 04 机', -1, -32, 25, pen, 282, 'italic serif')
+      type(g, '从水里回拍门上的钟。', 1, 16, 25, pen, 276, 'italic serif')
       line(g, '#1c2843', 1.7, -113, -15, -94, -12, -53, -16)
-      type(g, '23 : 10 : 32', -39, 62, 22, pen, 157, 'italic serif')
+      type(g, '我下去看看。', -39, 62, 25, pen, 180, 'italic serif')
       type(g, '陈', 102, 67, 30, pen, 38, 'italic serif')
       line(g, '#412e293d', 1.5, 138, -99, 140, 90)
       g.restore()
@@ -383,21 +394,23 @@ export function ledger(k: Kit) {
     box([0.051, 0.005, -0.002], [0.041, 0.003, 0.003], gold, 14)
   })
 }
-const memo = graphic('memo', 177, 221, (g, w, h) => {
+const memo = graphic('memo', 263, 311, (g, w, h) => {
   fill(g, '#e9c677', 0, 0, w, h)
-  type(g, 'MESSAGE', w * 0.5, 25, 26, burgundy, w - 26, 'bold serif')
-  for (let j = 0; j < 7; j++) line(g, '#a38459', 1.5, 13, 49 + j * 23, w - 13, 49 + j * 23)
-  type(g, 'R.  518', 71, 69, 20, carbon, 121, 'italic serif')
-  type(g, '07    18', 89, 95, 19, carbon, 98, 'italic serif')
-  type(g, '22:40', 101, 140, 21, carbon, 113, 'italic serif')
+  type(g, '总 台 留 言', w / 2, 26, 27, burgundy, w - 32, 'bold serif')
+  for (let j = 0; j < 6; j++) line(g, '#9c7651', 1.2, 11, 51 + j * 47, w - 11, 51 + j * 47)
+  type(g, '7.16  23:10:32', w / 2, 75, 24, carbon, 225, 'bold monospace')
+  type(g, '00 来电　两短一刮', w / 2, 121, 27, carbon, 232, 'italic serif')
+  type(g, '回拨三次，无人。', w / 2, 168, 25, carbon, 233, 'italic serif')
+  type(g, '陈工留字在簿上', w / 2, 216, 26, carbon, 231, 'italic serif')
+  type(g, '自动录音　05 / 00', w / 2, 267, 21, burgundy, 223, 'bold serif')
   stain(g, w, h)
 })
 export function frontDesk(k: Kit) {
   k.receive([0, 1.11344, 0], 5.867, 0.907, up, 232, 0.916, 0.45)
   k.at([-1.183, 1.113, 0.039], 0.094, () => ledger(k))
   k.at([1.416, 1.113, 0.054], -0.31, () => rotaryPhone(k))
-  k.at([0.968, 1.114, 0.163], 0.151, () => {
-    k.box([0, 0.008, 0], [0.126, 0.016, 0.157], 0xeac787, 38)
-    k.print(memo, [0, 0.01637, 0], 0.126, 0.157, up)
+  k.at([0.958, 1.114, 0.106], 0.151, () => {
+    k.box([0, 0.008, 0], [0.186, 0.016, 0.219], 0xeac787, 38)
+    k.print(memo, [0, 0.01637, 0], 0.186, 0.219, up)
   })
 }

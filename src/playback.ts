@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { indoorLight } from './reflections'
+import { cutToB1, cutToDesk, cutToPool, end17, tape17 } from './incident'
 import { READER } from './archive'
 import type { Uniforms } from './workshop'
 
@@ -260,7 +261,9 @@ export function playback(u: Uniforms) {
     osd(0)
   }
   function eject() {
-    if (current !== 8) return
+    if (current === 8) clear()
+  }
+  function clear() {
     order++
     current = -1
     watch.value = 0
@@ -268,7 +271,8 @@ export function playback(u: Uniforms) {
     standby()
   }
   function osd(elapsed: number) {
-    const sec = Math.min(10, Math.max(0, Math.floor(elapsed - 0.54)))
+    const { clock, date, label } = tape17(elapsed)
+    const sec = (elapsed >= end17 - 0.02 ? 1000 : 0) + Math.floor(elapsed * 5)
     if (shown === sec || current !== 8) return
     shown = sec
     g.save()
@@ -276,10 +280,19 @@ export function playback(u: Uniforms) {
     g.fillRect(0, 0, 544, 408)
     g.fillStyle = '#e7efe5'
     g.font = 'bold 24px monospace'
-    g.fillText(sec === 10 ? 'STILL  Ⅱ' : 'PLAY  ►', 29, 47)
-    g.fillText('SP  17', 416, 47)
-    g.fillText('1998. 7.17', 29, 372)
-    g.fillText('23:10:' + String(sec + 22), 383, 372)
+    g.fillText(elapsed >= end17 - 0.02 ? 'STILL  Ⅱ' : 'PLAY  ►', 29, 47)
+    g.fillText(label, 395, 47)
+    g.fillText(date, 29, 372)
+    g.fillText(clock, 383, 372)
+    const jump = Math.min(
+      Math.abs(elapsed - cutToB1),
+      Math.abs(elapsed - cutToDesk),
+      Math.abs(elapsed - cutToPool)
+    )
+    if (jump < 0.108) {
+      g.fillStyle = '#929e93'
+      for (let i = 0; i < 19; i++) g.fillRect(0, 178 + Math.floor(jump * 1803) + i * 2, 544, i % 4 ? 1 : 3)
+    }
     g.restore()
     tape.needsUpdate = true
   }
@@ -292,6 +305,7 @@ export function playback(u: Uniforms) {
     security,
     insert,
     eject,
+    clear,
     osd,
     allowVisitors: (enabled: boolean) => {
       visitors = enabled

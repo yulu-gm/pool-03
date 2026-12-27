@@ -9,7 +9,7 @@
  <link rel="icon" href="data:,">
  <link rel="stylesheet" href="./src/style.css">
 </head>
-<body data-mode="loading" data-picture="tape">
+<body data-mode="loading" data-picture="tape" data-hints="compact">
  <main id="frame">
    <canvas id="view" aria-label="第一人称漫游，点击进入，使用 WASD 移动，按 Esc 查看控制选项"></canvas>
    <div id="finder" aria-hidden="true">
@@ -31,7 +31,7 @@
         <svg class="pointer" viewBox="0 0 22 28" fill="none" stroke="currentColor" stroke-width="1.65"><rect x="3" y="1.5" width="16" height="25" rx="8"/><path stroke-linecap="round" d="M11 7v4"/></svg>
         <span class="desktop">点击画面进入</span><span class="touch">轻触进入</span>
      </button>
-     <div class="actions desktop"><span><b>WASD</b> 移动</span><span>鼠标环视</span><span><b>J</b> 交班单</span><span><b>Tab</b> 地图</span><span><b>Esc</b> 暂停</span></div>
+     <div class="actions desktop"><span><b>WASD</b> 移动</span><span>鼠标环视</span><span><b>X</b> 互动</span><span><b>J</b> 交班单</span><span><b>Tab</b> 地图</span><span><b>Esc</b> 暂停</span></div>
      <div class="actions touch">左侧移动　右侧环视　暂停查看交班单</div>
    </div>
    <div id="tap-controls">
@@ -41,7 +41,7 @@
    </div>
    <div id="joystick"><div></div></div>
    <div id="memo" role="status" aria-live="polite" hidden></div>
-   <button id="use" type="button" hidden><kbd>X</kbd><span id="interaction"></span></button>
+   <button id="use" type="button" hidden><kbd>X</kbd><span id="interaction"></span><span id="short-label" aria-hidden="true"></span></button>
    <div id="status" role="status"></div>
    <div id="saving" hidden><span class="dot"></span>正在录制片段</div>
    <div id="boot">
@@ -63,6 +63,7 @@
      <label>镜头 <select id="steady" autocomplete="off"><option value="0">手持</option><option value="2" selected>轻微手持</option><option value="1">稳定</option></select></label>
      <label>成像 <select id="picture" autocomplete="off"><option value="dv">老 DV · 适应窗口</option><option value="tape" selected>老 DV · 4∶3</option><option value="clean">清晰画面</option></select></label>
      <label>画质 <select id="detail"><option value="-1">自动</option><option value="2">高</option><option value="1">标准</option><option value="0">流畅</option></select></label>
+     <label>互动提示 <select id="hints" autocomplete="off"><option value="compact" selected>仅物件</option><option value="quiet">无文字</option><option value="full">完整提示</option></select></label>
      <label>取景信息 <input type="checkbox" id="overlay" checked></label>
      <label>视角速度 <input type="range" id="sensitivity" min="30" max="220" step="5" value="100"></label>
      <label>环境音量 <input type="range" id="volume" min="0" max="100" value="83"></label>
@@ -82,22 +83,24 @@
    <p class="touch">按住左侧移动，向外推可快走。拖动右侧转身。</p>
  </dialog>
  <dialog id="journal" aria-label="拍摄手记">
-   <header><nav><button id="case-tab">交班单</button><button id="map-tab">馆内地图</button><button id="index-label">磁带索引</button></nav><button id="close-guide" aria-label="返回暂停菜单">返回　×</button></header>
+   <header><nav><button id="case-tab">交班单</button><button id="map-tab">馆内地图</button><button id="index-label">磁带索引<span id="tape-count"></span></button></nav><button id="close-guide" aria-label="返回暂停菜单">返回　×</button></header>
    <section id="file-view" hidden>
      <article id="handbill">
        <div class="office-line"><span>市立游泳馆　·　保卫科</span><span>№ &nbsp; 0 0 0 1 7</span></div>
        <h2>夜 班 交 接 单</h2>
        <div class="carbon"><span>1998 年 7 月 18 日</span><span>第二联　值班室留存</span></div>
        <div class="ruled">
-          <div><b>移交物</b><span>一把铜钥匙，搪瓷牌上刻着 17。</span></div>
-          <div><b>交班人</b><span>陈师傅　<span class="absent">未到岗</span></span></div>
+          <div><b>移交物</b><span><span id="issued">04 更衣室　17 号柜备用钥匙</span></span></div>
+          <div><b>交班人</b><span>陈建平　<span class="absent">未归</span></span></div>
           <div><b>备　注</b><span id="case-note"></span></div>
        </div>
+       <details id="field-notes"><summary>随班记录</summary><dl id="notebook"></dl></details>
+       <div id="sound-reel" hidden></div>
        <div id="attachments"></div>
-       <div class="carbon tail"><span>接班人签字　____________</span><span id="file-count"></span></div>
+       <div class="carbon tail"><span id="nameplate">接班人签字　____________</span><span id="file-count"></span></div>
      </article>
-     <div id="case-clue"><h3 id="case-place"></h3><p id="case-route"></p>
-       <div class="case-actions"><button id="case-plan">在地图上查看</button><button id="case-visit">前往附近</button></div>
+     <div id="case-clue"><details id="requests"><summary>查阅路线</summary><h3 id="case-place"></h3><p id="case-route"></p>
+       <div class="case-actions"><button id="case-plan">在地图上查看</button><button id="case-visit">前往附近</button></div></details>
      </div>
      <footer><span id="case-local"></span><button id="save-case" hidden>保存交班单</button><button id="reset-case">重新交班</button></footer>
    </section>

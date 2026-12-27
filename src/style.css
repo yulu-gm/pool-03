@@ -1672,3 +1672,191 @@ body.reading #use:hover {
     font-size: 20px;
   }
 }
+
+/* The viewfinder carries no objectives. Use the paper for directions. */
+#intro-clue {
+  white-space: pre-line;
+  text-wrap: balance;
+  max-width: min(92%, 44em);
+}
+#short-label,
+body:not([data-hints='full']) #index-label:not([aria-pressed='true']) #tape-count,
+body:not([data-hints='full']) :is(#interaction, #mark, #memo, #entries),
+body[data-hints='quiet'] #use #short-label,
+body.tail-out :is(#use, #finder, #tap-controls, #memo, #saving) {
+  display: none !important;
+}
+body[data-hints='compact'] #use #short-label {
+  display: inline !important;
+}
+body[data-hints='quiet']:not(.coarse) #use {
+  display: none !important;
+}
+body[data-hints='quiet'].coarse #use:before {
+  content: '○';
+  font-size: 26px;
+}
+body:not([data-hints='full']) #use {
+  background: transparent;
+  color: #fffdec;
+  text-shadow:
+    0 1px 2px #1e1511,
+    0 0 6px #221706;
+  font: 500 clamp(14px, 1.26vw, 18px)/1.28 var(--mono);
+  border: 0;
+  letter-spacing: 0.06em;
+  gap: 8px;
+}
+body:not([data-hints='full']) #use kbd {
+  border: 1px solid #fffde4a8;
+  color: inherit;
+  background: #110e0e49;
+  box-shadow: 0 1px 3px #13111054;
+  font-size: 0.88em;
+}
+body:not([data-hints='full']):not(.coarse) #use {
+  animation: edgeNote 3.7s ease-out both;
+}
+@keyframes edgeNote {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  65% {
+    opacity: 0.94;
+  }
+  100% {
+    opacity: 0.46;
+  }
+}
+body.reading:not([data-hints='full']):not(.coarse) #use {
+  display: none !important;
+}
+body.coarse:not([data-hints='full']) #use {
+  min-height: 45px;
+  min-width: 76px;
+  letter-spacing: 0.14em;
+  border-radius: 2px;
+  background: #0b100f55;
+  box-shadow: inset 0 0 0 1px #eee8cc4f;
+}
+body.coarse.reading:not([data-hints='full']) #use {
+  opacity: 0.65;
+  min-width: 46px;
+  font-size: 12px;
+}
+@media (max-aspect-ratio: 4/5) and (min-height: 500px) {
+  body.coarse[data-picture='tape'] #intro-clue {
+    max-width: 100%;
+    font-size: clamp(12px, 3vw, 15px);
+    line-height: 1.5;
+    text-wrap: balance;
+    margin-bottom: 5px;
+  }
+}
+@media (max-height: 461px) {
+  #intro-clue {
+    font-size: 12px;
+    line-height: 1.46;
+  }
+}
+#journal details summary {
+  padding: 12px 1px;
+  cursor: pointer;
+  font-size: 14px;
+  width: fit-content;
+  letter-spacing: 0.064em;
+}
+#requests summary {
+  color: #efcd95;
+}
+#requests #case-place {
+  margin-top: 0;
+}
+#field-notes {
+  border-bottom: 1px solid #45645064;
+}
+#field-notes dl {
+  margin: 0 0 15px;
+  color: var(--pen);
+  line-height: 1.74;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0 14px;
+  font:
+    16px/1.75 'Kaiti SC',
+    STKaiti,
+    KaiTi,
+    'Songti SC',
+    serif;
+}
+#field-notes :is(dt, dd) {
+  margin: 0;
+  border-top: 1px solid #4a745033;
+  padding: 8px 1px;
+}
+#field-notes dt {
+  color: var(--rule);
+  font-size: 14px;
+}
+#sound-reel {
+  margin-top: 12px;
+  border-block: 1px solid #45645084;
+}
+#journal #sound-reel button {
+  width: 100%;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr minmax(36px, 42%) 20px;
+  gap: 12px;
+  color: var(--pen);
+  font:
+    14px/1.52 'Songti SC',
+    STSong,
+    serif;
+  text-align: left;
+  padding: 8px 6px;
+  min-height: 46px;
+}
+#journal #sound-reel button + button {
+  border-top: 1px dotted #4564509c;
+}
+#journal #sound-reel button:hover {
+  background: #4966380c;
+}
+#journal #sound-reel button:after {
+  content: '▶';
+  color: var(--rule);
+  text-align: center;
+}
+#journal #sound-reel button[aria-pressed='true']:after {
+  content: '■';
+  color: var(--stamp);
+}
+#journal #sound-reel canvas {
+  display: block;
+  width: 100%;
+  height: 31px;
+}
+#journal #sound-reel small {
+  display: block;
+  color: var(--stamp);
+  padding: 4px;
+}
+@media (max-width: 580px) {
+  #field-notes dl {
+    display: block;
+    font-size: 15px;
+  }
+  #field-notes dt {
+    padding-bottom: 1px;
+  }
+  #field-notes dd {
+    border: 0;
+    padding-top: 0;
+  }
+  #journal #sound-reel button {
+    grid-template-columns: 1fr 27% 16px;
+    gap: 7px;
+  }
+}

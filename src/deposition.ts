@@ -32,7 +32,7 @@ const card = graphic('deposit', 247, 159, (g, w, h) => {
   fill(g, cream, 0, 0, w, h)
   fill(g, '#bd4227', 0, 0, w, 36)
   text(g, '市立游泳馆', 66, 17, 20, cream, 114)
-  text(g, '夜  班', 201, 17, 17, cream, 73)
+  text(g, '转  存', 201, 17, 17, cream, 73)
   text(g, '17', 57, 91, 76, carbon, 97, 'bold monospace')
   line(g, '#76503c', 2, 109, 44, 109, 148)
   text(g, 'B1   /   06', 176, 64, 25, carbon, 113, 'bold monospace')
@@ -47,7 +47,7 @@ export const spine = graphic('late-17', 292, 43, (g, w, h) => {
   text(g, 'B1   •   06   /   18 JUL 98', 172, 22, 20, carbon, 221, 'bold monospace')
   stain(g, w, h, 0.15)
 })
-function tape(k: Kit) {
+export function tape(k: Kit) {
   const { bevel, box, print, ring, cyl, rect } = k
   bevel(X, [0.188, 0.025, 0.103], graphite, 27, 0.002)
   print(spine, [0, 0, 0.052], 0.159, 0.02)
@@ -219,8 +219,8 @@ function tripod(k: Kit) {
     for (const x of [-0.098, 0.098]) for (const y of [-0.072, 0.073]) screw(k, [x, y, 0.02], 0.002)
     const stamp = graphic('unit17', 213, 58, (g, w, h) => {
       fill(g, '#d8c8a6', 0, 0, w, h)
-      text(g, 'AV   17', 49, 21, 22, carbon, 75)
-      text(g, '18 /  7', 48, 43, 13, burgundy, 74)
+      text(g, 'CAM 04', 49, 21, 22, carbon, 75)
+      text(g, '17 /  7', 48, 43, 13, burgundy, 74)
       barcode(g, 91, 7, 112, 43, 17)
       border(g, carbon, 2, 2, w - 4, h - 4, 1)
     })
@@ -249,8 +249,7 @@ export function patrimony(k: Kit) {
 // Anchor both split rings at the eye of the bow, not at the door hinge.
 function otherKey(k: Kit, chain: Kit) {
   const brass = 0xb39456,
-    wear = 0x6a593a,
-    enamel = 0x8d3026
+    wear = 0x6a593a
   k.at([0.358, 0.982, 0.0212], 0, () => {
     k.bevel([0, 0, 0.0085], [0.0026, 0.011, 0.021], brass, 14, 0.00055)
     for (const s of [-1, 1]) k.box([s * 0.0013, -0.002, 0.009], [0.0005, 0.0017, 0.018], wear, 14)
@@ -258,6 +257,13 @@ function otherKey(k: Kit, chain: Kit) {
     k.ring([0, 0, 0.031], 0.011, 0.0033, brass, 14, [0, pi / 2, 0], 21, 7)
     k.ring([0, 0, 0.031], 0.012, 0.00084, wear, 14, [0, pi / 2, 0], 21, 4)
   })
+  const fob = duplicate(chain)
+  fob.position.set(0.358, 0.982, 0.064)
+  return fob
+}
+export function duplicate(chain: Kit) {
+  const brass = 0xb39456,
+    enamel = 0x8d3026
   // A pair of turns with offset ends on the split ring.
   for (const s of [-1, 1])
     chain.ring([0, -0.0127, 0.00084 * s], 0.0127, 0.00091, steel, 1, [0, 0.136, -0.04], 28, 6)
@@ -294,9 +300,7 @@ function otherKey(k: Kit, chain: Kit) {
       chain.cyl([0, 0.0341, s * 0.00387], 0.0021, 0.00013, ink, 6, dirZ)
     }
   })
-  const fob = chain.finish()
-  fob.position.set(0.358, 0.982, 0.064)
-  return fob
+  return chain.finish()
 }
 export function items(studio: Studio, group: T.Group) {
   const kit = studio.kit(),

@@ -53,7 +53,9 @@ function reach([x, z]) {
   throw Error('Unable to reach ' + [x, z] + ' from ' + JSON.stringify(s))
 }
 walker.moveTo(...shots[0])
-for (const [i, points] of itinerary.entries()) {
+// Two short branches at the desk are part of the outbound walk.
+for (const i of [0, 1, 2, 3, 4, 11, 12, 5, 6, 7, 8, 9, 10]) {
+  const points = itinerary[i]
   if (i === 2) walker.hatch(1)
   if (i === 5) walker.car(LOBBY, 1)
   if (i === 6) {
@@ -61,10 +63,15 @@ for (const [i, points] of itinerary.entries()) {
     walker.ride(MOON - LOBBY)
     walker.car(MOON, 1)
   }
+  if (i === 10) {
+    walker.car(MOON, 0)
+    walker.ride(LOBBY - MOON)
+    walker.car(LOBBY, 1)
+  }
   for (const point of points) reach(point)
   console.log('Night shift', i + 1, points.at(-1), walker.position().travel.toFixed(2), 'm')
 }
-walker.car(MOON, 0)
+walker.car(LOBBY, 0)
 walker.hatch(0)
 const routes = [
   [

@@ -360,6 +360,23 @@ export async function createRenderer(
     },
     decodeDV
   )
+  // End-of-tape muting is baked into the recording, including clean mode.
+  const tail = shader(
+    { amount: val(0), time: u.time },
+    `
+    varying vec2 st;
+    uniform float amount,time;
+    float hash(vec2 p){vec3 n=fract(p.xyx*vec3(.131,.124,.173));n+=dot(n,n.yzx+72.19);return fract((n.x+n.y)*n.z);}
+    void main(){
+      float y=floor(st.y*480.),f=floor(time*29.97);
+      float line=hash(vec2(y,f)), n=hash(vec2(floor(st.x*564.)+f*63.,y));
+      float slip=(1.-amount)*(.78+.3*line)+.032*(1.-smoothstep(.0,.024,st.y));
+      float s=step(.94,hash(vec2(y*.291,f)))*.053*slip;
+      vec3 mute=vec3(.015,.051,.306)+.005*line+.012*n+s;
+      gl_FragColor=vec4(mix(mute,vec3(n*.7),slip*.68),amount);
+    }`
+  )
+  tail.transparent = true
   const levels = [target(1, 1, false, type), target(1, 1, false, type)]
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial())
   const quadCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2)
@@ -573,6 +590,7 @@ export async function createRenderer(
     showRoom(camera.position)
     selectReflection(camera.position)
     drops.tick(now, camera.position)
+    objects.casework.orderPose(camera, now)
     objects.tick(now, camera.position)
     marks.tick(now)
     shadowBody.draw(renderer, camera, u.quality.value > 0.5 ? body : undefined)
@@ -607,6 +625,15 @@ export async function createRenderer(
       decode.uniforms.period.value = Math.max(0.001, dt)
       pass(decode, null)
     }
+    if (tail.uniforms.amount.value > 0) {
+      const auto = renderer.autoClear
+      renderer.autoClear = false
+      try {
+        pass(tail, null)
+      } finally {
+        renderer.autoClear = auto
+      }
+    }
   }
   function clearWaves() {
     water.clear()
@@ -640,6 +667,9 @@ export async function createRenderer(
     draw,
     resize,
     ripple,
+    endOfTape: (amount: number) => {
+      tail.uniforms.amount.value = amount
+    },
     materialStatus: () => ({ pending: recovering.size, restored }),
     footprint: marks.step,
     setLook,

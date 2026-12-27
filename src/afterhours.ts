@@ -10,6 +10,8 @@ const ease = (t: number) => {
   return t * t * (3 - 2 * t)
 }
 export type Moments = {
+  reprise: number
+  shift: number
   ring: number
   extinguish: number
   hiss: number
@@ -43,6 +45,8 @@ export function afterHours(
     on = false
   let lastFeed = -1
   const events: Moments = {
+    reprise: -100,
+    shift: 0,
     ring: -50,
     extinguish: -50,
     hiss: -50,
@@ -211,18 +215,30 @@ export function afterHours(
     audio.at(walker.position(), steam, events.ride)
   }
   function recover(open: boolean, powered: boolean) {
-    if (open) {
-      opening = 0
-      raised = 1
-      walker.hatch(1)
-    }
+    opening = open ? 0 : -1
+    raised = open ? 1 : 0
+    walker.hatch(raised)
     on = powered
     power = on ? 1 : 0
     props.archive(raised, power, 99)
   }
+  // Only a confirmed new handover resets the building. A map jump or a
+  // normal load must never trap a visitor behind the lowered shutter.
+  function newShift() {
+    hot = fire = true
+    steam = events.steam = candles = events.candles = 1
+    valve = events.shift = events.ride = 0
+    events.night = false
+    events.reprise = -100
+    lastFeed = -1
+    props.reader.clear()
+    recover(false, false)
+    props.control(floor, door, steam, valve, candles)
+  }
   return {
     reset,
     recover,
+    newShift,
     tick,
     nearby,
     act,

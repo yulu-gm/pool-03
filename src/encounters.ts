@@ -4,6 +4,7 @@ import { clamp, smooth } from './simulation'
 import type { Effect } from './audio'
 import type { scenery } from './scenery'
 import type { Moments } from './afterhours'
+import { crossing } from './lasttake'
 import { poolRoute } from './shoal'
 import { route, alarmRoute, stacksRoute, craneRoute, around, type Route } from './blocking'
 import { obscured } from './visibility'
@@ -362,6 +363,8 @@ export function encounters(
           red ? 0.619 : ease(0.624, 3.36, attention) * 0.78,
           bias
         )
+        if (!red && events.shift === 2 && rate > 0.53 && distance(ax, az) < 10.83 && sees(ax, az))
+          once('paper-key', () => effect('drag', ax, az, 0.236, 0.864, 1.826, 0.649))
         const step = cast.figures[0].root.userData.step
         if (step >= 0 && t - lastStep > 0.151) {
           lastStep = t
@@ -388,6 +391,8 @@ export function encounters(
           distance(hx, hz) < 2.914 ||
           abs(around(face(ax, az) - facing)) > 1.071
         const watch = seenFor(hx, hz)
+        if (events.shift === 2 && visible && Math.abs(lean) > 0.51)
+          once('garage-key', () => effect('ringlet', hx, hz, 0.379))
         if (u < 0.154) sound('teeth', 11.1, () => effect('legs', ax, az, 0.391, 0.61, 0.271, 2.2))
         if (
           !cooling &&
@@ -506,6 +511,7 @@ export function encounters(
         break
       }
       case 'hotel': {
+        if (events.shift === 8 && px < 34.16 && pz > 31.71 && pz < 39.12) break
         // A bell during the presentation does not teleport the attendant
         // back to the service partition or reset the pendulum.
         if (events.ring > ring && t - events.ring < 1.341 && t - ring > 12.93) ring = events.ring
@@ -519,10 +525,13 @@ export function encounters(
           const angle = face(x, z) - PI / 2
           const nod = ease(3.966, 5.587, r) * ease(11.082, 9.424, r)
           const yaw = PI * 0.5 * (0.037 + 0.963 * ease(2.081, 3.269, r) + 0.961 * ease(11.758, 13.323, r))
+          const turn = events.shift === 3 ? ease(4.796, 5.53, r) * ease(9.714, 7.382, r) : 0
           const gaze =
-            clamp(around(angle + PI / 2 - yaw), -0.98, 0.983) * ease(1.194, 2.967, r) * ease(13.619, 11.77, r)
+            (clamp(around(angle + PI / 2 - yaw), -0.98, 0.983) * (1 - turn) + 0.779 * turn) *
+            ease(1.194, 2.967, r) *
+            ease(13.619, 11.77, r)
           if (r > 1.04 && r < 2.11) sound('arrive', 4.2, () => effect('knock', 22.267, 33.511, 0.29, 0.864))
-          if (r > 5.13 && r < 6.16) sound('key', 4.2, () => effect('bell', 22.92, 35.451, 0.2, 0.797))
+          if (r > 4.92 && r < 5.73) sound('key', 4.2, () => effect('ringlet', 22.92, 35.451, 0.189))
           const rate = sin(PI * to) + sin(PI * back)
           perform(3, x, 0, z, yaw, 1.544, (to + back) * 10.54, rate, gaze, nod)
           if (obscured(cashier, px, pz, x, z)) visible.length = 0
@@ -530,6 +539,7 @@ export function encounters(
           retire = 1
           break
         }
+        if (events.shift === 3 || events.shift === 7 || events.shift === 8) break
         if (retire) {
           retire = 2
           break
@@ -626,6 +636,24 @@ export function encounters(
       case 'pool': {
         const night = region === 'moon',
           open = region === 'pool'
+        // The last tape supplies the route. Only the wake reaches the rail.
+        // Leave the landing quiet until the operator looks back over the pool.
+        if (night && events.shift >= 4) {
+          const rt = t - events.reprise
+          if (rt >= 0 && rt < 4.86 && events.shift <= 7) {
+            const q = crossing(rt)
+            const vx = sin(q.yaw) * 1.72,
+              vz = cos(q.yaw) * 1.72
+            if (q.rise > 0.116)
+              sound('crossing', 0.292, () => {
+                wave(q.x, q.z, t, 0.431 + 0.26 * q.rise, vx, vz)
+                if (rt > 3.62) once('under', () => effect('splash', q.x, q.z, 0.401, 0.761, 0.072, 0.894))
+              })
+            perform(5, q.x, q.y, q.z, q.yaw, 0.1 * q.rise, q.d, q.rise, 3.61 * rt, 1.72)
+            if (q.rise < 0.398) visible.length = 0
+          }
+          break
+        }
         const channel = poolRoute(night ? -43 : open ? 0 : -19)
         if (!arrival) {
           arrival = t || 0.001
