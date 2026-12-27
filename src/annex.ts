@@ -1,3 +1,4 @@
+import { well, ramp } from './levels.ts'
 import { archive } from './archive.ts'
 import { towers } from './towers.ts'
 import { M, type AABB, type Axis, type Opening, type V } from './plan.ts'
@@ -107,7 +108,11 @@ export function buildAnnex({
   }
   // B1. Vertical pairs of stall lanes, with one shutter left a hand span open.
   const H = 3.56
-  slab(32.12, 62.12, -30, 5, H, M.tarmac, M.cement)
+  flat(32.12, 62.12, -30, 5, 0, M.tarmac)
+  roof(32.12, 62.12, -30, well[2], H, M.cement)
+  roof(32.12, well[0], well[2], well[3], H, M.cement)
+  roof(well[1], 62.12, well[2], well[3], H, M.cement)
+  roof(32.12, 62.12, well[3], 5, H, M.cement)
   archive({ flat, roof, side, block, arch, light, basin, stairs, fixture, steps, walls })
   barrier('z', 62.12, -30, 5, H, -1, M.cement)
   partition(
@@ -127,7 +132,10 @@ export function buildAnnex({
   // Ceiling beams span the full room. Keep them clear of the suspended lights.
   for (let j = 0; j < 5; j++) {
     const z = -26.7 + 7.08 * j
-    block('x', z, 32.12, 62.12, 2.98, H, 0.575, M.cement, false, false)
+    if (j === 2) {
+      block('x', z, 32.12, ramp[0] - 0.15, 2.98, H, 0.575, M.cement, false)
+      block('x', z, ramp[1] + 0.15, 62.12, 2.98, H, 0.575, M.cement, false)
+    } else block('x', z, 32.12, 62.12, 2.98, H, 0.575, M.cement, false, false)
     for (let i = 0; i < 4; i++) {
       const x = 36.64 + i * 7.04
       block('x', z, x - 0.387, x + 0.387, 0, 2.985, 0.808, M.pier, true, true, false)

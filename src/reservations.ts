@@ -284,7 +284,7 @@ const register = (right: boolean) =>
     fill(g, beige, 0, 0, w, h)
     type(g, 'G R A N D', w / 2, 29, 29, '#513924', 213, 'bold serif')
     type(g, right ? 'NIGHT    REGISTER' : 'A R R I V A L S', w / 2, 54, 15, carbon, 199, 'serif')
-    type(g, '17 JUL 1998', w - 62, 24, 12, burgundy, 87, 'bold monospace')
+    type(g, 'JUL 17 1998', w - 62, 24, 12, burgundy, 87, 'bold monospace')
     const cuts = [21, 53, 107, 224, 307, 366]
     const rows = ['Nº', 'ROOM', 'NAME', 'TIME', right ? 'OUT' : 'KEY']
     for (const x of cuts) line(g, rules, 1.25, x, 76, x, 439)
@@ -295,13 +295,13 @@ const register = (right: boolean) =>
       const y = 117 + j * 25.9
       type(g, String(1 + j), 37, y, 12, rules, 22, 'monospace')
       if (right && j === 3) {
-        type(g, '00', 80, y, 19, pen, 47, 'italic serif')
-        type(g, '陈建平    1 人', 160, y, 17, pen, 114, 'italic serif')
-        type(g, '22  54', 265, y, 17, pen, 69, 'italic serif')
+        type(g, '00', 80, y, 19, pen, 47, 'pen:gate')
+        type(g, 'D. Mercer   (1)', 160, y, 17, pen, 114, 'pen:gate')
+        type(g, '22  54', 265, y, 17, pen, 69, 'pen:gate')
         continue
       }
       if (j >= (right ? 4 : 9) || j === 2 || j === 6) continue
-      type(g, '' + (501 + Math.floor(rnd() * 36)), 80, y, 17, pen, 41, 'italic serif')
+      type(g, '' + (501 + Math.floor(rnd() * 36)), 80, y, 17, pen, 41, 'pen:gate')
       type(
         g,
         String(7 + j).padStart(2, '0') + '  ' + (12 + Math.floor(rnd() * 42)),
@@ -310,7 +310,7 @@ const register = (right: boolean) =>
         17,
         pen,
         66,
-        'italic serif'
+        'pen:gate'
       )
       for (let l = 0; l < 2; l++) {
         const x = 118 + l * 44
@@ -335,14 +335,25 @@ const register = (right: boolean) =>
       fill(g, '#f2dfb7', -151, -101, 305, 197)
       fill(g, '#622f2421', -151, -101, 305, 5)
       for (let i = 0; i < 4; i++) line(g, '#8c716642', 1.6, -142, -58 + i * 47, 145, -58 + i * 47)
-      type(g, '陈建平  041', -84, -79, 18, burgundy, 117, 'bold serif')
-      type(g, '17 / 07 / 98', 73, -78, 18, burgundy, 130, 'bold monospace')
+      type(g, 'D. Mercer  041', -84, -79, 18, burgundy, 117, 'bold serif')
+      type(g, 'JUL 17 1998', 73, -78, 18, burgundy, 130, 'bold monospace')
       g.rotate(0.018)
-      type(g, '00 池，北岸架了 04 机', -1, -32, 25, pen, 282, 'italic serif')
-      type(g, '从水里回拍门上的钟。', 1, 16, 25, pen, 276, 'italic serif')
+      type(g, '00. Taking 04 to the N. steps.', -1, -32, 25, pen, 282, 'pen:dan')
+      type(g, 'Can’t see the clock from shore.', 1, 16, 25, pen, 276, 'pen:dan')
       line(g, '#1c2843', 1.7, -113, -15, -94, -12, -53, -16)
-      type(g, '我下去看看。', -39, 62, 25, pen, 180, 'italic serif')
-      type(g, '陈', 102, 67, 30, pen, 38, 'italic serif')
+      type(g, 'I’ll wade out.', -44, 62, 25, pen, 191, 'pen:dan')
+      // A hurried signature with the loop of the D carried under the name.
+      g.save()
+      g.translate(66, 66)
+      g.strokeStyle = pen
+      g.lineWidth = 1.69
+      g.lineCap = 'round'
+      g.stroke(
+        new Path2D(
+          'M6 9 Q11 -4 13 -18 M1 -6 C-2 -16 28 -26 29 -12 C32 2 0 14 4 4 L24 3 Q31 3 38 -5 C38 -13 26 1 29 5 Q32 8 39 -5 Q34 10 43 0 L48 -6 L44 5 Q55 -8 54 -3 Q48 8 61 1 L67 -3 M13 12 Q28 7 68 9'
+        )
+      )
+      g.restore()
       line(g, '#412e293d', 1.5, 138, -99, 140, 90)
       g.restore()
     }
@@ -394,15 +405,16 @@ export function ledger(k: Kit) {
     box([0.051, 0.005, -0.002], [0.041, 0.003, 0.003], gold, 14)
   })
 }
-const memo = graphic('memo', 263, 311, (g, w, h) => {
+export const memo = graphic('memo', 263, 311, (g, w, h) => {
   fill(g, '#e9c677', 0, 0, w, h)
-  type(g, '总 台 留 言', w / 2, 26, 27, burgundy, w - 32, 'bold serif')
+  type(g, 'DESK LOG  /  05', w / 2, 26, 27, burgundy, w - 32, 'bold serif')
   for (let j = 0; j < 6; j++) line(g, '#9c7651', 1.2, 11, 51 + j * 47, w - 11, 51 + j * 47)
-  type(g, '7.16  23:10:32', w / 2, 75, 24, carbon, 225, 'bold monospace')
-  type(g, '00 来电　两短一刮', w / 2, 121, 27, carbon, 232, 'italic serif')
-  type(g, '回拨三次，无人。', w / 2, 168, 25, carbon, 233, 'italic serif')
-  type(g, '陈工留字在簿上', w / 2, 216, 26, carbon, 231, 'italic serif')
-  type(g, '自动录音　05 / 00', w / 2, 267, 21, burgundy, 223, 'bold serif')
+  type(g, 'JUL 16   23:10:32', w / 2, 75, 24, carbon, 225, 'bold monospace')
+  type(g, '00. Two taps, a scrape.', w / 2, 121, 27, carbon, 232, 'pen:gate')
+  type(g, 'AUTO RETRY ×3   NO REPLY', w / 2, 168, 18, carbon, 233, 'bold monospace')
+  type(g, '7/18    06:10    /  GATE', w / 2, 215, 18, '#253854', 230, 'bold monospace')
+  g.rotate(-0.021)
+  type(g, 'Mercer’s note, p.142', w / 2 - 3, 267, 26, '#233954', 226, 'pen:gate')
   stain(g, w, h)
 })
 export function frontDesk(k: Kit) {
@@ -411,6 +423,6 @@ export function frontDesk(k: Kit) {
   k.at([1.416, 1.113, 0.054], -0.31, () => rotaryPhone(k))
   k.at([0.958, 1.114, 0.106], 0.151, () => {
     k.box([0, 0.008, 0], [0.186, 0.016, 0.219], 0xeac787, 38)
-    k.print(memo, [0, 0.01637, 0], 0.186, 0.219, up)
+    // The dated top sheet is only present in the 18 July material.
   })
 }

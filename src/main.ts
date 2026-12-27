@@ -115,11 +115,13 @@ async function boot() {
   }
   const nouns: Record<string, string> = {
     查看检修牌: '检修牌',
+    查看总机纸带: '纸带',
     按响前台铃: '铜铃',
     接听总机电话: '听筒',
     重听电话录音: '听筒',
     翻看值班簿: '值班簿',
     重读值班簿: '值班簿',
+    '取出 04 机原带': '退带',
     取下红绳铜牌: '红绳',
     交还原带和铜牌: '移交',
     复看签收回执: '回执',
@@ -288,7 +290,7 @@ async function boot() {
   }
   function go(i: number, near = false) {
     const t = near ? handoff.approach() || shots[i] : shots[i] || shots[0]
-    walker.moveTo(t[0], t[1], t[2], t[3])
+    walker.moveTo(t[0], t[1], t[2], t[3], t[4] || 0)
     estate.reset()
     residents.reset()
     handoff.interrupt()

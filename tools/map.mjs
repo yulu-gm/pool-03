@@ -1,5 +1,7 @@
 // Export an optional floor plan from the same walls and camera bookmarks as the experience.
 import { buildPlan } from '../src/plan.ts'
+import { servicePlan, upperLabels, notes } from '../src/floorplan.ts'
+import { ramp, walls } from '../src/levels.ts'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { build } from 'esbuild'
 mkdirSync('bake/tmp', { recursive: true })
@@ -30,7 +32,7 @@ const garage = '#bac5c2',
   rose = '#e9c7c6',
   gold = '#ebbc4c'
 const W = 1760,
-  H = 2314,
+  H = 3566,
   S = 17.02
 const X = (x) => +(80 + (x + 10) * S).toFixed(2)
 const Y = (z) => +(221 + (z + 55.96) * S).toFixed(2)
@@ -92,7 +94,7 @@ push(
     W +
     ' ' +
     H +
-    '" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif"><title>03 号池 · 夜班交接</title><desc>上方为北。A 到 R 标示 18 处取景起点。月池与旅馆之间乘电梯往返。</desc>'
+    '" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif"><title>03 号池 · 夜班交接</title><desc>上方为北。A 至 S 为下层机位。楼上九个机位分列在下方两张平面图。装卸坡道与南楼梯可以步行往返。</desc>'
 )
 push(
   '<defs><pattern id="grid" width="85.1" height="85.1" x="80" y="221" patternUnits="userSpaceOnUse"><path d="M85.1 0H0V85.1" fill="none" stroke="#264d49" stroke-opacity=".14" stroke-width="1.2"/></pattern><pattern id="high" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#d9e2e1"/><path fill="none" stroke="#a5b8b6" stroke-width="1.2" d="M0 9L9 0"/></pattern><pattern id="plant" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#344547"/><path d="M0 7L7 0" stroke="#516867" stroke-width="1.15"/></pattern></defs>'
@@ -129,6 +131,8 @@ for (const z of [-43.32, 35.32]) {
   t(X(34.21), Y(z) + 6, '梯', 18, ink, 670, mid)
 }
 rect(X(-10), Y(-55.96), X(62.12) - X(-10), Y(44.32) - Y(-55.96), 'url(#grid)')
+area(ramp, '#c6905a')
+for (const wall of walls[0]) area(wall, stone)
 for (const [a, b, c, d] of plan.walls) area([a, b, c, d], b - a > 2 && d - c > 2 ? 'url(#plant)' : stone)
 for (const {
   p: [x, , z],
@@ -147,7 +151,7 @@ for (const [x, z, name] of [
   circle(X(x), Y(z), 15, gold, 'stroke="' + ink + '" stroke-width="1.5"')
   t(X(x), Y(z) + 5.2, name, 16, ink, 700, mid)
 }
-for (const [i, [x, z, yaw]] of shots.entries()) {
+for (const [i, [x, z, yaw]] of shots.slice(0, 19).entries()) {
   const xx = X(x),
     yy = Y(z)
   push(
@@ -206,11 +210,12 @@ const labels = [
   ['00 · 月池', '走进电梯，按 X 抵达月池。'],
   ['188 · 采光中庭', '听见敲击声时，抬头。'],
   ['05 · 循环楼梯', '拐过楼梯平台，再看层号。'],
-  ['06 · 停电通道入口', '向北走到卷帘门前，按 X 升起。'],
-  ['END · 录像资料室', '在长桌前按 X 回看磁带。'],
+  ['B1 · BAY 06 号卷帘', '升起卷帘门，沿通道向北走。'],
+  ['B1 · 录像资料室', '在长桌前按 X 回看磁带。'],
+  ['B1 · 装卸坡道', '沿黄线登上 06 交换层。'],
 ]
 for (const [i, [name, hint]] of labels.entries()) {
-  const y = 356 + i * 89.45
+  const y = 351 + i * 85.18
   mark(i, col + 19, y)
   t(col + 56, y + 7, name, 22.3, ink, 640)
   t(col + 56, y + 43, hint, 17.5, dim)
@@ -244,8 +249,67 @@ for (const [i, [title, detail]] of [
   t(x, 2166, detail, 19, dim)
 }
 line(77, 2215, 1682, 2215, ink, 1.8)
-t(77, 2262, 'POOL 03    /    AFTER HOURS', 18, dim, 610, 'letter-spacing="3"')
-t(1682, 2262, '场馆导览     02.10', 18, dim, 600, right + ' letter-spacing="3"')
+t(77, 2273, '上层巡检图', 37, ink, 670)
+t(1682, 2270, '06   /   07      •      SERVICE   FLOORS', 20, dim, 610, right + ' letter-spacing="3"')
+line(77, 2302, 1682, 2302, ink, 1.4)
+line(724, 2324, 724, 3420, '#a4b5af', 1.3)
+for (const deck of [1, 2]) {
+  const lower = deck === 1,
+    x0 = lower ? 77 : 785,
+    y0 = 2364
+  const s = lower ? 15.22 : 21.24
+  const u = (x) => +(x0 + (lower ? 110 + (x - 32.84) * s : 51 + (x - 10.38) * s)).toFixed(2)
+  const v = (z) => +(y0 + 51 + (z + (lower ? 23.04 : -12.13)) * s).toFixed(2)
+  t(x0, y0, lower ? '06　电话交换层' : '07　设备走廊与连桥', 29, ink, 680)
+  t(lower ? 673 : 1682, y0, lower ? '+ 4.08 m' : '+ 8.16 m', 22, dim, 610, right)
+  const service = ([x, X, z, Z], c) =>
+    rect(u(x), v(z), Math.max(1.53, s * (X - x)), Math.max(1.53, s * (Z - z)), c)
+  servicePlan(deck, service, ['#b5cabe', '#a8c2cc', '#be905c', ink, '#40666b', '#e1e6e0'])
+  const names = lower
+    ? [
+        [27, 49.1, -4.9, 0],
+        [19, 31.6, 11.8, 0],
+        [22, 47.83, 19.93, 1],
+        [20, 31.78, 21.53, 0],
+        [23, 47.84, 35.85, 1],
+      ]
+    : [
+        [21, 15.54, 38.48, 2],
+        [24, 30.36, 14.04, 0],
+        [25, 25.04, 24.04, 2],
+        [26, 42.77, 27.49, 2],
+      ]
+  for (const [id, x, z, dir] of names) {
+    const [px, pz, , label] = upperLabels[deck].find((q) => q[4] === id)
+    const w = label === '交换机房' ? 96 : label.length * 21 + 21
+    const cx = u(x) + (dir === 0 ? -w * 0.5 : dir === 1 ? w * 0.5 : 0)
+    const cy = v(z)
+    line(u(px), v(pz), cx, cy, dim, 1.63)
+    circle(u(px), v(pz), 6, hot, 'stroke="' + page + '" stroke-width="1.7"')
+    rect(cx - w * 0.5, cy - 16, w, 32, page)
+    t(cx, cy + 6.2, label, 19, ink, 680, mid)
+  }
+  for (const [x, z, txt] of notes[deck]) {
+    const w = txt.length * 11 + 11
+    rect(u(x) - w * 0.5, v(z) - 13, w, 25, ink)
+    t(u(x), v(z) + 5, txt, 15.5, page, 620, mid)
+  }
+  const x = x0 + 5,
+    y = lower ? 2443 : 2452
+  rect(x, y, s * 5, 6, ink)
+  rect(x + s * 5, y, s * 5, 6, garage)
+  t(x, y + 32, '10 m', 16, dim, 620)
+}
+line(785, 3085, 1682, 3085, '#a4b5af', 1.5)
+t(785, 3144, '从车库出发', 25, ink, 670)
+t(785, 3189, 'S 点往南是装卸坡道。到顶后向右转，沿中继走廊向南。', 22, dim)
+t(785, 3229, '从机房前往西南角的采光楼梯，上至 07 层。', 22, dim)
+t(785, 3301, '沿 188 中庭返回', 25, ink, 670)
+t(785, 3346, '设备走廊的西端有两道门，隔着中庭能看到另一侧的窗户。', 22, dim)
+t(785, 3386, '从连桥回到走廊，向东走到南楼梯。下两层即是 05 层客房。', 22, dim)
+line(77, 3468, 1682, 3468, ink, 1.8)
+t(77, 3510, 'PORT ALDER    /    POOL 03', 18, dim, 610, 'letter-spacing="3"')
+t(1682, 3510, '场馆导览     03.20', 18, dim, 600, right + ' letter-spacing="3"')
 push('</svg>')
 mkdirSync('docs', { recursive: true })
 mkdirSync('dist', { recursive: true })

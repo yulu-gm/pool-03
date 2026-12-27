@@ -4,6 +4,7 @@ import { type V } from './plan'
 import { screw } from './hardware'
 import {
   graphic,
+  plate,
   type as text,
   fill,
   border,
@@ -17,7 +18,7 @@ import {
 import { lockerLeaf } from './utility'
 import { hingeX, hingeZ, leafAngle } from './swivel'
 
-// A full-size E-180, the same 188 × 103 × 25 mm shell as the archive deck.
+// A full-size T-120, the same 188 × 103 × 25 mm shell as the archive deck.
 const orange = 0xa33e20,
   graphite = 0x2b2c29,
   trim = 0x5c5c54,
@@ -31,20 +32,20 @@ export const rack: V = [0.62, 1.197, 12.84]
 const card = graphic('deposit', 247, 159, (g, w, h) => {
   fill(g, cream, 0, 0, w, h)
   fill(g, '#bd4227', 0, 0, w, 36)
-  text(g, '市立游泳馆', 66, 17, 20, cream, 114)
-  text(g, '转  存', 201, 17, 17, cream, 73)
+  text(g, 'PORT ALDER', 66, 17, 20, cream, 114)
+  text(g, 'DUB', 201, 17, 17, cream, 73)
   text(g, '17', 57, 91, 76, carbon, 97, 'bold monospace')
   line(g, '#76503c', 2, 109, 44, 109, 148)
-  text(g, 'B1   /   06', 176, 64, 25, carbon, 113, 'bold monospace')
-  text(g, '资料室回放', 176, 104, 19, carbon, 122)
-  text(g, '18. 07. 98', 176, 135, 16, burgundy, 106, 'bold monospace')
+  text(g, 'B1 BAY 06', 176, 64, 25, carbon, 113, 'bold monospace')
+  text(g, 'ARCHIVE', 176, 104, 19, carbon, 122)
+  text(g, 'JUL 18 98', 176, 135, 16, burgundy, 106, 'bold monospace')
   stain(g, w, h, 0.21)
 })
 export const spine = graphic('late-17', 292, 43, (g, w, h) => {
   fill(g, cream, 0, 0, w, h)
   fill(g, '#a53d21', 3, 3, 49, h - 6)
   text(g, '17', 26, 21, 30, cream, 43)
-  text(g, 'B1   •   06   /   18 JUL 98', 172, 22, 20, carbon, 221, 'bold monospace')
+  text(g, 'B1  BAY 06   /   JUL 18 98', 172, 22, 20, carbon, 221, 'bold monospace')
   stain(g, w, h, 0.15)
 })
 export function tape(k: Kit) {
@@ -108,7 +109,13 @@ function tripod(k: Kit) {
     bevel([0, 0.015, -0.188], [0.145, 0.153, 0.09], graphite, 27, 0.011)
     for (let j = 0; j < 10; j++) box([0, -0.023 + j * 0.009, -0.234], [0.129, 0.005, 0.004], tar, 6)
     bevel([-0.086, 0.005, -0.026], [0.018, 0.139, 0.236], 0x292b28, 27, 0.007)
-    k.print(spine, [-0.096, 0.024, -0.03], 0.174, 0.024, [0, -pi / 2, 0])
+    k.print(
+      plate('asset04', 'P.A.   PUBLIC   WORKS    •    AV 04', '', '#c3bca5', '#263532', 263, 37),
+      [-0.096, 0.024, -0.03],
+      0.174,
+      0.024,
+      [0, -pi / 2, 0]
+    )
     for (const x of [-0.08, 0.08]) for (const y of [-0.069, 0.068]) screw(k, [x, y, 0.17], 0.004)
     for (let j = 0; j < 17; j++) box([0.084, 0.038, -0.139 + j * 0.006], [0.002, 0.043, 0.0023], ink, 6)
     for (const side of [-1, 1]) {
@@ -220,7 +227,7 @@ function tripod(k: Kit) {
     const stamp = graphic('unit17', 213, 58, (g, w, h) => {
       fill(g, '#d8c8a6', 0, 0, w, h)
       text(g, 'CAM 04', 49, 21, 22, carbon, 75)
-      text(g, '17 /  7', 48, 43, 13, burgundy, 74)
+      text(g, 'JUL 17', 48, 43, 13, burgundy, 74)
       barcode(g, 91, 7, 112, 43, 17)
       border(g, carbon, 2, 2, w - 4, h - 4, 1)
     })
@@ -271,11 +278,11 @@ export function duplicate(chain: Kit) {
   const label = graphic('duplicate-key', 164, 224, (g, w, h) => {
     fill(g, '#e7e0bf', 0, 0, w, h)
     border(g, '#90382a', 3, 3, w - 6, h - 6, 3)
-    text(g, '市立游泳馆', 82, 21, 20, '#403833', 134)
+    text(g, 'PORT ALDER', 82, 21, 20, '#403833', 134)
     line(g, '#99372b', 2, 11, 37, 152, 37)
     text(g, '17', 81, 102, 134, '#9f2b20', 141, 'bold sans-serif')
     line(g, '#9a3429', 2, 11, 170, 152, 170)
-    text(g, '更衣室', 82, 195, 30, '#403833', 123)
+    text(g, 'ROOM 04', 82, 195, 30, '#403833', 123)
     for (let j = 0; j < 29; j++) {
       const x = (j * 147) % 164,
         y = (j * 51) % 207

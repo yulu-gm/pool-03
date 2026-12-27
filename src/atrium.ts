@@ -107,8 +107,9 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
       break
     }
     case 'sill': {
-      box([0, 0.19, 0.085], [s, 0.136, 0.183], 0x92938c, 1)
-      box([0, 0.086, 0.064], [s, 0.061, 0.136], 0x413f38, 1)
+      const span = o.p[2] === 29.94 && Math.abs(o.p[1] - 9.63) < 0.01 ? 5.812 : s
+      box([0, 0.19, 0.085], [span, 0.136, 0.183], 0x92938c, 1)
+      box([0, 0.086, 0.064], [span, 0.061, 0.136], 0x413f38, 1)
       for (let x of [-s * 0.45, s * 0.45]) {
         cyl([x, 1.605, 0.131], 0.064, 3.21, 0x483f34, 7, X, 0.064, 10)
         cyl([x, 0.795, 0.131], 0.082, 0.083, steel, 1, X, 0.082, 10)
@@ -190,7 +191,7 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
     }
     case 'stair-wall': {
       landingLight(k)
-      text('05', [0, 1.824, 0.013], 1.176, 0.826, 0x233837, 24)
+      text('0' + (5 + (((Number(tag) % 3) + 3) % 3)), [0, 1.824, 0.013], 1.176, 0.826, 0x233837, 24)
       break
     }
     case 'stair-lobby': {

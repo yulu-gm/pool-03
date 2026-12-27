@@ -5,7 +5,7 @@ import { between, segment, shell, tripod, vec } from './puppet'
 import { swimmer, poolRoute } from './shoal'
 import { identity } from './receiver'
 import { SEA } from './plan'
-import { catchAt, rail } from './incident'
+import { catchAt, rail, tapes, rollOver } from './incident'
 
 const { min, max, sin, cos, abs } = Math
 const ease = (a: number, b: number, v: number) => T.MathUtils.smoothstep(v, a, b)
@@ -13,6 +13,104 @@ const chalk = 0xd8d3b1,
   navy = 0x394853,
   canvas = 0xb8ac8c,
   seam = 0x84775e
+
+// A cutaway in the B1 dub: the right hand makes contact with the moving
+// plunger. The same red cuff is visible on the parking and pool tapes.
+export function clerkBell(studio: Studio, scene: T.Scene) {
+  const k = studio.kit()
+  const tone = 0xbd8868,
+    pale = 0xd6a180
+  const { ball, pipe, rod, cyl } = k
+  ball([0.124, 0.055, 0.013], [0.062, 0.023, 0.049], tone, skin, [0.06, 0, 0.068], 22)
+  ball([0.132, 0.044, -0.018], [0.048, 0.023, 0.025], tone, skin)
+  // Long finger and index on the brass, two partly flexed alongside.
+  for (let j = 0; j < 4; j++) {
+    const z = (j - 0.5) * 0.021
+    const offset = [0.006, 0, 0.014, 0.036][j]
+    const raised = j < 2 ? 0 : j === 2 ? 0.006 : 0.014
+    const tip: [number, number, number] = [offset, 0.009 + raised, z]
+    const pad: [number, number, number] = [0.018 + offset, 0.019 + raised, z]
+    const mid: [number, number, number] = [0.044 + offset * 0.82, 0.039 + raised, z + 0.001]
+    const base: [number, number, number] = [0.077 + offset * 0.44, 0.052, z + 0.003]
+    const r = 0.0114 - 0.00083 * Math.abs(j - 1)
+    pipe([tip, pad, mid, base, [0.116, 0.057, z]], r, tone, skin, 16, 10)
+    ball(base, [r * 1.36, r * 1.24, r * 1.12], tone, skin, X, 10)
+    ball(mid, [r * 1.08, r * 1.08, r * 1.08], tone, skin, X, 9)
+    ball(tip, [r, r * 0.87, r], tone, skin, X, 11)
+    ball([tip[0] + 0.003, tip[1] + 0.01, z], [0.008, 0.002, 0.006], pale, skin, [0, 0, 0.36], 10)
+    rod([base[0], 0.063, z], [0.154, 0.076, 0.65 * z], 0.0031, 0xc58e6b, skin, 0.0021, 5)
+  }
+  pipe(
+    [
+      [0.148, 0.046, -0.012],
+      [0.116, 0.041, -0.04],
+      [0.092, 0.02, -0.061],
+      [0.068, 0.018, -0.063],
+    ],
+    0.0143,
+    tone,
+    skin,
+    13,
+    10
+  )
+  ball([0.068, 0.018, -0.063], [0.015, 0.014, 0.014], tone, skin, X, 12)
+  rod([0.145, 0.056, 0.01], [0.247, 0.061, 0.021], 0.031, tone, skin, 0.042, 18)
+  rod([0.179, 0.057, 0.015], [0.752, -0.096, 0.094], 0.049, canvas, twill, 0.101, 22)
+  for (let i of [0, 0.018, 0.063, 0.108, 0.174]) {
+    const h = 0.057 - i * 0.22
+    cyl(
+      [0.19 + i, h, 0.017 + i * 0.127],
+      0.052 + i * 0.084,
+      0.018,
+      seam,
+      twill,
+      [0, -0.126, 1.329],
+      0.051 + i * 0.094,
+      20
+    )
+  }
+  const ring: [number, number, number] = [0, -0.136, 1.319]
+  cyl([0.296, 0.026, 0.032], 0.067, 0.095, 0xb2210b, twill, ring, 0.063, 24)
+  for (let x of [0.274, 0.296])
+    cyl(
+      [x, 0.027 - (x - 0.296) * 0.24, 0.032 + (x - 0.296) * 0.142],
+      0.068,
+      0.008,
+      0xfbe3b2,
+      twill,
+      ring,
+      0.068,
+      24
+    )
+  pipe(
+    [
+      [0.299, -0.026, 0.061],
+      [0.312, -0.054, 0.077],
+      [0.356, -0.098, 0.051],
+    ],
+    0.008,
+    0x932210,
+    twill,
+    9,
+    5
+  )
+  const wrist = k.finish()
+  wrist.scale.z = -1
+  wrist.visible = false
+  scene.add(wrist)
+  return (t: number, cap: number) => {
+    wrist.visible = t > -0.67 && t < 1.09
+    if (!wrist.visible) return
+    const lean = 1 - ease(-0.61, -0.032, t) + ease(0.287, 1.012, t)
+    const touch = ease(-0.172, -0.021, t) * (1 - ease(0.204, 0.339, t))
+    wrist.position.set(
+      23.56 + 0.846 * lean,
+      cap + 0.165 + 0.069 * (1 - touch) + 0.093 * sin(lean * pi) - 0.154 * lean,
+      35.39 - 0.461 * lean
+    )
+    wrist.rotation.set(-0.034 - 0.16 * lean, 0.622 + 0.212 * lean, 0.063 - 0.21 * lean, 'YXZ')
+  }
+}
 
 // Last sweep of the night camera. In the present, the same animal takes
 // the same turn. Shift only the head of the spline, well clear of the steps.
@@ -55,9 +153,16 @@ function salt(group: T.Group) {
     return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.)),f.x),f.y)-.5;
   }
   float rings(vec2 p,float a){
-    float r=length(p);
-    float x=r-a*.79;
-    return sin(42.*x+3.9*cos(4.81*x))*exp(-7.*abs(x))*smoothstep(0.,.21,a)*(1.-smoothstep(.8,3.76,a));
+    // A falling shoulder displaces an elongated body of water. Phase
+    // also depends on the existing chop. Only a broken rim reflects.
+    vec2 q=mat2(.913,.408,-.408,.913)*p;
+    q.y*=mix(.687,.914,smoothstep(.0,2.89,a));
+    vec2 axis=q/max(.037,length(q));
+    float amp=pool(axis*2.76+q*.42)+.36*pool(q*5.06+axis*1.72);
+    float r=length(q)+.123*amp;
+    float x=r-a*(.971+.081*axis.y);
+    float v=sin(32.*x+2.48*cos(4.47*x)+.48*amp);
+    return v*exp(-6.41*abs(x))*(.751+.446*amp)*smoothstep(.0,.238,a)*(1.-smoothstep(1.12,3.92,a));
   }
   void main(){
    vec2 p=W.xz;
@@ -65,20 +170,23 @@ function salt(group: T.Group) {
    vec2 uv=p*vec2(3.,6.2);
    float h=pool(uv+vec2(age*.6,age*.374))+.48*pool(uv*3.57+vec2(-.191,1.53)*age);
    float a=age-6.79;
-   float ring=rings(d,a)+rings(d+vec2(.1,-.31),a-.42)+.61*rings(d+vec2(-.23,.1),a-.86);
+   float ring=rings(d,a)+.746*rings(d+vec2(.23,-.47),a-.347)+.42*rings(d+vec2(-.417,.19),a-.795);
+   ring+=.291*rings(vec2(d.x,-d.y-1.89),a-.19);
    float splash=exp(-1.55*length(d))*smoothstep(.0,.11,a)*(1.-smoothstep(.31,1.56,a));
    float wake=fin.z*exp(-1.74*length(p-fin.xy));
    float x=pool(vec2(3.*p.x,14.*p.y)-age*.58)+.47*pool(p*vec2(22.,47.)+age*2.);
-   float fx=ring*.81+splash*.91+wake*.067;
+   vec2 normal=normalize(d+vec2(.007,.012));
+   float ripple=ring*(.94+.33*h)+splash*(1.86*x-1.21*h)+wake*.32;
    vec4 proj=refVP*vec4(W,1.);
-   vec2 pt=.5+.5*proj.xy/proj.w+vec2(h*.014,x*.041)+d*fx*.046;
+   vec2 pt=.5+.5*proj.xy/proj.w+vec2(h*.023,x*.044)+normal*ripple*.115;
    float fresnel=pow(1.-abs(normalize(cameraPosition-W).y),3.);
    vec3 bounce=texture2D(tFrame,clamp(pt,.002,.998)).rgb;
    float streak=exp(-abs(p.x-27.7+.146*(p.y+52.)+.431*h)*3.);
-   float crest=smoothstep(.24,.647,abs(h*2.4*x)+.64*abs(ring)+.27*wake+.355*splash);
+   float crest=smoothstep(.24,.647,abs(h*2.1*x)+.474*abs(ring)+.271*wake+.246*splash+.073*abs(h));
    vec3 tone=vec3(.0035,.019,.026)+vec3(.011,.029,.031)*h+vec3(.053,.074,.087)*streak*(.21+crest);
-   tone=mix(tone,bounce*.64,.139+fresnel*.701);
-   tone+=vec3(.163,.211,.269)*crest*(.035+.24*wake+.54*abs(ring)+.92*splash+.127*streak);
+   tone=mix(tone,bounce*.69,.174+fresnel*.636+.089*abs(ripple));
+   float broken=smoothstep(.21,.68,.29+.62*pool(p*vec2(15.37,24.11)+vec2(age*.577,-age*.361))+.385*h);
+   tone+=vec3(.163,.211,.269)*crest*(.035+.24*wake+.136*abs(ring)+(.249+broken*.667)*splash+.127*streak);
    float glint=crest*.51;
    gl_FragColor=vec4(tone,clamp(.889+.091*glint+.049*splash,.42,.94));
   }`,
@@ -92,12 +200,23 @@ function salt(group: T.Group) {
   drops.setAttribute('position', points)
   const scatter = new T.Points(
     drops,
-    new T.PointsMaterial({
-      size: 0.022,
-      color: 0xcde0df,
-      opacity: 0.814,
+    new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
+      vertexShader: `varying float shine;
+        void main(){
+          vec4 v=modelViewMatrix*vec4(position,1.);
+          gl_Position=projectionMatrix*v;
+          float seed=fract(float(gl_VertexID)*.61803399);
+          shine=.27+.56*seed;
+          gl_PointSize=clamp((1.52+10.6*seed*seed)/max(.3,-v.z),1.21,5.);
+        }`,
+      fragmentShader: `varying float shine;
+        void main(){
+          vec2 a=(gl_PointCoord-.5)*vec2(1.37,1.);
+          float w=1.-smoothstep(.081,.496,length(a));
+          gl_FragColor=vec4(vec3(.586,.751,.787)*(.48+.45*shine),w*shine);
+        }`,
     })
   )
   scatter.frustumCulled = false
@@ -459,9 +578,15 @@ export function original(scene: T.Scene, studio: Studio) {
       0.039 * cos(pi * work) + 0.137 * dip + 0.316 * tumble,
       'YXZ'
     )
+    // Lift the chin and turn toward the wake while calling down the steps.
+    const address = t - (tapes.reach.at - rollOver),
+      reassure = t - (tapes.rescue.at - rollOver)
+    const raised = ease(-0.16, 0.14, address) * (1 - ease(1.89, 2.36, address))
+    const inhale = ease(-0.21, 0.07, reassure) * (1 - ease(0.32, 0.67, reassure))
+    jacket.rotation.x -= 0.026 * inhale
     head.rotation.set(
-      0.09 + 0.225 * dip - 0.219 * catchHold,
-      -0.32 + 0.416 * sin(t * 1.681),
+      0.09 + 0.225 * dip - 0.219 * catchHold - 0.116 * raised - 0.078 * inhale,
+      -0.32 + 0.416 * sin(t * 1.681) - 0.132 * raised,
       0.042 + 0.103 * dip
     )
     for (const { s, thigh, shin, shoe, arm, fore, hand } of body) {

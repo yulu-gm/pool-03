@@ -12,11 +12,12 @@ const ctx: any = new Proxy(
   { measureText: () => ({ width: 1 }) },
   { get: (o: any, p: string) => o[p] ?? dummy }
 )
-Object.assign(globalThis, { document: { createElement: () => ({ getContext: dummy }) } })
+Object.assign(globalThis, { Path2D: class {}, document: { createElement: () => ({ getContext: dummy }) } })
 const plan = buildPlan(),
   group = new Group()
 const {
   sections,
+  upstairs,
   contact: { width, height, surfaces, pad },
 } = dress(plan, atelier({}), group)
 const patches = surfaces.map(({ o, a, b, w, h, x, y, radius, strength, fade }) =>
@@ -26,7 +27,7 @@ console.log('Contact atlas', width, height, patches.length, 'planes')
 if (!process.argv.includes('--layout')) {
   const out = openSync('bake/tmp/shell.f32', 'w')
   let total = 0
-  const parts = [...sections, makeFittings(plan, {})]
+  const parts = [...sections, ...upstairs.sections, makeFittings(plan, {})]
   const cutouts = new Set([3, 4, 5, 10, 11, 13, 18, 24, 25, 30, 31, 32, 40, 49, 58, 59, 60])
   for (const { geometry: g } of parts) {
     const a = g.getAttribute('position'),

@@ -203,7 +203,7 @@ export function playback(u: Uniforms) {
       g.fillStyle = '#edf9e2'
       g.fillText('CAM 07', 33, 50)
       g.fillText('● LIVE', 417, 50)
-      g.fillText('18.07.98', 33, 371)
+      g.fillText('JUL 18 98', 33, 371)
       g.restore()
       tape.needsUpdate = true
       return

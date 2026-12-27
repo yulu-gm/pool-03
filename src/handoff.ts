@@ -4,6 +4,7 @@ import type { afterHours } from './afterhours'
 import type { Walker, Pose } from './simulation'
 import { clamp, smooth } from './simulation'
 import type { Effect, soundStage } from './audio'
+import { recorder, stripCenter, feedAngle, stripWidth, stripHeight } from './exchange'
 import { unit, dial, rack } from './deposition'
 import { type Negative, end17, end07 } from './rewind'
 import { around } from './blocking'
@@ -26,6 +27,7 @@ import {
   lockerRun,
   rollOver,
   catchAt,
+  tapes,
   fallDelay,
   pulse,
   type CaseFile,
@@ -49,6 +51,7 @@ const blank = (): State => ({
   version: 2,
   line: 0,
   returned: false,
+  masterTaken: false,
   steam: false,
   seen: 0,
   stage: 0,
@@ -79,14 +82,14 @@ export function destination(s: CaseFile): Destination | null {
       }
     if (!s.power)
       return {
-        name: '06 停电通道 · 电闸',
+        name: 'B1 停电通道 · 电闸',
         stop: 16,
         x: 47.16,
         z: -33.38,
         route: '进卷帘门后直走。打开机灯，正前方的隔墙上有一只电闸。合闸后绕过隔墙，从中央的门进去。',
       }
     return {
-      name: '06 录像资料室 · 旧电视',
+      name: 'B1 录像资料室 · 旧电视',
       stop: 17,
       x: 47.08,
       z: -51.816,
@@ -136,13 +139,16 @@ export function destination(s: CaseFile): Destination | null {
       route:
         '沿中央扶手走到水里，回头对准电梯上方的圆钟。把表盘留在取景框中央一会儿，和那盘磁带的最后一帧对时。',
     }
-  if (s.stage === 5)
+  if (s.stage === 5 || (s.stage === 6 && !s.masterTaken))
     return {
       name: '00 月池 · 北岸的三脚架',
       stop: 13,
       x: unit[0],
       z: unit[2],
-      route: '面对外海往右走，沿水下台阶上北岸。00 号牌靠海的一侧架着一台摄像机。靠近后，看它的侧屏。',
+      route:
+        s.stage === 6
+          ? '原带还在三脚架那台 04 机里。取带时要扶住机身。'
+          : '面对外海往右走，沿水下台阶上北岸。00 号牌靠海的一侧架着一台摄像机。靠近后，看它的侧屏。',
     }
   if (s.stage === 6)
     return {
@@ -166,7 +172,7 @@ export function destination(s: CaseFile): Destination | null {
       stop: 10,
       x: book[0],
       z: book[2],
-      route: '出电梯，走到前台左手的值班簿旁，将原带和铜牌放在簿子上。',
+      route: '出电梯，走到前台左手的值班簿旁，把 04 原带、17 转存带和铜牌一起交回。',
     }
   return null
 }
@@ -202,6 +208,9 @@ export function nightShift(
         stage: data.version === 1 && data.stage === 6 ? 5 : data.stage,
         line: data.stage >= 4 || data.line === 2 ? 2 : data.line === 1 ? 1 : 0,
         returned: !!data.returned,
+        masterTaken:
+          data.version === 2 &&
+          (data.stage >= 7 || (data.stage === 6 && (data.masterTaken === true || !!data.stills[16]?.jpg))),
         steam: !!data.steam,
         seen: Number(data.seen) | 0,
         trail,
@@ -209,7 +218,7 @@ export function nightShift(
         power: !!data.power,
         arrived: !!data.arrived,
         stills: data.stills
-          .slice(0, 17)
+          .slice(0, 18)
           .map((f: Capture | null) =>
             typeof f?.jpg === 'string' &&
             f.jpg.startsWith('data:image/jpeg;base64,') &&
@@ -270,7 +279,7 @@ export function nightShift(
   )
   const records: Negative[] = []
   const to = new T.Vector3()
-  type Detail = 'phone' | 'tag' | 'receipt' | 'cassette' | 'service'
+  type Detail = 'phone' | 'tag' | 'receipt' | 'cassette' | 'service' | 'strip'
   let detail: Detail | null = null,
     detailStart = -30,
     handling = 0,
@@ -286,6 +295,9 @@ export function nightShift(
     lowered = -1,
     pickup = -1,
     firstNoise = 0
+  let relayAt = -100,
+    relayRest = 0,
+    relayHeard = false
   let cutaway = -1,
     stopSignal = 0,
     stepAt = -1,
@@ -300,7 +312,7 @@ export function nightShift(
   function title() {
     caption.textContent =
       file.stage === 0
-        ? '封了四年的 00 号池，前晚打来一通求救电话。\n陈建平去查，没回来。他的备用钥匙上写着「04 更衣室　17」。'
+        ? '前晚，封了四年的 00 号池呼救线响了。\n调查员默瑟至今未归。门卫给的备用钥匙上写着「04 更衣室　17」。'
         : file.stage === 8
           ? '7 月 18 日　夜班交接单第二联，值班室留存。'
           : note(file)
@@ -325,19 +337,22 @@ export function nightShift(
     else if (message) speak(message, seconds)
     title()
   }
-  function take(n: number) {
+  function take(n: number, crop?: { u: number; v: number; scale: number; clarity: number }) {
     if (!scan.width || !scan.height) return
     const proof = document.createElement('canvas')
     proof.width = 448
     proof.height = 336
     const g = proof.getContext('2d')
     if (!g) return
-    const k = Math.max(448 / scan.width, 336 / scan.height)
+    const k = Math.max(448 / scan.width, 336 / scan.height) * (crop?.scale || 1)
     const w = k * scan.width,
       h = k * scan.height
-    g.drawImage(scan, (448 - w) / 2, (336 - h) / 2, w, h)
+    const x = clamp(224 - w * (crop?.u ?? 0.5), 448 - w, 0)
+    const y = clamp(168 - h * (crop?.v ?? 0.5), 336 - h, 0)
+    g.drawImage(scan, x, y, w, h)
     const jpg = proof.toDataURL('image/jpeg', 0.816)
-    if (jpg.startsWith('data:image/jpeg;')) file.stills[n] = { stamp: code(offset + duration), jpg }
+    if (jpg.startsWith('data:image/jpeg;'))
+      file.stills[n] = { stamp: code(offset + duration), jpg, site: 'PA', clarity: crop?.clarity }
   }
   function head(p: ReturnType<Walker['position']>, x: number, z: number, r: number, dot = 0.196) {
     const dx = x - p.x,
@@ -358,6 +373,14 @@ export function nightShift(
     const p = walker.position(),
       s = file.stage
     if (detail || lifting > 0) return ''
+    if (p.deck)
+      return p.deck === 1 &&
+        p.z >= 19.082 &&
+        p.z < 21.071 &&
+        abs(p.x - stripCenter[0]) < 0.913 &&
+        head(p, stripCenter[0], stripCenter[2], 2.644, 0.684)
+        ? '查看总机纸带'
+        : ''
     if (looking) return lens === 'crt' ? '离开电视' : '放下寻像器'
     if (t < wait || estate.inTransit() || insert === 'book') return ''
     if (s >= 2 && insert === 'locker') return ''
@@ -371,6 +394,7 @@ export function nightShift(
     }
     if (
       s >= 3 &&
+      s < 8 &&
       file.power &&
       objects.reader.state().current === 7 &&
       p.z > -51.84 &&
@@ -392,20 +416,22 @@ export function nightShift(
       return '重读值班簿'
     if (s >= 3 && s < 8 && p.x > 39.79 && p.z > 18.024 && p.z < 19.54 && head(p, 39.782, 18.504, 2.376, 0.53))
       return '查看检修牌'
-    if (s === 6 && p.zone === '00 号池' && head(p, rail[0], rail[2], 2.16, 0.22)) return '取下红绳铜牌'
+    if (s === 6 && file.masterTaken && p.zone === '00 号池' && head(p, rail[0], rail[2], 2.16, 0.22))
+      return '取下红绳铜牌'
     if (s === 4 && clockInSight(p) && head(p, dial[0], dial[2], 10.9, 0.757)) return '对照录像里的钟'
-    if (s >= 5 && s < 7 && head(p, unit[0] + 0.176, unit[2] + 0.197, 2.1, -0.017)) return '回放机内录像'
+    if ((s === 5 || (s === 6 && !file.masterTaken)) && head(p, unit[0] + 0.176, unit[2] + 0.197, 2.1, -0.017))
+      return s === 5 ? '回放机内录像' : '取出 04 机原带'
     return estate.nearby()
   }
   const detach = (immediate = false) => {
-    const removeTape = !immediate && looking && lens === 'lcd' && file.stage === 6 && !file.stills[16]
+    const removeTape = !immediate && looking && lens === 'lcd' && file.stage === 6 && !file.masterTaken
     if (lens === 'crt') {
       objects.reader.eject()
       roll = -1
     }
     if (lens === 'lcd') {
       review.stop()
-      if (file.stage === 5) objects.evidence.tally(true)
+      if (file.stage === 5 || (file.stage === 6 && !file.masterTaken)) objects.evidence.tally(true)
     }
     if (looking) silenceDeck()
     document.body.classList.remove('reading')
@@ -447,6 +473,7 @@ export function nightShift(
     const sealed = (file.stage === 8 && !give) || redo ? 12 : give ? sheetAge - 5.03 : -1
     const caught = tag ? (file.stage >= 7 ? 1 : handling) * ease((age - 0.61) / 0.834) : 0
     stopSignal = give && !redo ? ease((sheetAge - 11.78) / 0.284) * (1 - ease((sheetAge - 14.37) / 0.847)) : 0
+    objects.relay.seal(file.stage === 8 || (give && age >= 2.498))
     engine.endOfTape(stopSignal)
     document.body.classList.toggle('tail-out', stopSignal > 0.62)
     audio.monitor(heard, stopSignal > 0.34)
@@ -468,7 +495,7 @@ export function nightShift(
     if (file.stage >= 2) removed = t - 3
     walker.locker(file.stage ? 1 : 0)
     objects.evidence.locker(file.stage ? 1 : 0, file.stage >= 2 ? 1 : 0)
-    objects.evidence.tally(file.stage === 5)
+    objects.evidence.tally(file.stage === 5 || (file.stage === 6 && !file.masterTaken))
     if (file.stage >= 2) estate.recover(file.open, file.power)
     exhibit()
     title()
@@ -506,6 +533,7 @@ export function nightShift(
   function begin(d: Detail) {
     silenceDeck()
     detail = d
+    if (d === 'cassette') objects.evidence.tally(false)
     details = 0
     detailStart = t
     handling = 0
@@ -531,7 +559,12 @@ export function nightShift(
       return
     }
     if (detail) {
-      if (t >= wait && (detail !== 'receipt' || file.stage === 8)) release()
+      if (
+        t >= wait &&
+        (detail !== 'receipt' || file.stage === 8) &&
+        (detail !== 'cassette' || file.masterTaken)
+      )
+        release()
       return
     }
     const name = label()
@@ -606,6 +639,12 @@ export function nightShift(
         hold = t + 2.637
         wait = t + 2.92
         return
+      case '查看总机纸带':
+        begin('strip')
+        return
+      case '取出 04 机原带':
+        begin('cassette')
+        return
       case '回放机内录像':
         start('lcd')
         return
@@ -654,6 +693,9 @@ export function nightShift(
     detail = null
     ringing = -45
     keyed = -1
+    relayRest = 0
+    relayHeard = false
+    relayAt = -100
     loopStart = cueAt = closeSignal = -100
     stepAt = -1
     estate.events.reprise = -100
@@ -668,7 +710,7 @@ export function nightShift(
     memoir.hidden = true
     prompt = t
     review.stop()
-    if (file.stage === 5) objects.evidence.tally(true)
+    if (file.stage === 5 || (file.stage === 6 && !file.masterTaken)) objects.evidence.tally(true)
   }
   function reset() {
     // Relocate before restoring the door and every other physical prop.
@@ -678,6 +720,9 @@ export function nightShift(
     dispatched = false
     pickup = lowered = -1
     firstNoise = 0
+    relayAt = -100
+    relayRest = 0
+    relayHeard = false
     offset = -duration
     latest = -20
     answered = noticed = calibrated = -1
@@ -735,7 +780,7 @@ export function nightShift(
       file.power = u.on
       if (file.stage >= 2) persist()
     }
-    if (file.stage === 7 && !file.returned && p.z > 26.16 && p.x < 36.42) {
+    if (file.stage === 7 && !file.returned && !p.deck && p.z > 26.16 && p.x < 36.42) {
       file.returned = true
       persist()
     }
@@ -838,6 +883,8 @@ export function nightShift(
       for (let j = 0; j < 9; j++)
         cue(13 + j, cutToB1 + 0.176 + j * 0.548, 'step', 0.429 - 0.025 * j, j % 2 ? 0.915 : 0.846, 0, 0.451)
       cue(22, cutToB1 + 3.27, 'ringlet', 0.382)
+      cue(24, tapes.hail.at, 'hail', 0.617)
+      cue(25, tapes.request.at, 'request', 0.706)
       cue(23, cutToDesk - 0.111, 'switch', 0.158, 1.172, 0.182, 0.212)
     } else {
       cue(0, unlatched, 'creak', 0.312, 0.998, 0.067, 1.181)
@@ -854,6 +901,8 @@ export function nightShift(
       cue(11, rollOver + 6.823, 'splash', 0.531, 0.839, 0.021, 1.368)
       cue(12, rollOver + catchAt + fallDelay, 'sink', 0.356)
       cue(13, end07, 'knock', 0.216, 1.082)
+      cue(14, tapes.reach.at, 'reach', 0.822)
+      cue(15, tapes.rescue.at, 'rescue', 0.945)
     }
     if (age > (tv ? end17 : end07) + 0.35 && cutaway < 0) cutaway = t
     if (cutaway >= 0 && t - cutaway > (tv ? 3.138 : 3.652)) detach()
@@ -873,6 +922,23 @@ export function nightShift(
   function sequences(p: ReturnType<Walker['position']>, moving: boolean) {
     estate.events.shift = file.stage
     if (looking) soundtrack()
+    // The deck and the pool share a pair of contacts. Only the local
+    // recorder answers, and cutting the line removes both light and sound.
+    const byDesk = p.deck === 1 && p.z > 16.37 && p.z < 22.18 && p.x > 40.53 && p.x < 47.16
+    if (!byDesk) relayHeard = false
+    if (
+      byDesk &&
+      !relayHeard &&
+      file.stage < 8 &&
+      t - relayAt > 15 &&
+      hypot(p.x - recorder[0], p.z - recorder[2]) < 4.51
+    ) {
+      relayHeard = true
+      relayAt = t
+      objects.relay.respond(t)
+      effect('switch', recorder[0], recorder[2], 0.166, 1.18, 0.053, 0.287)
+      effect('brass', recorder[0], recorder[2], 0.187, 1, 0, 0, 'tv')
+    }
     if (file.stage === 3 && answered >= 0 && t - answered > 5.154 && !file.line) {
       file.line = 1
       persist()
@@ -881,6 +947,7 @@ export function nightShift(
     if (
       file.stage === 3 &&
       file.line === 1 &&
+      !p.deck &&
       !detail &&
       !looking &&
       t - ringing > 6.254 &&
@@ -891,7 +958,7 @@ export function nightShift(
     }
     if (keyed >= 0 && t - keyed > 1.629) {
       keyed = -1
-      if (hypot(p.x - 40.57, p.z - 17.671) < 8.86 && estate.events.steam < 0.36) {
+      if (!p.deck && hypot(p.x - 40.57, p.z - 17.671) < 8.86 && estate.events.steam < 0.36) {
         effect('brass', 39.98, 17.641, 0.415, 1)
         file.steam = true
         persist()
@@ -903,6 +970,7 @@ export function nightShift(
     }
     if (
       file.stage === 6 &&
+      file.masterTaken &&
       !looking &&
       !detail &&
       focus < 0.133 &&
@@ -932,7 +1000,13 @@ export function nightShift(
     const age = detailAge()
     const a = detail === 'receipt' && !redo ? age - layDown : age
     handling = ease(age / 0.84) * (releasing >= 0 ? 1 - ease((t - releasing) / 0.627) : 1)
-    if (moving && a > 0.51 && (detail !== 'receipt' || file.stage === 8)) release()
+    if (
+      moving &&
+      a > 0.51 &&
+      (detail !== 'receipt' || file.stage === 8) &&
+      (detail !== 'cassette' || file.masterTaken)
+    )
+      release()
     if (releasing >= 0) {
       if (t - releasing > 0.627) {
         detail = null
@@ -970,6 +1044,8 @@ export function nightShift(
         still = 9
       }
       if (a > 7.42) release()
+    } else if (detail === 'strip') {
+      if (a > 7.921) release()
     } else if (detail === 'service') {
       if (a > 1.3 && !(file.seen & 128)) {
         file.seen |= 128
@@ -1005,8 +1081,9 @@ export function nightShift(
       cue(0, 0.356, 'rustle', 0.461)
       cue(1, 0.817, 'load', 0.317, 1.32, 0.337, 0.572)
       cue(2, 1.087, 'ringlet', 0.246)
-      cue(3, 1.491, 'brass', 0.569, 1, 0, 0, true)
-      cue(4, 3.619, 'brass', 0.461)
+      // Only the tag settling on the wood. Once the line is open, the
+      // pair of taps on the phone must never repeat in the room.
+      cue(3, 1.479, 'knock', 0.136, 1.386, 0.024, 0.23)
       cue(5, 5.582, 'knock', 0.416, 1.267, 0.027, 0.487)
       cue(6, 5.799, 'rustle', 0.268, 0.836)
       if (a > 6.326 && file.stage === 7) next(8, '')
@@ -1029,25 +1106,29 @@ export function nightShift(
       f,
     ]
     const q =
-      d === 'service'
-        ? point(40.458, 1.493, 18.468, 39.782, 1.375, 18.504, 28.1)
-        : d === 'cassette'
-          ? point(24.547, 1.383, -54.612, 24.325, 1.192, -55.047, 25.8)
-          : d === 'phone'
-            ? point(24.112, 1.774, 34.024, 23.51, 1.274, 34.065, 45)
-            : d === 'receipt'
-              ? point(23.634, 1.815, 36.47, 23.48, 1.213, 36.5, 49)
-              : point(26.041, 0.862, -53.102, 25.489, 0.112, -52.761, 28)
+      d === 'strip'
+        ? point(42.696, 5.754, 20.712, ...stripCenter, 45)
+        : d === 'service'
+          ? point(40.458, 1.493, 18.468, 39.782, 1.375, 18.504, 28.1)
+          : d === 'cassette'
+            ? point(24.547, 1.383, -54.612, 24.325, 1.192, -55.047, 25.8)
+            : d === 'phone'
+              ? point(24.112, 1.774, 34.024, 23.51, 1.274, 34.065, 45)
+              : d === 'receipt'
+                ? point(23.634, 1.815, 36.47, 23.48, 1.213, 36.5, 49)
+                : point(26.041, 0.862, -53.102, 25.489, 0.112, -52.761, 28)
     const final =
-      d === 'service'
-        ? point(40.413, 1.424, 18.489, 39.782, 1.375, 18.504, 23.76)
-        : d === 'cassette'
-          ? point(24.495, 1.294, -54.611, 24.396, 1.179, -54.865, 22)
-          : d === 'phone'
-            ? point(23.776, 1.669, 34.35, 23.54, 1.13, 34.369, 27)
-            : d === 'receipt'
-              ? point(23.634, 1.782, 36.38, 23.48, 1.213, 36.41, 33)
-              : point(26.045, 0.643, -52.811, 25.649, 0.39, -52.753, 17.2)
+      d === 'strip'
+        ? point(42.661, 5.768, 20.864, ...stripCenter, 34)
+        : d === 'service'
+          ? point(40.413, 1.424, 18.489, 39.782, 1.375, 18.504, 23.76)
+          : d === 'cassette'
+            ? point(24.495, 1.294, -54.611, 24.396, 1.179, -54.865, 22)
+            : d === 'phone'
+              ? point(23.776, 1.669, 34.35, 23.54, 1.13, 34.369, 27)
+              : d === 'receipt'
+                ? point(23.634, 1.782, 36.38, 23.48, 1.213, 36.41, 33)
+                : point(26.045, 0.643, -52.811, 25.649, 0.39, -52.753, 17.2)
     const drift =
       d === 'cassette'
         ? ease((a - 1.184) / 1.021)
@@ -1162,10 +1243,57 @@ export function nightShift(
       roll: v.roll + u * (0.005 * sin(t * 1.776) - 0.006 - v.roll),
     }
   }
+  // Frame the four actual paper corners. Only log a legible trace. Replacing
+  // a wide take with a sharper one is possible, even after a reload.
+  function readStrip(p: ReturnType<Walker['position']>, dt: number) {
+    if (p.deck !== 1 || p.z < 18.58 || p.z > 21.09 || abs(p.x - stripCenter[0]) > 1.04) {
+      relayRest = 0
+      return
+    }
+    const [x, y, z] = stripCenter
+    let left = 1,
+      right = -1,
+      bottom = 1,
+      top = -1
+    for (let corner = 0; corner < 4; corner++) {
+      const offset = (corner & 1 ? 0.5 : -0.5) * stripHeight
+      to.set(
+        x + (corner & 2 ? 0.5 : -0.5) * stripWidth,
+        y + offset * cos(feedAngle),
+        z - offset * sin(feedAngle)
+      ).project(engine.camera)
+      if (to.z < 0 || to.z > 1 || abs(to.x) > 0.949 || abs(to.y) > 0.949) {
+        relayRest = 0
+        return
+      }
+      left = Math.min(left, to.x)
+      right = max(right, to.x)
+      top = max(top, to.y)
+      bottom = Math.min(bottom, to.y)
+    }
+    const w = (right - left) * 0.5 * scan.width,
+      h = (top - bottom) * 0.5 * scan.height
+    const clarity = Math.round(Math.min(w, h * 1.18) * Math.min(1, 1.09 - abs(p.x - x) * 0.39))
+    const clear =
+      clarity > Math.max(147, (file.stills[17]?.clarity || 0) * 1.117) &&
+      h > 0.343 * Math.min(scan.height, 0.75 * scan.width) &&
+      w / h > 1 &&
+      w / h < 1.45 &&
+      (detail !== 'strip' || detailAge() > 1.68)
+    relayRest = clamp(relayRest + (clear ? dt : -dt * 3), 0, 2)
+    if (clear && relayRest > 0.58) {
+      const scale = Math.max(1, Math.min(scan.height, scan.width * 0.75) / Math.max(h * 1.18, w * 0.88))
+      take(17, { u: 0.5 + (left + right) * 0.25, v: 0.5 - (top + bottom) * 0.25, clarity, scale })
+      relayRest = 0
+      persist()
+    }
+  }
   function expose(dt: number) {
     const p = walker.position(),
       mon = review.state()
-    if (detail === 'cassette' && detailAge() > 2.31 && handling > 0.99 && !file.stills[16]) {
+    readStrip(p, dt)
+    if (detail === 'cassette' && detailAge() > 2.31 && handling > 0.99 && !file.masterTaken) {
+      file.masterTaken = true
       take(16)
       persist()
     }
@@ -1199,7 +1327,7 @@ export function nightShift(
       mon.age >= end17 - 0.1 &&
       t - roll > end17 + 0.275
     ) {
-      next(3, '前台的画面隔了一天。陈师傅按了铜铃。')
+      next(3, '前台的画面隔了一天。默瑟按了铜铃。')
       cutaway = t
     }
     if (file.stage === 4 && clockInSight(p)) {
@@ -1232,7 +1360,7 @@ export function nightShift(
       cutaway = t
     }
     if (file.stage === 3 && file.line === 2 && insert === 'book' && lean >= 0.994)
-      next(4, '陈师傅的字。「从水里回拍门上的钟。」')
+      next(4, '默瑟的字。「岸上看不清钟，我下水看看。」')
     if (still >= 0) {
       take(still)
       still = -1
@@ -1253,7 +1381,7 @@ export function nightShift(
     if (s === 3) return [26.33, 35.362, 1.59, -0.126]
     if (s === 4)
       return file.arrived ? [29.18, -43.32, -Math.PI * 0.5, 0.331] : [29.69, 35.31, -Math.PI * 0.5, -0.067]
-    if (s === 5) return [24.896, -53.54, 0.421, -0.051]
+    if (s === 5 || (s === 6 && !file.masterTaken)) return [24.896, -53.54, 0.421, -0.051]
     if (s === 6) return [26.463, -53.543, 2.308, -0.578]
     if (s === 7) return file.returned ? [24.776, 36.278, 1.706, -0.26] : [31.19, -43.32, -Math.PI / 2, -0.067]
   }
@@ -1276,6 +1404,7 @@ export function nightShift(
       stamp: stopSignal,
       reprise: estate.events.reprise,
       hasReturned: file.returned,
+      masterTaken: file.masterTaken,
       saved,
       door,
       lost,
@@ -1293,7 +1422,9 @@ export function nightShift(
     sample: audio.sample,
     // Automatic fill from the DV lamp during the two unlit close-ups.
     fill: () => handling * (detail === 'cassette' ? 0.071 : detail === 'tag' ? 0.029 : 0),
-    stationary: () => detail === 'receipt' && !redo && detailAge() < layDown + 6.44,
+    stationary: () =>
+      (detail === 'cassette' && !file.masterTaken) ||
+      (detail === 'receipt' && !redo && detailAge() < layDown + 6.44),
   }
 }
 export type NightShift = ReturnType<typeof nightShift>

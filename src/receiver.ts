@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { switchboard } from './switchboard'
 import { workingHand } from './grip'
-import { cord, handset } from './reservations'
+import { cord, handset, memo } from './reservations'
 import { deskPhone, pulse, rail, sense, book } from './incident'
 import { paper } from './carbon'
 import { type Kit, type Studio, pi, X, up, steel, dirZ, dirX } from './workshop'
@@ -16,12 +16,13 @@ const plate = graphic('id041', 309, 206, (g, w, h) => {
   fill(g, gold, 0, 0, w, h)
   border(g, black, 6, 6, w - 12, h - 12, 2.9)
   border(g, black, 11, 11, w - 22, h - 22, 1.2)
-  ink(g, '市立游泳馆　调查组', 154, 29, 20, black, 236, 'bold serif')
+  ink(g, 'PORT ALDER, OR', 154, 29, 20, black, 236, 'bold serif')
   line(g, black, 1, 19, 46, 288, 46)
   ink(g, '041', 90, 100, 76, '#79211c', 133, 'bold monospace')
-  ink(g, '陈建平', 219, 100, 35, black, 125, 'bold serif')
+  ink(g, 'DANIEL', 219, 81, 25, black, 125, 'bold serif')
+  ink(g, 'MERCER', 219, 118, 29, black, 125, 'bold serif')
   line(g, black, 2, 21, 148, 284, 148)
-  ink(g, '拾获请交 05 总台', 154, 171, 25, black, 230, 'bold serif')
+  ink(g, 'RETURN TO DESK 05', 154, 171, 25, black, 230, 'bold serif')
   stain(g, w, h, 0.29)
   for (let i = 0; i < 51; i++) {
     let x = (i * 279) % w,
@@ -62,9 +63,9 @@ const miniLabel = graphic('tape04', 369, 106, (g, w, h) => {
   fill(g, '#f4edd6', 0, 0, w, h)
   fill(g, '#aa3720', 0, 0, 77, h)
   ink(g, '04', 39, 54, 55, '#fff2d9', 68, 'bold monospace')
-  ink(g, '北岸　7 月 17 日', 220, 32, 34, '#2a3440', 255, 'italic serif')
+  ink(g, 'North steps   /   Jul 17', 220, 32, 34, '#2a3440', 255, 'pen:dan')
   line(g, '#373c44', 1, 87, 54, 355, 54)
-  ink(g, '原带　陈建平', 219, 78, 36, '#1c3850', 234, 'bold serif')
+  ink(g, 'D. Mercer   •   Master', 219, 78, 36, '#1c3850', 234, 'bold serif')
   stain(g, w, h, 0.16)
 })
 function mini(k: Kit) {
@@ -72,11 +73,28 @@ function mini(k: Kit) {
   k.bevel(X, [0.079, 0.056, 0.012], black, 27, 0.0017)
   k.bevel([0, 0.021, 0.0001], [0.0792, 0.014, 0.0126], 0x464c4d, 27, 0.00067)
   k.bevel([-0.0338, 0.022, 0.0067], [0.005, 0.007, 0.001], 0xab311e, 11, 0.0005)
-  k.bevel([0, 0.0054, 0.00592], [0.0368, 0.014, 0.0011], 0x151516, 28, 0.0012)
+  k.bevel([0, 0.0054, 0.00592], [0.0368, 0.014, 0.0011], 0x161a1b, 27, 0.0012)
   for (const s of [-1, 1]) {
-    k.cyl([0.011 * s, 0.0051, 0.0068], 0.0053, 0.0005, 0xb8b39c, 27, dirZ, 0.0056, 24)
-    k.ring([0.011 * s, 0.0051, 0.00715], 0.0039, 0.00069, 0x686759, 27, X, 20, 6)
-    k.cyl([0.011 * s, 0.0051, 0.0072], 0.00173, 0.0004, black, 27, dirZ)
+    // The take-up pack is fuller. Leave the other spool nearly bare.
+    const cx = 0.01035 * s,
+      cy = 0.00535 + (s > 0 ? 0.00022 : -0.00016)
+    const radius = s > 0 ? 0.00647 : 0.00447
+    k.cyl([cx, cy, 0.0066], radius, 0.00041, 0x432b20, 6, dirZ, radius, 32)
+    k.ring([cx, cy, 0.00682], radius - 0.00025, 0.00025, 0x514133, 27, X, 26, 4)
+    k.cyl([cx, cy, 0.00686], 0.00351, 0.00023, 0xa69f87, 27, dirZ, 0.00356, 24)
+    k.cyl([cx, cy, 0.00703], 0.00262, 0.00016, 0x2a2521, 6, dirZ, 0.00269, 18)
+    for (let i = 0; i < 6; i++) {
+      const a = (i * pi) / 3 + s * 0.32
+      k.box(
+        [cx + 0.00221 * Math.sin(a), cy + 0.00221 * Math.cos(a), 0.00724],
+        [0.00074, 0.00092, 0.00026],
+        0xb7ae8e,
+        27,
+        [0, 0, -a]
+      )
+    }
+    k.ring([cx, cy, 0.00717], 0.00141, 0.00027, 0x6e6752, 1, X, 18, 4)
+    k.cyl([cx, cy, 0.00729], 0.00093, 0.00021, 0x171615, 6, dirZ)
     for (let i = 0; i < 10; i++)
       k.rod(
         [s * 0.021, 0.0111 - i * 0.0014, 0.0061],
@@ -87,6 +105,8 @@ function mini(k: Kit) {
       )
     for (const y of [0.017, -0.025]) screw(k, [s * 0.036, y, 0.0061], 0.00138, steel)
   }
+  for (const v of [-1, 1])
+    k.box([0, 0.00539 + v * 0.00643, 0.00711], [0.03391, 0.00032, 0.00026], v > 0 ? 0x514f4a : 0x1b1917, 6)
   k.print(miniLabel, [0, -0.0142, 0.00619], 0.067, 0.019)
 }
 const rust = 0xa72f1b
@@ -145,8 +165,8 @@ function braid(k: Kit) {
 const label = graphic('listening-grille', 245, 98, (g, w, h) => {
   fill(g, '#ecd7b3', 0, 0, w, h)
   border(g, '#582620', 3, 3, w - 6, h - 6, 1.7)
-  ink(g, '00  紧急呼救', w / 2, 29, 33, '#7c1e17', 211, 'bold serif')
-  ink(g, '自动拾音　接 05 总台', w / 2, 69, 19, '#381e15', 215)
+  ink(g, '00   EMERGENCY', w / 2, 29, 33, '#7c1e17', 211, 'bold serif')
+  ink(g, 'AUTO MIC  /  DESK 05', w / 2, 69, 19, '#381e15', 215)
   stain(g, w, h, 0.21)
 })
 function relay(k: Kit) {
@@ -174,6 +194,12 @@ export function exhibits(studio: Studio, room: T.Group) {
   const group = new T.Group()
   room.add(group)
   const patch = switchboard(studio, group)
+  const slipKit = studio.kit()
+  slipKit.print(memo, X, 0.186, 0.219, up)
+  const deskNote = slipKit.finish()
+  deskNote.position.set(23.44 + 0.106, 1.13037, 35.32 - 0.958)
+  deskNote.rotation.y = pi / 2 + 0.151
+  group.add(deskNote)
   const phone = new T.Group()
   phone.position.set(...deskPhone)
   phone.rotation.y = pi / 2 - 0.31
@@ -462,7 +488,8 @@ export function exhibits(studio: Studio, room: T.Group) {
     points.needsUpdate = true
   }
   function tick(now: number, eye: T.Vector3) {
-    const lobby = eye.z > 21 && eye.x < 46
+    const lobby = eye.z > 21 && eye.x < 46 && eye.y < 5
+    deskNote.visible = lobby && !playing
     service.visible = eye.z > 4 && eye.z < 27 && eye.x > 38.73 && eye.x < 55
     if (service.visible) service.rotation.z = -0.053 + 0.0039 * sin(3.164 * now) + 0.00126 * sin(34 * now)
     patch.unit.visible = phone.visible = lobby
@@ -567,6 +594,7 @@ export function exhibits(studio: Studio, room: T.Group) {
     },
     archival(on: boolean, call = 0, beat = 0, lost = false) {
       playing = on
+      deskNote.visible = !on && phone.visible
       if (on) {
         left.visible = false
         touch(call)

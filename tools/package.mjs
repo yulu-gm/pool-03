@@ -1,8 +1,36 @@
-import { build } from 'esbuild'
+import { build, transformSync } from 'esbuild'
+import { gzipSync } from 'node:zlib'
+import { gunzipSync } from 'fflate'
+import assert from 'node:assert/strict'
 import { compactPhysics } from './pack-physics.mjs'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 
 const read = (name) => readFileSync(name, 'utf8')
+// The per-face coordinates repeat thousands of chart sizes. Reuse the
+// physics inflater and restore the exact JSON before building the meshes.
+const lightCharts = {
+  name: 'inline-light-charts',
+  setup(b) {
+    b.onLoad({ filter: /[/\\]assets[/\\]atlas\.json$/ }, ({ path }) => {
+      const raw = readFileSync(path)
+      const bytes = gzipSync(raw, { level: 9 })
+      assert(raw.equals(gunzipSync(bytes)), 'Light chart round trip failed')
+      const data = JSON.stringify(bytes.toString('base64'))
+      return {
+        loader: 'js',
+        contents:
+          "import {gunzipSync} from 'fflate'; export default JSON.parse(new TextDecoder().decode(gunzipSync(Uint8Array.from(atob(" +
+          data +
+          '),c=>c.charCodeAt(0)))))',
+      }
+    })
+  },
+}
+const style = transformSync(read('src/style.css'), {
+  loader: 'css',
+  minify: true,
+  target: ['safari15', 'chrome100', 'firefox102'],
+}).code
 const result = await build({
   entryPoints: ['src/main.ts'],
   bundle: true,
@@ -13,14 +41,15 @@ const result = await build({
   splitting: false,
   legalComments: 'inline',
   write: false,
-  plugins: [compactPhysics()],
+  plugins: [compactPhysics(), lightCharts],
   loader: { '.webp': 'dataurl', '.mp3': 'dataurl' },
 })
 const js = result.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')
 const credits = [
   '03 号池   /   POOL 03',
   'Environment, light transport solver and shaders created for this project.',
-  'Location sound effects and ambience created with Sound. No microphone input is used.',
+  'Location sound effects, ambience and the fictional investigator’s synthetic voice created with Sound.',
+  'The inspector, city, facility and incident are fictional. No camera or microphone input is used.',
   'CC0 material maps supplied by Poly Haven',
   'Painted Plaster Wall — Amal Kumar   https://polyhaven.com/a/painted_plaster_wall',
   'Dirty Carpet — Rohit Seervi   https://polyhaven.com/a/dirty_carpet',
@@ -40,10 +69,7 @@ const html = read('index.html')
     './assets/leader.webp',
     () => 'data:image/webp;base64,' + readFileSync('assets/leader.webp').toString('base64')
   )
-  .replace(
-    '<link rel="stylesheet" href="./src/style.css">',
-    () => '<style>' + read('src/style.css') + '</style>'
-  )
+  .replace('<link rel="stylesheet" href="./src/style.css">', () => '<style>' + style + '</style>')
   .replace(
     '<script type="module" src="./src/main.ts"></script>',
     () => '<script type="text/plain" id="licenses">' + credits + '</script>\n<script>' + js + '</script>'

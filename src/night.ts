@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { behindGlass } from './pane'
 import { lightCommon } from './surfaces'
 import { waterTransfer } from './tracks'
 
@@ -81,7 +82,7 @@ export const wingLight =
   saltLight +
   /* glsl */ `
 uniform float emergency, blackout;
-uniform vec3 warden;
+uniform vec4 warden;
 uniform float corridor;
 uniform float candle;
 float failingTube(vec3 p){
@@ -118,7 +119,7 @@ export const nightFrag =
   /* glsl */ `
 uniform sampler2D tLight,tCeramic,tDamage,tSheen,tPaint,tPile,tFloral,tMirror;
 uniform mat4 mirrorVP;
-uniform float floorMirror;
+uniform float floorMirror, mirrorHeight;
 uniform float flicker;
 varying vec3 P,N,col;
 varying vec2 uvM,uvL;
@@ -131,13 +132,22 @@ float edge(float d,float aa){
  return 1.-smoothstep(-aa,aa+.00001,d);
 }
 ${beyond}
+${behindGlass}
 vec3 reflection(vec3 base,vec2 micro,float amount,float rough,float fresnel){
  if(mirror>.5||amount<.002||floorMirror<.002)return base;
- vec4 a=mirrorVP*vec4(P.x,-P.y,P.z,1.);
+ if(abs(P.y-mirrorHeight)>.085)return base;
+ vec4 a=mirrorVP*vec4(P.x,2.*mirrorHeight-P.y,P.z,1.);
  vec2 pt=a.xy/a.w*.5+.5;
  vec2 f=min(pt,1.-pt);
  float fade=smoothstep(.0,.056,min(f.x,f.y));
  vec2 coord=pt+micro*mix(.0011,.019,rough);
+ if(mirrorHeight>1.){
+    // Wide, continuously filtered highlights on wax. The reflected image
+    // has already been clipped above the floor and includes occluders.
+    float lod=2.74+2.24*rough;
+    vec3 wax=textureLod(tMirror,coord,lod).rgb;
+    return mix(base,min(wax,vec3(.81)),amount*(.101+.743*fresnel)*fade*floorMirror);
+ }
  vec3 incoming=texture2D(tMirror,coord).rgb;
  vec2 spread=vec2(.0014,.0042)*(1.+rough*4.);
  if(quality>.5){
@@ -160,6 +170,7 @@ void main(){
  if(abs(m-45.)<.2){gl_FragColor=vec4(col*(.854+.21*noise2(q*.129)),1.);return;}
  if(abs(m-36.)<.2){gl_FragColor=vec4(midnight(-view),1.);return;}
  if(abs(m-37.)<.2||abs(m-9.)<.2){
+   vec3 colMask=vec3(1.);
    vec2 rim=min(face,1.-face);
    float led=1.;
    if(m<10.){
@@ -173,21 +184,16 @@ void main(){
      // A diffuse, back-lit shadow belongs to the selected pane, not the screen.
      if(warden.z>.001 && abs(P.z-40.659)<.01 && abs(P.x-14.1275)<.852 && abs(P.y-warden.y)<.824){
        vec2 w=P.xy-vec2(14.1275+warden.x,warden.y);
-       float rock=sin(time*2.24)*.018;
-       float head=length((w-vec2(.046+rock,.197+rock*.33))*vec2(1.,.729))-.127;
-       float neck=max(abs(w.x-.017)-.078,abs(w.y+.016)-.114);
-       float body=length((w-vec2(.0,-.747))*vec2(.991,.374))-.259;
-       float arm=max(abs(w.x-.32+.15*w.y)-.061,abs(w.y+.34)-.31);
-       float hand=length((w-vec2(.33,.037))*vec2(1.,.663))-.072;
-       float h=min(min(arm,hand),min(head,min(body,neck)));
-       led*=mix(1.,.049,warden.z*(1.-smoothstep(-.047,.057,h)));
+       vec2 fog=texture2D(tPaint,P.xy*vec2(2.13,.297)).gb;
+       vec3 shape=figureAt(w,warden.w);
+       colMask=mix(vec3(1.),shape,warden.z)*(.826+.228*fog.g+.21*(fog.r-.609));
      }
-     if(up<-.97 && P.z>26.&&P.x>9.6 && (P.z<29.6||P.z>41.)){
+     if(up<-.97 && P.y<4. && P.z>26.&&P.x>9.6 && (P.z<29.6||P.z>41.)){
         if(length(face-.5)>.483)discard;
      }
    }
    float bevel=.52+.48*smoothstep(.0,.072,min(rim.x,rim.y));
-   gl_FragColor=vec4(col*pulse*led*bevel,1.);return;
+   gl_FragColor=vec4(colMask*col*pulse*led*bevel,1.);return;
  }
  vec3 lamp=(exp2(texture2D(tLight,uvL).rgb*8.)-1.)/30.;
  vec3 a=col;
@@ -207,7 +213,95 @@ void main(){
  vec3 spec=vec3(.0);
  vec2 smear=(grain.rg-.5)*.46+(medium.rg-.5)*.89+scratch*.95;
  bool wall=abs(up)<.1;
- if(m>46.5){
+ if(m>51.5){
+    // Distemper above oil paint, with salt blooms, trowel marks and
+    // heel scuffs at the cove. Heights stay local to the slab they sit on.
+    bool high=P.y>8.15;
+    bool shaft=P.x>32.82&&P.x<38.15&&P.z>16.197&&P.z<26.279;
+    float h=P.y-((high&&!shaft)?8.16:4.08);
+    if(shaft&&P.x<35.53)h-=4.08*clamp((P.z-16.2)/10.08,.0,1.);
+    float heel=exp(-4.1*max(.0,h));
+    vec2 lines=vec2(q.x*.629,q.y*.087);
+    float drip=texture2D(tField,lines).x;
+    float bloom=smoothstep(.599,.884,drip*.58+medium.g*.36+rot*.389+grain.g*.122);
+    if(m<52.5){
+       float split=h+(.006+.045*bloom)*(grain.b-.36)+.002*pit;
+       vec3 lower=high&&!shaft?vec3(.247,.167,.092):vec3(.104,.228,.203);
+       if(P.z<2.)lower=vec3(.114,.167,.186);
+       float mask=edge(split-1.196,dd.y)*(.983-.622*bloom);
+       a=mix(a,lower,mask);
+       a*=1.-.57*edge(abs(split-1.223)-.014,dd.y)-.687*edge(split-.122,dd.y);
+       float joint=seam(q.x/3.625,.00084,dd.x/3.625);
+       a*=.824+.334*grain.r+.153*medium.g+pit*1.854-.41*rot-.38*joint;
+       a*=1.-.34*heel-.15*dirt-bloom*vec3(.163,.24,.289);
+       a+=.036*mask*pow(max(.0,1.-abs(dot(n,view))),4.)*(.32+polish);
+    }else if(m<53.5){
+       bool stepFace=shaft&&P.x<35.53;
+       vec2 pitch=stepFace?vec2(.708,.42):vec2(.4572);
+       vec2 grid=(q+vec2(.191,-16.2))/pitch;
+       vec2 fw=dd/pitch;
+       float joint=max(seam(grid.x,.0036,fw.x),seam(grid.y,.0036,fw.y));
+       float batchTone=hash21(floor(grid));
+       vec2 lay=mod(floor(grid),2.);
+       vec2 streak=mod(lay.x+lay.y,2.)<.5?q:q.yx;
+       float curl=texture2D(tField,streak*vec2(.242,4.71)+.53*medium.rb).x;
+       float speck=texture2D(tCeramic,streak*4.36).r;
+       float polishMask=smoothstep(.26,.732,.262*medium.r+.362*grain.g+.348*polish+.17*dust.b);
+       vec3 lino=high?vec3(.417,.373,.296):vec3(.307,.317,.272);
+       if(P.x>40.45&&P.z>16.)lino=vec3(.256,.213,.127);
+       a=lino*(.506+.154*batchTone+.19*speck+.321*curl+.239*grain.b+.143*medium.g-.36*joint-.209*dirt-.35*rot);
+       a*=1.-.249*step(.942,batchTone);
+       if(stepFace){
+          float lip=mod(P.z-16.2,.42);
+          a=mix(a,vec3(.526,.346,.146)*damage,edge(lip-.06,dd.y)*(.93-.52*dirt));
+          a*=1.-.66*edge(abs(lip-.081)-.018,dd.y);
+       }
+       if(!stepFace){
+         gloss=(.173+.137*polishMask)*(1.-.742*joint-.158*dirt);
+         rough=.454+.219*(1.-polishMask);
+         smear*=.39;
+       }
+    }else if(m<54.5){
+       vec2 grid=q/vec2(2.11,2.402);
+       float joint=max(seam(grid.x,.0016,dd.x/2.11),seam(grid.y,.0021,dd.y/2.402));
+       float tyre=texture2D(tField,q*vec2(1.26,.121)).r;
+       float grooved=seam(q.y*10.,.13,dd.y*10.)*step(up,.99);
+       float scar=edge(abs(abs(P.x-55.985)-.783)-.164,dd.x);
+       a*=.628+chipped.g*.39+grain.x*.382+pit*1.03-.21*grooved-.52*joint-.27*dirt;
+       a*=1.-.68*tyre*scar;
+       float stripe=edge(abs(abs(P.x-55.985)-1.018)-.054,dd.x);
+       if(up>.99)stripe=max(stripe,edge(abs(P.z+6.991)-.045,dd.y));
+       a=mix(a,vec3(.59,.413,.105)*damage,stripe*(.919-.72*dirt-.375*bloom));
+       gloss=up>.99?.101:.0;rough=.42;
+    }else{
+       // Sheared lozenges are pressed into just the walking face. Outside
+       // the near field, integrate the pattern before the DV field pass.
+       vec2 board=(P.xz-vec2(10.38,29.94))/vec2(1.125,1.38);
+       float cut=max(seam(board.x,.0024,dd.x/1.125),seam(board.y,.0029,dd.y/1.38));
+       float edgeWear=1.-smoothstep(.0,.217,min(abs(P.z-34.17),abs(P.z-36.84)));
+       float rust=smoothstep(.444,.782,.455*grain.g+.344*medium.x+.283*rot+.174*dirt+.138*edgeWear);
+       if(up>.9){
+         vec2 cell=P.xz/.045;
+         vec2 local=fract(cell)-.5;
+         float phase=mod(dot(floor(cell),vec2(1.)),2.)*2.-1.;
+         vec2 chisel=vec2(local.x+phase*local.y,local.x-phase*local.y);
+         float size=abs(chisel.x)*.908+abs(chisel.y)*4.86;
+         float seen=1.-smoothstep(.005,.029,px);
+         float rib=mix(.138,1.-smoothstep(.484,1.04,size),seen);
+         float relief=rib*seen*sign(chisel.y);
+         vec3 nf=normalize(vec3(relief*.413,1.,-phase*relief*.413));
+         float sky=pow(sat(dot(reflect(-view,nf),normalize(vec3(-.143,.815,.221)))),14.);
+         a=mix(a*vec3(.746,.714,.67),vec3(.138,.058,.027),rust*(.93-.37*rib));
+         a*=.83+.327*grain.r+.13*rust+.43*rib-.52*cut-.194*dirt+.245*relief*phase;
+         spec+=vec3(.067,.094,.105)*(.26+rib*.738+sky*1.66)*(.494+fresnel)*(1.-.925*rust);
+         smear+=nf.xz;
+       }else{
+         float leak=smoothstep(.572,.804,texture2D(tField,q*vec2(.7,.132)).r+rot*.29);
+         a=mix(vec3(.078,.092,.084),vec3(.141,.066,.033),rust*.81+leak*.16);
+         a*=.632+.46*grain.r+.23*medium.g-.382*cut-.16*dirt;
+       }
+    }
+ }else if(m>46.5){
    if(m<47.5){
      a*=.45+.81*medium.g+.47*grain.r+.21*dust.r-.48*rot;
      a*=1.-.26*seam(q.x/1.206,.003,dd.x/1.206);
@@ -247,6 +341,7 @@ void main(){
      bool halfFloor=P.z>37.66;
      float approach=sat((P.z-32.58)/5.28);
      float height=2.04*(P.x<43.11?approach:2.-approach);
+     if(P.x>42.45&&P.x<43.771&&P.z>37.37&&P.z<38.175)height=2.04;
      float rel=mod(y-height+.08,4.08);
      if(wall&&m<43.5){
         a=vec3(.397,.417,.374);
@@ -538,7 +633,7 @@ void main(){
    a*=1.+pit*.61;
  }else a*=damage-rot*.31;
  if(hasTracks>.5&&up>.9&&P.y>=-.002){
-   float transfer=prints(P,px,grain);
+   float transfer=P.y<.04?prints(P,px,grain):0.;
    a*=1.-.54*transfer;
    gloss+=.36*transfer;
  }

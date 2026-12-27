@@ -98,7 +98,7 @@ try {
   assert.equal(await p.locator('#case-route').isVisible(), false)
   await button('#field-notes summary')
   await shot('first-notes')
-  assert.match(await p.locator('#notebook').innerText(), /陈建平/)
+  assert.match(await p.locator('#notebook').innerText(), /Daniel Mercer/)
   await button('#field-notes summary')
   await button('#requests summary')
   assert.ok((await p.locator('#case-place').innerText()).includes('17 号柜'))
@@ -301,7 +301,16 @@ try {
   await shot('compare')
   await button('#field-notes summary')
   assert.equal(await p.locator('#sound-reel button[aria-pressed=true]').count(), 0)
-  assert.ok((await p.locator('#notebook').innerText()).includes('总机早一天'))
+  const text = await p.locator('#notebook').innerText()
+  for (const phrase of [
+    '总机早一天',
+    'Hello?',
+    'Can I hear last night',
+    'Hey, can you hear me?',
+    'Hold on.',
+    '坚持住',
+  ])
+    assert.ok(text.includes(phrase))
   await button('#field-notes summary')
   const save = p.waitForEvent('download', { timeout: 14200 })
   await button('#save-case')

@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="2314" viewBox="0 0 1760 2314" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif"><title>03 号池 · 夜班交接</title><desc>上方为北。A 到 R 标示 18 处取景起点。月池与旅馆之间乘电梯往返。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="3566" viewBox="0 0 1760 3566" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif"><title>03 号池 · 夜班交接</title><desc>上方为北。A 至 S 为下层机位。楼上九个机位分列在下方两张平面图。装卸坡道与南楼梯可以步行往返。</desc>
 <defs><pattern id="grid" width="85.1" height="85.1" x="80" y="221" patternUnits="userSpaceOnUse"><path d="M85.1 0H0V85.1" fill="none" stroke="#264d49" stroke-opacity=".14" stroke-width="1.2"/></pattern><pattern id="high" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#d9e2e1"/><path fill="none" stroke="#a5b8b6" stroke-width="1.2" d="M0 9L9 0"/></pattern><pattern id="plant" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#344547"/><path d="M0 7L7 0" stroke="#516867" stroke-width="1.15"/></pattern></defs>
-<rect x="0" y="0" width="1760.00" height="2314.00" fill="#faf9f3" />
+<rect x="0" y="0" width="1760.00" height="3566.00" fill="#faf9f3" />
 <rect x="77" y="64" width="10.00" height="78.00" fill="#bf4626" />
 <text x="118" y="129" font-size="64" fill="#172e31" font-weight="700" >03 号池</text>
 <text x="437" y="122" font-size="33" fill="#466163" font-weight="530" letter-spacing="8">夜班交接</text>
@@ -119,6 +119,13 @@
 <rect x="805.39" y="1751.61" width="51.40" height="45.95" fill="#ebbc4c" />
 <text x="832.45" y="1780.59" font-size="18" fill="#172e31" font-weight="670" text-anchor="middle">梯</text>
 <rect x="80" y="221" width="1227.48" height="1706.77" fill="url(#grid)" />
+<rect x="1182.73" y="781.3" width="40.67" height="265.85" fill="#c6905a" />
+<rect x="1180.51" y="781.3" width="2.22" height="265.85" fill="#22393d" />
+<rect x="1223.4" y="781.3" width="2.22" height="265.85" fill="#22393d" />
+<rect x="1182.73" y="1044.94" width="40.67" height="2.21" fill="#22393d" />
+<rect x="1179.08" y="954.73" width="2.86" height="10.21" fill="#22393d" />
+<rect x="1224.19" y="954.73" width="2.86" height="10.21" fill="#22393d" />
+<rect x="973.02" y="1809.99" width="21.87" height="12.88" fill="#22393d" />
 <rect x="316.41" y="1020.26" width="24.17" height="16.17" fill="#22393d" />
 <rect x="316.41" y="1097.7" width="24.17" height="26.38" fill="#22393d" />
 <rect x="316.41" y="1185.35" width="24.17" height="26.38" fill="#22393d" />
@@ -589,6 +596,9 @@
 <g transform="translate(1052.52 523.55) rotate(0.34377467707849396)"><path d="M0 -34L-7.2 -22H7.2Z" fill="#172e31" stroke="#faf9f3" stroke-width="1.5"/></g>
 <circle cx="1052.52" cy="523.55" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
 <text x="1052.52" y="530.3499999999999" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">R</text>
+<g transform="translate(1201.62 756.45) rotate(-174.75212751490108)"><path d="M0 -34L-7.2 -22H7.2Z" fill="#172e31" stroke="#faf9f3" stroke-width="1.5"/></g>
+<circle cx="1201.62" cy="756.45" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1201.62" y="763.25" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">S</text>
 <path d="M70 261.85L57 261.85" stroke="#466163" stroke-width="1"/>
 <path d="M80 251.85000000000002L80 238.85000000000002" stroke="#466163" stroke-width="1"/>
 <path d="M815.39 221L828.39 221" stroke="#466163" stroke-width="1"/>
@@ -611,78 +621,82 @@
 <path d="M1346 224L1346 1930" stroke="#a4b5af" stroke-width="1.3"/>
 <text x="1374" y="256" font-size="30" fill="#172e31" font-weight="680" >取景点</text>
 <text x="1374" y="298" font-size="17.8" fill="#466163" font-weight="500" >按 Tab 点选，或在暂停菜单中前往。</text>
-<circle cx="1393" cy="356" r="18.5" fill="#bf4626" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="362.8" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">A</text>
-<text x="1430" y="363" font-size="22.3" fill="#172e31" font-weight="640" >03 号池 · 起点</text>
-<text x="1430" y="399" font-size="17.5" fill="#466163" font-weight="500" >沿着扶手走下水。</text>
-<circle cx="1393" cy="445.45" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="452.25" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">B</text>
-<text x="1430" y="452.45" font-size="22.3" fill="#172e31" font-weight="640" >02 号池 · 天井</text>
-<text x="1430" y="488.45" font-size="17.5" fill="#466163" font-weight="500" >看看水面上逆行的波纹。</text>
-<circle cx="1393" cy="534.9" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="541.6999999999999" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">C</text>
-<text x="1430" y="541.9" font-size="22.3" fill="#172e31" font-weight="640" >办公区 · 入口</text>
-<text x="1430" y="577.9" font-size="17.5" fill="#466163" font-weight="500" >沿黄墙走，记住地毯的颜色。</text>
-<circle cx="1393" cy="624.35" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="631.15" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">D</text>
-<text x="1430" y="631.35" font-size="22.3" fill="#172e31" font-weight="640" >更衣室 · 淋浴间</text>
-<text x="1430" y="667.35" font-size="17.5" fill="#466163" font-weight="500" >南边有一道挂着彩旗的门。</text>
-<circle cx="1393" cy="713.8" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="720.5999999999999" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">E</text>
-<text x="1430" y="720.8" font-size="22.3" fill="#172e31" font-weight="640" >办公区 · 长廊</text>
-<text x="1430" y="756.8" font-size="17.5" fill="#466163" font-weight="500" >听到拖拽声，先停下来。</text>
-<circle cx="1393" cy="803.25" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="810.05" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">F</text>
-<text x="1430" y="810.25" font-size="22.3" fill="#172e31" font-weight="640" >01 号池 · 高台</text>
-<text x="1430" y="846.25" font-size="17.5" fill="#466163" font-weight="500" >尽头的台阶可以走上去。</text>
-<circle cx="1393" cy="892.7" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="899.5" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">G</text>
-<text x="1430" y="899.7" font-size="22.3" fill="#172e31" font-weight="640" >浸水办公区</text>
-<text x="1430" y="935.7" font-size="17.5" fill="#466163" font-weight="500" >沿着水里的柱廊走。</text>
-<circle cx="1393" cy="982.15" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="988.9499999999999" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">H</text>
-<text x="1430" y="989.15" font-size="22.3" fill="#172e31" font-weight="640" >B1 · 地下停车层</text>
-<text x="1430" y="1025.15" font-size="17.5" fill="#466163" font-weight="500" >留意停车位旁的方柱。</text>
-<circle cx="1393" cy="1071.6" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="1078.3999999999999" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">I</text>
-<text x="1430" y="1078.6" font-size="22.3" fill="#172e31" font-weight="640" >02 · 管道间</text>
-<text x="1430" y="1114.6" font-size="17.5" fill="#466163" font-weight="500" >红色阀门可以转动。</text>
-<circle cx="1393" cy="1161.0500000000002" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="1167.8500000000001" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">J</text>
-<text x="1430" y="1168.0500000000002" font-size="22.3" fill="#172e31" font-weight="640" >05 · 客房走廊</text>
-<text x="1430" y="1204.0500000000002" font-size="17.5" fill="#466163" font-weight="500" >看清门牌，再找出去的路。</text>
-<circle cx="1393" cy="1250.5" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="1257.3" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">K</text>
-<text x="1430" y="1257.5" font-size="22.3" fill="#172e31" font-weight="640" >05 · 旅馆大堂</text>
-<text x="1430" y="1293.5" font-size="17.5" fill="#466163" font-weight="500" >前台对面是电梯，按 X 叫梯。</text>
-<circle cx="1393" cy="1339.95" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="1346.75" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">L</text>
-<text x="1430" y="1346.95" font-size="22.3" fill="#172e31" font-weight="640" >FUN · 宴会厅</text>
-<text x="1430" y="1382.95" font-size="17.5" fill="#466163" font-weight="500" >数一数桌上的蜡烛。</text>
-<circle cx="1393" cy="1429.4" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="1436.2" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">M</text>
-<text x="1430" y="1436.4" font-size="22.3" fill="#172e31" font-weight="640" >！ · 疏散长廊</text>
-<text x="1430" y="1472.4" font-size="17.5" fill="#466163" font-weight="500" >红灯下有两条横廊通往旅馆。</text>
-<circle cx="1393" cy="1518.8500000000001" r="18.5" fill="#214c75" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="1525.65" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">N</text>
-<text x="1430" y="1525.8500000000001" font-size="22.3" fill="#172e31" font-weight="640" >00 · 月池</text>
-<text x="1430" y="1561.8500000000001" font-size="17.5" fill="#466163" font-weight="500" >走进电梯，按 X 抵达月池。</text>
-<circle cx="1393" cy="1608.3" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="1615.1" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">O</text>
-<text x="1430" y="1615.3" font-size="22.3" fill="#172e31" font-weight="640" >188 · 采光中庭</text>
-<text x="1430" y="1651.3" font-size="17.5" fill="#466163" font-weight="500" >听见敲击声时，抬头。</text>
-<circle cx="1393" cy="1697.75" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="1704.55" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">P</text>
-<text x="1430" y="1704.75" font-size="22.3" fill="#172e31" font-weight="640" >05 · 循环楼梯</text>
-<text x="1430" y="1740.75" font-size="17.5" fill="#466163" font-weight="500" >拐过楼梯平台，再看层号。</text>
-<circle cx="1393" cy="1787.2" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="1794" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">Q</text>
-<text x="1430" y="1794.2" font-size="22.3" fill="#172e31" font-weight="640" >06 · 停电通道入口</text>
-<text x="1430" y="1830.2" font-size="17.5" fill="#466163" font-weight="500" >向北走到卷帘门前，按 X 升起。</text>
-<circle cx="1393" cy="1876.65" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
-<text x="1393" y="1883.45" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">R</text>
-<text x="1430" y="1883.65" font-size="22.3" fill="#172e31" font-weight="640" >END · 录像资料室</text>
-<text x="1430" y="1919.65" font-size="17.5" fill="#466163" font-weight="500" >在长桌前按 X 回看磁带。</text>
+<circle cx="1393" cy="351" r="18.5" fill="#bf4626" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="357.8" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">A</text>
+<text x="1430" y="358" font-size="22.3" fill="#172e31" font-weight="640" >03 号池 · 起点</text>
+<text x="1430" y="394" font-size="17.5" fill="#466163" font-weight="500" >沿着扶手走下水。</text>
+<circle cx="1393" cy="436.18" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="442.98" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">B</text>
+<text x="1430" y="443.18" font-size="22.3" fill="#172e31" font-weight="640" >02 号池 · 天井</text>
+<text x="1430" y="479.18" font-size="17.5" fill="#466163" font-weight="500" >看看水面上逆行的波纹。</text>
+<circle cx="1393" cy="521.36" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="528.16" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">C</text>
+<text x="1430" y="528.36" font-size="22.3" fill="#172e31" font-weight="640" >办公区 · 入口</text>
+<text x="1430" y="564.36" font-size="17.5" fill="#466163" font-weight="500" >沿黄墙走，记住地毯的颜色。</text>
+<circle cx="1393" cy="606.54" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="613.3399999999999" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">D</text>
+<text x="1430" y="613.54" font-size="22.3" fill="#172e31" font-weight="640" >更衣室 · 淋浴间</text>
+<text x="1430" y="649.54" font-size="17.5" fill="#466163" font-weight="500" >南边有一道挂着彩旗的门。</text>
+<circle cx="1393" cy="691.72" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="698.52" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">E</text>
+<text x="1430" y="698.72" font-size="22.3" fill="#172e31" font-weight="640" >办公区 · 长廊</text>
+<text x="1430" y="734.72" font-size="17.5" fill="#466163" font-weight="500" >听到拖拽声，先停下来。</text>
+<circle cx="1393" cy="776.9000000000001" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="783.7" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">F</text>
+<text x="1430" y="783.9000000000001" font-size="22.3" fill="#172e31" font-weight="640" >01 号池 · 高台</text>
+<text x="1430" y="819.9000000000001" font-size="17.5" fill="#466163" font-weight="500" >尽头的台阶可以走上去。</text>
+<circle cx="1393" cy="862.08" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="868.88" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">G</text>
+<text x="1430" y="869.08" font-size="22.3" fill="#172e31" font-weight="640" >浸水办公区</text>
+<text x="1430" y="905.08" font-size="17.5" fill="#466163" font-weight="500" >沿着水里的柱廊走。</text>
+<circle cx="1393" cy="947.26" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="954.06" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">H</text>
+<text x="1430" y="954.26" font-size="22.3" fill="#172e31" font-weight="640" >B1 · 地下停车层</text>
+<text x="1430" y="990.26" font-size="17.5" fill="#466163" font-weight="500" >留意停车位旁的方柱。</text>
+<circle cx="1393" cy="1032.44" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="1039.24" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">I</text>
+<text x="1430" y="1039.44" font-size="22.3" fill="#172e31" font-weight="640" >02 · 管道间</text>
+<text x="1430" y="1075.44" font-size="17.5" fill="#466163" font-weight="500" >红色阀门可以转动。</text>
+<circle cx="1393" cy="1117.6200000000001" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="1124.42" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">J</text>
+<text x="1430" y="1124.6200000000001" font-size="22.3" fill="#172e31" font-weight="640" >05 · 客房走廊</text>
+<text x="1430" y="1160.6200000000001" font-size="17.5" fill="#466163" font-weight="500" >看清门牌，再找出去的路。</text>
+<circle cx="1393" cy="1202.8000000000002" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="1209.6000000000001" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">K</text>
+<text x="1430" y="1209.8000000000002" font-size="22.3" fill="#172e31" font-weight="640" >05 · 旅馆大堂</text>
+<text x="1430" y="1245.8000000000002" font-size="17.5" fill="#466163" font-weight="500" >前台对面是电梯，按 X 叫梯。</text>
+<circle cx="1393" cy="1287.98" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="1294.78" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">L</text>
+<text x="1430" y="1294.98" font-size="22.3" fill="#172e31" font-weight="640" >FUN · 宴会厅</text>
+<text x="1430" y="1330.98" font-size="17.5" fill="#466163" font-weight="500" >数一数桌上的蜡烛。</text>
+<circle cx="1393" cy="1373.16" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="1379.96" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">M</text>
+<text x="1430" y="1380.16" font-size="22.3" fill="#172e31" font-weight="640" >！ · 疏散长廊</text>
+<text x="1430" y="1416.16" font-size="17.5" fill="#466163" font-weight="500" >红灯下有两条横廊通往旅馆。</text>
+<circle cx="1393" cy="1458.3400000000001" r="18.5" fill="#214c75" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="1465.14" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">N</text>
+<text x="1430" y="1465.3400000000001" font-size="22.3" fill="#172e31" font-weight="640" >00 · 月池</text>
+<text x="1430" y="1501.3400000000001" font-size="17.5" fill="#466163" font-weight="500" >走进电梯，按 X 抵达月池。</text>
+<circle cx="1393" cy="1543.52" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="1550.32" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">O</text>
+<text x="1430" y="1550.52" font-size="22.3" fill="#172e31" font-weight="640" >188 · 采光中庭</text>
+<text x="1430" y="1586.52" font-size="17.5" fill="#466163" font-weight="500" >听见敲击声时，抬头。</text>
+<circle cx="1393" cy="1628.7" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="1635.5" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">P</text>
+<text x="1430" y="1635.7" font-size="22.3" fill="#172e31" font-weight="640" >05 · 循环楼梯</text>
+<text x="1430" y="1671.7" font-size="17.5" fill="#466163" font-weight="500" >拐过楼梯平台，再看层号。</text>
+<circle cx="1393" cy="1713.88" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="1720.68" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">Q</text>
+<text x="1430" y="1720.88" font-size="22.3" fill="#172e31" font-weight="640" >B1 · BAY 06 号卷帘</text>
+<text x="1430" y="1756.88" font-size="17.5" fill="#466163" font-weight="500" >升起卷帘门，沿通道向北走。</text>
+<circle cx="1393" cy="1799.0600000000002" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="1805.8600000000001" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">R</text>
+<text x="1430" y="1806.0600000000002" font-size="22.3" fill="#172e31" font-weight="640" >B1 · 录像资料室</text>
+<text x="1430" y="1842.0600000000002" font-size="17.5" fill="#466163" font-weight="500" >在长桌前按 X 回看磁带。</text>
+<circle cx="1393" cy="1884.2400000000002" r="18.5" fill="#172e31" stroke="#faf9f3" stroke-width="2.2"/>
+<text x="1393" y="1891.0400000000002" font-size="19" fill="#faf9f3" font-weight="700" text-anchor="middle">S</text>
+<text x="1430" y="1891.2400000000002" font-size="22.3" fill="#172e31" font-weight="640" >B1 · 装卸坡道</text>
+<text x="1430" y="1927.2400000000002" font-size="17.5" fill="#466163" font-weight="500" >沿黄线登上 06 交换层。</text>
 <path d="M77 1984L1682 1984" stroke="#172e31" stroke-width="1.9"/>
 <rect x="78" y="2026" width="31.00" height="23.00" fill="#83cdc6" stroke="#19363c" stroke-opacity=".24"/>
 <text x="125" y="2046" font-size="19" fill="#466163" font-weight="540" >水面</text>
@@ -713,6 +727,304 @@
 <text x="1188" y="2125" font-size="22" fill="#172e31" font-weight="650" >安静漫游</text>
 <text x="1188" y="2166" font-size="19" fill="#466163" font-weight="500" >按 Esc 打开菜单，在「实体」中选择关闭。</text>
 <path d="M77 2215L1682 2215" stroke="#172e31" stroke-width="1.8"/>
-<text x="77" y="2262" font-size="18" fill="#466163" font-weight="610" letter-spacing="3">POOL 03    /    AFTER HOURS</text>
-<text x="1682" y="2262" font-size="18" fill="#466163" font-weight="600" text-anchor="end" letter-spacing="3">场馆导览     02.10</text>
+<text x="77" y="2273" font-size="37" fill="#172e31" font-weight="670" >上层巡检图</text>
+<text x="1682" y="2270" font-size="20" fill="#466163" font-weight="610" text-anchor="end" letter-spacing="3">06   /   07      •      SERVICE   FLOORS</text>
+<path d="M77 2302L1682 2302" stroke="#172e31" stroke-width="1.4"/>
+<path d="M724 2324L724 3420" stroke="#a4b5af" stroke-width="1.3"/>
+<text x="77" y="2364" font-size="29" fill="#172e31" font-weight="680" >06　电话交换层</text>
+<text x="673" y="2364" font-size="22" fill="#466163" font-weight="610" text-anchor="end">+ 4.08 m</text>
+<rect x="486.77" y="2481.82" width="96.71" height="170.92" fill="#e1e6e0" />
+<rect x="436.3" y="2455.03" width="181.27" height="26.79" fill="#b5cabe" />
+<rect x="436.3" y="2481.82" width="50.47" height="170.92" fill="#b5cabe" />
+<rect x="583.48" y="2481.82" width="34.09" height="170.92" fill="#b5cabe" />
+<rect x="436.3" y="2652.74" width="181.27" height="48.10" fill="#b5cabe" />
+<rect x="428.39" y="2700.83" width="68.79" height="177.77" fill="#b5cabe" />
+<rect x="187" y="2878.6" width="310.18" height="133.63" fill="#b5cabe" />
+<rect x="227.79" y="3012.23" width="74.58" height="153.42" fill="#b5cabe" />
+<rect x="302.37" y="3012.23" width="102.43" height="91.93" fill="#b5cabe" />
+<rect x="244.07" y="3165.65" width="37.06" height="55.71" fill="#b5cabe" />
+<rect x="521.08" y="2415" width="36.38" height="237.74" fill="#be905c" />
+<rect x="244.07" y="3221.36" width="40.03" height="39.12" fill="#b5cabe" />
+<rect x="284.1" y="3221.36" width="118.11" height="163.77" fill="#b5cabe" />
+<rect x="333.1" y="3261.54" width="20.61" height="80.36" fill="#e1e6e0" />
+<rect x="187" y="3012.23" width="40.79" height="153.42" fill="#a8c2cc" />
+<rect x="187" y="3012.23" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3018.63" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3025.02" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3031.41" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3037.8" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3044.19" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3050.59" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3056.98" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3063.37" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3069.76" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3076.16" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3082.55" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3088.94" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3095.33" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3101.73" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3108.12" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3114.51" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3120.9" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3127.3" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3133.69" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3140.08" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3146.47" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3152.87" width="40.79" height="1.53" fill="#40666b" />
+<rect x="187" y="3159.26" width="40.79" height="1.53" fill="#40666b" />
+<rect x="284.1" y="3261.54" width="48.95" height="1.53" fill="#40666b" />
+<rect x="284.1" y="3268.23" width="48.95" height="1.53" fill="#40666b" />
+<rect x="284.1" y="3274.93" width="48.95" height="1.53" fill="#40666b" />
+<rect x="284.1" y="3281.63" width="48.95" height="1.53" fill="#40666b" />
+<rect x="284.1" y="3288.32" width="48.95" height="1.53" fill="#40666b" />
+<rect x="284.1" y="3295.02" width="48.95" height="1.53" fill="#40666b" />
+<rect x="284.1" y="3301.72" width="48.95" height="1.53" fill="#40666b" />
+<rect x="284.1" y="3308.41" width="48.95" height="1.53" fill="#40666b" />
+<rect x="284.1" y="3315.11" width="48.95" height="1.53" fill="#40666b" />
+<rect x="284.1" y="3321.81" width="48.95" height="1.53" fill="#40666b" />
+<rect x="284.1" y="3328.5" width="48.95" height="1.53" fill="#40666b" />
+<rect x="284.1" y="3335.2" width="48.95" height="1.53" fill="#40666b" />
+<rect x="353.7" y="3261.54" width="48.95" height="1.53" fill="#40666b" />
+<rect x="353.7" y="3268.23" width="48.95" height="1.53" fill="#40666b" />
+<rect x="353.7" y="3274.93" width="48.95" height="1.53" fill="#40666b" />
+<rect x="353.7" y="3281.63" width="48.95" height="1.53" fill="#40666b" />
+<rect x="353.7" y="3288.32" width="48.95" height="1.53" fill="#40666b" />
+<rect x="353.7" y="3295.02" width="48.95" height="1.53" fill="#40666b" />
+<rect x="353.7" y="3301.72" width="48.95" height="1.53" fill="#40666b" />
+<rect x="353.7" y="3308.41" width="48.95" height="1.53" fill="#40666b" />
+<rect x="353.7" y="3315.11" width="48.95" height="1.53" fill="#40666b" />
+<rect x="353.7" y="3321.81" width="48.95" height="1.53" fill="#40666b" />
+<rect x="353.7" y="3328.5" width="48.95" height="1.53" fill="#40666b" />
+<rect x="353.7" y="3335.2" width="48.95" height="1.53" fill="#40666b" />
+<rect x="436.3" y="2454.05" width="181.27" height="1.95" fill="#172e31" />
+<rect x="435.33" y="2455.03" width="1.95" height="26.79" fill="#172e31" />
+<rect x="616.6" y="2455.03" width="1.95" height="26.79" fill="#172e31" />
+<rect x="435.33" y="2481.82" width="1.95" height="170.92" fill="#172e31" />
+<rect x="616.6" y="2481.82" width="1.95" height="170.92" fill="#172e31" />
+<rect x="497.18" y="2699.86" width="120.39" height="1.95" fill="#172e31" />
+<rect x="435.33" y="2652.74" width="1.95" height="48.10" fill="#172e31" />
+<rect x="616.6" y="2652.74" width="1.95" height="48.10" fill="#172e31" />
+<rect x="428.39" y="2699.86" width="7.91" height="1.95" fill="#172e31" />
+<rect x="427.42" y="2700.83" width="1.95" height="177.77" fill="#172e31" />
+<rect x="496.21" y="2700.83" width="1.95" height="177.77" fill="#172e31" />
+<rect x="187" y="2877.63" width="241.39" height="1.95" fill="#172e31" />
+<rect x="404.8" y="3011.26" width="92.39" height="1.95" fill="#172e31" />
+<rect x="186.03" y="2878.6" width="1.95" height="133.63" fill="#172e31" />
+<rect x="496.21" y="2878.6" width="1.95" height="133.63" fill="#172e31" />
+<rect x="227.79" y="3164.68" width="16.29" height="1.95" fill="#172e31" />
+<rect x="281.14" y="3164.68" width="21.23" height="1.95" fill="#172e31" />
+<rect x="301.39" y="3104.16" width="1.95" height="61.49" fill="#172e31" />
+<rect x="302.37" y="3103.19" width="102.43" height="1.95" fill="#172e31" />
+<rect x="403.82" y="3012.23" width="1.95" height="91.93" fill="#172e31" />
+<rect x="270.8" y="3220.38" width="10.33" height="1.95" fill="#172e31" />
+<rect x="243.1" y="3165.65" width="1.95" height="55.71" fill="#172e31" />
+<rect x="280.16" y="3165.65" width="1.95" height="55.71" fill="#172e31" />
+<rect x="187" y="3164.68" width="40.79" height="1.95" fill="#172e31" />
+<rect x="186.03" y="3012.23" width="1.95" height="153.42" fill="#172e31" />
+<rect x="486.77" y="2481.21" width="96.71" height="1.53" fill="#172e31" />
+<rect x="486.77" y="2652.13" width="34.31" height="1.53" fill="#172e31" />
+<rect x="557.45" y="2652.13" width="26.03" height="1.53" fill="#172e31" />
+<rect x="486.16" y="2481.82" width="1.53" height="170.92" fill="#172e31" />
+<rect x="582.87" y="2481.82" width="1.53" height="170.92" fill="#172e31" />
+<rect x="428.39" y="2796.41" width="10.65" height="3.35" fill="#172e31" />
+<rect x="472.83" y="2796.41" width="24.35" height="3.35" fill="#172e31" />
+<rect x="300.85" y="3012.23" width="2.59" height="14.92" fill="#172e31" />
+<rect x="300.85" y="3055.61" width="2.59" height="48.55" fill="#172e31" />
+<rect x="302.37" y="3010.71" width="40.18" height="3.04" fill="#172e31" />
+<rect x="376.79" y="3010.71" width="28.00" height="3.04" fill="#172e31" />
+<rect x="227.79" y="3010.71" width="13.09" height="3.35" fill="#172e31" />
+<rect x="276.65" y="3010.71" width="25.72" height="3.35" fill="#172e31" />
+<rect x="249.87" y="2911.48" width="11.84" height="35.31" fill="#e1e6e0" />
+<rect x="249.87" y="2964.44" width="11.84" height="35.31" fill="#e1e6e0" />
+<rect x="311.06" y="2911.48" width="11.84" height="35.31" fill="#e1e6e0" />
+<rect x="311.06" y="2964.44" width="11.84" height="35.31" fill="#e1e6e0" />
+<rect x="372.24" y="2911.48" width="11.84" height="35.31" fill="#e1e6e0" />
+<rect x="372.24" y="2964.44" width="11.84" height="35.31" fill="#e1e6e0" />
+<rect x="433.43" y="2911.48" width="11.84" height="35.31" fill="#e1e6e0" />
+<rect x="433.43" y="2964.44" width="11.84" height="35.31" fill="#e1e6e0" />
+<rect x="189.44" y="2893.82" width="13.24" height="83.56" fill="#e1e6e0" />
+<rect x="317.59" y="3086.66" width="80.51" height="16.74" fill="#e1e6e0" />
+<rect x="352.59" y="3074.79" width="10.65" height="12.33" fill="#e1e6e0" />
+<rect x="489.57" y="2746.95" width="7.61" height="43.68" fill="#e1e6e0" />
+<rect x="589.42" y="2672.37" width="22.53" height="22.98" fill="#e1e6e0" />
+<rect x="184.87" y="3012.23" width="2.13" height="153.42" fill="#172e31" />
+<rect x="227.33" y="3012.23" width="1.53" height="153.42" fill="#172e31" />
+<rect x="519.1" y="2481.82" width="1.98" height="170.92" fill="#172e31" />
+<rect x="557.45" y="2481.82" width="1.98" height="170.92" fill="#172e31" />
+<rect x="187" y="3165.65" width="40.79" height="2.13" fill="#172e31" />
+<rect x="333.55" y="3334.9" width="19.56" height="11.52" fill="#e1e6e0" />
+<rect x="244.07" y="3221.36" width="1.83" height="39.12" fill="#172e31" />
+<rect x="244.07" y="3258.8" width="40.03" height="1.67" fill="#172e31" />
+<rect x="270.8" y="3221.36" width="131.41" height="2.44" fill="#172e31" />
+<rect x="284.1" y="3260.47" width="1.67" height="124.65" fill="#172e31" />
+<rect x="284.1" y="3383.6" width="118.11" height="1.53" fill="#172e31" />
+<rect x="400.54" y="3221.36" width="1.67" height="163.77" fill="#172e31" />
+<rect x="281.14" y="3221.36" width="2.97" height="15.13" fill="#172e31" />
+<path d="M531.89 2675.72L392.48 2691.09" stroke="#466163" stroke-width="1.63"/>
+<circle cx="531.89" cy="2675.72" r="6" fill="#bf4626" stroke="#faf9f3" stroke-width="1.7"/>
+<rect x="350.48" y="2675.09" width="84.00" height="32.00" fill="#faf9f3" />
+<text x="392.48" y="2697.29" font-size="19" fill="#172e31" font-weight="680" text-anchor="middle">卸货台</text>
+<path d="M328.85 2921.22L120.13 2945.26" stroke="#466163" stroke-width="1.63"/>
+<circle cx="328.85" cy="2921.22" r="6" fill="#bf4626" stroke="#faf9f3" stroke-width="1.7"/>
+<rect x="72.13" y="2929.26" width="96.00" height="32.00" fill="#faf9f3" />
+<text x="120.13" y="2951.46" font-size="19" fill="#172e31" font-weight="680" text-anchor="middle">交换机房</text>
+<path d="M357.01 3052.87L457.15 3069" stroke="#466163" stroke-width="1.63"/>
+<circle cx="357.01" cy="3052.87" r="6" fill="#bf4626" stroke="#faf9f3" stroke-width="1.7"/>
+<rect x="415.15" y="3053" width="84.00" height="32.00" fill="#faf9f3" />
+<text x="457.15" y="3075.2" font-size="19" fill="#172e31" font-weight="680" text-anchor="middle">值班室</text>
+<path d="M217.29 3078.9L118.37 3093.36" stroke="#466163" stroke-width="1.63"/>
+<circle cx="217.29" cy="3078.9" r="6" fill="#bf4626" stroke="#faf9f3" stroke-width="1.7"/>
+<rect x="65.87" y="3077.36" width="105.00" height="32.00" fill="#faf9f3" />
+<text x="118.37" y="3099.56" font-size="19" fill="#172e31" font-weight="680" text-anchor="middle">采光楼梯</text>
+<path d="M335.85 3295.93L457.3 3311.31" stroke="#466163" stroke-width="1.63"/>
+<circle cx="335.85" cy="3295.93" r="6" fill="#bf4626" stroke="#faf9f3" stroke-width="1.7"/>
+<rect x="415.3" y="3295.31" width="84.00" height="32.00" fill="#faf9f3" />
+<text x="457.3" y="3317.5099999999998" font-size="19" fill="#172e31" font-weight="680" text-anchor="middle">南楼梯</text>
+<rect x="512" y="2545.22" width="55.00" height="25.00" fill="#172e31" />
+<text x="539.5" y="2563.22" font-size="15.5" fill="#faf9f3" font-weight="620" text-anchor="middle">↓ B1</text>
+<rect x="179.89" y="3122.51" width="55.00" height="25.00" fill="#172e31" />
+<text x="207.39" y="3140.51" font-size="15.5" fill="#faf9f3" font-weight="620" text-anchor="middle">↑ 07</text>
+<rect x="294.13" y="3349.75" width="88.00" height="25.00" fill="#172e31" />
+<text x="338.13" y="3367.75" font-size="15.5" fill="#faf9f3" font-weight="620" text-anchor="middle">05 / 07</text>
+<rect x="82" y="2443" width="76.10" height="6.00" fill="#172e31" />
+<rect x="158.10000000000002" y="2443" width="76.10" height="6.00" fill="#bac5c2" />
+<text x="82" y="2475" font-size="16" fill="#466163" font-weight="620" >10 m</text>
+<text x="785" y="2364" font-size="29" fill="#172e31" font-weight="680" >07　设备走廊与连桥</text>
+<text x="1682" y="2364" font-size="22" fill="#466163" font-weight="610" text-anchor="end">+ 8.16 m</text>
+<rect x="831.33" y="2793.28" width="224.72" height="228.54" fill="#e1e6e0" />
+<rect x="1313.05" y="2415" width="161.00" height="86.45" fill="#b5cabe" />
+<rect x="1425.83" y="2501.45" width="48.21" height="214.10" fill="#b5cabe" />
+<rect x="836" y="2715.55" width="638.05" height="77.74" fill="#b5cabe" />
+<rect x="836" y="2793.28" width="47.58" height="146.56" fill="#be905c" />
+<rect x="1003.58" y="2793.28" width="47.79" height="146.56" fill="#be905c" />
+<rect x="883.58" y="2883.13" width="120.01" height="56.71" fill="#be905c" />
+<rect x="1392.7" y="2793.28" width="55.86" height="54.59" fill="#b5cabe" />
+<rect x="1448.56" y="2793.28" width="164.82" height="228.54" fill="#b5cabe" />
+<rect x="1516.93" y="2849.36" width="28.76" height="112.15" fill="#e1e6e0" />
+<rect x="1313.05" y="2501.45" width="56.92" height="214.10" fill="#a8c2cc" />
+<rect x="1313.05" y="2501.45" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2510.37" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2519.29" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2528.21" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2537.13" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2546.05" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2554.97" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2563.89" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2572.81" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2581.73" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2590.65" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2599.58" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2608.5" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2617.42" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2626.34" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2635.26" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2644.18" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2653.1" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2662.02" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2670.94" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2679.86" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2688.78" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2697.7" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2706.63" width="56.92" height="1.53" fill="#40666b" />
+<rect x="1448.56" y="2849.36" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1448.56" y="2858.7" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1448.56" y="2868.05" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1448.56" y="2877.39" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1448.56" y="2886.74" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1448.56" y="2896.09" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1448.56" y="2905.43" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1448.56" y="2914.78" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1448.56" y="2924.12" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1448.56" y="2933.47" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1448.56" y="2942.81" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1448.56" y="2952.16" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1545.69" y="2849.36" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1545.69" y="2858.7" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1545.69" y="2868.05" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1545.69" y="2877.39" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1545.69" y="2886.74" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1545.69" y="2896.09" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1545.69" y="2905.43" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1545.69" y="2914.78" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1545.69" y="2924.12" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1545.69" y="2933.47" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1545.69" y="2942.81" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1545.69" y="2952.16" width="68.31" height="1.53" fill="#40666b" />
+<rect x="1313.05" y="2413.64" width="161.00" height="2.72" fill="#172e31" />
+<rect x="1311.69" y="2415" width="2.72" height="86.45" fill="#172e31" />
+<rect x="1472.69" y="2415" width="2.72" height="86.45" fill="#172e31" />
+<rect x="1472.69" y="2501.45" width="2.72" height="214.10" fill="#172e31" />
+<rect x="836" y="2714.19" width="477.05" height="2.72" fill="#172e31" />
+<rect x="836" y="2791.93" width="5.79" height="2.72" fill="#172e31" />
+<rect x="877.05" y="2791.93" width="133.28" height="2.72" fill="#172e31" />
+<rect x="1045.59" y="2791.93" width="347.11" height="2.72" fill="#172e31" />
+<rect x="1430" y="2791.93" width="44.05" height="2.72" fill="#172e31" />
+<rect x="834.64" y="2715.55" width="2.72" height="77.74" fill="#172e31" />
+<rect x="1472.69" y="2715.55" width="2.72" height="77.74" fill="#172e31" />
+<rect x="1311.69" y="2501.45" width="2.72" height="214.10" fill="#172e31" />
+<rect x="1313.05" y="2500.6" width="112.78" height="1.70" fill="#172e31" />
+<rect x="1369.97" y="2714.7" width="55.86" height="1.70" fill="#172e31" />
+<rect x="1424.99" y="2501.45" width="1.70" height="214.10" fill="#172e31" />
+<rect x="836" y="2938.99" width="47.58" height="1.70" fill="#172e31" />
+<rect x="835.15" y="2793.28" width="1.70" height="146.56" fill="#172e31" />
+<rect x="882.73" y="2793.28" width="1.70" height="89.85" fill="#172e31" />
+<rect x="1003.58" y="2938.99" width="47.79" height="1.70" fill="#172e31" />
+<rect x="1002.73" y="2793.28" width="1.70" height="89.85" fill="#172e31" />
+<rect x="1050.52" y="2793.28" width="1.70" height="146.56" fill="#172e31" />
+<rect x="883.58" y="2882.28" width="120.01" height="1.70" fill="#172e31" />
+<rect x="883.58" y="2938.99" width="120.01" height="1.70" fill="#172e31" />
+<rect x="1113.39" y="2715.55" width="4.46" height="15.93" fill="#172e31" />
+<rect x="1113.39" y="2773.74" width="4.46" height="19.54" fill="#172e31" />
+<rect x="1247.21" y="2715.55" width="3.82" height="28.46" fill="#172e31" />
+<rect x="1247.21" y="2780.12" width="3.82" height="13.17" fill="#172e31" />
+<rect x="1425.83" y="2499.32" width="8.71" height="4.25" fill="#172e31" />
+<rect x="1315.39" y="2417.34" width="73.70" height="18.69" fill="#e1e6e0" />
+<rect x="1329.83" y="2455.99" width="29.95" height="16.57" fill="#e1e6e0" />
+<rect x="1168.41" y="2716.4" width="33.56" height="15.29" fill="#e1e6e0" />
+<rect x="946.87" y="2715.97" width="28.04" height="14.02" fill="#e1e6e0" />
+<rect x="1310.08" y="2501.45" width="2.97" height="214.10" fill="#172e31" />
+<rect x="1369.34" y="2501.45" width="1.91" height="214.10" fill="#172e31" />
+<rect x="1517.57" y="2951.73" width="27.29" height="16.08" fill="#e1e6e0" />
+<rect x="1392.7" y="2793.28" width="2.55" height="54.59" fill="#172e31" />
+<rect x="1392.7" y="2845.53" width="55.86" height="2.34" fill="#172e31" />
+<rect x="1430" y="2793.28" width="183.39" height="3.40" fill="#172e31" />
+<rect x="1448.56" y="2847.87" width="2.34" height="173.96" fill="#172e31" />
+<rect x="1448.56" y="3019.7" width="164.82" height="2.12" fill="#172e31" />
+<rect x="1611.05" y="2793.28" width="2.34" height="228.54" fill="#172e31" />
+<rect x="1444.42" y="2793.28" width="4.14" height="21.11" fill="#172e31" />
+<path d="M943.69 2913.5L945.6 2974.67" stroke="#466163" stroke-width="1.63"/>
+<circle cx="943.69" cy="2913.5" r="6" fill="#bf4626" stroke="#faf9f3" stroke-width="1.7"/>
+<rect x="872.1" y="2958.67" width="147.00" height="32.00" fill="#faf9f3" />
+<text x="945.6" y="2980.87" font-size="19" fill="#172e31" font-weight="680" text-anchor="middle">188 连桥</text>
+<path d="M1392.49 2468.1L1218.38 2455.57" stroke="#466163" stroke-width="1.63"/>
+<circle cx="1392.49" cy="2468.1" r="6" fill="#bf4626" stroke="#faf9f3" stroke-width="1.7"/>
+<rect x="1176.38" y="2439.57" width="84.00" height="32.00" fill="#faf9f3" />
+<text x="1218.38" y="2461.77" font-size="19" fill="#172e31" font-weight="680" text-anchor="middle">休息室</text>
+<path d="M1178.39 2752.5L1147.38 2667.97" stroke="#466163" stroke-width="1.63"/>
+<circle cx="1178.39" cy="2752.5" r="6" fill="#bf4626" stroke="#faf9f3" stroke-width="1.7"/>
+<rect x="1094.88" y="2651.97" width="105.00" height="32.00" fill="#faf9f3" />
+<text x="1147.38" y="2674.1699999999996" font-size="19" fill="#172e31" font-weight="680" text-anchor="middle">设备走廊</text>
+<path d="M1535.86 2907.13L1523.96 2741.25" stroke="#466163" stroke-width="1.63"/>
+<circle cx="1535.86" cy="2907.13" r="6" fill="#bf4626" stroke="#faf9f3" stroke-width="1.7"/>
+<rect x="1481.96" y="2725.25" width="84.00" height="32.00" fill="#faf9f3" />
+<text x="1523.96" y="2747.45" font-size="19" fill="#172e31" font-weight="680" text-anchor="middle">南楼梯</text>
+<rect x="1314.01" y="2598.47" width="55.00" height="25.00" fill="#172e31" />
+<text x="1341.51" y="2616.47" font-size="15.5" fill="#faf9f3" font-weight="620" text-anchor="middle">↓ 06</text>
+<rect x="1504.75" y="2979.52" width="55.00" height="25.00" fill="#172e31" />
+<text x="1532.25" y="2997.52" font-size="15.5" fill="#faf9f3" font-weight="620" text-anchor="middle">↓ 06</text>
+<rect x="926.34" y="2822.34" width="33.00" height="25.00" fill="#172e31" />
+<text x="942.84" y="2840.34" font-size="15.5" fill="#faf9f3" font-weight="620" text-anchor="middle">中庭</text>
+<rect x="790" y="2452" width="106.20" height="6.00" fill="#172e31" />
+<rect x="896.2" y="2452" width="106.20" height="6.00" fill="#bac5c2" />
+<text x="790" y="2484" font-size="16" fill="#466163" font-weight="620" >10 m</text>
+<path d="M785 3085L1682 3085" stroke="#a4b5af" stroke-width="1.5"/>
+<text x="785" y="3144" font-size="25" fill="#172e31" font-weight="670" >从车库出发</text>
+<text x="785" y="3189" font-size="22" fill="#466163" font-weight="500" >S 点往南是装卸坡道。到顶后向右转，沿中继走廊向南。</text>
+<text x="785" y="3229" font-size="22" fill="#466163" font-weight="500" >从机房前往西南角的采光楼梯，上至 07 层。</text>
+<text x="785" y="3301" font-size="25" fill="#172e31" font-weight="670" >沿 188 中庭返回</text>
+<text x="785" y="3346" font-size="22" fill="#466163" font-weight="500" >设备走廊的西端有两道门，隔着中庭能看到另一侧的窗户。</text>
+<text x="785" y="3386" font-size="22" fill="#466163" font-weight="500" >从连桥回到走廊，向东走到南楼梯。下两层即是 05 层客房。</text>
+<path d="M77 3468L1682 3468" stroke="#172e31" stroke-width="1.8"/>
+<text x="77" y="3510" font-size="18" fill="#466163" font-weight="610" letter-spacing="3">PORT ALDER    /    POOL 03</text>
+<text x="1682" y="3510" font-size="18" fill="#466163" font-weight="600" text-anchor="end" letter-spacing="3">场馆导览     03.20</text>
 </svg>

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { gallery } from './gallery'
 import { wetProps, plumbing } from './plumbing'
 import { locker, outlet, airGrille } from './utility'
 import { waxSmoke } from './bakery'
@@ -83,7 +84,8 @@ export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.G
     sections.push(section)
     group.add(section)
   }
-  return { sections, contact: studio.ambient.layout() }
+  const upstairs = gallery(studio, group)
+  return { sections, upstairs, contact: studio.ambient.layout() }
 }
 export function scenery(plan: Plan, u: Uniforms) {
   const liftSignal = (u.liftSignal = { value: new T.Vector3(5, 0, 0) })
@@ -94,7 +96,7 @@ export function scenery(plan: Plan, u: Uniforms) {
   const vapor = mistJet(u)
   const group = new T.Group()
   group.add(vapor, smoke.plumes)
-  const { sections, contact } = dress(plan, studio, group)
+  const { sections, upstairs, contact } = dress(plan, studio, group)
   const reader = playback(u)
   const evidence = items(studio, group)
   const casework = exhibits(studio, group)
@@ -171,6 +173,7 @@ export function scenery(plan: Plan, u: Uniforms) {
     })
   )
   function tick(now: number, eye: T.Vector3) {
+    upstairs.tick(now, eye)
     smoke.tick(now, eye)
     evidence.tick(now, eye)
     casework.tick(now, eye)
@@ -214,10 +217,14 @@ export function scenery(plan: Plan, u: Uniforms) {
       const b = obj.geometry.boundingBox!
       const midnight = b.max.z < -30.5 && b.max.x < 36.48
       obj.visible =
-        midnight === moon && b.distanceToPoint(eye) < 76 && !occlusion.hidden(b) && !behindWall(plan, b, eye)
+        midnight === moon &&
+        b.distanceToPoint(eye) < 76 &&
+        ((eye.y > 3.49 && b.max.z > -29 && b.max.x > 9 && b.distanceToPoint(eye) < 30) ||
+          (!occlusion.hidden(b) && !behindWall(plan, b, eye)))
     }
-    vapor.visible = u.steam.value > 0.001 && eye.x > 32 && eye.x < 56.7 && eye.z < 26.16 && eye.z > 5.16
-    wheel.visible = eye.x > 26 && eye.z > 1 && eye.z < 30
+    vapor.visible =
+      eye.y < 3.46 && u.steam.value > 0.001 && eye.x > 32 && eye.x < 56.7 && eye.z < 26.16 && eye.z > 5.16
+    wheel.visible = eye.y < 3.46 && eye.x > 26 && eye.z > 1 && eye.z < 30
     for (const hand of hands) hand.visible = wheel.visible
     if (wheel.visible) {
       const line = u.steam.value,
@@ -260,8 +267,8 @@ export function scenery(plan: Plan, u: Uniforms) {
     u.emergency.value = amount
     u.corridor.value = progress
   }
-  function windowShade(offset: number, y: number, density: number) {
-    u.warden.value.set(offset, y, density)
+  function windowShade(offset: number, y: number, density: number, age = 3.4) {
+    u.warden.value.set(offset, y, density, age)
   }
   return {
     group,
@@ -270,7 +277,8 @@ export function scenery(plan: Plan, u: Uniforms) {
     evidence,
     casework,
     parts: { tape, keycap, cap, lever, key, hands, plumes: smoke.plumes },
-    sections,
+    sections: [...sections, ...upstairs.sections],
+    relay: upstairs.relay,
     contact,
     studio,
     wheel,

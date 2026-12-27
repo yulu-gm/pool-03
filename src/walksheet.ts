@@ -97,10 +97,11 @@ export function leg(s: {
   power: boolean
   arrived: boolean
   line?: number
+  masterTaken?: boolean
   returned?: boolean
 }) {
   if (s.stage === 3 && s.line) return itinerary[10 + s.line]
-  if (s.stage === 6) return itinerary[8]
+  if (s.stage === 6) return itinerary[s.masterTaken === false ? 7 : 8]
   if (s.stage === 7) return itinerary[s.returned ? 10 : 9]
   const i =
     s.stage <= 1

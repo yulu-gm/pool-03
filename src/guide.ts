@@ -2,6 +2,8 @@ import { type Plan, type AABB, type V } from './plan'
 import { LOBBY, MOON } from './annex'
 import { reel } from './cast'
 import type { Walker } from './simulation'
+import { upperLabels, notes, servicePlan } from './floorplan'
+import { ramp } from './levels'
 import { leg } from './walksheet'
 import { dossier } from './docket'
 import { destination, evidenceLabels, type NightShift, type Capture } from './handoff'
@@ -26,6 +28,7 @@ const stops: Landing[] = [
   [43.11, 35.3, '05', '楼梯', 15],
   [47.16, -31.991, '06', '停电通道', 16],
   [48.36, -45.47, 'END', '资料室', 17],
+  [55.92, -22.56, 'B1', '装卸坡道', 18],
 ]
 const indexStops = [4, 7, 8, 10, 11, 1]
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
@@ -252,15 +255,32 @@ export function guide(
     [[-10, 9.62, 26.16, 44.32], '#55363e'],
     [[9.62, 50.26, 26.16, 44.32], '#453633'],
   ]
-  const context = map.getContext('2d')!,
-    zoom = 12,
+  const context = map.getContext('2d')!
+  let zoom = 12,
     ox = 146,
-    oz = 697
+    oz = 697,
+    deck = 0
+  const decks = Array.from(get('deck-tabs').querySelectorAll('button'))
+  const marks = () => (deck ? upperLabels[deck] : stops)
+  function level(i: number) {
+    deck = i
+    ;[zoom, ox, oz] = [
+      [12, 146, 697],
+      [18, -380, 485],
+      [21, -147, 68],
+    ][deck]
+    decks.forEach((button, index) => button.setAttribute('aria-pressed', String(deck === index)))
+    get('upstairs').hidden = !deck
+    get('ground-notes').hidden = !!deck
+    magnify(false)
+    layoutPlan()
+  }
+  decks.forEach((button, i) => (button.onclick = () => level(i)))
   const ux = (x: number) => ox + zoom * x,
     uz = (z: number) => oz + zoom * z
   function layoutPlan() {
     const g = context
-    const showRoute = trace.getAttribute('aria-pressed') === 'true'
+    const showRoute = deck === 0 && trace.getAttribute('aria-pressed') === 'true'
     g.fillStyle = '#0a1519'
     g.fillRect(0, 0, map.width, map.height)
     g.fillStyle = '#32464c'
@@ -270,26 +290,48 @@ export function guide(
       g.fillStyle = fill
       g.fillRect(ux(a), uz(c), Math.max(1.9, (b - a) * zoom), Math.max(1.9, (d - c) * zoom))
     }
-    for (const [area, c] of zones) box(area, c)
-    if (secret) {
-      box([21.34, 32.68, -55.96, -30.68], '#1c354b')
-      box([32.62, 35.64, MOON - 1.36, MOON + 1.36], '#8d6c24')
-    }
-    for (const a of plan.water) if (a[0] < 21 || secret) box(a, '#286370')
-    for (const a of plan.walls) {
-      if (!secret && a[0] > 20.9 && a[0] < 36.5 && a[2] < -30.4) continue
-      box(a, Math.min(a[1] - a[0], a[3] - a[2]) < 1.42 ? '#98aaa7' : '#0b1417')
-    }
-    for (const [a, b, c, d, h] of plan.steps) {
-      if (a > 39.2 && b < 47.01 && Math.abs(d - c - 0.44) < 0.02) box([a, b, c, c + 0.065], '#ad9168')
-    }
-    box([32.62, 35.64, LOBBY - 1.36, LOBBY + 1.36], '#deb967')
-    for (const o of plan.sets)
-      if (o.kind === 'guestDoor') {
-        const x = o.p[0],
-          z = o.p[2]
-        box([x - 0.648, x + 0.648, z - 0.14, z + 0.14], '#c38b67')
+    if (deck) {
+      servicePlan(deck, box, ['#354c49', '#324f5b', '#675135', '#b5c3bd', '#aa9873', '#152427'])
+      g.fillStyle = '#9db6b1'
+      g.font = '500 22px monospace'
+      g.textAlign = 'left'
+      g.textBaseline = 'alphabetic'
+      g.fillText(deck === 1 ? '06    EXCHANGE' : '07    CATWALK', 63, 107)
+      g.fillText('+' + (4.08 * deck).toFixed(2) + ' m', 63, 148)
+      g.fillRect(63, 190, 5 * zoom, 2.4)
+      for (let i = 0; i <= 5; i++) g.fillRect(63 + i * zoom, 181, 2.4, 10)
+      g.fillText('5 m', 76 + 5 * zoom, 192)
+      g.textAlign = 'center'
+      for (const [x, z, label] of notes[deck]) {
+        g.fillStyle = '#0a171bdd'
+        const w = g.measureText(label).width + 14
+        g.fillRect(ux(x) - w * 0.5, uz(z) - 19, w, 30)
+        g.fillStyle = '#e7c480'
+        g.fillText(label, ux(x), uz(z) + 4)
       }
+    } else {
+      for (const [area, c] of zones) box(area, c)
+      box(ramp, '#775a39')
+      if (secret) {
+        box([21.34, 32.68, -55.96, -30.68], '#1c354b')
+        box([32.62, 35.64, MOON - 1.36, MOON + 1.36], '#8d6c24')
+      }
+      for (const a of plan.water) if (a[0] < 21 || secret) box(a, '#286370')
+      for (const a of plan.walls) {
+        if (!secret && a[0] > 20.9 && a[0] < 36.5 && a[2] < -30.4) continue
+        box(a, Math.min(a[1] - a[0], a[3] - a[2]) < 1.42 ? '#98aaa7' : '#0b1417')
+      }
+      for (const [a, b, c, d, h] of plan.steps) {
+        if (a > 39.2 && b < 47.01 && Math.abs(d - c - 0.44) < 0.02) box([a, b, c, c + 0.065], '#ad9168')
+      }
+      box([32.62, 35.64, LOBBY - 1.36, LOBBY + 1.36], '#deb967')
+      for (const o of plan.sets)
+        if (o.kind === 'guestDoor') {
+          const x = o.p[0],
+            z = o.p[2]
+          box([x - 0.648, x + 0.648, z - 0.14, z + 0.14], '#c38b67')
+        }
+    }
     if (showRoute) {
       const route = leg(handoff.current())
       if (route) {
@@ -308,7 +350,7 @@ export function guide(
         g.restore()
       }
     }
-    for (const [x, z, id, title, i] of stops) {
+    for (const [x, z, id, title, i] of marks()) {
       if (
         showRoute &&
         leg(handoff.current())?.some(([px, pz]) => Math.abs(px - x) < 3.2 && Math.abs(pz - z) < 1.7)
@@ -327,17 +369,18 @@ export function guide(
     }
     g.font = 'bold 19px system-ui'
     g.textAlign = 'left'
-    for (const [x, z, label] of [
-      [46.39, -50.328, '带'],
-      [39.37, 18.74, '阀'],
-      [22.29, 35.39, '铃'],
-      [33.12, 34.78, '梯'],
-      [-1.65, 38.1, '烛'],
-    ] as const) {
-      g.fillStyle = '#ffcc86'
-      g.fillText(label, ux(x), uz(z))
-    }
-    const d = destination(handoff.current())
+    if (!deck)
+      for (const [x, z, label] of [
+        [46.39, -50.328, '带'],
+        [39.37, 18.74, '阀'],
+        [22.29, 35.39, '铃'],
+        [33.12, 34.78, '梯'],
+        [-1.65, 38.1, '烛'],
+      ] as const) {
+        g.fillStyle = '#ffcc86'
+        g.fillText(label, ux(x), uz(z))
+      }
+    const d = deck ? null : destination(handoff.current())
     get('plan-clue').hidden = !d
     if (d) {
       get('plan-place').textContent = d.name
@@ -361,6 +404,12 @@ export function guide(
       g.restore()
     }
     const p = walker.position()
+    get('here').textContent = p.zone
+    get('map-key').textContent =
+      p.deck === deck
+        ? '红色箭头表示你的位置和方向。放大后可拖动地图。'
+        : '你在' + ['下层总图', '06 层', '07 层'][p.deck] + '。切回该图可查看拍摄位置。'
+    if (p.deck !== deck) return
     g.save()
     g.translate(ux(p.x), uz(p.z))
     g.rotate(-p.yaw)
@@ -383,7 +432,6 @@ export function guide(
     g.fill()
     g.stroke()
     g.restore()
-    get('here').textContent = p.zone
   }
   const pane = get('map-window'),
     toggle = get<HTMLButtonElement>('scale-map')
@@ -399,8 +447,13 @@ export function guide(
     toggle.setAttribute('aria-pressed', String(enlarge))
     pane.classList.toggle('detail', enlarge)
     const p = walker.position()
-    pane.scrollLeft = enlarge ? (ux(p.x) * map.clientWidth) / map.width - pane.clientWidth * 0.5 : 0
-    pane.scrollTop = enlarge ? (uz(p.z) * map.clientHeight) / map.height - pane.clientHeight * 0.5 : 0
+    pane.scrollLeft = enlarge
+      ? ((deck === p.deck ? ux(p.x) : map.width * 0.5) * map.clientWidth) / map.width - pane.clientWidth * 0.5
+      : 0
+    pane.scrollTop = enlarge
+      ? ((deck === p.deck ? uz(p.z) : map.height * 0.5) * map.clientHeight) / map.height -
+        pane.clientHeight * 0.5
+      : 0
   }
   const trace = get('plan-route-line')
   trace.onclick = () => {
@@ -441,11 +494,11 @@ export function guide(
       x = ((e.clientX - b.left) * map.width) / b.width,
       z = ((e.clientY - b.top) * map.height) / b.height
     const d = destination(handoff.current())
-    if (d && Math.hypot(x - ux(d.x), z - uz(d.z)) < 22) {
+    if (!deck && d && Math.hypot(x - ux(d.x), z - uz(d.z)) < 22) {
       near()
       return
     }
-    const match = stops.find(
+    const match = marks().find(
       ([px, pz, , , i]) =>
         (i !== 13 || secret) && Math.abs(x - Math.min(854, ux(px))) < 63 && Math.abs(z - uz(pz)) < 24
     )
@@ -463,8 +516,7 @@ export function guide(
     get('map-tab').setAttribute('aria-pressed', String(blueprint))
     get('index-label').setAttribute('aria-pressed', String(!blueprint && !casebook))
     if (blueprint) {
-      magnify(false)
-      layoutPlan()
+      level(walker.position().deck)
     } else if (casebook) layFile()
     else layoutTape()
     dialog.scrollTop = 0

@@ -1170,6 +1170,28 @@ body:is(.coarse, .dragging) #mark {
   outline: 2px solid #aac6c6;
   outline-offset: -1px;
 }
+#deck-tabs {
+  display: flex;
+  gap: 2px;
+  margin: 0 0 8px;
+  border-bottom: 1px solid #93b6b742;
+}
+#journal #deck-tabs button {
+  font-size: 13px;
+  padding: 9px 2px;
+  flex: 1;
+  color: #adc2c2;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+#journal #deck-tabs button[aria-pressed='true'] {
+  color: #eff5f2;
+  border-bottom-color: #c4d3cb;
+  background: #b9d7ca0c;
+}
+#journal #deck-tabs button:hover {
+  background: #b9d7ca17;
+}
 #cartography {
   min-width: 0;
   width: 100%;
@@ -1212,9 +1234,9 @@ body:is(.coarse, .dragging) #mark {
 }
 @media (max-height: 600px) and (min-width: 625px) {
   #map-window {
-    max-height: calc(100dvh - 159px);
+    max-height: calc(100dvh - 204px);
     width: auto;
-    height: calc(100dvh - 159px);
+    height: calc(100dvh - 204px);
     margin: auto;
   }
   #map-window.detail {

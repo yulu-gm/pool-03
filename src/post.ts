@@ -56,7 +56,7 @@ void main(){
   float jitter=rnd(gl_FragCoord.xy);
   float ao=contact(P,jitter*6.2831);
   float scatter=0.;
-  if(wet>.005&&mist>.005&&eye.x<21.){
+  if(wet>.005&&mist>.005&&eye.x<22.1){
     vec3 ray=cam*vec3((st*2.-1.)*lens,-1.);
     float tv=-P.z;
     if(eye.y+ray.y*tv<-.115)tv=(-.115-eye.y)/ray.y;
@@ -72,7 +72,7 @@ void main(){
       fog+=texture(tSun,point);
       point+=spacing;
     }
-    fog*=L*length(ray)*wet*mist/float(steps);
+    fog*=L*length(ray)*wet*mist*(1.-smoothstep(18.8,22.1,eye.x))/float(steps);
     float forward=.54+1.92*pow(sat(dot(normalize(ray),toSun)),4.);
     scatter=fog*forward*.052;
   }
@@ -360,7 +360,9 @@ void main(){
  float prev=memory.r;
  float wb=.5+clamp(tint/(neutral+.0001),-.5,.5);
  wb=mix(memory.a,wb,1.-exp(-dt*.78));
- float k=1.-exp(-dt*(prev<ev?1.1:3.65));
+ // Meter in photographic stops so bright windows adapt gradually in
+ // both directions, regardless of the range between the two rooms.
+ float k=1.-exp(-dt*(prev<ev?1.34:3.14));
  // A centre-weighted AF window operates in diopters. The lens takes time
  // to travel to its target, so small, passing highlights cannot snap focus.
  float target=0.;
@@ -372,7 +374,7 @@ void main(){
  }
  float historyD=memory.b;
  float focus=mix(historyD,target,1.-exp(-dt*6.85));
- gl_FragColor=vec4(prev<.0001?ev:mix(prev,ev,k),luma,focus,wb);
+ gl_FragColor=vec4(prev<.0001?ev:exp2(mix(log2(max(.0001,prev)),log2(ev),k)),luma,focus,wb);
 }
 `
 export const filmFrag = /* glsl */ `
@@ -382,6 +384,7 @@ uniform float shutter;
 uniform vec2 pitch;
 uniform float time;
 uniform float grade,exposure,quality,lensFactor,video,splash;
+uniform vec3 roomResponse;
 uniform vec4 droplets[5];
 uniform sampler2D tField;
 uniform vec2 clipZ;
@@ -497,7 +500,7 @@ void main(){
     vec3 veil=texture2D(blur3,v).rgb*.39+texture2D(blur2,v+pitch*2.1).rgb*.61;
     c=mix(c,veil,min(1.,damp)*.72)*(1.-meniscus)+.017*damp;
  }
- float ev=metered.r*exposure;
+ float ev=metered.r*exposure*(1.-roomResponse.z*dv);
  vec3 hot=texture2D(blur0,v).rgb*.21+texture2D(blur1,v).rgb*.18+blur(blur2,v,pitch*5.4)*.204+
            blur(blur3,v,pitch*11.)*.219+blur(blur4,v,pitch*21.)*.187;
  float rad=dot(hot,vec3(.22,.71,.07));
@@ -515,7 +518,8 @@ void main(){
     }
     vec3 streak=max(smear-vec3(1.04),vec3(0.))*.009;
     float imbalance=metered.a-.5;
-    c*=1.+dv*imbalance*vec3(.194,-.011,-.24);
+    c*=1.+dv*(imbalance*vec3(.194,-.011,-.24)+roomResponse.x*vec3(-.71,.11,1.));
+    c+=dv*roomResponse.y*hot*.31;
     c+=streak*dv*vec3(1.14,.95,1.11);
     // A very defocused, fixed veil is only visible in backlight.
     vec2 glass=st*vec2(pitch.y/pitch.x,1.);

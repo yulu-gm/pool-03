@@ -1,4 +1,14 @@
 import { atriumFloor, stairFloor, STOREY } from './towers'
+import {
+  deckName,
+  onRamp,
+  onFlight,
+  rampHeight,
+  flightHeight,
+  walls as levelWalls,
+  inBounds,
+  flight,
+} from './levels'
 import { GATE, SILL, inLibrary, inService } from './archive'
 import { LOBBY, MOON } from './annex'
 import { handheld } from './handheld'
@@ -33,6 +43,16 @@ export const shots = [
   [40.22, 30.77, -2.828, 0.319],
   [47.13, -25.771, 0.003, -0.079],
   [47.14, -38.184, -0.006, -0.043],
+  [55.9, -24.5, 3.05, 0.085],
+  [51.23, 8.47, 1.833, -0.038, 1],
+  [36.78, 17.88, 2.712, 0.29, 1],
+  [19.37, 32.09, 2.58, 0.04, 2],
+  [42.574, 19.55, -3.08, -0.153, 1],
+  [37.46, 28.33, 2.92, -0.018, 1],
+  [39.26, 15.177, 1.2, -0.156, 2],
+  [36.74, 28.07, 1.607, -0.044, 2],
+  [40.23, 31.46, -2.893, 0.06, 2],
+  [56.26, -5.114, 0.056, -0.25, 1],
 ] as const
 export type Controls = {
   forward: number
@@ -67,7 +87,7 @@ export function atmosphere(x: number, z: number) {
   if (atriumFloor(x, z)) return { wet: 0, office: false, zone: '188 中庭' }
   if (z < -30.5 && x > 21) return { wet: 1, office: false, zone: x > 32.71 ? '电梯' : '00 号池' }
   if (z > 26.16 || x > 31.96) {
-    if (z > 26.16 && x < 9.62) return { wet: 0, office: false, zone: '宴会厅' }
+    if (z > 26.16 && x < 9.62) return { wet: 1 - blend(24.25, 28.41, z), office: false, zone: '宴会厅' }
     if ((x > 56.74 && z > 5.16) || (z > 26.16 && x > 50.26))
       return { wet: 0, office: false, zone: '疏散长廊' }
     if (z > 26.16)
@@ -87,6 +107,7 @@ export function atmosphere(x: number, z: number) {
     dryE = x - 10.5
   const dry = max(dryE, dryN)
   let wet = 1 - blend(-1.37, 3.38, dry)
+  if (x < 9.62) wet *= 1 - blend(24.25, 28.41, z)
   if (x > 10.5 && x < 11.8 && z < -9.5) wet *= 1 - blend(0, 3.2, -9.5 - z)
   if (z < -28.3) {
     const flood = blend(-28.3, -31.55, z)
@@ -104,15 +125,33 @@ export function atmosphere(x: number, z: number) {
 export async function createWalker(plan: Plan, onStep: (e: FootContact) => void) {
   await RAPIER.init()
   const world = new RAPIER.World({ x: 0, y: 0, z: 0 })
-  const addWall = ([a, b, c, d]: AABB) => {
+  const addWall = ([a, b, c, d]: AABB, layer = 0) => {
     const col = RAPIER.ColliderDesc.cuboid((b - a) / 2, 2, (d - c) / 2).setTranslation(
       (a + b) / 2,
-      1,
+      1 + layer * 6,
       (c + d) / 2
     )
     return world.createCollider(col)
   }
-  for (const wall of plan.walls) addWall(wall)
+  // Rapier sweeps the capsule in one of three isolated horizontal slices.
+  // All three have the same stair core so changing slice never changes a
+  // tread, pushes through a banister or catches the operator on the landing.
+  for (const wall of plan.walls) {
+    addWall(wall)
+    const [a, b, c, d] = wall
+    if (a >= 36.01 && b <= 50.12 && c >= 29.94 && d <= 40.79) {
+      addWall(wall, 1)
+      addWall(wall, 2)
+    }
+  }
+  levelWalls.forEach((set, f) => {
+    for (const box of set) addWall(box, f)
+    if (f > 0) {
+      addWall([36.38, 47.1, 40.7, 41.02], f)
+      addWall([38.346, 47.1, 29.79, 29.94], f)
+      addWall([36.38, 36.59, 29.79, 29.94], f)
+    }
+  })
   const shutter = addWall([GATE - 1.46, GATE + 1.46, SILL - 0.119, SILL + 0.119])
   function hatch(raised: number) {
     const block = raised < 0.884
@@ -134,7 +173,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
   function ride(deltaZ: number) {
     z += deltaZ
     vx = vz = 0
-    player.setTranslation({ x, y: 0.85, z })
+    player.setTranslation({ x, y: 0.85 + 6 * deck, z })
     world.step()
   }
   // The stems and curved portions of rails are continuous obstacles. Collision for a ladder
@@ -159,7 +198,9 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     RAPIER.ColliderDesc.capsule(0.47, 0.215).setTranslation(START.x, 0.85, START.z)
   )
   world.step()
-  let laps = 0
+  let laps = 0,
+    deck = 0,
+    lastTread = 0
   let x: number = START.x,
     z: number = START.z,
     floor = 0,
@@ -195,15 +236,21 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
   let swing = leafAngle(0)
   function locker(open: number) {
     swing = leafAngle(open)
+    if (deck) return
     const p = clearLeaf(x, z, swing)
     if (!p) return
     x = p[0]
     z = p[1]
-    player.setTranslation({ x, y: 0.85, z })
+    player.setTranslation({ x, y: 0.85 + 6 * deck, z })
     world.step()
   }
-  const position = () => ({ x, z, y: floor, water, yaw, pitch, travel, laps, ...atmosphere(x, z) })
-  function moveTo(nx: number, nz: number, nyaw: number, npitch: number) {
+  const air = () =>
+    stairFloor(x, z) || (!deck && !onRamp(x, z, 0))
+      ? atmosphere(x, z)
+      : { wet: 0, office: false, zone: deckName(x, z, deck) }
+  const position = () => ({ x, z, y: floor, deck, water, yaw, pitch, travel, laps, ...air() })
+  function moveTo(nx: number, nz: number, nyaw: number, npitch: number, level: number = 0) {
+    deck = clamp(Math.round(level), 0, 2)
     laps = 0
     x = nx
     z = nz
@@ -217,9 +264,14 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     zoomDial = zoom = 1
     rack = 0
     rig.reset()
-    floor = ground(plan, x, z)
+    lastTread = ground(plan, x, z)
+    floor = onRamp(x, z, deck)
+      ? rampHeight(z)
+      : onFlight(x, z, deck)
+        ? flightHeight(z)
+        : (deck && !stairFloor(x, z) ? 0 : lastTread) + deck * STOREY
     water = blend(0.0, 0.36, SEA - floor)
-    player.setTranslation({ x, y: 0.85, z })
+    player.setTranslation({ x, y: 0.85 + 6 * deck, z })
     world.step()
   }
   function look(dx: number, dy: number) {
@@ -237,21 +289,26 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     let stairAhead = 0,
       runOfTread = 0.411,
       eastbound = false
-    for (const t of flights) {
-      const cross = t[1] - t[0] < 0.52
-      if (
-        cross
-          ? z < t[2] || z > t[3] || x < t[0] - 0.44 || x > t[1] + 0.44
-          : x < t[0] || x > t[1] || z < t[2] - 0.44 || z > t[3] + 0.44
-      )
-        continue
-      const v = 1 - blend(0.04, 0.435, cross ? max(t[0] - x, x - t[1]) : max(t[2] - z, z - t[3]))
-      if (v > stairAhead) {
-        stairAhead = v
-        runOfTread = cross ? t[1] - t[0] : t[3] - t[2]
-        eastbound = cross
-      }
+    if (deck && inBounds(x, z, flight, 0.44) && x < flight[1]) {
+      stairAhead = 1 - blend(0.04, 0.435, max(flight[2] - z, z - flight[3]))
+      runOfTread = 0.42
     }
+    if (!deck || stairFloor(x, z))
+      for (const t of flights) {
+        const cross = t[1] - t[0] < 0.52
+        if (
+          cross
+            ? z < t[2] || z > t[3] || x < t[0] - 0.44 || x > t[1] + 0.44
+            : x < t[0] || x > t[1] || z < t[2] - 0.44 || z > t[3] + 0.44
+        )
+          continue
+        const v = 1 - blend(0.04, 0.435, cross ? max(t[0] - x, x - t[1]) : max(t[2] - z, z - t[3]))
+        if (v > stairAhead) {
+          stairAhead = v
+          runOfTread = cross ? t[1] - t[0] : t[3] - t[2]
+          eastbound = cross
+        }
+      }
     stairs = smooth(stairs, stairAhead, 14, dt)
     const slower = input.crouch ? 0.627 : 1
     const speed =
@@ -272,7 +329,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
       const d = kcc.computedMovement()
       let tx = x + d.x,
         tz = z + d.z
-      const clear = clearLeaf(tx, tz, swing)
+      const clear = !deck && clearLeaf(tx, tz, swing)
       if (clear) {
         tx = clear[0]
         tz = clear[1]
@@ -283,20 +340,39 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
         delta = hypot(tx - x, tz - z)
         x = tx
         z = tz
-        player.setTranslation({ x, y: 0.85, z })
-        world.step()
       }
     }
-    const groundY = ground(plan, x, z)
-    if (groundY - floor > 3.8 && stairFloor(x, z)) {
-      floor += STOREY
-      laps--
-    } else if (floor - groundY > 3.8 && stairFloor(x, z)) {
-      floor -= STOREY
-      laps++
+    const previous = deck
+    const tower = stairFloor(x, z)
+    let groundY: number
+    if (tower) {
+      const tread = ground(plan, x, z)
+      if (lastTread - tread > 3.8) laps++
+      else if (tread - lastTread > 3.8) laps--
+      lastTread = tread
+      groundY = tread + Math.round((floor - tread) / STOREY) * STOREY
+      // Only the fourth pair of flights folds back into the first. Put the
+      // seam in the middle of the opposite landing, out of sight of the doors.
+      const wrap = z > 37.86 ? (x > 43.106 && groundY > 9.9 ? -3 : x < 43.106 && groundY < -0.35 ? 3 : 0) : 0
+      floor += wrap * STOREY
+      groundY += wrap * STOREY
+      deck = clamp(Math.round(groundY / STOREY), 0, 2)
+    } else {
+      lastTread = 0
+      if (onRamp(x, z, deck)) {
+        groundY = rampHeight(z)
+        deck = +(groundY > STOREY * 0.5)
+      } else if (onFlight(x, z, deck)) {
+        groundY = flightHeight(z)
+        deck = 1 + +(groundY > STOREY * 1.5)
+      } else groundY = deck ? deck * STOREY : ground(plan, x, z)
+    }
+    if (delta || deck !== previous) {
+      player.setTranslation({ x, y: 0.85 + 6 * deck, z })
+      world.step()
     }
     const before = water
-    water = smooth(water, blend(0, 0.4, SEA - groundY), 11, dt)
+    water = smooth(water, tower ? 0 : blend(0, 0.4, SEA - groundY), 11, dt)
     // A damped vertical travel keeps individual treads visible, with a softer lift at the coping.
     const rate = groundY - floor > 0.26 ? 8.1 : 13.3
     const diff = floor - groundY,
@@ -324,8 +400,8 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
       const offset = (0.1 + 0.021 * random()) * side
       const footX = x + cos(yaw) * offset + dx * 0.108,
         footZ = z - sin(yaw) * offset + dz * 0.108
-      const office = atmosphere(x, z).office
-      const w = groundY < SEA ? max(0.42, water) : 0
+      const office = air().office
+      const w = !tower && groundY < SEA ? max(0.42, water) : 0
       onStep({
         x: footX,
         z: footZ,
@@ -385,7 +461,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     return {
       x: x + cos(yaw) * h.right - sin(yaw) * h.fore,
       z: z - sin(yaw) * h.right - cos(yaw) * h.fore,
-      y: max(0.254, fy),
+      y: stairFloor(x, z) ? fy : max(0.254, fy),
       yaw: yaw + h.yaw,
       pitch: clamp(pitch + h.pitch, -1.47, 1.48),
       roll: h.roll,

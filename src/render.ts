@@ -4,6 +4,7 @@ import { scenery } from './scenery'
 import { historian } from './rewind'
 import { securityMonitor } from './monitor'
 import lightProbes from '../assets/volume.webp?inline'
+import { surroundings, floorAt } from './transfer'
 import { floral, nightFrag } from './night'
 import nightMap from '../assets/annex.webp?inline'
 import { tracks } from './tracks'
@@ -244,12 +245,13 @@ export async function createRenderer(
     tProbes: val(probes),
     tFloral: val(floral()),
     floorMirror: val(0),
+    mirrorHeight: val(0),
     emergency: val(0),
     steam: val(1),
     blackout: val(0),
     candle: val(1),
     corridor: val(0),
-    warden: val(vec(0, 0, 0)),
+    warden: val(new T.Vector4()),
     tPile: val(pile),
     tCeramic: val(ceramic),
     tDamage: val(damage),
@@ -344,6 +346,8 @@ export async function createRenderer(
   const base = target(2, 2, true, type),
     mirror = target(2, 2, true, type),
     combined = target(2, 2, false, type)
+  mirror.texture.generateMipmaps = true
+  mirror.texture.minFilter = T.LinearMipmapLinearFilter
   const blur = Array.from({ length: 5 }, () => target(2, 2, false, type))
   const sensor = [target(2, 2, false, T.UnsignedByteType), target(2, 2, false, T.UnsignedByteType)]
   const video = val(1)
@@ -426,6 +430,7 @@ export async function createRenderer(
       blur3: val(blur[3].texture),
       blur4: val(blur[4].texture),
       grade: val(1),
+      roomResponse: val(new T.Vector3()),
       lensFactor: val(0),
       clipZ: u.clipZ,
       pitch: val(new T.Vector2()),
@@ -440,7 +445,8 @@ export async function createRenderer(
   const previousVP = new T.Matrix4(),
     currentVP = new T.Matrix4(),
     tmpMatrix = new T.Matrix4()
-  let prevHeight = 0
+  const lastPosition = new T.Vector3(),
+    response = new T.Vector3()
   let scale = 1,
     width = 1,
     height = 1,
@@ -490,6 +496,9 @@ export async function createRenderer(
       new T.Box3(vec(x0 - 0.01, SEA - 0.01, z0 - 0.01), vec(x1 + 0.01, SEA + 0.01, z1 + 0.01))
   )
   const targetPos = new T.Vector3()
+  const slab = new T.Plane(),
+    clip = new T.Vector4(),
+    otherCorner = new T.Vector4()
   function prepareMirror(plane: number) {
     const e = camera.position
     reflected.position.set(e.x, 2 * plane - e.y, e.z)
@@ -501,6 +510,28 @@ export async function createRenderer(
     reflected.projectionMatrix.copy(camera.projectionMatrix)
     reflected.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
     reflected.updateMatrixWorld()
+    // Oblique near clipping is required upstairs. Otherwise the ceiling
+    // on the storey below intercepts the virtual camera's rays.
+    if (plane > 0) {
+      slab.setComponents(0, 1, 0, -plane - 0.008).applyMatrix4(reflected.matrixWorldInverse)
+      const m = reflected.projectionMatrix.elements
+      clip.set(slab.normal.x, slab.normal.y, slab.normal.z, slab.constant)
+      otherCorner.set(
+        (Math.sign(clip.x) + m[8]) / m[0],
+        (Math.sign(clip.y) + m[9]) / m[5],
+        -1,
+        (1 + m[10]) / m[14]
+      )
+      const denom = clip.dot(otherCorner)
+      if (denom > 1e-5) {
+        clip.multiplyScalar(2 / denom)
+        m[2] = clip.x
+        m[6] = clip.y
+        m[10] = clip.z + 1
+        m[14] = clip.w
+        reflected.projectionMatrixInverse.copy(reflected.projectionMatrix).invert()
+      }
+    }
     vp(reflected, u.mirrorVP.value)
     airFX.visible = false
     u.mirror.value = 1
@@ -547,7 +578,12 @@ export async function createRenderer(
   function draw(now: number, dt: number, wet: number, light: number, body?: Operator) {
     renderer.info.reset()
     u.time.value = now
-    u.wet.value = wet
+    const gap = lastPosition.distanceToSquared(camera.position)
+    const cut = gap > 3.24 || !sampleReady
+    const env = surroundings(camera.position.x, camera.position.y, camera.position.z)
+    response.set(env.cool, env.haze, env.shoulder)
+    film.uniforms.roomResponse.value.lerp(response, cut ? 1 : 1 - Math.exp(-dt * 2.27))
+    u.wet.value += (wet - u.wet.value) * (cut ? 1 : 1 - Math.exp(-dt * 4.65))
     u.flash.value = light
     u.flicker.value =
       1 +
@@ -557,13 +593,12 @@ export async function createRenderer(
     camera.updateMatrixWorld()
     vp(camera, currentVP)
     film.uniforms.oldFromNew.value.multiplyMatrices(previousVP, tmpMatrix.copy(currentVP).invert())
-    const continuous =
-      sampleReady && Math.abs(camera.position.y - prevHeight) < 2 && dt > 0.00001 && dt < 0.098
+    const continuous = !cut && dt > 0.00001 && dt < 0.098
     film.uniforms.splash.value = now >= splashed && now - splashed < 8.5 ? 1 : 0
     const shutter = video.value ? (video.value === 2 ? 0.0167 : 0.01365) : 0.0072
     film.uniforms.shutter.value = continuous ? Math.min(1.45, shutter / dt) : 0
     previousVP.copy(currentVP)
-    prevHeight = camera.position.y
+    lastPosition.copy(camera.position)
     const proj = camera.projectionMatrix.elements
     u.lens.value.set(1 / proj[0], 1 / proj[5])
     const focusRamp = T.MathUtils.smoothstep(proj[5], 1.66, 2.14)
@@ -576,15 +611,15 @@ export async function createRenderer(
       z = camera.position.z
     const moon = x > 21 && x < 36.4 && z < -30.43
     const wing = !moon && (x > 31.82 || z > 26)
-    const stairs = x > 36.34 && x < 47.12 && z > 29.66 && z < 40.84
-    const reflectedFloor =
-      !moon && !stairs && !(x > 36.5 && z < -37.27) && (wing || x > 29.13 || (z > 23.82 && x > 10.2))
+    const slab = floorAt(x, camera.position.y, z)
+    const reflectedFloor = !moon && slab.power > 0.001
     // Looking back through the birthday room doorway can reveal the fourth
     // pool even with both feet on the dry side of the opening.
     const reflecting =
       (!wing && wet > 0.004) ||
       ((!wing || x < 9.68) && basins.some((b) => inView(b) && !behindWall(plan, b, camera.position)))
-    u.floorMirror.value = reflectedFloor ? 1 : 0
+    u.floorMirror.value = reflectedFloor ? slab.power : 0
+    u.mirrorHeight.value = slab.floor
     // The dividing walls belong to the first atlas on both sides. They can
     // still be seen from the ends of the two new wings.
     showRoom(camera.position)
@@ -597,7 +632,7 @@ export async function createRenderer(
     monitor.update(now, camera, body)
     review.update(now, camera)
     water.tick(now, dt, camera, reflecting)
-    if (reflecting || reflectedFloor) prepareMirror(reflectedFloor ? 0 : SEA)
+    if (reflecting || reflectedFloor) prepareMirror(reflectedFloor ? slab.floor : SEA)
     renderer.setRenderTarget(base)
     renderer.render(scene, camera)
     pass(fog, air)
@@ -670,6 +705,13 @@ export async function createRenderer(
     endOfTape: (amount: number) => {
       tail.uniforms.amount.value = amount
     },
+    profile: () => ({
+      response: film.uniforms.roomResponse.value.toArray(),
+      wet: u.wet.value,
+      mirror: u.mirrorHeight.value,
+      power: u.floorMirror.value,
+      shutter: film.uniforms.shutter.value,
+    }),
     materialStatus: () => ({ pending: recovering.size, restored }),
     footprint: marks.step,
     setLook,

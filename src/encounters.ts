@@ -208,8 +208,9 @@ export function encounters(
     pz = p.z
     heading = p.yaw
     let next = ''
-    if (p.zone === '188 中庭') next = 'court'
+    if (p.zone === '188 中庭' || p.zone === '188 连桥') next = 'court'
     else if (p.zone === '循环楼梯') next = 'stair'
+    else if (p.deck) next = 'gallery'
     else if (events.night && px < 32.73) next = 'moon'
     else if (px > 56.81 && pz > 4.76) next = 'alarm'
     else if (px > 31.28 && pz > 5.11 && pz < 26.16) next = 'plant'
@@ -224,6 +225,7 @@ export function encounters(
     if (
       next !== region &&
       previous &&
+      !p.deck &&
       distance(previous.x, previous.z) < 22.6 &&
       aim(previous.x, previous.z) > 0.28 &&
       sees(previous.x, previous.z)
@@ -241,16 +243,22 @@ export function encounters(
     const nearLight = (x: number, z: number) => torch > 0.37 && aim(x, z) > 0.897 && distance(x, z) < 12
     switch (region) {
       case 'court': {
-        const visit = active ? 12 : 21.13
+        // A visitor at eye level may glimpse a cuff at the window. The
+        // second pass, if any, is a floor lower and much farther apart.
+        const visit = active ? 14.71 : 31.94
         const r = age % visit
-        const y = Math.floor(age / visit) % 2 === 0 ? 11.314 : 8.104
-        const enter = ease(0.916, 3.354, r),
-          leave = ease(7.345, 9.177, r)
-        const alpha = ease(0.66, 1.89, r) * ease(9.203, 8.14, r)
-        const here = -0.966 + 0.781 * enter + 1.176 * leave
-        objects.windowShade(here, y, alpha)
-        if (r > 2.41 && r < 2.87) sound('glass', 9, () => effect('knock', 14.11, 40.63, 0.72, 1.39))
-        if (r > 2.97 && r < 3.31) sound('answer', 9, () => effect('knock', 14.11, 40.63, 0.53, 1.164))
+        const y = (Math.floor(age / visit) + take) % 2 === 0 ? 11.314 : 8.104
+        const enter = ease(0.437, 2.113, r),
+          leave = ease(6.285, 8.463, r)
+        const alpha = ease(0.49, 1.327, r) * ease(8.412, 7.034, r)
+        const here = -1.154 + 0.935 * enter + 1.437 * leave + 0.017 * sin(r * 5.21) * (1 - enter + leave)
+        objects.windowShade(here, y, alpha, r)
+        if (r > 2.754 && r < 2.914)
+          sound('glass', 9, () => effect('knock', 14.11, 40.63, 0.513, 1.46, 0.045, 0.328))
+        if (r > 2.923 && r < 3.167)
+          sound('answer', 9, () => effect('knock', 14.11, 40.63, 0.379, 1.231, 0.041, 0.309))
+        if (r > 3.607 && r < 3.823)
+          sound('pane', 9, () => effect('brass', 14.11, 40.63, 0.17, 0.941, 0.896, 0.759))
         break
       }
       case 'stair': {
@@ -526,10 +534,12 @@ export function encounters(
           const nod = ease(3.966, 5.587, r) * ease(11.082, 9.424, r)
           const yaw = PI * 0.5 * (0.037 + 0.963 * ease(2.081, 3.269, r) + 0.961 * ease(11.758, 13.323, r))
           const turn = events.shift === 3 ? ease(4.796, 5.53, r) * ease(9.714, 7.382, r) : 0
+          const glance = 0.217 * ease(3.31, 3.858, r) * ease(4.904, 4.29, r)
           const gaze =
+            -glance +
             (clamp(around(angle + PI / 2 - yaw), -0.98, 0.983) * (1 - turn) + 0.779 * turn) *
-            ease(1.194, 2.967, r) *
-            ease(13.619, 11.77, r)
+              ease(1.194, 2.967, r) *
+              ease(13.619, 11.77, r)
           if (r > 1.04 && r < 2.11) sound('arrive', 4.2, () => effect('knock', 22.267, 33.511, 0.29, 0.864))
           if (r > 4.92 && r < 5.73) sound('key', 4.2, () => effect('ringlet', 22.92, 35.451, 0.189))
           const rate = sin(PI * to) + sin(PI * back)

@@ -1,3 +1,4 @@
+import { upperWorks } from './architecture.ts'
 import { buildAnnex } from './annex.ts'
 // Architectural drawing. The baker, render mesh and collision model share one set of dimensions.
 export type V = [number, number, number]
@@ -71,6 +72,10 @@ export const M = {
   parchment: 49,
   shelves: 50,
   indirect: 51,
+  distemper: 52,
+  linoleum: 53,
+  ramp: 54,
+  bridge: 55,
 } as const
 export const albedo: V[] = [
   [0.665, 0.69, 0.649],
@@ -124,6 +129,11 @@ export const albedo: V[] = [
   [0.15, 0.099, 0.102],
   [0.61, 0.566, 0.399],
   [0.145, 0.077, 0.038],
+  [0, 0, 0],
+  [0.438, 0.452, 0.379],
+  [0.335, 0.323, 0.273],
+  [0.25, 0.25, 0.22],
+  [0.143, 0.157, 0.144],
 ]
 const len = (a: V) => Math.hypot(...a)
 const skyColor: V = [2.35, 3.23, 4.45]
@@ -825,7 +835,9 @@ export function buildPlan() {
   const sets: typeof prop = []
   const fixture: typeof thing = (kind, p, r = 0, size = 1, tag = '') => sets.push({ kind, p, r, size, tag })
   buildAnnex({ flat, roof, side, block, arch, light, basin, stairs, fixture, steps, walls })
-  return { faces, walls, water, steps, lamps, offices, prop, annexStart, sets, screens }
+  const upperStart = faces.length
+  upperWorks({ flat, roof, side, block }, faces, add)
+  return { faces, walls, water, steps, lamps, offices, prop, annexStart, upperStart, sets, screens }
 }
 export type Plan = ReturnType<typeof buildPlan>
 export const contains = (a: AABB, x: number, z: number) => x >= a[0] && x <= a[1] && z >= a[2] && z <= a[3]

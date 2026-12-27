@@ -21,7 +21,7 @@ const main = graphic('reel', 186, 116, (g, w, h) => {
   fill(g, carbon, 3, 3, w - 6, 29)
   type(g, 'VHS   •   HIGH GRADE', 93, 18, 17, cream, w - 17)
   for (let i = 0; i < 3; i++) fill(g, ['#a02715', '#b96b2c', '#cc983b'][i], 0, 35 + i * 5, w, 5)
-  type(g, '18 JUL 1998', 93, 66, 18, carbon, 163, 'italic monospace')
+  type(g, 'JUL 18 1998', 93, 66, 18, carbon, 163, 'italic monospace')
   type(g, 'ARCHIVE  03', 93, 90, 19, carbon, 163, 'bold monospace')
   stain(g, w, h, 0.14)
 })

@@ -21,7 +21,15 @@ export function towers({ flat, roof, side, block, arch, fixture, walls, steps }:
   flat(a, b, north, south, 0, M.coping)
   side('z', a, north, south, 0, height, 1, M.facade)
   side('z', b, north, south, 0, height, -1, M.facade)
-  side('x', north, a, b, 3.16, height, 1, M.facade)
+  // The third row of windows was converted into maintenance doors.
+  side('x', north, a, b, 3.16, 8.16, 1, M.facade)
+  side('x', north, a, b, 10.43, height, 1, M.facade)
+  let start = a
+  for (const x of [11.4825, 19.4175]) {
+    side('x', north, start, x - 0.83, 8.16, 10.43, 1, M.facade)
+    start = x + 0.83
+  }
+  side('x', north, start, b, 8.16, 10.43, 1, M.facade)
   side('x', south, a, b, 3.16, height, -1, M.facade)
   flat(a, b, north, south, height, M.skylit, -1, [2.81, 4.46, 6.13])
   const cast: V = [1.81, 1.198, 0.506]
@@ -47,6 +55,7 @@ export function towers({ flat, roof, side, block, arch, fixture, walls, steps }:
           plane = t + 0.041 * sign
         const p: V = d === 'x' ? [c, y, t] : [t, y, c]
         const cool = noise() > 0.59
+        if (i === 2 && j === 0 && (l === 0 || l === 3)) continue
         if (lit)
           side(
             d,
@@ -89,9 +98,8 @@ export function towers({ flat, roof, side, block, arch, fixture, walls, steps }:
     block('z', x, z - 1.069, z + 1.069, 0, 0.417, 0.467, M.coping)
     fixture('bench', [x, 0.422, z], pi / 2)
   }
-  // A repeating stair. The change of coordinates occurs across the flat
-  // northern landing, well away from a riser. The view from either instance
-  // is identical, including the blind corner into the guest corridor.
+  // Two physical landings open onto the service floors. The return to
+  // the first flight takes place at the far turn, behind the stair wall.
   const low = -2,
     high = 4
   const left = 39.22,
@@ -119,7 +127,10 @@ export function towers({ flat, roof, side, block, arch, fixture, walls, steps }:
   side('z', right, north, south, h0, h1, -1, concrete)
   side('x', south, left, right, h0, h1, -1, concrete)
   side('x', north, 36.59, right, h0, 0, 1, concrete)
-  side('x', north, 36.59, right, 3.16, h1, 1, concrete)
+  side('x', north, 38.346, right, 3.16, h1, 1, concrete)
+  side('x', north, 36.59, 38.346, 3.16, STOREY, 1, concrete)
+  for (const j of [1, 2])
+    side('x', north, 36.59, 38.346, j * STOREY + 2.46, j === 1 ? 2 * STOREY : h1, 1, concrete)
   side('z', left, 32.404, south, h0, h1, 1, concrete)
   side('z', left, north, 30.934, h0, h1, 1, concrete)
   side('z', 36.59, north, 32.514, h0, h1, 1, concrete)
@@ -174,6 +185,6 @@ export function towers({ flat, roof, side, block, arch, fixture, walls, steps }:
       fixture('stair-wall', [c, yy, z0], s > 0 ? 0 : pi, 1, String(j))
     }
     flat(37.13, 38.44, 30.327, 30.762, y + 2.922, M.opal, -1, [3.323, 4.848, 4.917])
-    if (j === 0 || j === 1) fixture('stair-lobby', [37.783, y, 31.58], 0, 1, String(j))
+    if (j >= 0 && j <= 2) fixture('stair-lobby', [37.783, y, 31.58], 0, 1, String(j))
   }
 }

@@ -1,9 +1,15 @@
 import { buildPlan, ground, M } from '../src/plan.ts'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { slabs, flight, ramp, flightHeight, rampHeight, well, inBounds, walls } from '../src/levels.ts'
+import { STOREY } from '../src/towers.ts'
+import { surroundings, floorAt } from '../src/transfer.ts'
 const plan = buildPlan()
 const floors = [],
   roofs = []
+assert.equal(JSON.parse(readFileSync('assets/atlas.json', 'utf8')).rects.length, plan.faces.length)
 for (const f of plan.faces) {
+  if (f.bakeOnly) continue
   if (f.bend) {
     const [x, h, z] = f.p
     roofs.push([x, x + f.u[0] + f.v[0], z, z + f.v[2] + f.u[2], Math.min(h, h + f.u[1])])
@@ -57,6 +63,68 @@ for (let i = 0; i < queue.length; i++) {
   seen++
 }
 console.log('Walkable floor samples', seen, 'unsupported', missing, 'exposed', roof, places)
+// The ground flood fill cannot see the airspace above the car park. Use
+// independent headroom probes on the two slab unions, ramp and skylit run.
+let upperSamples = 0,
+  clearance = Infinity
+const gradient = plan.faces.find((f) => f.m === M.ramp && f.n[1] > 0.6 && f.n[1] < 0.999)
+assert.ok(gradient)
+for (const f of [1, 2, 3, 4]) {
+  for (const r of f === 3 ? [flight] : f === 4 ? [ramp] : slabs[f]) {
+    for (let x = r[0] + 0.061; x < r[1]; x += 0.1)
+      for (let z = r[2] + 0.051; z < r[3]; z += 0.1) {
+        if (f <= 2 && walls[f].some((a) => inBounds(x, z, a, 0.19))) continue
+        const y = f === 4 ? rampHeight(z) : f === 3 ? flightHeight(z) : f * STOREY
+        if (f === 4) {
+          const t = (z - gradient.p[2]) / gradient.v[2]
+          const s = (x - gradient.p[0]) / gradient.u[0]
+          assert.ok(
+            s >= 0 && s <= 1 && t >= 0 && t <= 1 && Math.abs(gradient.p[1] + gradient.v[1] * t - y) < 0.001
+          )
+        } else if (!floors.some((b) => Math.abs(b[4] - y) < 0.004 && inside(x, z, b, 0.00001)))
+          throw Error('Unsupported gallery ' + [f, x, z, y])
+        let roof = Infinity
+        for (const b of roofs) if (b[4] > y + 0.035 && inside(x, z, b)) roof = Math.min(roof, b[4])
+        assert.ok(isFinite(roof) && roof - y > 1.87, 'Gallery headroom ' + [f, x, z, y, roof])
+        clearance = Math.min(clearance, roof - y)
+        upperSamples++
+      }
+  }
+}
+assert.ok(!floors.some((b) => Math.abs(b[4] - STOREY) < 0.01 && inside((well[0] + well[1]) * 0.5, -12, b)))
+console.log('Deck supports', upperSamples, 'minimum headroom', clearance.toFixed(2), 'm')
+let worst = 0,
+  mirror = 0
+for (const [x, z0, z1, level] of [
+  [56, -24, -5, 0],
+  [34.18, 15, 28, 1],
+  [19.41, 27, 35, 2],
+  [37.46, 27, 31.8, 2],
+  [27.1, 23, 28, 0],
+  [42.62, 23, 28, 0],
+  [47.16, -28, -41, 0],
+]) {
+  let last
+  for (let z = z0; Math.sign(z1 - z0) * (z1 - z) > 0; z += Math.sign(z1 - z0) * 0.025) {
+    const y =
+      1.58 +
+      (x === 56
+        ? STOREY * Math.max(0, Math.min(1, (z - ramp[2]) / (ramp[3] - ramp[2])))
+        : x === 34.18
+          ? STOREY * (1 + Math.max(0, Math.min(1, (z - flight[2]) / (flight[3] - flight[2]))))
+          : STOREY * level)
+    const air = surroundings(x, y, z),
+      image = floorAt(x, y, z)
+    if (last) {
+      for (const k of Object.keys(air)) worst = Math.max(worst, Math.abs(air[k] - last.air[k]))
+      mirror = Math.max(mirror, Math.abs(image.power - last.image.power))
+      if (image.floor !== last.image.floor) assert.ok(image.power < 0.05 && last.image.power < 0.05)
+    }
+    last = { air, image }
+  }
+}
+console.log('Portal change per 25 mm', worst.toFixed(4), 'mirror', mirror.toFixed(4))
+assert.ok(worst < 0.042 && mirror < 0.09)
 const d2 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const bound = (v) => Math.min(1, Math.max(0, v))
 let wallSamples = 0

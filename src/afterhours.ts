@@ -72,7 +72,7 @@ export function afterHours(
     const { x, z, yaw } = p
     const at = z < -30.45 ? MOON : LOBBY
     if ((z < -30.45 && x < 21) || seconds < cooling) return ''
-    if (inTransit()) return ''
+    if (inTransit() || p.deck) return ''
     if (x > 33.2 && x < 35.74 && abs(z - at) < 1.47 && phase === 'open')
       return at === LOBBY ? '前往 00 层' : '返回 05 层'
     const sees = (tx: number, tz: number, limit: number) => {

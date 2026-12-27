@@ -17,7 +17,7 @@ import {
   rollOver,
   catchAt,
 } from './incident'
-import { original } from './lasttake'
+import { original, clerkBell } from './lasttake'
 
 const { sin, cos, min, max, PI } = Math
 const ramp = (a: number, b: number, t: number) => T.MathUtils.smoothstep(t, a, b)
@@ -105,6 +105,7 @@ export function historian(
   showRoom: View
 ) {
   const { evidence, reader } = objects
+  let press: ReturnType<typeof clerkBell> | undefined
   let originalRoll: ReturnType<typeof original> | undefined
   const film = new T.PerspectiveCamera(46, 4 / 3, 0.043, 52)
   const witness = new T.PerspectiveCamera(66, 4 / 3, 0.081, 54)
@@ -371,7 +372,11 @@ export function historian(
           }
           u.contacts.value[1].set(x, 0, z, 0.411)
         }
-        if (bell && r > 0 && r < 0.303) objects.parts.cap.position.y -= 0.019 * sin((r * PI) / 0.303)
+        if (bell && r > -0.68 && r < 1.1) {
+          press ??= clerkBell(objects.studio, scene)
+          if (r > 0 && r < 0.244) objects.parts.cap.position.y -= 0.015 * sin((r * PI) / 0.244)
+          press(r, objects.parts.cap.position.y)
+        }
         if (guest) {
           const q = ramp(0.51, 3.351, r)
           objects.cast.show(
@@ -381,7 +386,10 @@ export function historian(
             r,
             q * 10.54,
             sin(PI * q),
-            -0.125 + 0.904 * ramp(4.796, 5.53, r),
+            -0.153 -
+              0.217 * ramp(3.31, 3.858, r) +
+              0.217 * ramp(4.29, 4.904, r) +
+              0.932 * ramp(4.796, 5.53, r),
             ramp(3.966, 5.587, r)
           )
         }
@@ -402,6 +410,7 @@ export function historian(
       u.hasOperator.value = held
       u.liftSignal.value.x = floor
       originalRoll?.hide()
+      press?.(-1, 0)
       objects.casework.archival(false)
       objects.cast.figures.forEach((f, i) => {
         f.root.visible = current[i]

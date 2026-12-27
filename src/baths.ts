@@ -15,8 +15,8 @@ const aged = 0x69543b,
 const depth = graphic('baths-depth', 288, 102, (g, w, h) => {
   fill(g, '#d8d1b8', 0, 0, w, h)
   border(g, '#363b30', 4, 4, w - 8, h - 8, 3)
-  setType(g, '0.7 M', 144, 45, 66, '#343932', 217)
-  setType(g, 'S H A L L O W    E N D', 144, 87, 13, '#5d594d', 202)
+  setType(g, '2 FT 4 IN', 144, 36, 49, '#343932', 219)
+  setType(g, '0.7 m    •    SHALLOW', 144, 77, 22, '#514f43', 232)
   stain(g, w, h, 0.29)
 })
 const numerals = graphic('baths-zero', 420, 342, (g, w, h) => {
@@ -236,9 +236,9 @@ function board(k: Kit, tag: string) {
   const office = tag === 'b1' || tag === 'park',
     change = tag === 'change'
   const right = change || tag === 'park'
-  const label = office ? '停车场' : change ? '更衣室' : '存衣柜'
+  const label = office ? 'PARKING' : change ? 'LOCKER' : 'LOCKERS'
   const number = office ? 'B1' : change ? '04' : '11–18'
-  const legend = office ? 'PARKING' : change ? 'CHANGING ROOM' : 'LOCKERS'
+  const legend = office ? 'LOWER LEVEL' : change ? 'CHANGING ROOM' : 'KEYS AT DESK 05'
   const scale = office ? 0.842 : 1,
     w = 0.922 * scale,
     h = 0.256 * scale
@@ -263,7 +263,7 @@ function board(k: Kit, tag: string) {
       field - 8,
       'bold sans-serif'
     )
-    setType(g, label, mid, 47, 47, fg, 154, 'bold sans-serif')
+    setType(g, label, mid, 47, 38, fg, 154, 'bold sans-serif')
     setType(g, legend, mid, 91, 17, fg, 157, 'bold sans-serif')
     g.save()
     g.translate(right ? 391 : 71, 65)

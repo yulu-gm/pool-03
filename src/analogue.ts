@@ -62,7 +62,7 @@ const rating = graphic('crt-rating', 352, 192, (g, w, h) => {
   fill(g, '#c6c2ab', 0, 0, w, h)
   border(g, carbon, 5, 5, w - 10, h - 10, 2)
   type(g, 'AUREL', 78, 30, 31, carbon, 116, 'italic bold sans-serif')
-  type(g, 'COLOUR RECEIVER', 234, 29, 21, carbon, 182)
+  type(g, 'COLOR RECEIVER', 234, 29, 21, carbon, 182)
   fill(g, carbon, 17, 48, 318, 3)
   type(g, 'MODEL CT-360  •  120V~ 60Hz  136W', 176, 66, 17, carbon, 315, 'bold monospace')
   type(g, 'CAUTION', 75, 110, 24, burgundy, 103)
@@ -378,7 +378,7 @@ export const cassetteSticker = (id: number) =>
     type(g, 'SP', 27, 22, 26, cream, 37)
     type(
       g,
-      id === 0 ? 'POOL 03   /   18.07.98' : 'S ' + String(id).padStart(2, '0') + '   /   JUL 1998',
+      id === 0 ? 'POOL 03   /   JUL 18 98' : 'S ' + String(id).padStart(2, '0') + '   /   JUL 1998',
       151,
       23,
       18,

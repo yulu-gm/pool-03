@@ -28,6 +28,7 @@ const tick = (input, dt = 1 / 60) => {
   highest = Math.max(highest, s.y)
   return s
 }
+let continuous = false
 function reach([x, z]) {
   let s = walker.position()
   let last = 1e6,
@@ -48,7 +49,12 @@ function reach([x, z]) {
     if (forward < 0) forward /= 0.72
     right /= Math.max(0.46, dist)
     forward /= Math.max(0.46, dist)
+    const lastHeight = s.y
     s = tick({ ...none, forward, right, fast: dist > 1.36 })
+    if (continuous) {
+      assert.ok(Math.abs(s.y - lastHeight) < 0.04, 'Discontinuous floor: ' + JSON.stringify(s))
+      assert.equal(s.water, 0)
+    }
   }
   throw Error('Unable to reach ' + [x, z] + ' from ' + JSON.stringify(s))
 }
@@ -367,7 +373,7 @@ for (const [idx, places] of routes) {
     'm'
   )
 }
-assert.equal(shots.length, 18)
+assert.equal(shots.length, 28)
 assert.ok(highest > 2.68 && lowest < -0.848)
 assert.ok(log.some((e) => e.water > 0) && log.some((e) => e.office && !e.water))
 walker.moveTo(37.46, 28, 0, 0)
@@ -385,6 +391,7 @@ for (let lap = 1; lap <= 3; lap++) {
   ])
     reach(p)
   assert.equal(walker.position().laps, lap)
+  assert.equal(walker.position().deck, lap % 3)
 }
 for (const p of [
   [45.2, 31.17],
@@ -396,7 +403,63 @@ for (const p of [
 ])
   reach(p)
 assert.equal(walker.position().laps, 2)
-console.log('Three ascending and one descending flight pair, including return to hotel')
+assert.equal(walker.position().deck, 2)
+console.log('Three ascending and one descending flight pair, with an exit on 07')
+const detour = [
+  [56, -24.5],
+  [56, -5.65],
+  [50.41, -5.65],
+  [50.45, 8.61],
+  [47.23, 8.58],
+  [47.23, 12.45],
+  [44.17, 12.45],
+  [44.17, 18.14],
+  [38.28, 18.14],
+  [38.28, 8.65],
+  [34.15, 8.62],
+  [34.16, 15.12],
+  [34.15, 28.06],
+  [39.31, 28.1],
+  [39.31, 14.31],
+  [36.33, 14.31],
+  [39.3, 14.31],
+  [39.3, 28.36],
+  [29.86, 28.46],
+  [22.74, 28.23],
+  [19.41, 28.11],
+  [19.42, 35.11],
+  [11.47, 35.11],
+  [11.47, 28.11],
+  [23.17, 28.11],
+  [29.82, 28.46],
+  [37.46, 28.11],
+  [37.46, 31.67],
+  [45.22, 31.67],
+  [45.22, 39.15],
+  [40.51, 39.14],
+  [40.55, 31.68],
+  [37.46, 31.67],
+  [37.46, 24.86],
+  [37.46, 31.67],
+  [45.22, 31.67],
+  [45.22, 39.15],
+  [40.51, 39.14],
+  [40.55, 31.68],
+  [37.46, 31.67],
+  [37.46, 28.17],
+]
+continuous = true
+for (const route of [detour, [...detour].reverse()]) {
+  walker.moveTo(...route[0], 0, 0)
+  for (const point of route) {
+    reach(point)
+    if (point[0] === 11.47 || point[0] === 36.33) assert.equal(walker.position().deck, 2)
+    if (point[0] === 34.16 || point[1] === 24.86) assert.equal(walker.position().deck, 1)
+  }
+  assert.equal(walker.position().deck, 0)
+  console.log('Continuous two-storey walk', walker.position().travel.toFixed(1), 'm')
+}
+continuous = false
 walker.reset()
 let s = walker.position()
 const yseq = []

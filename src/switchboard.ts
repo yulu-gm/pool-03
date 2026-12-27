@@ -7,11 +7,11 @@ import { graphic, type as ink, fill, border, line, stain } from './print'
 const label = graphic('05-selector', 496, 285, (g, w, h) => {
   fill(g, '#d8d2b5', 0, 0, w, h)
   border(g, '#3a3125', 4, 4, w - 8, h - 8, 4)
-  ink(g, '00　呼救线', 155, 68, 48, '#84291c', 228, 'bold serif')
+  ink(g, 'LINE   00', 155, 68, 48, '#84291c', 228, 'bold serif')
   line(g, '#3a3125', 2.5, 35, 116, 260, 116)
-  ink(g, '05 号总台', 156, 239, 29, '#443222', 202, 'bold serif')
-  ink(g, '接 通', 361, 40, 39, '#792315', 155, 'bold serif')
-  ink(g, '切 离', 361, 247, 39, '#29211b', 155, 'bold serif')
+  ink(g, 'DESK   05', 156, 239, 29, '#443222', 202, 'bold serif')
+  ink(g, 'ON', 361, 40, 39, '#792315', 155, 'bold serif')
+  ink(g, 'OFF', 361, 247, 39, '#29211b', 155, 'bold serif')
   stain(g, w, h, 0.19)
 })
 export function switchboard(studio: Studio, parent: T.Group) {

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { ballpoint } from './pen'
 type Ink = CanvasRenderingContext2D
 export type Mark = { key: string; w: number; h: number; draw: (g: Ink, w: number, h: number) => void }
 export function graphic(key: string, w: number, h: number, draw: Mark['draw']): Mark {
@@ -11,7 +12,7 @@ export function graphic(key: string, w: number, h: number, draw: Mark['draw']): 
 export function printShop() {
   const sheet = document.createElement('canvas')
   sheet.width = 2048
-  sheet.height = 3072
+  sheet.height = 3584
   const ctx = sheet.getContext('2d', { alpha: true })!
   const printed = new Map<string, number[]>()
   type R = { x: number; y: number; w: number; h: number }
@@ -134,6 +135,7 @@ export function type(
   face = 'bold sans-serif',
   align: CanvasTextAlign = 'center'
 ) {
+  if (face.startsWith('pen:')) return ballpoint(g, s, x, y, px, col, width, face)
   g.font = face.replace(/(\S+)$/, px + 'px $1')
   g.textAlign = align
   g.textBaseline = 'middle'

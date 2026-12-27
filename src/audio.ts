@@ -3,6 +3,8 @@ import carpeted from '../assets/clock.mp3?inline'
 import shore from '../assets/sea.mp3?inline'
 import noises from '../assets/calls.mp3?inline'
 import times from './calls.json'
+import { walls as upperWalls } from './levels'
+import { surroundings } from './transfer'
 import { obscured } from './visibility'
 import { freshAsset } from './retry'
 import type { AABB } from './plan'
@@ -82,6 +84,8 @@ export type Effect = (
   source?: 'tv' | 'lcd' | 'ear' | 'bell'
 ) => void
 type Emitter = {
+  y: number
+  deck: number
   x: number
   z: number
   power: number
@@ -113,7 +117,8 @@ export function soundStage(walls: AABB[] = []) {
     ready = false,
     unavailable = 0,
     loaded = 0
-  let listener = { x: 0, z: 0, yaw: 0 },
+  let listener: { x: number; z: number; y?: number; deck?: number; yaw: number } = { x: 0, z: 0, yaw: 0 },
+    loft = 0,
     industrial = 0,
     hotel = 0,
     ocean = 0,
@@ -132,11 +137,15 @@ export function soundStage(walls: AABB[] = []) {
   function locate(e: Emitter, immediate = false) {
     const dx = e.x - listener.x,
       dz = e.z - listener.z,
-      d = Math.hypot(dx, dz)
+      d = Math.hypot(dx, dz, e.y - (listener.y || 0))
     const angle = listener.yaw
     const leftRight = (dx * Math.cos(angle) - dz * Math.sin(angle)) / Math.max(d, 1.14)
     const ahead = (-dz * Math.cos(angle) - dx * Math.sin(angle)) / Math.max(1.14, d)
-    const blocked = e.unit !== 'ear' && d > 2.6 && obscured(walls, listener.x, listener.z, e.x, e.z, -0.028)
+    const layer = listener.deck || 0
+    const blocked =
+      e.unit !== 'ear' &&
+      ((layer !== e.deck && Math.abs(e.y - (listener.y || 0)) > 2.61) ||
+        (d > 2.6 && obscured(layer ? upperWalls[layer] : walls, listener.x, listener.z, e.x, e.z, -0.028)))
     const power = (e.power * (blocked ? 0.265 : 1) * (1 - ramp(18, 29, d))) / (1 + 0.103 * d + 0.0085 * d * d)
     const cutoff = ((blocked ? 1440 : 9870) * (ahead < 0 ? 1 + 0.473 * ahead : 1)) / (1 + 0.061 * d)
     const set = (p: AudioParam, n: number) => {
@@ -181,7 +190,19 @@ export function soundStage(walls: AABB[] = []) {
       speaker.connect(filter)
     }
     const entry = speaker || filter
-    const e = { x, z, src, pan, gain: level, filter, power: gain, speaker, unit }
+    const e = {
+      x,
+      z,
+      y: loop ? 0 : listener.y || 0,
+      deck: loop ? 0 : listener.deck || 0,
+      src,
+      pan,
+      gain: level,
+      filter,
+      power: gain,
+      speaker,
+      unit,
+    }
     src.buffer = bank
     src.playbackRate.value = rate
     src.connect(entry)
@@ -225,7 +246,11 @@ export function soundStage(walls: AABB[] = []) {
     }
     return e
   }
-  function at(pos: { x: number; z: number; yaw: number }, steam: number, lift: number) {
+  function at(
+    pos: { x: number; z: number; y?: number; deck?: number; yaw: number },
+    steam: number,
+    lift: number
+  ) {
     listener = pos
     if (!ctx || !fan) return
     const t = ctx.currentTime
@@ -236,17 +261,16 @@ export function soundStage(walls: AABB[] = []) {
     }
     if (t - lastZone < 0.086) return
     lastZone = t
-    const factory = ramp(28.89, 34.71, pos.x) * ramp(-33.4, -28.4, pos.z) * (1 - ramp(24.1, 29.3, pos.z))
-    const lodge = ramp(23.8, 28.41, pos.z) + (pos.x > 36.5 ? 0.475 * ramp(-35.6, -38.4, pos.z) : 0)
-    const moon = pos.x > 21 && pos.x < 36.4 && pos.z < -30.48
-    const salt = moon ? 1 - ramp(30.82, 35.24, pos.x) : 0
+    const { factory, hotel: lodge, salt, tail } = surroundings(pos.x, (pos.y || 0) + 1.587, pos.z)
     if (
-      Math.abs(factory - industrial) +
+      Math.abs(tail - loft) +
+        Math.abs(factory - industrial) +
         Math.abs(lodge - hotel) +
         Math.abs(ocean - salt) +
         Math.abs(ride - lift) >
       0.002
     ) {
+      loft = tail
       industrial = factory
       hotel = lodge
       ocean = salt
@@ -281,7 +305,7 @@ export function soundStage(walls: AABB[] = []) {
       outdoor.gain,
       ((0.704 + 0.166 * water) * Math.sqrt(wet) + 0.014) * (1 - 0.742 * ocean) * (1 - 0.77 * ride)
     )
-    reach(wetSend.gain, 0.042 + 0.655 * wet + 0.263 * industrial + 0.087 * hotel, 0.23)
+    reach(wetSend.gain, 0.042 + 0.655 * wet + 0.263 * industrial + 0.087 * hotel + loft, 0.23)
     if (fan) {
       reach(fan.gain, 0.415 * industrial + 0.636 * ride, 0.241)
       reach(hall.gain, (offHook ? 0.045 : 0.298) * hotel, 0.18)

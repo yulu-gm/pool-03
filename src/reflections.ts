@@ -27,6 +27,9 @@ export function indoorProbes(
     [47.28, 1.523, -50.91, 36.91, 0, -55.96, 62.12, 3.62, -37.32],
     [41.693, 1.426, 20.793, 39.14, 0, 14.94, 44.4, 3.04, 26.0],
     [-0.51, 1.753, 35.501, -10, 0, 26.32, 9.46, 4.18, 44.32],
+    [44.02, 5.6, 19.01, 40.42, 4.08, 16.2, 47.15, 7.74, 22.24],
+    [43.27, 5.57, 11.711, 32.84, 4.08, 7.42, 53.22, 7.74, 16.2],
+    [15.45, 9.71, 35.253, 10.16, 8.16, 29.94, 20.74, 26.67, 40.7],
   ].map(([x, y, z, a, b, c, d, e, f]) => ({
     at: new T.Vector3(x, y, z),
     min: new T.Vector3(a, b, c),
@@ -36,7 +39,13 @@ export function indoorProbes(
   let active = -1
   function select(eye: T.Vector3) {
     const index = stations.findIndex(
-      (p) => eye.x > p.min.x - 1 && eye.x < p.max.x + 1 && eye.z > p.min.z - 1 && eye.z < p.max.z + 1
+      (p) =>
+        eye.y >= p.min.y &&
+        eye.y < p.max.y &&
+        eye.x > p.min.x - 1 &&
+        eye.x < p.max.x + 1 &&
+        eye.z > p.min.z - 1 &&
+        eye.z < p.max.z + 1
     )
     if (index === active) return
     active = index
@@ -58,7 +67,7 @@ export function indoorProbes(
       u.mirror.value = 1
       for (const obj of props) {
         const box = obj.geometry.boundingBox!
-        obj.visible = box.distanceToPoint(s.at) < 20.2 && !behindWall(plan, box, s.at)
+        obj.visible = box.distanceToPoint(s.at) < 20.2 && (s.at.y > 4 || !behindWall(plan, box, s.at))
       }
       try {
         capture.update(renderer, studio)

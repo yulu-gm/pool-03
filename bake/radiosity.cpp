@@ -337,13 +337,13 @@ void report(const char *msg) {
 // along xz on the GPU, then interpolated across height and surface normal.
 // This lets a moving face or a rotating pipe wheel pass from light into shade.
 void bakeVolume() {
-  constexpr int W = 111, D = 152, H = 6;
+  constexpr int W = 111, D = 152, H = 11;
   const int stride = W * 6;
   vector<unsigned char> data(stride * D * H * 3);
   atomic<int> row(0);
   vector<thread> pool;
   const int count = clamp(baseSamples * 2, 72, 384);
-  const float levels[] = {.18f, 1.03f, 1.87f, 2.68f, 3.86f, 5.93f};
+  const float levels[] = {.18f, 1.03f, 1.87f, 2.68f, 3.86f, 4.52f, 5.93f, 7.15f, 8.58f, 9.92f, 11.04f};
   vector<V> dir;
   for (int i = 0; i < count; i++) {
     float y = 2 * (i + .5f) / count - 1, r = sqrtf(1 - y * y), a = 2.399963f * i;
@@ -354,6 +354,10 @@ void bakeVolume() {
       for (int id; (id = row.fetch_add(1)) < D * H;) {
         for (int x = 0; x < W; x++) {
           V p = {-10.33f + x * (2.f / 3), levels[id / D], -56.f + (id % D) * (2.f / 3)};
+          // Above the original ceiling height, only retain probes inside
+          // the two additional galleries, stair tower and hotel atrium.
+          if (id / D > 6 && !((p.x>31 && p.x<62.5f && p.z>-22 && p.z<31) ||
+               (p.x>9 && p.x<48 && p.z>25 && p.z<42))) continue;
           V l[6]{};
           auto scatter = [&](V d, V c) {
             for (int j = 0; j < 3; j++)

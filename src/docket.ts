@@ -38,8 +38,8 @@ export function dossier(
     const n = state.stills.filter(Boolean).length
     get('case-note').textContent = remark(state)
     get('issued').textContent =
-      state.stage === 8 ? '04 机原带一盘、041 号铜牌一块' : '04 更衣室　17 号柜备用钥匙'
-    get('nameplate').textContent = state.stage === 8 ? '接班人签字　许　川' : '接班人签字　____________'
+      state.stage === 8 ? '04 原带、17 转存带、041 铜牌' : '04 更衣室　17 号柜备用钥匙'
+    get('nameplate').textContent = state.stage === 8 ? '接班人签字　C. Hsu' : '接班人签字　____________'
     const list = get('notebook')
     list.replaceChildren()
     for (const [label, note] of entries(state)) {
@@ -70,7 +70,8 @@ export function dossier(
         tag = document.createElement('span')
       img.alt = evidenceLabels[i]
       img.src = f.jpg
-      tag.textContent = count(photos.children.length + 1) + '　' + evidenceLabels[i]
+      tag.textContent =
+        count(photos.children.length + 1) + '　' + evidenceLabels[i] + (f.site === 'PA' ? '' : ' · 旧档')
       pick.title = '放大　' + img.alt + '  /  ' + f.stamp
       pick.append(img, tag)
       pick.onclick = () => enlarge(f, i)
@@ -81,7 +82,9 @@ export function dossier(
       : n
         ? '点照片可放大。记录仅保存在本机。'
         : '这张交班单只留存在本机。'
-    get('reset-case').hidden = state.stage === 0
+    if (state.stills.some((f) => f && f.site !== 'PA'))
+      local.textContent += ' 旧档附照保留早期版本的姓名与原文。'
+    get('reset-case').hidden = state.stage === 0 && !n
     btn.hidden = !n
   }
   get('case-visit').onclick = get('plan-visit').onclick = travel
@@ -164,17 +167,17 @@ async function contact(file: CaseFile) {
   g.fillRect(0, 0, sheet.width, sheet.height)
   g.fillStyle = g.createPattern(fibres(), 'repeat')!
   g.fillRect(0, 0, sheet.width, sheet.height)
-  type('市 立 游 泳 馆　 /　保 卫 科', 80, 81, '600 24px ' + serif)
+  type('PORT ALDER, OR　 /　 市政安全科　·　译本', 80, 81, '600 24px ' + serif)
   type('№   0 0 0 1 7', 1160, 81, 'bold 27px monospace', rust, 400, 'right')
   type('夜 班 交 接 单', 620, 161, '700 58px ' + serif, rule, 830, 'center')
   type('1998 年 7 月 18 日　　夜 班', 80, 224, '24px ' + serif, pen)
   type('第二联　值班室留存', 1160, 224, '24px ' + serif, rule, 400, 'right')
   for (const y of [246, 251, 313, 420, 425]) stroke(80, y, 1160, y)
   for (const x of [81, 226, 1159]) stroke(x, 246, x, 425)
-  type('交 班 人', 108, 293, '25px ' + serif)
-  type('陈建平　　未归', 256, 293, '25px ' + serif, pen)
+  type('调 查 员', 108, 293, '25px ' + serif)
+  type('Daniel Mercer　　未归', 256, 293, '25px ' + serif, pen)
   type(
-    file.stage === 8 ? '移交物　　04 机原带、041 号铜牌' : '移交物　　更衣柜钥匙一把　 17 号',
+    file.stage === 8 ? '移交物　　04 原带、17 转存带、041 铜牌' : '移交物　　更衣柜钥匙一把　 17 号',
     679,
     293,
     '25px ' + serif,
@@ -207,7 +210,7 @@ async function contact(file: CaseFile) {
   })
   const y = sheet.height - 99
   stroke(80, y, 1160, y)
-  type(file.stage === 8 ? '接班人签字　　许　川' : '接班人签字　_______________', 87, y + 47, '24px ' + serif)
+  type(file.stage === 8 ? '接班人签字　　C. Hsu' : '接班人签字　_______________', 87, y + 47, '24px ' + serif)
   type(
     '照片共 ' + film.length + ' 张　　POOL–03   /   AV–17',
     1158,
