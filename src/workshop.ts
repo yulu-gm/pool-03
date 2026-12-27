@@ -1,8 +1,13 @@
 import * as T from 'three'
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { crystal } from './instruments'
+import { contactAtlas } from './occlusion'
+import { type Mark, printShop } from './print'
+import { type Section, mould, shadows, contactMaterial } from './forms'
+import { bundle, rounded } from './meshpack'
 import type { V } from './plan'
 import { apparentPosition } from './water'
 import { lightCommon } from './surfaces'
+import { indoorLight } from './reflections'
 import { wingLight } from './night'
 
 export type Coating = number | V
@@ -16,6 +21,7 @@ export const black = 0x272624,
   red = 0xb33626
 export const X: V = [0, 0, 0],
   Y: V = [0, 1, 0]
+export const up: V = [-pi * 0.5, 0, 0]
 export const dirZ: V = [pi * 0.5, 0, 0]
 export const dirX: V = [0, 0, pi * 0.5]
 export const palette = {
@@ -44,6 +50,21 @@ export const palette = {
   frosting: 22,
   wax: 23,
   chipped: 24,
+  print: 25,
+  enamel: 26,
+  abs: 27,
+  lens: 28,
+  paper: 29,
+  live: 30,
+  off: 31,
+  litPrint: 32,
+  verticalOak: 33,
+  foliage: 34,
+  vent: 35,
+  wired: 36,
+  tape: 37,
+  pages: 38,
+  clear: 39,
 }
 export type Uniforms = Record<string, T.IUniform>
 export function seeded(s = 1453) {
@@ -74,7 +95,7 @@ void main(){
  col=pigment;m=coating;tc=uv;
  P=(modelMatrix*vec4(p,1.)).xyz;
  if(m>8.5&&m<10.5){
-   float anchor=clamp((P.y-.74)*.716,0.,1.);
+   float anchor=smoothstep(.99,2.162,P.y);
    P.xz+=vec2(.059*sin(time*.982+P.z*.28),.035*sin(time*1.43+P.x))*anchor;
  }
  if(m>12.5&&m<13.5){
@@ -90,9 +111,49 @@ void main(){
 const frag =
   lightCommon +
   wingLight +
+  indoorLight +
   /* glsl */ `
-uniform sampler2D tProbes,tSigns,tPaint;
-uniform float veil;
+uniform sampler2D tProbes,tSigns,tPaint,tPrint,tSteel,tWalnut;
+uniform float veil,steam;
+uniform vec2 transport;
+uniform vec3 liftSignal;
+// Project the moving rubber grip onto its own backplate. An area
+// source has a wider penumbra the farther the grip swings from it.
+float handleShadow(vec3 p,vec3 light,vec2 grip,vec2 span){
+   if(p.z>=grip.y-.008||light.z<=grip.y+.018)return .0;
+   float t=(grip.y-p.z)/(light.z-p.z);
+   vec2 hit=mix(p.xy,light.xy,t)-vec2(.0,grip.x);
+   vec2 edge=abs(hit)-vec2(.176,.032);
+   vec2 softness=.004+t*span;
+   vec2 mask=vec2(1.)-smoothstep(-softness,softness,edge);
+   return mask.x*mask.y*.034/(.034+.57*softness.y);
+}
+float segment(vec2 p,vec2 size){
+   vec2 s=abs(p)-size;
+   return 1.-smoothstep(-.035,.049,max(s.x,s.y));
+}
+float ledGlyph(int digit,vec2 p);
+float counter(vec2 tc){
+   vec2 st=tc*vec2(7.,1.);
+   int i=int(floor(st.x));
+   float z=floor(transport.x);
+   int hours=int(mod(floor(z/3600.),10.));
+   int mins=int(mod(floor(z/60.),60.));
+   int secs=int(mod(z,60.));
+   int digit=i==0?hours:i==2?mins/10:i==3?mins%10:i==5?secs/10:secs%10;
+   vec2 p=vec2(fract(st.x)-.5-.111*(st.y-.5),st.y-.5);
+   if(i==1||i==4)return segment(vec2(p.x,abs(p.y)-.137),vec2(.067,.036));
+   return ledGlyph(digit,p);
+}
+float ledGlyph(int digit,vec2 p){
+   const int masks[10]=int[10](63,6,91,79,102,109,125,7,127,111);
+   int flags=masks[digit];
+   int y=(p.y>.193?1:p.y<-.193?8:64);
+   int x=p.x>.0?(p.y>.0?2:4):(p.y>.0?32:16);
+   float vertical=segment(vec2(abs(p.x)-.276,abs(p.y)-.184),vec2(.049,.136));
+   float horizontal=segment(vec2(p.x,p.y-clamp(floor(p.y/.37+.5),-1.,1.)*.37),vec2(.214,.027));
+   return max(horizontal*((flags&y)>0?1.:.006),vertical*((flags&x)>0?1.:.006));
+}
 varying vec3 P,N,col;
 varying float m;
 varying vec2 tc;
@@ -114,6 +175,28 @@ vec3 diffuseAt(vec3 pos,vec3 normal){
  vec3 b=bandAt(uv,min(5.,floor(band)+1.),normal);
  return mix(a,b,fract(band));
 }
+// Reflections of the nearest strip lights. Filter the outline at grazing
+// angles and broaden it according to the finish on the object.
+float strip(vec3 r,vec3 origin,vec2 halfSpan,float polish){
+ // A reflection above a downlight cannot hit its emitting face. Negative
+ // travel would also invert the blur bounds and make the falloff singular.
+ if(r.y<.018||origin.y<=.0)return .0;
+ float d=origin.y/r.y;
+ vec2 gap=abs(d*r.xz-origin.xz)-halfSpan;
+ float spread=.016+(1.007-min(1.,polish))*.117*d;
+ return (1.-smoothstep(-spread*.62,spread,max(gap.x,gap.y)))/(1.+d*.27);
+}
+float luminaires(vec3 r,float gloss){
+ if(P.x>36.4&&P.z< -37.2){
+    vec2 s=vec2(47.16-P.x,-47.63-P.z);
+    return strip(r,vec3(s.x,3.52-P.y,s.y),vec2(.183,.769),gloss)
+          +strip(r,vec3(s.x,3.52-P.y,s.y-4.704),vec2(.181,.774),gloss)
+          +strip(r,vec3(s.x,3.52-P.y,s.y+4.277),vec2(.181,.774),gloss);
+ }
+ if(P.z< -30.&&P.x>36.4)
+    return strip(r,vec3(47.16,2.472,-31.99)-P,vec2(.706,.074),gloss);
+ return .0;
+}
 void main(){
  vec3 n=normalize(N);
  vec3 v=normalize(cameraPosition-P);
@@ -125,24 +208,37 @@ void main(){
  float patina=clamp((.639-texture2D(tPaint,q*.716).g)*3.7,-.18,.83);
  float coverage=1.;
  vec3 c=col;
+ vec3 grainAt=vec3(P.x+P.z,P.y,abs(n.y));
+ vec2 sheet=abs(n.y)>.65?P.xz:grainAt.xy;
+ vec2 inward=min(tc,1.-tc)/max(vec2(.00001),fwidth(tc));
+ float edge=max(0.,min(inward.x,inward.y));
+ float lip=1.-smoothstep(.0,1.35,edge);
  float shine=.0;
  vec3 emit=vec3(.0);
  vec3 direction=normalize(vec3(-.547,.75,.353));
- if(abs(m-1.)<.23||abs(m-14.)<.23||abs(m-7.)<.23){
+ if(abs(m-1.)<.23||abs(m-14.)<.23||abs(m-7.)<.23||abs(m-26.)<.23){
+   bool dirty=abs(m-7.)<.23, enamel=m>25.;
+   vec3 mill=texture2D(tSteel,sheet*.742+.023*wear.rg).rgb;
    float nick=texture2D(tField,q*vec2(3.,19.)).r;
-   bool dirty=abs(m-7.)<.23;
-   float stain=smoothstep(.39,.761,.6*wear.r+.29*noise.g+.31*patina+.163*nick);
-   float rust=dirty?stain:.085*stain;
-   c=mix(c,vec3(.197,.058,.019)*(.59+.8*nick),rust*.91);
-   n=normalize(n+noise*(.049+.27*rust));
-   c*=.79+.212*nick+.18*noise.b+.134*wear.y-.35*rust;
-   shine=(dirty?.613:.94)-.382*rust;
- }else if(abs(m-2.)<.23){
-   vec2 grain=abs(n.y)>.73?P.xz:vec2(P.x+P.z,P.y);
-   float drift=texture2D(tField,grain*.253).r;
-   float fibre=texture2D(tField,grain*vec2(3.68,.124)+drift*.17).g;
-   c*=.38+.74*fibre+.47*drift+.28*noise.g-.27*patina;
-   shine=.19;
+   float pitting=smoothstep(.419,.862,.41*wear.r+.37*noise.g+.35*patina+.215*nick+mill.r-mill.g);
+   float chip=lip*(.55+.45*smoothstep(.26,.66,wear.g));
+   float stain=smoothstep(.086,.262,mill.r-mill.b+pitting*.139+chip*.062);
+   float rust=(dirty?.879:enamel?.437:.057)*stain;
+   c=mix(c,vec3(.173,.052,.014)*(.32+2.72*mill.r),rust);
+   n=normalize(n+noise*(.036+.28*rust)+vec3(mill.gr-.24,.0)*(dirty?.29:.063));
+   float weathering=.6+1.23*mill.g+.29*noise.g+.157*wear.r;
+   c*=mix(.781+.17*nick+.127*noise.b+.161*wear.y,weathering,dirty?.76:enamel?.56:.11);
+   if(enamel||dirty)c=mix(c,vec3(.32,.283,.21),chip*.61*pitting);
+   shine=(dirty?.471:enamel?.419:.833)-.295*rust+.16*chip;
+ }else if(abs(m-2.)<.23||abs(m-33.)<.23){
+   vec2 grain=m<3.?sheet:sheet.yx;
+   vec3 slab=texture2D(tWalnut,grain*vec2(.773,1.19)+vec2(.627*col.g,.363*col.b)).rgb;
+   float fibre=texture2D(tField,grain*vec2(.51,13.67)).g;
+   float scratch=texture2D(tSteel,sheet*.63).g;
+   c*=clamp(.976+.662*(slab-.581)*vec3(2.9,3.4,3.9)+vec3(.041,.051,.101)+.14*noise.g-.24*patina+.26*(fibre-.5)+.384*(scratch-.264),.216,1.885);
+   c+=vec3(.047,.031,.011)*lip*(.41+aged);
+   n=normalize(n+vec3(.0,slab.r-.634,noise.x)*.147);
+   shine=.113+.103*fibre-.04*aged;
  }else if(m>2.8&&m<4.25||abs(m-24.)<.23){
    vec4 label=texture2D(tSigns,tc);
    coverage=label.a;
@@ -151,6 +247,14 @@ void main(){
    if(abs(m-4.)<.23)emit=c*.76;
  }else if(abs(m-5.)<.23){
    emit=c*(.83+.22*wear.g+.14*noise.x);
+ }else if(abs(m-61.)<.24){
+   float hem=smoothstep(.959,.966,tc.y);
+   float thread=1.-smoothstep(.0005,.002+fwidth(tc.y),abs(tc.y-.969));
+   float weave=texture2D(tField,q*vec2(5.,12.)).g;
+   float tuck=.58+.49*tc.x+.061*noise.r+.213*weave;
+   c*=tuck*(.71+.29*smoothstep(.004,.182,P.y))*(1.-.13*hem-.32*thread);
+   n=normalize(n+.101*noise);
+   shine=.041;
  }else if(abs(m-8.)<.23||abs(m-16.)<.23||abs(m-21.)<.23){
    float fibre=texture2D(tField,q*vec2(2.3,7.)).b;
    float rib=sin(185.*P.y+noise.g*.43);
@@ -168,11 +272,15 @@ void main(){
    c*=.84+.13*wear.g+.19*noise.g-.25*patina;
    shine=.44;
  }else if(abs(m-13.)<.2){
-   emit=c*candle*(.72+.21*sin(time*17.483+P.x*36.));
-   coverage=candle;
+   float tip=1.-smoothstep(.62,1.,tc.y);
+   vec3 fire=mix(vec3(.137,.205,.71),c*(.48+.9*tip),smoothstep(.138,.42,tc.y));
+   emit=fire*candle*(.711+.175*sin(time*17.483+P.x*36.));
+   c=vec3(.018);
+   coverage=candle-smoothstep(candle+.05,candle+.45,tc.y);
  }else if(abs(m-15.)<.2){
    n=normalize(n+.29*noise);
-   c*=.53+.58*wear.b+.44*noise.g;
+   c*=.486+.57*wear.b+.31*noise.g+.32*texture2D(tSteel,sheet*1.397).r;
+   c+=vec3(.069,.044,.024)*(aged*.41+lip)*wear.g;
    shine=.18;
  }else if(abs(m-17.)<.2||abs(m-18.)<.2){
    c*=.859+.15*wear.r+.117*noise.g;
@@ -189,7 +297,165 @@ void main(){
  }else if(m>21.5&&m<23.5){
    c*=.919+.17*wear.g+.11*noise.x;
    n=normalize(n+.096*noise);
-   shine=.06;
+   shine=.071;
+   if(m>22.5){
+     float z=fract(tc.x-47.7*P.y);
+     float stripe=smoothstep(.03,.099,z)*(1.-smoothstep(.28,.36,z));
+     c=mix(c,vec3(1.,.976,.86),.905*stripe);
+     shine=.236;
+   }else{
+     float brush=1.-smoothstep(.026,.031,abs(fract(P.y*63.)-.5));
+     c*=1.-.043*brush;
+     c+=vec3(.065,.038,.011)*(1.-sat(dot(n,v)));
+   }
+   }else if(abs(m-56.)<.22){
+   vec3 worn=texture2D(tSteel,sheet*1.16+noise.r*.013).rgb;
+   float rub=.4*aged+.51*noise.x+.68*wear.r;
+   float flake=smoothstep(.579,.874,rub+.19*lip);
+   float rust=smoothstep(.049,.143,worn.r-worn.b)*flake;
+   c*=.752+.588*worn.g+.284*wear.r-.21*patina+.123*noise.r;
+   c=mix(c,vec3(.171,.063,.039),rust*.617);
+   c=mix(c,vec3(.372,.354,.314),lip*flake*.821);
+   n=normalize(n+.044*noise+vec3(worn.gr-.249,.0)*.101);
+   shine=.227+.14*wear.r-.19*rust;
+ }else if(abs(m-54.)<.22){
+   vec2 grid=sheet*16.;
+   grid.x+=.5*mod(floor(grid.y),2.);
+   vec2 d=fract(grid)-.5;
+   float outline=length(d);
+   float fade=1.-smoothstep(.21,.68,fwidth(grid.y));
+   float star=1.-smoothstep(.158,.207,outline-.081*cos(atan(d.y,d.x)*5.));
+   float dots=1.-smoothstep(.031,.062,length(abs(d)-.419));
+   c=mix(c,vec3(.993,.91,.626),fade*(star*.48+dots*.68));
+   c*=.841+.216*wear.r+.151*noise.g;
+   n=normalize(n+.026*noise);
+   shine=.158;
+ }else if(abs(m-55.)<.22){
+   float yarn=texture2D(tField,q*vec2(4.,18.)).r;
+   c*=.718+.268*yarn+.19*wear.r;
+   c+=vec3(.188,.116,.063)*pow(1.-sat(dot(n,v)),2.);
+   shine=.446;
+ }else if(abs(m-53.)<.22){
+   vec2 pits=tc*vec2(12.,9.);
+   pits.x+=.5*mod(floor(pits.y),2.);
+   vec2 d=(fract(pits)-.5)*vec2(1.21,.82);
+   float seed=1.-smoothstep(.052,.232,length(d));
+   float crisp=1.-smoothstep(.189,.634,fwidth(pits.y));
+   n=normalize(n+.087*noise-crisp*vec3(d.x,d.y,d.x)*2.*seed);
+   c*=.93+.286*noise.x+.244*wear.y-.86*seed*crisp;
+   c+=vec3(.73,.317,.061)*seed*seed*crisp;
+   shine=.264;
+ }else if(abs(m-25.)<.22||abs(m-32.)<.22||abs(m-58.)<.22){
+   vec4 decal=texture2D(tPrint,tc);
+   c*=pow(decal.rgb,vec3(2.13))*(.935+.084*wear.r+.102*noise.g-.117*patina);
+   coverage=decal.a;
+   if(abs(m-32.)<.22)emit=c*.843;
+   shine=.037;
+ }else if(abs(m-27.)<.22||abs(m-57.)<.22||abs(m-6.)<.22||abs(m-37.)<.22){
+   float scratch=texture2D(tSteel,sheet*.694).g;
+   float dust=smoothstep(.24,.64,scratch*.48+.184*noise.r+.251*wear.b+.197*patina);
+   c*=.831+.321*wear.r+.29*noise.g-.21*patina;
+   c+=vec3(.024,.022,.018)*(dust+.32*lip+.41*max(n.y,0.))*(.5+.68*wear.x);
+   n=normalize(n+noise*(m<7.?.096:.037));
+   shine=m<7.?.033:m>36.?.209:.118;
+ }else if(abs(m-28.)<.22||abs(m-39.)<.22){
+   float veil=texture2D(tSteel,sheet*1.74).g;
+   c*=.81+.73*veil+.139*noise.g;
+   c+=vec3(.005,.009,.008);
+   shine=m>38.?.269:.666;
+ }else if(abs(m-29.)<.22||abs(m-38.)<.22){
+   c*=.85+.231*wear.g+.279*noise.g-.277*patina;
+   if(m>37.)c*=.86+.217*texture2D(tField,sheet*vec2(.128,6.41)).g;
+   n=normalize(n+.078*noise);
+   shine=.014;
+ }else if(m>29.5&&m<31.5){
+   float on=smoothstep(.51,.646,(m<30.5?1.-blackout:blackout));
+   emit=c*on*(.79+.18*noise.g);
+   c*=.04+.149*on;
+   shine=.213;
+ }else if(abs(m-34.)<.22){
+   float vein=1.-smoothstep(.0,.019+fwidth(tc.x),abs(tc.x-.5));
+   float rib=.5+.5*cos(99.*(tc.y-.227*abs(tc.x-.5))+.16*noise.g);
+   c*=.53+.38*tc.y+.14*wear.x+.194*noise.r+.48*vein+.137*rib;
+   emit=.046*c;
+   shine=.11;
+ }else if(abs(m-35.)<.22){
+   vec2 grid=tc*vec2(26.,49.);
+   grid.x+=.5*mod(floor(grid.y),2.);
+   float hole=length(fract(grid)-.5);
+   float fade=1.-smoothstep(.28,.79,length(fwidth(grid)));
+   c*=mix(.47,.053+.93*smoothstep(.31,.421,hole),fade);
+   shine=.067;
+ }else if(abs(m-36.)<.22){
+   vec2 wires=vec2(sheet.x+P.y,sheet.x-P.y)*32.;
+   float sharp=1.-smoothstep(.21,.842,length(fwidth(wires)));
+   vec2 w=abs(fract(wires)-.5);
+   float grid=1.-smoothstep(.0,.066,min(w.x,w.y));
+   c*=1.+.39*noise.x+.271*wear.r+.881*patina;
+   c+=vec3(.054,.066,.062)*grid*sharp;
+   vec3 r=reflect(-v,n);
+   float reflected=abs(r.y-.529+.157*r.x);
+   c+=vec3(.049,.039,.026)*(1.-smoothstep(.0,.198,reflected))*(.57+wear.x);
+   shine=.315;
+  }else if(m>58.5&&m<60.5){
+    bool cam=transport.y>6.5;
+    emit=cam==(m>59.5)?c:vec3(0.);
+    c=vec3(.031,.04,.038);
+    shine=.062;
+ }else if(abs(m-49.)<.22){
+    vec2 digit=tc*vec2(2.,1.);
+    int floorIndex=int(floor(liftSignal.x+.5));
+    float glyph=ledGlyph(tc.x<.5?0:clamp(floorIndex,0,5),fract(digit)-.5);
+    emit=c*glyph;
+    c=vec3(.024,.017,.013);
+ }else if(m>49.5&&m<51.5){
+    float level=m<50.5?liftSignal.y:liftSignal.z;
+    emit=c*(.224+.776*level);
+    c=vec3(.247,.144,.072);
+    shine=.171;
+ }else if(abs(m-52.)<.22){
+    vec3 smear=texture2D(tSteel,sheet*.807).rgb;
+    float hair=texture2D(tField,sheet*vec2(.157,21.)).g;
+    c*=.739+.317*hair+.147*wear.g+.21*smear.r-.293*patina;
+    n=normalize(n+vec3(.028*noise.r,.118*(hair-.5),.011*noise.r));
+    shine=.472;
+ }else if(abs(m-48.)<.22){
+   float margin=min(tc.x,1.-tc.x);
+   float yarn=1.-smoothstep(.019,.027+fwidth(tc.x),abs(margin-.138));
+   float thread=smoothstep(.0,.18,sin(tc.y*294.3));
+   c*=.784+.197*noise.r+.54*wear.r-.29*patina;
+   c+=vec3(.152,.106,.053)*yarn*thread*(1.-smoothstep(.006,.043,fwidth(tc.y)));
+   shine=.127;
+ }else if(abs(m-46.)<.22||abs(m-47.)<.22){
+   float smear=texture2D(tSteel,sheet*.922).g;
+   c*=.528+.43*wear.y+.103*noise.x+.345*smear;
+   n=normalize(n+noise*(.013+.039*aged));
+   shine=m<46.5?.839:.106;
+ }else if(abs(m-45.)<.22){
+   float mesh=.5+.5*cos(1721.*(sheet.x+sheet.y));
+   float micro=mix(mesh,.5,smoothstep(.00067,.00161,fwidth(sheet.x)));
+   float scrape=texture2D(tSteel,sheet*2.48).r;
+   c*=clamp(.873+.138*micro+.11*noise.r+.137*wear.y-.402*patina-.42*aged,.21,1.27);
+   emit=c*(.006+1.52*length(torch(P,n))*(.57+scrape)*micro);
+   shine=.067;
+ }else if(m>42.5&&m<44.5){
+   float on=m<43.5?steam:1.-steam;
+   c*=.104+.34*on;
+   emit=col*on;
+   shine=.233;
+ }else if(abs(m-42.)<.22){
+   vec3 base=texture2D(tPrint,tc).rgb;
+   c=base*base+.021*wear.r;
+   shine=.238;
+ }else if(abs(m-41.)<.22){
+   float fold=.76+.24*cos(tc.x*301.593);
+   float shade=(.344+.683*pow(max(.0,sin(tc.y*3.14159)),.6))*(.36+.64*fold);
+   c*=.648*shade;
+   emit=col*shade*(.948+.134*noise.g+.084*wear.b);
+   shine=.013;
+ }else if(abs(m-40.)<.22){
+   emit=c*counter(tc);
+   c=vec3(.005,.012,.011);
  }else c*=.923+.169*wear.y+.133*noise.g-.134*patina;
  // A moving silhouette dissolves into tape grain only at the boundary
  // of a sighting. Ordinary furnishings always have full coverage.
@@ -197,9 +463,53 @@ void main(){
  if(veil<.999&&hash21(floor(gl_FragCoord.xy)+floor(time*23.))>veil)discard;
  float pulse=failingTube(P);
  vec3 probes=diffuseAt(P+n*.149,n);
+ if(m>56.5&&m<58.5)probes=max(probes,.84*diffuseAt(P+n*.461+vec3(.0,.336,.0),vec3(.0,.879,.476))+.027);
  vec3 lum=probes+.0019+.048*max(.0,n.y)*sqrt(probes);
- vec3 lit=lum*pulse+torch(P,n)+sunColor*sunAt(P,n)*max(.0,dot(n,toSun));
+ vec3 beam=torch(P,n);
+ // The coarse coating on stock labels scatters the camera lamp. Keep
+ // reflected light out of the clipped shoulder of the DV white response.
+ if(abs(m-25.)<.22||abs(m-29.)<.22||abs(m-38.)<.22){
+    float scatter=P.z< -37.18&&P.x>36.41?.72:.369;
+    beam/=1.+scatter*max(.0,beam.g-.25);
+ }
+ vec3 pivot=P-vec3(47.16,1.217,-33.279);
+ if(abs(pivot.x)<.42&&abs(pivot.y)<.62&&abs(pivot.z)<.45){
+    float a=-2.643*(1.-blackout);
+    vec2 grip=mat2(cos(a),sin(a),-sin(a),cos(a))*vec2(-.161,.041);
+    lum*=1.-.648*handleShadow(pivot,vec3(.0,1.255,1.289),grip,vec2(.71,.133));
+    if(flash>.001)beam*=1.-.92*handleShadow(pivot,beamOrigin-P+pivot,grip,vec2(.032));
+ }
+ vec3 lit=lum*pulse+beam+sunColor*sunAt(P,n)*max(.0,dot(n,toSun));
+ // Two low-voltage pilots and the nameplate backlight stay powered
+ // while the tubes are off. Their falloff reaches the edge of the lever.
+ if(blackout>.002&&abs(P.x-47.16)<.52&&abs(P.z+33.39)<.411&&abs(P.y-1.35)<.53){
+    vec3 amber=vec3(47.368,1.557,-33.327)-P;
+    vec3 lens=vec3(47.074,1.526,-33.308)-P;
+    float spill=.00229*(.217+.783*max(.0,dot(normalize(amber),n)))/(.004+dot(amber,amber));
+    float glow=.0049*(.31+.69*max(.0,dot(normalize(lens),n)))/(.029+dot(lens,lens));
+    vec3 bounce=vec3(1.,.286,.058)*spill+vec3(.966,.819,.535)*glow;
+    lit+=bounce*blackout;
+    vec3 r=reflect(-v,n);
+    emit+=blackout*shine*(glow*.742*pow(max(.0,dot(r,normalize(lens))),16.)+spill*.551*pow(max(.0,dot(r,normalize(amber))),18.))*vec3(1.,.571,.19);
+ }
+ if(abs(P.x+1.44)<.69&&abs(P.z-36.14)<.69&&P.y>.81&&P.y<1.34){
+    vec3 center=vec3(-1.44,1.278,36.14)-P;
+    vec3 warm=vec3(.999,.485,.159)*.00164*candle;
+    float flames=.0;
+    vec3 catches=vec3(.0);
+    for(int i=0;i<7;i++){
+       float a=float(i)*.8975979;
+       vec3 d=center+vec3(.12*cos(a),.011*sin(3.619*float(i)),.12*sin(a));
+       float k=(.922+.141*sin(time*15.47+float(i)*2.873))/(.0039+dot(d,d));
+       vec3 l=normalize(d);
+       flames+=k*(.14+.86*max(.0,dot(n,l)));
+       catches+=warm*k*shine*pow(max(.0,dot(reflect(-v,n),l)),49.)*5.;
+    }
+    lit+=warm*flames*smoothstep(-.041,.06,center.y);
+    emit+=catches;
+ }
  float indicator=(P.x>36.5&&P.z< -30.25&&P.z> -37.2&&m>3.5&&m<5.5)?1.:pulse;
+ if(abs(m-30.5)<.75||abs(m-32.)<.22)indicator=1.;
  vec3 color=c*lit+emit*indicator;
  if(shine>.002){
    vec3 r=reflect(-v,n);
@@ -207,9 +517,16 @@ void main(){
    float spot=pow(sat(dot(direction,r)),62.);
    float soft=pow(sat(dot(normalize(vec3(.43,.46,-.85)),r)),26.);
    float band=pow(sat(r.y),19.);
-   vec3 spec=diffuseAt(P+.11*n,r);
-   vec3 tint=abs(m-14.)<.22?vec3(1.,.679,.312):vec3(1.);
-   color+=shine*tint*((.93*spot+.37*soft+1.81*band+.099+.32*grazing)*spec+.035*grazing*sqrt(probes));
+   vec3 spec=diffuseAt(P+.11*n,r)*pulse;
+   vec3 tint=abs(m-14.)<.22||abs(m-46.)<.22?vec3(1.,.679,.312):vec3(1.);
+   color+=shine*tint*((.93*spot+.37*soft+1.81*band+.099+.32*grazing)*spec+.035*grazing*sqrt(probes)*pulse);
+   float highlight=luminaires(r,shine);
+   color+=tint*shine*highlight*vec3(.792,.911,.88)*(.22+.9*shine+1.17*grazing)*pulse;
+   float reflectivity=m>45.5&&m<47.5?(m<46.5?.583:.163):abs(m-28.)<.2?.533:abs(m-14.)<.2?.294:abs(m-1.)<.2?.144:abs(m-42.)<.22?.231:abs(m-9.)<.22?.134:.0;
+   if(reflectivity>.01&&quality>.1){
+      float mip=m>45.5&&m<47.5?.623+.713*aged:abs(m-9.)<.22?.804:1.56+.534*aged;
+      color+=tint*localGlint(P,r,mip)*reflectivity*(.654+.76*grazing)*pulse;
+   }
    color+=shine*pow(sat(dot(r,v)),95.)*torch(P,n)*.629;
  }
  if(P.z>26.||P.x>31.8||P.x>21.&&P.z< -30.)color=airOf(color,P);
@@ -218,6 +535,10 @@ void main(){
 }`
 
 export function atelier(uniforms: Uniforms) {
+  const windowGlass = crystal(uniforms)
+  const copies = printShop(),
+    drop = contactMaterial(uniforms),
+    ambient = contactAtlas(uniforms)
   const sheet = document.createElement('canvas')
   sheet.width = sheet.height = 2048
   const g = sheet.getContext('2d')!
@@ -247,7 +568,7 @@ export function atelier(uniforms: Uniforms) {
   const mat = new T.ShaderMaterial({
     vertexShader: vtx,
     fragmentShader: frag,
-    uniforms: { ...uniforms, veil: { value: 1 }, tSigns: { value: signs } },
+    uniforms: { ...uniforms, veil: { value: 1 }, tSigns: { value: signs }, tPrint: { value: copies.map } },
   })
   const lookup = new Map<string, T.BufferGeometry>()
   function shared(key: string, f: () => T.BufferGeometry) {
@@ -263,10 +584,15 @@ export function atelier(uniforms: Uniforms) {
   const rot = new T.Euler(),
     frame = new T.Matrix4(),
     size = new T.Vector3()
-  const lift = new T.Matrix4(),
-    normal = new T.Matrix3(),
+  const normal = new T.Matrix3(),
     color = new T.Color()
   function kit() {
+    const covers: T.Mesh[] = []
+    const cover = (p: V, r: number) => {
+      covers.push(windowGlass(parent, p, r))
+    }
+    const contact = shadows(drop),
+      shadowMap = ambient.sheet()
     const vs: number[] = [],
       ns: number[] = [],
       cs: number[] = [],
@@ -283,7 +609,16 @@ export function atelier(uniforms: Uniforms) {
       draw()
       parent = saved
     }
-    function add(geo: T.BufferGeometry, p: V, d: V, c: Coating, m = 0, turn: V | T.Quaternion = X, id = -1) {
+    function add(
+      geo: T.BufferGeometry,
+      p: V,
+      d: V,
+      c: Coating,
+      m = 0,
+      turn: V | T.Quaternion = X,
+      id = -1,
+      art?: number[]
+    ) {
       if (typeof c === 'number') color.setHex(c)
       else color.setRGB(...c)
       const a = geo.attributes,
@@ -300,7 +635,8 @@ export function atelier(uniforms: Uniforms) {
         fx.push(m)
         const u = a.uv.getX(i),
           v = a.uv.getY(i)
-        if (id < 0) uv.push(u, v)
+        if (art) uv.push(art[0] + art[2] * u, art[1] + art[3] * v)
+        else if (id < 0) uv.push(u, v)
         else uv.push(((id % 8) + 0.008 + 0.984 * u) / 8, 1 - ((id >> 3) + 0.992 - 0.984 * v) / 16)
       }
       if (geo.index) for (const i of geo.index.array) ix.push(start + i)
@@ -309,7 +645,7 @@ export function atelier(uniforms: Uniforms) {
     const box = (p: V, d: V, c: Coating, m = 0, r: V = X) => add(baseCube, p, d, c, m, r)
     function bevel(p: V, d: V, c: Coating, m = 0, r = 0.014, turn: V = X) {
       add(
-        shared('box' + [d, r], () => new RoundedBoxGeometry(...d, 1, r)),
+        shared('box' + [d, r], () => rounded(d, r)),
         p,
         [1, 1, 1],
         c,
@@ -319,6 +655,39 @@ export function atelier(uniforms: Uniforms) {
     }
     const rect = (p: V, w: number, h: number, c: Coating, m = 0, r: V = X) =>
       add(basePlane, p, [w, h, 1], c, m, r)
+    const print = (pattern: Mark, p: V, w: number, h: number, turn: V = X, c: Coating = 0xffffff, m = 25) =>
+      add(basePlane, p, [w, h, 1], c, m, turn, -1, copies.place(pattern))
+    const wrap = (
+      pattern: Mark,
+      geometry: T.BufferGeometry,
+      p: V,
+      scale: V,
+      c: Coating = 0xffffff,
+      turn: V = X,
+      m = 25
+    ) => add(geometry, p, scale, c, m, turn, -1, copies.place(pattern))
+    const shade = (p: V, w: number, h: number, blur = 0.04, strength = 0.48, turn: V = X, round = 0.18) =>
+      contact.imprint(parent, p, w, h, blur, strength, turn, round)
+    const receive = (
+      p: V,
+      w: number,
+      h: number,
+      r: V = up,
+      ppm = 115,
+      strength = 0.78,
+      radius = 0.515,
+      fade = 0
+    ) => shadowMap.receive(parent, p, w, h, r, ppm, strength, radius, fade)
+    function shell(p: V, sections: Section[], c: Coating, m = 0, r: V = X, seg = 4, caps = true) {
+      add(
+        shared('shell' + [...sections, seg, caps], () => mould(sections, seg, caps)),
+        p,
+        [1, 1, 1],
+        c,
+        m,
+        r
+      )
+    }
     const text = (
       s: string,
       p: V,
@@ -382,24 +751,49 @@ export function atelier(uniforms: Uniforms) {
       add(geo, X, [1, 1, 1], c, m)
       geo.dispose()
     }
-    function finish() {
-      const geo = new T.BufferGeometry()
-      for (const [key, n, list] of [
-        ['position', 3, vs],
-        ['normal', 3, ns],
-        ['pigment', 3, cs],
-        ['uv', 2, uv],
-        ['coating', 1, fx],
-      ] as const)
-        geo.setAttribute(key, new T.Float32BufferAttribute(list, n))
-      geo.setIndex(ix)
-      geo.computeBoundingSphere()
-      vs.length = ns.length = cs.length = uv.length = fx.length = ix.length = 0
-      return new T.Mesh(geo, mat)
+    function lathe(p: V, outline: [number, number][], c: Coating, m = 1, turn: V = X, steps = 28) {
+      const shape = shared(
+        'lathe' + [outline, steps],
+        () =>
+          new T.LatheGeometry(
+            outline.map((v) => new T.Vector2(...v)),
+            steps
+          )
+      )
+      add(shape, p, [1, 1, 1], c, m, turn)
     }
-    return { at, add, ball, box, rect, bevel, cyl, rod, ring, pipe, text, finish }
+    function finish() {
+      const geo = bundle(vs, ns, cs, fx, uv, ix)
+      vs.length = ns.length = cs.length = uv.length = fx.length = ix.length = 0
+      const mesh = new T.Mesh(geo, mat)
+      contact.attach(mesh)
+      shadowMap.attach(mesh)
+      for (const lens of covers.splice(0)) mesh.add(lens)
+      return mesh
+    }
+    return {
+      at,
+      add,
+      ball,
+      box,
+      rect,
+      bevel,
+      cyl,
+      rod,
+      ring,
+      pipe,
+      text,
+      print,
+      wrap,
+      shade,
+      receive,
+      shell,
+      lathe,
+      cover,
+      finish,
+    }
   }
-  return { kit, mat, signs }
+  return { kit, mat, signs, copies, ambient }
 }
 export type Studio = ReturnType<typeof atelier>
 export type Kit = ReturnType<Studio['kit']>

@@ -1,5 +1,9 @@
+import { skirt } from './upholstery'
+import { loudspeaker, marquee, gifts } from './stage'
+import { place, chair } from './banquet'
+import { birthdayCake } from './bakery'
 import * as T from 'three'
-import { type Kit, pi, black, steel, gold, ink, ivory, wood, red, dirX, dirZ, X, seeded } from './workshop'
+import { type Kit, pi, steel, gold, ink, ivory, red, dirZ, X, seeded } from './workshop'
 import type { Plan, V } from './plan'
 const palette = [0xc62f32, 0x007b99, 0xe49d29, 0x41916b, 0xbf3b21, 0xde6977, 0x325dab]
 const scarlet = 0xe23432
@@ -10,20 +14,22 @@ export function decorate(k: Kit, item: Plan['sets'][number]) {
   const { at, rect, bevel, cyl, ring, box, ball, rod, pipe, text, add } = k
   const rand = seeded(7356 + Math.floor(item.p[0] * 317 + item.p[2] * 41))
   const pick = () => palette[Math.floor(rand() * palette.length)]
-  function balloon(x: number, y: number, z: number, top: number, color: number) {
+  function balloon(x: number, y: number, z: number, top: number, color: number, cx = x, cz = z) {
     const dx = rand() * 0.27 - 0.135,
       dz = rand() * 0.224 - 0.112
+    const ex = cx + dx,
+      ez = cz + dz
     pipe(
       [
         [x, y, z],
-        [x + dx * 0.72, y + (top - y) * 0.35, z + dz * 0.5],
-        [x + dx, top - 0.255, z + dz],
+        [x + (ex - x) * 0.369, y + (top - y) * 0.35, z + (ez - z) * 0.336],
+        [ex, top - 0.255, ez],
       ],
-      0.0039,
+      0.00216,
       ivory,
       10,
-      7,
-      4
+      9,
+      5
     )
     const body = new T.SphereGeometry(1, 16, 13)
     const p = body.attributes.position
@@ -32,13 +38,31 @@ export function decorate(k: Kit, item: Plan['sets'][number]) {
       p.setXYZ(i, p.getX(i) * r, p.getY(i), p.getZ(i) * r)
     }
     body.computeVertexNormals()
-    add(body, [x + dx, top, z + dz], [0.211, 0.263, 0.211], color, 9)
-    cyl([x + dx, top - 0.265, z + dz], 0.006, 0.032, color, 9, X, 0.024, 7)
+    add(body, [ex, top, ez], [0.211, 0.263, 0.211], color, 9)
+    body.dispose()
+    cyl([ex, top - 0.269, ez], 0.009, 0.037, color, 9, X, 0.021, 9)
+    ball([ex, top - 0.261, ez], [0.016, 0.014, 0.017], color, 9, X, 8)
+    ring([ex, top - 0.285, ez], 0.019, 0.003, color, 9, dirZ, 8, 5)
   }
-  function pastry(x: number, y: number, z: number, r: number) {
-    cyl([x, y, z], r, 0.038, 0xfcdfc7, 22, X, r * 0.96, 12)
-    ball([x, y + 0.047, z], [r * 0.778, 0.043, r * 0.802], 0xffecd8, 22, X, 8)
-    ball([x, y + 0.078, z], [r * 0.356, 0.032, r * 0.367], 0xc82026, 22, X, 8)
+  function weight(x: number, y: number, z: number) {
+    k.lathe(
+      [x, y, z],
+      [
+        [0, 0],
+        [0.043, 0],
+        [0.046, 0.006],
+        [0.042, 0.018],
+        [0.025, 0.029],
+        [0.015, 0.031],
+        [0, 0.032],
+      ],
+      gold,
+      46,
+      X,
+      15
+    )
+    k.ring([x, y + 0.036, z], 0.01, 0.0024, 0x50362a, 14, X, 13, 4)
+    k.shade([x, y + 0.00038, z], 0.097, 0.097, 0.031, 0.732, [-pi / 2, 0, 0], 1)
   }
   function favor(x: number, y: number, z: number) {
     const c = pick()
@@ -47,30 +71,6 @@ export function decorate(k: Kit, item: Plan['sets'][number]) {
     ball([x, y + 0.245, z], [0.026, 0.026, 0.026], 0xfffbea, 8, X, 7)
     for (let j = 0; j < 2; j++)
       cyl([x, y + 0.069 + 0.063 * j, z], 0.077 - 0.027 * j, 0.014, ivory, 0, X, 0.084 - 0.027 * j, 12)
-  }
-  function place(x: number, z: number) {
-    const y = 0.787
-    const side = Math.sign(x)
-    const c = pick()
-    at([x, y, z], rand() * 0.15 - 0.074, () => {
-      cyl([0, 0.005, 0], 0.158, 0.011, 0xfffee5, 0, X, 0.132, 18)
-      ring([0, 0.016, 0], 0.149, 0.009, c, 0, dirZ, 18, 5)
-      cyl([0, 0.014, 0], 0.122, 0.013, 0xbfa791)
-      cyl([0, 0.022, 0], 0.121, 0.007, 0xfff5d7)
-      if (rand() < 0.327) pastry(0.014, 0.05, -0.008, 0.066)
-      const u = -side * 0.156,
-        v = 0.203
-      if (rand() > 0.124) {
-        cyl([u, 0.077, v], 0.052, 0.154, c, 0, X, 0.04, 14)
-        cyl([u, 0.154, v], 0.047, 0.003, ivory)
-        cyl([u, 0.155, v], 0.044, 0.004, 0x503322)
-        cyl([u, 0.105, v], 0.051, 0.029, ivory, 0, X, 0.049, 14)
-        rod([u, 0.156, v], [u + 0.021, 0.247, v - 0.01], 0.004, 0xf8dd85)
-      } else cyl([u, 0.058, v], 0.051, 0.154, c, 0, dirX, 0.039, 11)
-      box([-0.007, 0.003, -0.217], [0.258, 0.007, 0.116], 0xd4d7b6, 8, [0, 0.133, 0])
-      box([-0.011, 0.009, -0.212], [0.172, 0.008, 0.016], steel, 1)
-      for (let j = 0; j < 3; j++) box([-0.102, 0.01, -0.231 + 0.013 * j], [0.033, 0.006, 0.007], steel, 1)
-    })
   }
   // Pleated cloth drapes, with a scalloped lower edge, wrap the two tables.
   function cloth(span: number, height: number, color: number, folds: number, depth: number, hem = 0.035) {
@@ -81,7 +81,14 @@ export function decorate(k: Kit, item: Plan['sets'][number]) {
         y = v.getY(i),
         p = (x * tau * folds) / span
       const f = 0.5 - y / height
-      const wave = Math.cos(p) + 0.217 * Math.sin(p * 2) + 0.241 * Math.sin(0.311 * p)
+      const phase =
+        p +
+        0.284 * Math.sin(0.287 * p) +
+        0.32 * Math.sin(0.176 * p + f) +
+        0.153 * Math.cos(f * 6.17 + p * 0.39)
+      const wave =
+        (Math.cos(phase) + 0.217 * Math.sin(phase * 2) + 0.241 * Math.sin(0.311 * p)) *
+        (1 + 0.216 * Math.sin(0.53 * p + f))
       v.setXYZ(i, x, y + hem * Math.sin(p * 0.25) * f * f, depth * (0.36 + 0.64 * f) * (1.74 + wave))
     }
     g.computeVertexNormals()
@@ -91,34 +98,30 @@ export function decorate(k: Kit, item: Plan['sets'][number]) {
   switch (kind) {
     case 'chair': {
       const c = pick()
-      for (let x of [-0.181, 0.181])
-        for (let z of [-0.168, 0.168]) {
-          rod([x * 1.139, 0.017, z * 1.184], [x, 0.447, z], 0.0145, steel, 1)
-          cyl([x * 1.139, 0.018, z * 1.184], 0.021, 0.036, black, 6, X, 0.021, 7)
-        }
-      bevel([0, 0.438, 0], [0.441, 0.066, 0.43], c, 0, 0.024)
-      for (let x of [-0.18, 0.18]) rod([x, 0.44, -0.169], [x, 0.823, -0.231], 0.018, steel, 1)
-      bevel([0, 0.758, -0.202], [0.444, 0.196, 0.043], c, 0, 0.019, [-0.133, 0, 0])
-      for (let x of [-0.179, 0.179]) cyl([x, 0.759, -0.171], 0.012, 0.014, steel, 1, dirZ, 0.012, 7)
-      if (rand() < 0.149) balloon(0.18, 0.77, -0.179, 1.996 + rand() * 0.832, pick())
+      chair(k, c)
+      if (rand() < 0.149) balloon(0.18, 0.823, -0.217, 1.996 + rand() * 0.832, pick())
       break
     }
     case 'partyTable': {
-      const half = s / 2
-      for (const a of [-1, 1]) {
-        at([a * 0.76, 0.436, 0], (a * pi) / 2, () => cloth(s, 0.684, 0xf1d8bb, 37, 0.023, 0.011))
-        at([0, 0.436, a * half], a === 1 ? 0 : pi, () => cloth(1.55, 0.684, 0xf1d8bb, 9, 0.023, 0.011))
-      }
+      skirt(k, 0.76, s / 2, 0.763, 0, 0xf1d8bb)
       bevel([0, 0.765, 0], [1.566, 0.039, s + 0.094], 0xfff1ce, 8, 0.013)
-      for (let t of [-0.179, 0.179]) box([t, 0.786, 0], [0.036, 0.004, s], red, 8)
+      k.receive([0, 0.7849, 0], 1.528, s + 0.057, [-pi / 2, 0, 0], 145, 0.952, 0.367)
+      for (const side of [-1, 1])
+        for (let t of [0.141, 0.176, 0.213])
+          box([side * t, 0.78494, 0], [t === 0.176 ? 0.04 : 0.006, 0.0009, s + 0.04], red, 8)
       for (let i = 0; i < 7; i++)
-        for (let side of [-1, 1]) place(side * (0.478 + rand() * 0.063), (i - 3) * 0.99 + rand() * 0.062)
+        for (let side of [-1, 1])
+          place(k, side * (0.485 + rand() * 0.037), (i - 3) * 0.99 + rand() * 0.062, pick(), rand)
       for (let i = 0; i < 4; i++) {
-        favor(rand() * 0.134, 0.789, -3.146 + 1.83 * i)
-        if (i % 2 === 0) balloon(0.016, 0.785, -2.674 + 1.94 * i, 2.059 + rand() * 0.554, scarlet)
+        favor(rand() * 0.134, 0.78494, -3.146 + 1.83 * i)
+        if (i % 2 === 0) {
+          const z = -2.674 + 1.94 * i
+          weight(0.016, 0.785, z)
+          balloon(0.016, 0.829, z, 2.059 + rand() * 0.554, scarlet)
+        }
       }
       for (let i = 0; i < 125; i++)
-        box([(rand() - 0.5) * 1.364, 0.789, (rand() - 0.5) * s], [0.027, 0.003, 0.012], pick(), 0, [
+        box([(rand() - 0.5) * 1.364, 0.78542, (rand() - 0.5) * s], [0.027, 0.0007, 0.012], pick(), 0, [
           0,
           rand() * pi,
           0,
@@ -127,41 +130,24 @@ export function decorate(k: Kit, item: Plan['sets'][number]) {
     }
     case 'cake': {
       bevel([0, -0.154, 0], [1.182, 0.051, 1.182], 0xf2c9a1, 8)
-      for (let i = 0; i < 4; i++)
-        at([0, -0.488, 0], i * pi * 0.5, () =>
-          at([0, 0, 0.553], 0, () => cloth(1.148, 0.638, 0xc33746, 7, 0.027, 0.016))
-        )
-      cyl([0, -0.107, 0], 0.408, 0.025, gold, 14, X, 0.388, 42)
-      cyl([0, -0.042, 0], 0.344, 0.122, 0xfad3b7, 22, X, 0.354, 42)
-      cyl([0, 0.081, 0], 0.241, 0.144, 0xf8d8af, 22, X, 0.251, 41)
-      for (const [r, y, n] of [
-        [0.35, -0.083, 29],
-        [0.334, 0.028, 24],
-        [0.229, 0.156, 17],
-      ]) {
-        ring([0, y - 0.013, 0], r, 0.022, 0xd66372, 22, dirZ, 31)
-        for (let j = 0; j < n; j++) {
-          const a = (j * tau) / n,
-            x = Math.cos(a) * r,
-            z = Math.sin(a) * r
-          ball([x, y, z], [0.034, 0.032, 0.034], 0xffefd8, 22, X, 7)
-          if (j % 2 === 0 && y > 0) ball([x, y + 0.029, z], [0.022, 0.027, 0.022], 0xcc2c25, 22, X, 8)
-        }
-      }
-      for (let i = 0; i < 7; i++) {
-        const a = (i * tau) / 7,
-          x = 0.124 * Math.cos(a),
-          z = 0.124 * Math.sin(a)
-        cyl([x, 0.229, z], 0.009, 0.139, palette[i], 23, X, 0.009, 9)
-        cyl([x, 0.303, z], 0.003, 0.022, black, 0, X, 0.003, 5)
-        ball([x, 0.333, z], [0.012, 0.028, 0.012], [6, 2.27, 0.33], 13, X, 8)
-      }
+      skirt(k, 0.56, 0.56, -0.157, -item.p[1], 0xc33746)
+      birthdayCake(k, rand)
       break
     }
     case 'partyPost': {
       for (let i = 0; i < 3; i++) {
         const a = (i * tau) / 3
-        balloon(0.592 * Math.cos(a), 0.941, 0.6 * Math.sin(a), 2.32 + i * 0.461, pick())
+        const x = 0.592 * Math.cos(a),
+          z = 0.6 * Math.sin(a),
+          f = 0.282 / Math.max(Math.abs(x), Math.abs(z))
+        const px = x * f,
+          pz = z * f
+        at([px, 0.941, pz], i === 0 ? pi * 0.5 : i === 1 ? 0 : pi, () => {
+          box([0, 0, -0.002], [0.035, 0.097, 0.011], 0xceae7c, 29, [0, 0, 0.121])
+          ring([0, 0.013, 0.008], 0.012, 0.003, 0xa58051, 14, [0, pi / 2, 0], 11, 4)
+          cyl([0, 0.016, 0.004], 0.006, 0.014, steel, 1, dirZ, 0.006, 8)
+        })
+        balloon(px + 0.012 * Math.cos(a), 0.961, pz + 0.012 * Math.sin(a), 2.32 + i * 0.461, pick(), x, z)
       }
       break
     }
@@ -170,17 +156,14 @@ export function decorate(k: Kit, item: Plan['sets'][number]) {
         at([a * 3.764, 2.211, 0], 0, () => cloth(3.269, 3.547, 0x911e2b, 19, 0.148, 0.054))
         for (let i = 0; i < 5; i++) {
           const x = (3.079 + 0.29 * i) * a
-          balloon(x, 0.55, 0.833 + rand() * 0.72, 2.059 + rand() * 1.324, pick())
+          const z = Math.min(i === 4 ? 1.312 : 1.555, 0.833 + rand() * 0.72)
+          weight(x, 0.453, z)
+          balloon(x, 0.497, z, 2.059 + rand() * 1.324, pick())
         }
-        box([a * 4.57, 0.923, 1.77], [0.676, 0.94, 0.653], ink, 6)
-        for (const h of [0.756, 1.146]) {
-          cyl([a * 4.57, h, 2.107], 0.169, 0.021, 0x4a4749, 1, dirZ)
-          cyl([a * 4.57, h, 2.123], 0.142, 0.021, 0x161616, 0, dirZ)
-          ball([a * 4.57, h, 2.123], [0.057, 0.057, 0.021], black, 6)
-        }
+        loudspeaker(k, a)
       }
       at([0, 3.613, 0.133], 0, () => cloth(10.863, 0.938, 0x911d2c, 44, 0.128, 0.079))
-      rect([0, 2.059, 0.046], 4.892, 2.894, 0x1e5768)
+      marquee(k)
       for (const [j, word] of ['HAPPY', 'BIRTHDAY'].entries()) {
         for (let i = 0; i < word.length; i++) {
           const x = (i - (word.length - 1) / 2) * 0.49
@@ -198,17 +181,6 @@ export function decorate(k: Kit, item: Plan['sets'][number]) {
             rotate
           )
         }
-      }
-      for (let i = 0; i < 29; i++) {
-        const a = (i * tau) / 29
-        ball(
-          [1.969 * Math.cos(a), 2.103 + Math.sin(a) * 1.064, 0.09],
-          [0.043, 0.043, 0.022],
-          [1.518, 0.571, 0.063],
-          5,
-          X,
-          6
-        )
       }
       at([0, 0.258, 2.32], 0, () => cloth(10.891, 0.43, 0x982832, 51, 0.042, 0.011))
       break
@@ -262,16 +234,7 @@ export function decorate(k: Kit, item: Plan['sets'][number]) {
       break
     }
     case 'gifts': {
-      for (let i = 0; i < 4; i++) {
-        const x = 0.26 * (i % 2 ? 1 : -1),
-          y = 0.2 + (i >> 1) * 0.397
-        box([x, y, 0], [0.476, 0.394, 0.521], pick())
-        const c = pick()
-        box([x, y, 0], [0.052, 0.402, 0.528], c)
-        box([x, y, 0], [0.484, 0.407, 0.053], c)
-        if (i > 1)
-          for (let sign of [-1, 1]) ring([x + sign * 0.056, y + 0.247, 0], 0.062, 0.014, c, 8, X, 11, 5)
-      }
+      gifts(k, pick, rand)
       break
     }
   }

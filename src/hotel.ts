@@ -1,16 +1,19 @@
-import { type Kit, pi, black, steel, gold, ink, ivory, wood, red, dirX, dirZ, X, seeded } from './workshop'
+import { buttons } from './lift'
+import { foyerPot } from './garden'
+import { roomLock, suitcase, pigeonholes } from './grand'
+import { frontDesk, serviceBell } from './reservations'
+import { sconce, tableLamp } from './lamps'
+import { type Kit, pi, steel, gold, ink, wood, dirX, dirZ, X } from './workshop'
 import type { Plan, V } from './plan'
 import { LOBBY } from './annex'
 
 const bronze = 0x946539,
   walnut = 0x61311c,
-  teak = 0x925133,
-  wine = 0x571f14,
-  cloth = 0xfce6bb
+  teak = 0x925133
 export function hotel(k: Kit, item: Plan['sets'][number]) {
   const { kind, size: s, tag } = item
   const { at, rect, bevel, cyl, ring, box, ball, rod, pipe, text } = k
-  const rand = seeded(382951 + Math.floor(item.p[0] * 212))
+
   function frame(p: V, w: number, h: number, t: number, b: number, c: number, mat = 2) {
     const [x, y, z] = p
     for (const a of [-1, 1]) {
@@ -22,13 +25,13 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
     case 'guestDoor': {
       box([0, 1.217, 0.041], [1.347, 2.434, 0.082], walnut, 2)
       box([0, 1.171, 0.087], [1.138, 2.342, 0.048], ink)
-      box([0, 1.161, 0.111], [1.089, 2.301, 0.028], teak, 2)
+      box([0, 1.161, 0.111], [1.089, 2.301, 0.028], teak, 33)
       for (const [y, h] of [
         [0.513, 0.681],
         [1.623, 1.051],
       ]) {
-        frame([0, y, 0.137], 0.876, h, 0.047, 0.029, walnut)
-        frame([0, y, 0.154], 0.904, h + 0.017, 0.013, 0.016, teak)
+        frame([0, y, 0.137], 0.792, h, 0.047, 0.029, walnut)
+        frame([0, y, 0.154], 0.821, h + 0.017, 0.013, 0.016, teak)
         rect([0, y, 0.127], 0.737, h - 0.151, 0x814026, 2)
       }
       for (let j of [-1, 1]) {
@@ -44,21 +47,7 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
           2
         )
       box([0, 0.114, 0.137], [1.017, 0.17, 0.023], bronze, 14)
-      box([0.414, 1.017, 0.152], [0.097, 0.272, 0.027], gold, 14)
-      cyl([0.415, 1.064, 0.181], 0.037, 0.057, bronze, 14, dirZ)
-      ball([0.414, 1.064, 0.23], [0.055, 0.051, 0.052], gold, 14, X, 10)
-      cyl([0.414, 0.965, 0.169], 0.017, 0.009, ink, 0, dirZ)
-      box([0.414, 0.947, 0.17], [0.012, 0.026, 0.005], black)
-      // Small brass escutcheon, peephole and stamped room number.
-      cyl([0, 1.504, 0.147], 0.025, 0.047, bronze, 14, dirZ)
-      cyl([0, 1.504, 0.174], 0.01, 0.012, black, 1, dirZ)
-      box([0, 1.861, 0.147], [0.389, 0.197, 0.029], bronze, 14)
-      box([0, 1.861, 0.17], [0.349, 0.153, 0.031], 0x280f09)
-      text(tag, [0, 1.861, 0.191], 0.318, 0.138, 0xffdb83, 3, 'serif')
-      if (+tag % 7 === 3) {
-        box([0.414, 0.927, 0.218], [0.104, 0.228, 0.013], wine, 0, [0, 0, 0.13])
-        text('Z z', [0.412, 0.94, 0.228], 0.091, 0.052, ivory)
-      }
+      roomLock(k, tag)
       break
     }
     case 'ceilingLamp': {
@@ -69,31 +58,9 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
       for (let a of [-1, 1]) box([0, -0.222, 0], [0.598, 0.011, 0.015], gold, 14, [0, a * pi * 0.25, 0])
       break
     }
-    case 'sconce': {
-      ball([0, 0, 0.032], [0.121, 0.235, 0.036], bronze, 14)
-      pipe(
-        [
-          [0, -0.144, 0.054],
-          [0, -0.181, 0.182],
-          [0, -0.143, 0.239],
-          [0, 0.026, 0.239],
-        ],
-        0.018,
-        gold,
-        14,
-        11,
-        7
-      )
-      cyl([0, -0.13, 0.239], 0.041, 0.074, bronze, 14, X, 0.068)
-      cyl([0, 0.08, 0.243], 0.087, 0.243, [1.71, 1.016, 0.447], 5, X, 0.167)
-      for (const [y, r] of [
-        [0.204, 0.089],
-        [-0.038, 0.169],
-      ])
-        ring([0, y, 0.243], r, 0.008, bronze, 14, dirZ, 19)
-      ball([0, -0.227, 0.239], [0.042, 0.069, 0.042], gold, 14)
+    case 'sconce':
+      sconce(k)
       break
-    }
     case 'transom': {
       frame([0, 1.049, 0], 2.12, 2.283, 0.11, 0.119, walnut)
       frame([0, 1.049, 0.054], 1.943, 2.106, 0.051, 0.103, gold, 14)
@@ -208,26 +175,7 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
       bevel([0, 1.067, 0], [5.91, 0.092, 0.938], teak, 2, 0.016)
       for (let x = -2.193; x < 2.26; x += 1.102) frame([x, 0.544, 0.397], 1.064, 0.762, 0.049, 0.048, teak)
       for (let y of [0.114, 0.95]) box([0, y, 0.409], [5.713, 0.046, 0.055], bronze, 14)
-      // A shadowed rack of a hundred numbered pigeonholes behind the counter.
-      box([0, 1.788, -1.621], [6.429, 2.619, 0.096], 0x200f09)
-      for (let i = 0; i <= 20; i++) box([-3.178 + 0.318 * i, 1.826, -1.493], [0.024, 2.604, 0.264], walnut, 2)
-      for (let j = 0; j <= 8; j++) {
-        const y = 0.518 + j * 0.321
-        box([0, y, -1.493], [6.424, 0.027, 0.271], teak, 2)
-        if (j === 8) break
-        for (let i = 0; i < 20; i++) {
-          const x = -3.019 + 0.318 * i
-          box([x, y, -1.352], [0.064, 0.018, 0.016], gold, 14)
-          if (rand() > 0.55) continue
-          if (rand() > 0.44) {
-            for (let t = 0; t < 1 + rand() * 3; t++)
-              box([x, y + 0.041 + t * 0.039, -1.506], [0.217, 0.034, 0.211], t % 2 ? 0xb39876 : ivory)
-          } else {
-            rod([x, y + 0.306, -1.428], [x, y + 0.179, -1.428], 0.005, gold, 14)
-            box([x, y + 0.142, -1.426], [0.056, 0.093, 0.019], rand() > 0.14 ? bronze : red, 14)
-          }
-        }
-      }
+      pigeonholes(k)
       box([0, 4.918, -2.284], [4.251, 1.311, 0.069], walnut, 2)
       frame([0, 4.918, -2.227], 4.196, 1.264, 0.043, 0.069, gold, 14)
       text('GRAND', [0, 5.045, -2.229], 2.943, 0.641, 0xffde97, 3, 'serif')
@@ -235,114 +183,21 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
       box([0, 0.658, 0.454], [1.814, 0.374, 0.049], 0x482a1a, 2)
       frame([0, 0.658, 0.481], 1.773, 0.332, 0.016, 0.017, bronze, 14)
       text('R E C E P T I O N', [0, 0.659, 0.494], 1.476, 0.19, 0xe5bf83, 3, 'serif')
-      box([-1.183, 1.147, 0.039], [0.677, 0.074, 0.392], 0x352214, 2, [0, 0.094, 0])
-      for (let i = 0; i < 7; i++)
-        box([-1.182, 1.19 + i * 0.002, 0.04], [0.621, 0.002, 0.36], i % 2 ? ivory : 0x9a9077, 0, [
-          0,
-          0.083 + i * 0.018,
-          0,
-        ])
-      box([-1.194, 1.21, 0.042], [0.009, 0.013, 0.364], bronze, 14, [0, 0.11, 0])
-      // Black bakelite rotary telephone and a hanging coiled cord.
-      at([1.416, 1.139, 0.054], -0.354, () => {
-        bevel([0, 0.054, 0], [0.361, 0.16, 0.298], 0x171417, 1, 0.037)
-        cyl([0, 0.142, 0.019], 0.108, 0.023, steel, 1, X, 0.114, 28)
-        for (let i = 0; i < 10; i++) {
-          let theta = 0.497 * i
-          cyl(
-            [0.082 * Math.cos(theta), 0.156, 0.017 + 0.082 * Math.sin(theta)],
-            0.014,
-            0.009,
-            ink,
-            0,
-            X,
-            0.014,
-            7
-          )
-        }
-        pipe(
-          [
-            [-0.193, 0.159, -0.074],
-            [-0.15, 0.213, -0.089],
-            [0.0, 0.23, -0.092],
-            [0.153, 0.209, -0.086],
-            [0.191, 0.162, -0.072],
-          ],
-          0.038,
-          ink,
-          1,
-          23
-        )
-        for (let x of [-0.183, 0.183]) ball([x, 0.162, -0.076], [0.063, 0.046, 0.057], ink, 1)
-        const cord: V[] = []
-        for (let i = 0; i <= 118; i++) {
-          const t = i / 118,
-            s = t * 27 * pi
-          cord.push([
-            -0.188 - 0.173 * Math.sin(t * pi) + 0.014 * Math.cos(s),
-            0.17 - 0.393 * t + 0.014 * Math.sin(s),
-            -0.085 - 0.456 * t,
-          ])
-        }
-        pipe(cord, 0.0069, black, 6, 135, 6)
-      })
+      frontDesk(k)
       for (const a of [-1, 1]) {
-        at([a * 2.363, 1.128, 0], 0, () => {
-          cyl([0, 0.017, 0], 0.164, 0.034, bronze, 14)
-          cyl([0, 0.293, 0], 0.019, 0.559, gold, 14)
-          cyl([0, 0.565, 0], 0.143, 0.285, [1.163, 0.72, 0.319], 5, X, 0.254, 20)
-          ball([0, 0.731, 0], [0.042, 0.073, 0.042], bronze, 14)
-        })
+        at([a * 2.363, 1.113, 0], 0, () => tableLamp(k, true))
       }
       break
     }
-    case 'bell': {
-      cyl([0, 0.012, 0], 0.117, 0.032, ink, 1, X, 0.128, 32)
-      cyl([0, 0.039, 0], 0.104, 0.023, bronze, 14, X, 0.121, 32)
-      ball([0, 0.071, 0], [0.099, 0.082, 0.099], 0xffc977, 14, X, 28)
-      ring([0, 0.071, 0], 0.104, 0.009, gold, 14, dirZ, 30)
-      cyl([0, 0.168, 0], 0.012, 0.046, black, 1)
-      cyl([0, 0.192, 0], 0.032, 0.011, gold, 14)
+    case 'bell':
+      serviceBell(k)
       break
-    }
-    case 'pot': {
-      cyl([0, 0.26, 0], 0.258, 0.472, 0x8c5343, 12, X, 0.186, 23)
-      ring([0, 0.497, 0], 0.239, 0.039, bronze, 14, dirZ)
-      cyl([0, 0.484, 0], 0.222, 0.026, ink)
-      for (let i = 0; i < 14; i++)
-        at(X, i * 2.389, () => {
-          const x = 0.163 + 0.272 * rand(),
-            h = 0.813 + rand() * 0.844
-          rod([0, 0.48, 0], [x, h, 0], 0.006, 0x385323, 0, 0.018)
-          ball(
-            [x, h, 0],
-            [0.082, 0.299, 0.029],
-            i % 3 ? 0x254a2c : 0x6c6931,
-            0,
-            [rand() * 0.5, rand() * 0.5, -x * 1.469],
-            8
-          )
-        })
+    case 'pot':
+      foyerPot(k, item.p[2])
       break
-    }
-    case 'case': {
-      bevel([0, 0.251, 0], [0.675, 0.483, 0.269], 0x804a30, 8, 0.062)
-      for (const a of [-1, 1]) {
-        box([a * 0.185, 0.252, 0], [0.067, 0.494, 0.281], 0x39281f)
-        box([a * 0.185, 0.407, 0.151], [0.07, 0.061, 0.015], gold, 14)
-      }
-      pipe(
-        [
-          [-0.112, 0.488, 0],
-          [-0.086, 0.575, 0],
-          [0.089, 0.576, 0],
-          [0.119, 0.49, 0],
-        ],
-        0.017,
-        0x4d2d1f
-      )
+    case 'case':
+      suitcase(k, item.p[2] > 35 ? 2 : item.p[0] < 30.7 ? 1 : 0)
       break
-    }
     case 'car': {
       const lobby = Math.abs(item.p[2] - LOBBY) < 0.5
       for (const a of [-1, 1]) {
@@ -358,22 +213,7 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
         box([a * 1.288, 1.884, -1.667], [2.592, 0.046, 0.038], bronze, 14, [0, pi / 2, 0])
       }
       box([0, 2.408, 0.06], [2.093, 0.166, 0.165], walnut, 2)
-      box([0, 2.628, 0.024], [0.638, 0.357, 0.053], bronze, 14)
-      rect([0, 2.627, 0.054], 0.577, 0.243, black)
-      text(lobby ? '05' : '00', [0, 2.631, 0.061], 0.373, 0.18, [2.326, 0.485, 0.106], 4, 'monospace')
-      box([-1.197, 1.332, 0.042], [0.183, 0.479, 0.089], bronze, 14)
-      ring([-1.197, 1.341, 0.093], 0.049, 0.014, gold, 14)
-      cyl([-1.197, 1.341, 0.115], 0.032, 0.019, [1.741, 0.691, 0.141], 5, dirZ)
-      box([0, 0.008, -0.13], [1.73, 0.015, 0.337], steel, 1)
-      for (let a of [-0.214, -0.082]) box([0, 0.018, a], [1.691, 0.007, 0.013], ink)
-      at([0, 0, -0.34], pi, () => {
-        box([0, 2.381, 0.016], [1.82, 0.129, 0.058], bronze, 14)
-        box([-1.09, 1.326, 0.022], [0.342, 0.792, 0.056], bronze, 14)
-        text(lobby ? '00' : '05', [-1.09, 1.573, 0.052], 0.213, 0.119, ivory)
-        cyl([-1.09, 1.334, 0.071], 0.077, 0.037, ink, 1, dirZ)
-        cyl([-1.09, 1.334, 0.096], 0.054, 0.041, [1.69, 0.61, 0.112], 5, dirZ)
-        text(lobby ? 'POOL' : 'HOTEL', [-1.09, 1.099, 0.054], 0.264, 0.061, ivory)
-      })
+      buttons(k, lobby)
       box([0, 1.188, -2.992], [2.638, 1.548, 0.033], walnut, 2)
       box([0, 1.162, -2.96], [2.34, 1.348, 0.046], 0x45312b, 2)
       frame([0, 1.164, -2.92], 2.298, 1.278, 0.036, 0.033, bronze, 14)
@@ -404,12 +244,4 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
       break
     }
   }
-}
-
-export function leaf(k: Kit, sign: number) {
-  const { box } = k
-  box([0, 1.17, 0], [0.877, 2.341, 0.078], 0x846c4b, 1)
-  box([sign * 0.42, 1.17, 0], [0.032, 2.341, 0.093], black)
-  for (let x of [-0.31, -0.27, 0.27, 0.31]) box([x, 1.17, 0], [0.014, 2.341, 0.099], gold, 14)
-  for (let y of [0.126, 2.207]) box([0, y, 0], [0.829, 0.041, 0.094], bronze, 14)
 }

@@ -270,18 +270,15 @@ export function makeFittings(plan: Plan, uniforms: Record<string, T.IUniform>) {
     cylinder([x, y + 0.003, z], 0.069, 0.006, rubber, 0)
     cylinder([x, y + 0.014, z], 0.054, 0.021, brushed, 1, undefined, 0.068, 28)
     cylinder([x, y + 0.028, z], 0.029, 0.015, chrome, 1)
+    cylinder([x, y + 0.036, z], 0.026, 0.003, rubber, 0)
+    add(new T.TorusGeometry(0.056, 0.0018, 5, 28), [x, y + 0.022, z], steel, 1, [pi / 2, 0, 0])
     for (let i = 0; i < 3; i++) {
       const a = (i * 2 * pi) / 3
-      cylinder(
-        [x + 0.046 * Math.sin(a), y + 0.027, z + 0.046 * Math.cos(a)],
-        0.006,
-        0.008,
-        brushed,
-        2,
-        undefined,
-        0.006,
-        6
-      )
+      const u = x + 0.046 * Math.sin(a),
+        v = z + 0.046 * Math.cos(a)
+      cylinder([u, y + 0.025, v], 0.0089, 0.003, steel, 2, undefined, 0.0091, 10)
+      cylinder([u, y + 0.029, v], 0.006, 0.006, brushed, 2, undefined, 0.006, 6)
+      cylinder([u, y + 0.032, v], 0.0021, 0.001, dark, 0, undefined, 0.0021, 6)
     }
   }
   function label(tag: string) {
@@ -463,6 +460,11 @@ export function makeFittings(plan: Plan, uniforms: Record<string, T.IUniform>) {
         for (const y of [-0.16, -0.44]) {
           box([0, y, -0.22], [0.587, 0.033, 0.104], chrome, 1, 0.009)
           box([0, y + 0.021, -0.22], [0.504, 0.011, 0.077], rubber, 0)
+          for (let j = -2; j <= 2; j++) box([0, y + 0.0276, -0.22 + 0.014 * j], [0.498, 0.002, 0.004], dark)
+          for (const x of [-0.275, 0.275]) {
+            box([x, y, -0.225], [0.049, 0.049, 0.082], brushed, 2, 0.008)
+            cylinder([x, y, -0.181], 0.014, 0.008, brushed, 2, [pi / 2, 0, 0], 0.014, 6)
+          }
         }
         break
       }
@@ -478,6 +480,17 @@ export function makeFittings(plan: Plan, uniforms: Record<string, T.IUniform>) {
           size * 47
         )
         for (const z of [-0.063, 0.063]) box([0, 0, z], [size, 0.003, 0.008], brushed, 2)
+        const spans = Math.ceil(size / 1.23)
+        for (let i = 0; i <= spans; i++) {
+          const x = size * (i / spans - 0.5)
+          box([x, 0.0004, 0], [0.015, 0.002, 0.12], steel, 2)
+          box([x, 0.0018, 0], [0.0017, 0.0004, 0.12], rubber)
+          for (const z of [-0.043, 0.043]) {
+            const u = x + (i === spans ? -0.005 : 0.005)
+            cylinder([u, 0.0017, z], 0.0044, 0.0021, brushed, 1, undefined, 0.0044, 9)
+            box([u, 0.0028, z], [0.006, 0.0006, 0.001], dark, 0, 0, [0, 0.59 * i, 0])
+          }
+        }
         break
       }
       case 'number':
@@ -538,29 +551,6 @@ export function makeFittings(plan: Plan, uniforms: Record<string, T.IUniform>) {
           26,
           7
         )
-        break
-      }
-      case 'locker': {
-        box([0, 0.938, 0.21], [0.455, 1.87, 0.42], dark)
-        box([0, 0.037, 0.202], [0.448, 0.063, 0.42], [0.09, 0.125, 0.127])
-        const patina = 0.022 * Math.sin(37 * p[0])
-        box(
-          [0, 0.966, 0.419],
-          [0.444, 1.792, 0.036],
-          [0.214 + patina, 0.398 + patina, 0.369 + patina],
-          0,
-          0.008
-        )
-        for (const y of [0.16, 1.68])
-          for (let i = 0; i < 5; i++) {
-            box([0, y + i * 0.027, 0.439], [0.243, 0.011, 0.004], rubber)
-            box([0, y + 0.008 + i * 0.027, 0.443], [0.242, 0.006, 0.014], [0.215, 0.384, 0.36])
-          }
-        box([0.156, 0.91, 0.445], [0.051, 0.163, 0.028], brushed, 2, 0.006)
-        cylinder([0.156, 0.955, 0.46], 0.019, 0.016, steel, 1, [pi / 2, 0, 0])
-        box([0.156, 0.955, 0.47], [0.003, 0.019, 0.002], rubber)
-        box([0, 1.476, 0.439], [0.112, 0.052, 0.008], enamel)
-        print(String(11 + Math.round((p[0] + 2.14) / 0.46)), [0, 1.476, 0.444], 0.072, 0.036)
         break
       }
       case 'shower': {
@@ -639,21 +629,6 @@ export function makeFittings(plan: Plan, uniforms: Record<string, T.IUniform>) {
           }
         break
       }
-      case 'socket': {
-        box([0, 0, 0.006], [0.147, 0.092, 0.012], [0.702, 0.66, 0.512], 0, 0.004)
-        for (const x of [-0.034, 0.034]) {
-          for (const side of [-1, 1]) box([x + 0.009 * side, 0.008, 0.013], [0.004, 0.016, 0.002], rubber)
-          cylinder([x, -0.012, 0.013], 0.004, 0.002, rubber, 0, [pi / 2, 0, 0], 0.004, 8)
-        }
-        break
-      }
-      case 'vent': {
-        box([0, 0, 0], [1.14, 0.023, 0.54], rubber)
-        for (let i = 0; i < 7; i++)
-          box([0, -0.006, 0], [1.13 - i * 0.072, 0.018, 0.522 - i * 0.072], [0.321, 0.291, 0.241])
-        add(new T.PlaneGeometry(1.09, 0.487), [0, -0.019, 0], [0.211, 0.19, 0.141], 5, [pi / 2, 0, 0], -1, 46)
-        break
-      }
       case 'exit': {
         const ceiling = p[2] < -30.56 ? 2.72 : 2.76
         const gap = ceiling - p[1]
@@ -675,8 +650,6 @@ export function makeFittings(plan: Plan, uniforms: Record<string, T.IUniform>) {
         box([0, 1.125, 0.018], [1.14, 2.25, 0.064], [0.194, 0.146, 0.065], 0, 0.008)
         box([0, 1.07, 0.052], [1.01, 2.14, 0.012], dark)
         box([0, 1.073, 0.058], [0.994, 2.123, 0.013], [0.383, 0.312, 0.159], 0, 0.004)
-        for (const x of [-0.31, 0.31]) box([x, 1.53, 0.066], [0.009, 0.32, 0.009], brushed, 2)
-        box([0, 1.53, 0.069], [0.627, 0.293, 0.006], [0.052, 0.049, 0.032], 0)
         box([0.384, 1.036, 0.07], [0.068, 0.24, 0.021], brushed, 2, 0.007)
         tube(
           [

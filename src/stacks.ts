@@ -1,33 +1,25 @@
-import { type Kit, pi, black, steel, gold, ink, ivory, wood, red, dirX, dirZ, X, seeded } from './workshop'
+import { panicDoor } from './doors'
+import { terminal } from './workstation'
+import { cassette, cartons, securityCamera, endTitle } from './records'
+import { tableLamp } from './lamps'
+import { shelving } from './bindery'
+import { receiver } from './analogue'
+import { disconnect, spool } from './disconnect'
+import { type Kit, pi, black, steel, gold, ink, ivory, dirX, dirZ } from './workshop'
 import type { Plan, V } from './plan'
 const oak = 0x875533,
   edge = 0xb88951,
   walnut = 0x5f3821,
   coal = 0x151b1c,
-  casework = 0x8d8a74,
   paper = 0xd8ca9f
-const amber: V = [2.31, 0.396, 0.037],
-  green: V = [0.183, 2.63, 1.81],
-  blue: V = [0.228, 0.665, 0.823]
+const green: V = [0.183, 2.63, 1.81]
 export function storage(k: Kit, item: Plan['sets'][number]) {
   const { kind, p, size: s, tag } = item
-  const { box, at, rod, rect, bevel, ball, cyl, ring, text, pipe } = k
+  const { box, at, rod, bevel, cyl, text, pipe } = k
   switch (kind) {
-    case 'spool': {
-      for (const sign of [-1, 1]) {
-        box([sign * 1.482, 1.311, 0.042], [0.103, 2.61, 0.142], 0x414641, 1)
-        box([sign * 1.493, 1.144, 0.134], [0.127, 2.27, 0.077], black, 6)
-        for (let i = 0; i < 7; i++)
-          box([sign * 1.493, 0.163 + 0.327 * i, 0.181], [0.117, 0.191, 0.025], 0xd99a21, 0, [0, 0, 0.234])
-        bevel([1.701 * sign, 1.22, 0.104], [0.169, 0.416, 0.163], 0x565a57, 7, 0.012)
-        cyl([1.701 * sign, 1.208, 0.202], 0.061, 0.09, 0xb3371d, 0, dirZ)
-        box([1.701 * sign, 1.341, 0.196], [0.067, 0.018, 0.022], green, 5)
-      }
-      box([0, 2.767, 0.092], [3.345, 0.532, 0.356], 0x282b26, 7)
-      box([0, 2.747, 0.281], [1.937, 0.329, 0.031], 0x303730, 0)
-      text('06    /    TAPE', [0, 2.752, 0.305], 1.433, 0.226, ivory, 4)
+    case 'spool':
+      spool(k)
       break
-    }
     case 'guide-lamp': {
       bevel([0, 0, 0.023], [0.421, 0.193, 0.047], 0x232727, 6, 0.009)
       box([0, 0, 0.049], [0.386, 0.154, 0.012], 0x16574a, 5)
@@ -45,20 +37,9 @@ export function storage(k: Kit, item: Plan['sets'][number]) {
       text('06', [0, 0, 0.012], 1.214, 0.69, 0xe0d5b7, 24)
       break
     }
-    case 'breaker': {
-      box([0, 0, 0.128], [0.621, 0.716, 0.259], 0x505454, 7)
-      bevel([0, 0, 0.251], [0.587, 0.642, 0.052], 0x696f64, 1, 0.012)
-      box([0, 0.202, 0.294], [0.454, 0.145, 0.026], black)
-      text('LIGHTS', [0, 0.203, 0.313], 0.381, 0.096, 0xe1d9bb, 4)
-      for (let i = -1; i <= 1; i++)
-        box([i * 0.129, 0.089, 0.289], [0.033, 0.021, 0.023], i === 1 ? green : amber, 5)
-      for (const a of [-1, 1]) {
-        bevel([0.131 * a, -0.111, 0.318], [0.09, 0.267, 0.09], ink, 6, 0.014)
-        cyl([0.131 * a, -0.105, 0.376], 0.047, 0.104, steel, 1, dirX)
-        rod([a * 0.131, 0.311, 0.184], [a * 0.131, 1.587, 0.184], 0.029, 0x46403a, 1)
-      }
+    case 'breaker':
+      disconnect(k)
       break
-    }
     case 'wire-run': {
       const a = s / 2
       for (let i = 0; i < 4; i++) {
@@ -70,7 +51,7 @@ export function storage(k: Kit, item: Plan['sets'][number]) {
       for (let x = -a + 0.1; x < a; x += 2.39) {
         box([x, -0.224, -0.97], [0.073, 0.058, 0.895], black, 1)
         rod([x, -0.21, -0.557], [x, 0.31, -0.557], 0.014, steel)
-        if (x < 9 && x > -9)
+        if (x < 9 && x > -9 && (p[2] > -34 || x < -6.792 || x > -0.224))
           pipe(
             [
               [x, 0, -1.21],
@@ -95,8 +76,15 @@ export function storage(k: Kit, item: Plan['sets'][number]) {
         box([a * 1.631, 1.211, -0.155], [0.115, 2.422, 0.329], walnut, 2)
         box([a * 1.655, 1.231, -0.303], [0.151, 2.461, 0.126], edge, 2)
       }
-      box([0, 2.618, 0.07], [1.96, 0.317, 0.15], black, 2)
-      text('ARCHIVE', [0, 2.612, 0.166], 1.62, 0.21, [2.01, 1.211, 0.736], 4, 'serif')
+      for (const side of [-1, 1])
+        rod([side * 0.803, 2.412, 1.046], [side * 0.803, 2.926, 1.046], 0.014, gold, 14)
+      bevel([0, 2.305, 1.046], [1.985, 0.284, 0.113], walnut, 2, 0.016)
+      box([0, 2.306, 1.107], [1.927, 0.249, 0.014], 0x30231e, 26)
+      for (const a of [-1, 1]) {
+        box([0, 2.305 + a * 0.119, 1.116], [1.933, 0.011, 0.009], gold, 14)
+        box([a * 0.957, 2.305, 1.116], [0.011, 0.238, 0.009], gold, 14)
+      }
+      text('ARCHIVE', [0, 2.304, 1.117], 1.59, 0.183, [1.936, 1.182, 0.657], 4, 'serif')
       break
     }
     case 'light-pan': {
@@ -107,79 +95,12 @@ export function storage(k: Kit, item: Plan['sets'][number]) {
       for (let i = -6; i <= 6; i++) box([0, -0.004, i * 0.11], [0.343, 0.017, 0.006], 0x696859, 1)
       break
     }
-    case 'stack': {
-      const a = s / 2
-      const rnd = seeded(12319 + Number(tag) * 231)
-      for (const end of [-1, 1])
-        at([0, 0, end * a], end === 1 ? 0 : pi, () => {
-          box([0, 1.077, 0.021], [0.874, 2.154, 0.083], oak, 2)
-          box([0, 0.091, 0.064], [0.858, 0.165, 0.061], walnut, 2)
-          box([0, 2.118, 0.064], [0.869, 0.063, 0.091], edge, 2)
-          box([0, 1.736, 0.068], [0.462, 0.249, 0.04], ink)
-          text(tag, [0, 1.736, 0.095], 0.273, 0.172, ivory, 3, 'serif')
-          for (const side of [-1, 1]) {
-            box([side * 0.385, 1.096, 0.061], [0.042, 2.04, 0.069], edge, 2)
-            cyl([side * 0.187, 1.736, 0.101], 0.009, 0.007, gold, 14, dirZ, 0.009, 7)
-          }
-        })
-      box([0, 2.165, 0], [0.933, 0.099, s + 0.181], edge, 2)
-      box([0, 0.076, 0], [0.782, 0.152, s + 0.092], walnut, 2)
-      const stock = [0x322e24, 0x152128, 0x6e2522, 0x122526, 0x171716, 0x3a5141, 0xc9b782, 0x28323f, 0x53412d]
-      for (const side of [-1, 1])
-        at(X, side * pi * 0.5, () => {
-          for (let i = 0; i <= 6; i++) {
-            const y = 0.164 + 0.322 * i
-            box([0, y, 0.357], [s, 0.041, 0.155], oak, 2)
-            box([0, y - 0.003, 0.434], [s, 0.052, 0.02], edge, 2)
-            if (i === 6) continue
-            // Mostly empty stacks, with small runs of numbered cassettes.
-            if (rnd() < 0.386) continue
-            const slot = Math.floor(rnd() * 3)
-            const count = Math.floor(4 + rnd() * 13)
-            const start = -a + (slot * s) / 3 + 0.083 + rnd() * 0.19
-            for (let t = 0; t < count; t++) {
-              const x = start + t * 0.067
-              if (x > -a + ((slot + 1) * s) / 3 - 0.081) break
-              const h = 0.201 + rnd() * 0.076,
-                w = 0.049 + 0.014 * rnd(),
-                z = 0.428 + 0.025 * rnd()
-              box([x, y + 0.022 + h * 0.5, z - 0.071], [w, h, 0.142], stock[Math.floor(rnd() * stock.length)])
-              box([x, y + 0.054, z + 0.001], [w * 0.776, 0.037, 0.004], rnd() < 0.636 ? paper : red)
-              if (rnd() < 0.66)
-                box(
-                  [x, y + h - 0.057, z + 0.002],
-                  [w * 0.583, 0.116, 0.004],
-                  rnd() < 0.713 ? 0xcbc39c : 0x777164
-                )
-            }
-          }
-          for (const a1 of [-1, 1]) box([(a1 * s) / 6, 1.097, 0.367], [0.035, 1.968, 0.153], oak, 2)
-        })
+    case 'stack':
+      shelving(k, s, tag)
       break
-    }
-    case 'cam': {
-      box([0, 0, 0.066], [0.217, 0.241, 0.145], casework)
-      rod([0, 0, 0.103], [0, 0.071, 0.316], 0.038, black, 6)
-      at([0, 0.139, 0.421], 0, () => {
-        bevel(X, [0.249, 0.203, 0.424], 0xaea995, 0, 0.013, [0.36, 0, 0])
-        cyl([0, -0.093, 0.238], 0.071, 0.136, ink, 6, [pi / 2 + 0.36, 0, 0])
-        cyl([0, -0.117, 0.304], 0.05, 0.019, 0x324443, 1, [pi / 2 + 0.36, 0, 0])
-        ball([0.084, -0.071, 0.185], [0.013, 0.013, 0.013], amber, 5)
-        pipe(
-          [
-            [0, 0.072, -0.174],
-            [0, -0.023, -0.336],
-            [0.214, -0.251, -0.264],
-            [0.217, -0.266, -0.111],
-            [0.113, -0.165, 0.053],
-          ],
-          0.009,
-          ink,
-          6
-        )
-      })
+    case 'cam':
+      securityCamera(k, p[2] < -50 ? item.r : item.r - pi)
       break
-    }
     case 'return-air': {
       box([0, 0, 0], [1.046, 0.034, 0.583], 0x3a3a36)
       for (let i = -6; i <= 6; i++)
@@ -190,31 +111,13 @@ export function storage(k: Kit, item: Plan['sets'][number]) {
       }
       break
     }
-    case 'archive-box': {
-      for (let i = 0; i < 3; i++)
-        at([0.024 * i, 0.154 + 0.307 * i, 0], i * 0.142, () => {
-          box(X, [0.597, 0.296, 0.463], i === 1 ? 0x8e673f : 0xaa855a, 8)
-          box([0, 0.139, 0], [0.623, 0.06, 0.501], 0xca9b64, 8)
-          for (const s of [-1, 1]) {
-            box([0, 0.013, s * 0.232], [0.139, 0.046, 0.004], black)
-            box([-0.163, -0.046, s * 0.234], [0.127, 0.092, 0.003], ivory)
-          }
-        })
+    case 'archive-box':
+      cartons(k, p[0])
       break
-    }
     case 'the-end': {
       box([0, 3.42, 0.087], [4.925, 0.114, 0.709], walnut, 2)
       box([0, 3.386, 0.461], [4.889, 0.133, 0.035], oak, 2)
-      for (let i = 0; i < 3; i++)
-        text(
-          'THE END',
-          [0.015 - 0.007 * i, 2.742 + 0.01 * i, 0.037 + 0.012 * i],
-          4.751,
-          0.813,
-          i < 2 ? 0x1c1a17 : 0x953224,
-          3,
-          'serif'
-        )
+      endTitle(k)
       for (let x of [-2.662, 2.662]) {
         box([x, 1.811, 0], [0.113, 3.622, 0.298], oak, 2)
         box([x, 1.81, 0.164], [0.029, 3.62, 0.036], edge, 2)
@@ -222,83 +125,38 @@ export function storage(k: Kit, item: Plan['sets'][number]) {
       break
     }
     case 'vhs-counter': {
+      k.receive([0, 0.96882, 0], 5.078, 1.309, undefined, 215, 0.91, 0.619)
       box([0, 0.925, 0], [5.081, 0.087, 1.311], edge, 2)
       box([0, 0.846, 0.632], [5.026, 0.061, 0.041], walnut, 2)
       for (let i = -15; i <= 15; i++) box([i * 0.159, 0.421, 0.633], [0.116, 0.791, 0.064], oak, 2)
       box([0, 0.573, 0.696], [1.787, 0.368, 0.071], coal, 1)
       text('RETURNS', [0, 0.573, 0.735], 1.507, 0.197, ivory, 3, 'serif')
       for (const a of [-1, 1]) {
-        for (let j = 0; j < 6; j++)
-          at([a * (0.898 + j * 0.012), 0.984 + j * 0.031, 0.248], a * 0.09 * j, () => {
-            box(X, [0.217, 0.029, 0.124], black)
-            box([0, 0, 0.063], [0.168, 0.017, 0.004], paper)
-          })
-        cyl([a * 1.933, 1.013, 0], 0.138, 0.089, 0xb58a4f, 14)
-        cyl([a * 1.933, 1.228, 0], 0.019, 0.429, gold, 14)
-        cyl([a * 1.933, 1.484, 0], 0.119, 0.255, 0xd2ae6b, 5, X, 0.229)
-        ball([a * 1.933, 1.635, 0], [0.019, 0.024, 0.019], gold, 14)
+        const n = a > 0 ? 4 : 6
+        for (let j = 0; j < n; j++)
+          at([a * (0.889 + j * 0.004), 0.981 + j * 0.025, 0.248], a * 0.067 * j, () =>
+            cassette(k, 3 + j + (a > 0 ? 0 : 4), j === n - 1)
+          )
+        at([a * 1.289, 0.981, 0.378], a * -0.417, () => cassette(k, a > 0 ? 6 : 0, true))
+        at([a * 1.933, 0.9685, 0], 0, () => tableLamp(k))
       }
-      pipe(
-        [
-          [0.619, 0.995, 0.17],
-          [0.868, 0.991, -0.152],
-          [1.131, 0.995, -0.45],
-          [0.964, 0.927, -0.697],
-          [0.934, 0.105, -0.791],
-          [0.392, 0.023, -1.309],
-        ],
-        0.018,
-        ink,
-        6
-      )
       break
     }
     case 'editing': {
+      k.receive([0, 0.88482, 0], 2.951, 1.118, undefined, 151, 0.91, 0.477)
       box([0, 0.855, 0], [2.953, 0.059, 1.12], edge, 2)
       for (const a of [-1, 1]) {
-        at([a * 0.733, 0.899, 0], -0.099 * a, () => {
-          bevel([0, 0.245, -0.057], [0.591, 0.481, 0.527], casework, 0, 0.024)
-          box([0, 0.257, 0.221], [0.499, 0.392, 0.049], 0x232927, 6)
-          bevel([0, 0.257, 0.252], [0.456, 0.343, 0.028], 0x253433, 1, 0.012)
-          box([0, 0.028, 0.369], [0.478, 0.043, 0.155], casework)
-          for (let i = 0; i < 5; i++)
-            for (let j = 0; j < 15; j++)
-              box([-0.193 + j * 0.027, 0.056, 0.326 + 0.026 * i], [0.023, 0.017, 0.023], paper)
-          box([0.172, 0.073, 0.217], [0.021, 0.013, 0.028], green, 5)
-          for (let j = 0; j < 7; j++) box([0.301, 0.114, -0.201 + j * 0.043], [0.003, 0.119, 0.017], ink)
+        at([a * 0.733, 0.8845, 0], -0.099 * a, () => {
+          terminal(k, a === 1 && p[2] < -40)
         })
       }
       break
     }
-    case 'deadEnd': {
-      box([0, 1.243, 0.036], [1.69, 2.481, 0.079], walnut, 2)
-      box([0, 1.152, 0.091], [1.49, 2.307, 0.071], 0x695844, 2)
-      box([0, 1.057, 0.142], [1.414, 0.117, 0.063], steel, 1)
-      for (let a of [-1, 1]) {
-        box([a * 0.344, 1.781, 0.152], [0.493, 0.432, 0.057], ink)
-        box([a * 0.344, 1.781, 0.176], [0.432, 0.379, 0.022], 0x293532, 1)
-      }
+    case 'deadEnd':
+      panicDoor(k, 2, '', true)
       break
-    }
-    case 'master': {
-      // Rounded dark monitor surround and an early VHS deck below the glass.
-      bevel([0, 0.018, -0.087], [1.167, 0.914, 0.676], 0x292b2a, 6, 0.041)
-      bevel([-0.073, 0.017, 0.244], [0.934, 0.739, 0.09], ink, 6, 0.042)
-      for (let i = 0; i < 12; i++) box([0.483, -0.323 + i * 0.022, 0.26], [0.123, 0.011, 0.021], ink)
-      for (let i = 0; i < 2; i++) {
-        cyl([0.479, 0.242 - i * 0.168, 0.271], 0.062, 0.061, steel, 1, dirZ, 0.062, 17)
-        cyl([0.479, 0.242 - i * 0.168, 0.296], 0.051, 0.032, black, 6, dirZ, 0.051, 17)
-        box([0.479, 0.242 - i * 0.168, 0.32], [0.011, 0.083, 0.009], 0x888071, 0, [0, 0, i * 0.46])
-      }
-      bevel([0, -0.499, 0.019], [1.13, 0.134, 0.631], black, 6, 0.009)
-      box([-0.127, -0.496, 0.341], [0.507, 0.066, 0.015], ink)
-      box([-0.136, -0.498, 0.349], [0.402, 0.026, 0.007], 0x756b5f)
-      for (let i = 0; i < 5; i++)
-        box([0.194 + i * 0.06, -0.51, 0.347], [0.048, 0.049, 0.03], i === 2 ? 0xb83420 : 0x7e7c76)
-      for (const a of [-1, 1])
-        box([a * 0.432, -0.499, 0.347], [0.012, 0.012, 0.011], a < 0 ? amber : green, 5)
-      text('VHS', [-0.474, -0.496, 0.353], 0.089, 0.042, ivory, 3, 'serif')
+    case 'master':
+      receiver(k)
       break
-    }
   }
 }

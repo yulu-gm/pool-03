@@ -1,27 +1,38 @@
 import * as T from 'three'
+import { wetProps, plumbing } from './plumbing'
+import { locker, outlet, airGrille } from './utility'
+import { waxSmoke } from './bakery'
+import { bellButton } from './reservations'
+import { officeDoor } from './doors'
+import { halfLoaded, playKey } from './analogue'
+import { leverHandle, slats, pressKey } from './disconnect'
 import { storage } from './stacks'
 import { playback } from './playback'
-import { GATE, SILL, TRANSFER } from './archive'
+import { GATE, READER, SILL, TRANSFER } from './archive'
 import { makeCast } from './cast'
+import { horizon } from './horizon'
 import { behindWall } from './batches'
 import { mistJet } from './steam'
 import { type Plan } from './plan'
 import { atelier, type Uniforms } from './workshop'
-import { services, valveWheel } from './services'
+import { services } from './services'
+import { valveWheel, instruments, faceY, needleZ, needle } from './machinery'
 import { atrium } from './atrium'
 import { decorate } from './party'
-import { hotel, leaf } from './hotel'
-import { LOBBY, MOON, VALVE } from './annex'
+import { liftLeaf } from './lift'
+import { hotel } from './hotel'
+import { LOBBY, MOON, VALVE, CONTROL, COUNTER } from './annex'
 
-export function scenery(plan: Plan, u: Uniforms) {
-  const studio = atelier(u)
-  const vapor = mistJet(u)
-  const group = new T.Group()
-  group.add(vapor)
+export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.Group) {
   const batches = new Map<string, Plan['sets']>()
-  for (const o of plan.sets) {
+  for (const o of [
+    ...plan.sets,
+    ...plan.prop.filter((o) => ['serviceDoor', 'vent', 'locker', 'socket', ...wetProps].includes(o.kind)),
+  ]) {
     const [x, , z] = o.p
-    const key = [Math.floor(x / 8), Math.floor(z / 8), z < -30.6 ? 1 : 0].join(',')
+    // The moon pool and the archive share an 8 m grid cell across a solid wall.
+    // A whole batch may only be culled if all its members share the same wing.
+    const key = [Math.floor(x / 8), Math.floor(z / 8), z < -30.5 ? (x < 36.48 ? 2 : 1) : 0].join(',')
     if (!batches.has(key)) batches.set(key, [])
     batches.get(key)!.push(o)
   }
@@ -30,6 +41,26 @@ export function scenery(plan: Plan, u: Uniforms) {
     const k = studio.kit()
     for (const item of objects)
       k.at(item.p, item.r, () => {
+        if (wetProps.includes(item.kind)) {
+          plumbing(k, item)
+          return
+        }
+        if (item.kind === 'locker') {
+          locker(k, item.p[0])
+          return
+        }
+        if (item.kind === 'socket') {
+          outlet(k)
+          return
+        }
+        if (item.kind === 'vent') {
+          airGrille(k)
+          return
+        }
+        if (item.kind === 'serviceDoor') {
+          officeDoor(k)
+          return
+        }
         services(k, item)
         hotel(k, item)
         decorate(k, item)
@@ -42,31 +73,60 @@ export function scenery(plan: Plan, u: Uniforms) {
     sections.push(section)
     group.add(section)
   }
+  return { sections, contact: studio.ambient.layout() }
+}
+export function scenery(plan: Plan, u: Uniforms) {
+  const liftSignal = (u.liftSignal = { value: new T.Vector3(5, 0, 0) })
+  const transport = (u.transport = { value: new T.Vector2(-10, -1) })
+  const occlusion = horizon(plan)
+  const studio = atelier(u)
+  const smoke = waxSmoke(u)
+  const vapor = mistJet(u)
+  const group = new T.Group()
+  group.add(vapor, smoke.plumes)
+  const { sections, contact } = dress(plan, studio, group)
   const reader = playback(u)
+  const tapeKit = studio.kit(),
+    playKit = studio.kit()
+  halfLoaded(tapeKit)
+  playKey(playKit)
+  const tape = tapeKit.finish(),
+    keycap = playKit.finish()
+  tape.position.set(READER[0] - 0.25, READER[1] - 0.474, READER[2] + 0.355)
+  keycap.position.set(READER[0] - 0.241, READER[1] - 0.523, READER[2] + 0.345)
+  group.add(tape, keycap)
+  let loaded = -1,
+    tapeStart = -1,
+    playPressed = -1
   const shutterKit = studio.kit()
-  shutterKit.box([0, 1.263, 0], [2.904, 2.522, 0.086], 0x808783, 19)
-  shutterKit.box([0, 0.052, 0.002], [2.912, 0.104, 0.137], 0x303331, 6)
-  for (const sign of [-1, 1])
-    shutterKit.text('06', [0, 1.328, 0.047 * sign], 0.881, 0.612, 0xecd9a9, 24, 'sans-serif', [
-      0,
-      sign === 1 ? 0 : Math.PI,
-      0,
-    ])
+  slats(shutterKit)
+  const keyKit = studio.kit()
+  pressKey(keyKit)
+  const key = keyKit.finish()
+  key.position.set(GATE, 0, SILL + 0.184)
   const shutter = shutterKit.finish()
   shutter.position.set(GATE, 0, SILL)
   const switchKit = studio.kit()
-  for (const side of [-1, 1])
-    switchKit.rod([side * 0.127, 0, 0], [side * 0.127, -0.137, 0.081], 0.026, 0x7b827e, 1)
-  switchKit.rod([-0.172, -0.137, 0.081], [0.172, -0.137, 0.081], 0.036, 0xad2716, 6)
+  leverHandle(switchKit)
   const lever = switchKit.finish()
-  lever.position.set(GATE, TRANSFER[1] - 0.105, TRANSFER[2] + 0.376)
-  group.add(shutter, lever, reader.screen)
-  function archive(raised: number, power: number) {
+  lever.position.set(GATE, TRANSFER[1] - 0.094, TRANSFER[2] + 0.348)
+  group.add(shutter, key, lever, reader.screen)
+  function archive(raised: number, power: number, age = 1) {
     shutter.position.y = raised * 2.544
-    lever.rotation.x = -power * 1.973
+    key.position.z = SILL + 0.184 - (age >= 0 && age < 0.251 ? 0.022 * Math.sin((age / 0.251) * Math.PI) : 0)
+    lever.rotation.x = -power * 2.643
     u.blackout.value = 1 - power
   }
   archive(0, 0)
+  const bellKit = studio.kit()
+  bellButton(bellKit)
+  const cap = bellKit.finish()
+  cap.position.set(...COUNTER)
+  group.add(cap)
+  let rang = -5
+  function chime(t: number) {
+    rang = t
+  }
   const wheelKit = studio.kit()
   valveWheel(wheelKit, [0, 0, 0.118], 0.262)
   const wheel = wheelKit.finish()
@@ -74,10 +134,20 @@ export function scenery(plan: Plan, u: Uniforms) {
   wheel.rotation.order = 'YXZ'
   wheel.rotation.y = Math.PI / 2
   group.add(wheel)
+  const hands = instruments.map((x) => {
+    const k = studio.kit()
+    needle(k)
+    const mesh = k.finish()
+    mesh.rotation.order = 'YXZ'
+    mesh.rotation.y = Math.PI / 2
+    mesh.position.set(CONTROL[0] + needleZ, faceY, CONTROL[2] - x)
+    group.add(mesh)
+    return mesh
+  })
   const leaves = [LOBBY, MOON].flatMap((z) =>
     [-1, 1].map((sign) => {
       const k = studio.kit()
-      leaf(k, sign)
+      liftLeaf(k, sign)
       const mesh = k.finish()
       mesh.rotation.y = -Math.PI / 2
       mesh.position.set(32.78, 0, z + 0.431 * sign)
@@ -86,18 +156,76 @@ export function scenery(plan: Plan, u: Uniforms) {
     })
   )
   function tick(now: number, eye: T.Vector3) {
+    smoke.tick(now, eye)
+    const elapsed = now - rang
+    cap.visible = eye.z > 18 && eye.x < 42
+    const spring =
+      elapsed < 0 || elapsed > 0.46
+        ? 0
+        : Math.sin(Math.min(1, elapsed / 0.168) * Math.PI) * 0.014 +
+          0.005 * Math.sin(elapsed * 97) * Math.exp(-9 * elapsed)
+    cap.position.y = COUNTER[1] - spring
     const moon = eye.x > 21 && eye.x < 36.4 && eye.z < -30.5
     reader.screen.visible = !moon && eye.x > 36 && eye.z < -30
-    shutter.visible = lever.visible = !moon && eye.z < 7
+    const frame = reader.state().current,
+      trigger = reader.monitor().since
+    // The deck stays loaded while the A/V switch selects CAM 07. Stop
+    // the counter on that input and rewind on return to the leader.
+    if (frame < 0) {
+      loaded = tapeStart = playPressed = -1
+    } else {
+      if (loaded < 0) loaded = trigger
+      if (frame === 0) tapeStart = trigger
+      if (frame !== 7) playPressed = trigger
+    }
+    const clock = (frame === 7 ? trigger : now) - tapeStart - 0.38
+    transport.value.set(tapeStart < 0 ? 0 : Math.max(0, clock), frame)
+    const pull = loaded < 0 ? 0 : T.MathUtils.smootherstep(now - loaded, 0.058, 0.623)
+    tape.visible = reader.screen.visible && pull < 1
+    tape.position.z = READER[2] + 0.355 - 0.083 * pull
+    keycap.visible = reader.screen.visible
+    keycap.position.z =
+      READER[2] + 0.345 - 0.007 * Math.max(0, 1 - Math.abs((now - playPressed - 0.093) * 9.6))
+    key.visible = shutter.visible = lever.visible = !moon && eye.z < 7
+    occlusion.update(eye)
     for (const obj of sections) {
       const b = obj.geometry.boundingBox!
       const midnight = b.max.z < -30.5 && b.max.x < 36.48
-      obj.visible = midnight === moon && b.distanceToPoint(eye) < 76 && !behindWall(plan, b, eye)
+      obj.visible =
+        midnight === moon && b.distanceToPoint(eye) < 76 && !occlusion.hidden(b) && !behindWall(plan, b, eye)
     }
     vapor.visible = u.steam.value > 0.001 && eye.x > 32 && eye.x < 56.7 && eye.z < 26.16 && eye.z > 5.16
     wheel.visible = eye.x > 26 && eye.z > 1 && eye.z < 30
+    for (const hand of hands) hand.visible = wheel.visible
+    if (wheel.visible) {
+      const line = u.steam.value,
+        vibration = line * 0.015 * Math.sin(now * 18.3)
+      hands[0].rotation.z = 1.936 - line * 2.63 + vibration
+      hands[1].rotation.z = 1.749 - line * 1.518 + vibration * 0.736
+      hands[2].rotation.z = -1.074 + 0.009 * Math.sin(now * 21.34)
+    }
   }
-  function control(floor: number, door: number, steam: number, valve: number, candles: number) {
+  function control(
+    floor: number,
+    door: number,
+    steam: number,
+    valve: number,
+    candles: number,
+    phase = 'closed',
+    age = 0
+  ) {
+    const inMotion = phase === 'travel' || phase === 'arrival'
+    const progress =
+      phase === 'travel'
+        ? Math.min(0.5, age / 2.82)
+        : phase === 'arrival'
+          ? Math.max(0, 0.5 - age / 2.854)
+          : 0
+    liftSignal.value.set(
+      floor === LOBBY ? 5 * (1 - progress) : 5 * progress,
+      phase === 'opening' ? 1 : 0,
+      inMotion || phase === 'closing' ? 1 : 0
+    )
     for (const { mesh, z, sign } of leaves) {
       mesh.position.z = z + sign * (0.432 + (z === floor ? door * 0.911 : 0))
     }
@@ -113,5 +241,21 @@ export function scenery(plan: Plan, u: Uniforms) {
   function windowShade(offset: number, y: number, density: number) {
     u.warden.value.set(offset, y, density)
   }
-  return { group, tick, studio, wheel, leaves, control, cast, emergency, windowShade, reader, archive }
+  return {
+    group,
+    tick,
+    chime,
+    parts: { tape, keycap, cap, lever, key, hands, plumes: smoke.plumes },
+    sections,
+    contact,
+    studio,
+    wheel,
+    leaves,
+    control,
+    cast,
+    emergency,
+    windowShade,
+    reader,
+    archive,
+  }
 }

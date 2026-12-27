@@ -20,6 +20,14 @@
 
 一张贴图或一段声音下载失败时，在线版会自动重试一次。仍无法读取贴图时，可以用右上角「重新加载」再试。缺少某一种声音时，其余声音和拍摄功能仍可使用。
 
+## 物件近景 · 2.2
+
+按 **Tab** 直接去「06 停电通道」。靠近电闸按 **X**，看红把手落位、指示灯切换。然后去「END 资料室」，沿一排书架慢慢走，按住 **Z** 看磁带编号、书脊和磨旧的木边。在长桌前放一盘带子，绕到电视侧面看看弧形玻璃上的灯影。
+
+从「大堂」可以找到旋盘电话、登记簿和铜铃。去「管道间」转动阀门，看表针和蒸汽的变化。到「宴会厅」把生日蜡烛吹灭，镜头多停留两秒。
+
+[![同一机位的配电闸、馆藏架、CRT 电视和录像机。左为 2.1.1，右为 2.2.0](docs/details.jpg)](https://github.com/yulu-gm/pool-03/releases/tag/v2.2.0)
+
 ## 录像资料室 · 2.1
 
 B1 车库北墙多了一道 **06** 号卷帘门。走近按 **X** 升起，进门后扳动墙上的电闸。沿地面的绿光走到任意一端，穿过隔墙，再从中间那扇亮着暖光的门进入资料室。也可按 **Tab** 直接选择「停电通道」或「资料室」。
@@ -134,6 +142,8 @@ npm run build
 | `src/plan.ts` | 平面尺寸、门洞、墙体、台阶、水池、灯具和物件位置。单位为米，Y 轴向上 |
 | `src/annex.ts`、`src/towers.ts` | 车库、管道间、疏散长廊、旅馆、宴会厅、月池、中庭与循环楼梯 |
 | `src/archive.ts`、`src/stacks.ts` | 卷帘门、配电箱、双向停电通道、录像资料室、磁带架和机器外壳 |
+| `src/disconnect.ts`、`src/bindery.ts`、`src/analogue.ts`、`src/workstation.ts` | 电闸机构、书架和装帧、模拟电视与录像机、值班工作站 |
+| `src/print.ts`、`src/occlusion.ts`、`src/reflections.ts` | 印刷图集、局部接触阴影和表面反射 |
 | `src/playback.ts`、`src/monitor.ts` | CRT 曲面屏、磁带寻迹和 07 号虚拟监控机位 |
 | `src/night.ts`、`src/workshop.ts`、`src/scenery.ts`、`src/batches.ts` | 反光地面、夜景、灯光探针、道具批处理与隔墙遮挡 |
 | `src/hotel.ts`、`src/services.ts`、`src/steam.ts`、`src/party.ts`、`src/atrium.ts` | 房间装饰、蒸汽、前台、电梯、生日会和中庭构件 |
@@ -176,9 +186,12 @@ npm run dev
 
 ```sh
 npm run bake -- fine
+npm run bake:contacts
 npm run map
 npm run build
 ```
+
+物件近处的柔和阴影保存在 `assets/contact.png`。移动模型、调整几何形状或改变接收阴影的表面后，单独运行 `npm run bake:contacts` 即可更新这张贴图。快速预览可加 `-- --draft`，每点采样 14 次，正式版为 112 次。生成代码位于 `bake/extract.ts` 与 `bake/contacts.cpp`，可使用与建筑烘焙相同的 C++20 工具链。
 
 镜头参数、混音和取景器样式改动不需要重新烘焙。改变门窗和空间布局时，还应同步检查 `src/surfaces.ts` 中的日照区域、`src/water.ts` 中的水域分配与反射接收面、`src/simulation.ts` 中的声学分区，以及 `src/main.ts` 中的落水点。
 
@@ -187,6 +200,8 @@ npm run build
 `npm test` 依次执行类型检查、几何检查、二十三条实走路径和循环楼梯测试、镜头运动测试、离线构建和浏览器测试。浏览器测试使用已安装的 Google Chrome，测试截图与下载样本保存在 `checks/`。只测试几何和运动时可以分别执行 `npm run test:geometry` 与 `npm run test:routes`。`npm run test:motion` 检查不同刷新率、行走状态和稳定档的相机运动。构建后执行 `npm run test:camera` 可检测默认画幅、手持幅度、稳定切换、重新加载、变焦响应、录制与导出尺寸，另可用 `npm run test:views` 批量查看主要位置。
 
 `npm run test:highlights` 针对干燥办公室和浸水办公室，分别在三种成像模式下对比急转前后的灯光。测试还会在固定机位检查灯具亮度和天花板上方是否出现偏移的光斑。
+
+`npm run test:details` 检查电闸、磁带进出、电视指示灯、前台铜铃、仪表、电梯楼层、蜡烛和淋浴滴水的状态变化，并验证局部阴影和印刷图集。
 
 `npm run test:service` 在键盘与模拟触屏下测试物件、轿厢门碰撞、月池往返与解锁持久化。`npm run test:sightings` 用取景器拍完六种实体，测试单张与六格照片导出、刷新恢复、逐张回放、地图跳转、安静模式与清除索引。
 
@@ -206,5 +221,7 @@ npm run build
 - [Interior Tiles](https://polyhaven.com/a/interior_tiles)　Charlotte Baglioni，釉面粗糙度
 - [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall)　Amal Kumar，墙体细节
 - [Dirty Carpet](https://polyhaven.com/a/dirty_carpet)　Rohit Seervi，地毯纤维
+- [Walnut Veneer 02](https://polyhaven.com/a/walnut_veneer_02)　Jenelle van Heerden，胡桃木饰面
+- [Metal Plate 02](https://polyhaven.com/a/metal_plate_02)　Rob Tuytel，金属表面
 
 Three.js 和 Rapier 的许可见 [THIRD-PARTY.txt](THIRD-PARTY.txt)，同时也嵌在离线 HTML 内。

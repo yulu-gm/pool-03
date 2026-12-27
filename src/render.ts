@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { indoorProbes } from './reflections'
 import { scenery } from './scenery'
 import { securityMonitor } from './monitor'
 import lightProbes from '../assets/volume.png?inline'
@@ -9,6 +10,7 @@ import { createOperator, type Operator } from './operator'
 import { decodeDV } from './dv'
 import { createWater } from './water'
 import { particles } from './particles'
+import { bead } from './seep'
 import { makeFittings } from './fittings'
 import { behindWall, spatialBatches } from './batches'
 import { architecture } from './geometry'
@@ -22,6 +24,9 @@ import carpet from '../assets/dirty_carpet.jpg?inline'
 import wornTile from '../assets/worn_tile_floor.jpg?inline'
 import tileNormal from '../assets/worn_tile_floor_normal.jpg?inline'
 import glaze from '../assets/interior_tiles_rough.jpg?inline'
+import contacts from '../assets/contact.png?inline'
+import veneer from '../assets/walnut_veneer_02.jpg?inline'
+import mill from '../assets/metal_plate_02.jpg?inline'
 import plaster from '../assets/painted_plaster_wall.jpg?inline'
 
 type Uniforms = Record<string, T.IUniform>
@@ -107,7 +112,19 @@ export async function createRenderer(
   const field = gypsum(),
     waves = waveField()
   const loader = new T.TextureLoader()
-  const maps = [lightingMap, carpet, plaster, wornTile, tileNormal, glaze, nightMap, lightProbes]
+  const maps = [
+    lightingMap,
+    carpet,
+    plaster,
+    wornTile,
+    tileNormal,
+    glaze,
+    nightMap,
+    lightProbes,
+    veneer,
+    mill,
+    contacts,
+  ]
   let done = 0
   progress?.(0, maps.length)
   const read = async (url: string) => {
@@ -125,11 +142,16 @@ export async function createRenderer(
     progress?.(++done, maps.length)
     return image
   }
-  const [lm, pile, paint, ceramic, damage, sheen, lm2, probes] = await Promise.all(maps.map(read))
-  for (const tex of [pile, paint, ceramic, damage, sheen]) {
+  const [lm, pile, paint, ceramic, damage, sheen, lm2, probes, oak, steel, occlusion] = await Promise.all(
+    maps.map(read)
+  )
+  for (const tex of [pile, paint, ceramic, damage, sheen, oak, steel]) {
     tex.wrapS = tex.wrapT = T.RepeatWrapping
     tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   }
+  occlusion.flipY = false
+  occlusion.generateMipmaps = false
+  occlusion.minFilter = occlusion.magFilter = T.LinearFilter
   probes.flipY = false
   probes.generateMipmaps = false
   probes.minFilter = probes.magFilter = T.LinearFilter
@@ -157,6 +179,9 @@ export async function createRenderer(
     tCeramic: val(ceramic),
     tDamage: val(damage),
     tSheen: val(sheen),
+    tContact: val(occlusion),
+    tWalnut: val(oak),
+    tSteel: val(steel),
     tPaint: val(paint),
     tField: val(field),
     tWave: val(waves),
@@ -165,6 +190,7 @@ export async function createRenderer(
     toSun: val(vec(...SUN).normalize()),
     sunColor: val(new T.Vector3().fromArray(atlas.strength)),
     time: val(0),
+    spray: val(new T.Vector4(5.34, 16.888, 1, 1)),
     wet: val(1),
     mirror: val(0),
     mirrorVP: val(new T.Matrix4()),
@@ -217,8 +243,18 @@ export async function createRenderer(
   u.mirror.value = 0
   u.tEnv.value = probeTex.texture
   fittings.visible = true
+  Object.assign(u, {
+    indoor: val(null),
+    reflectRegion: val(0),
+    reflectOrigin: val(vec(0, 0, 0)),
+    reflectRoomMin: val(vec(0, 0, 0)),
+    reflectRoomMax: val(vec(0, 0, 0)),
+  })
+  const drops = bead(u)
+  scene.add(drops.sparks)
   const objects = scenery(plan, u)
   scene.add(objects.group)
+  const selectReflection = indoorProbes(renderer, plan, [room, other], objects.sections, u, mobile, type)
   const monitor = securityMonitor(renderer, scene, objects, shadowBody, u)
   const airFX = particles(u)
   scene.add(airFX)
@@ -456,6 +492,8 @@ export async function createRenderer(
     dry.tick(camera.position)
     annex.tick(camera.position)
     furniture.tick(camera.position)
+    selectReflection(camera.position)
+    drops.tick(now, camera.position)
     objects.tick(now, camera.position)
     marks.tick(now)
     shadowBody.draw(renderer, camera, u.quality.value > 0.5 ? body : undefined)

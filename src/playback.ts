@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { indoorLight } from './reflections'
 import { READER } from './archive'
 import type { Uniforms } from './workshop'
 
@@ -15,11 +16,14 @@ void main(){
  facing=cameraPosition-world.xyz;
  gl_Position=projectionMatrix*viewMatrix*world;
 }`
-const frag = /* glsl */ `
+const frag =
+  indoorLight +
+  /* glsl */ `
 varying vec2 coords;
 varying vec3 facing;
-uniform sampler2D tape, security;
-uniform float time, splice, watch, scan;
+uniform sampler2D tape, security, tDust;
+uniform float time, splice, watch, scan, flash;
+uniform vec3 beamDir;
 float rand(vec2 x){
  vec3 h=fract(x.xyx*vec3(.1313,.1157,.1193));
  h+=dot(h,h.zyx+23.71);
@@ -60,12 +64,35 @@ void main(){
  c=pow(max(c,.0),vec3(1.84))*vec3(.74,1.12,1.18);
  c*=1.-.193*dot(u,u);
  c+=vec3(.019,.047,.041)*.67;
- vec3 n=normalize(vec3(u.x*.175,u.y*.152,1.));
+ // Reconstruct the true normal of the convex tube. The ceiling fixtures
+ // smear on the anti-glare coating, while the phosphor pattern stays put.
+ vec3 n=normalize(vec3(u.x*.112,u.y*.14933,1.));
  vec3 r=reflect(-normalize(facing),n);
- // A ceiling fixture reflected in the curved front glass.
- float glint=dot(r,normalize(vec3(.341,.468,1.)));
- c+=mix(vec3(.218,.233,.19),vec3(.102,.133,.099),watch)*smoothstep(.983,.9999,glint);
- c+=vec3(.021,.023,.022)*smoothstep(.909,.996,glint);
+ vec2 pos=vec2(-.081,-52.17+.302)+vec2(.375*u.x,-.021*dot(u,u));
+ vec2 hit=pos+r.xz*(1.936-.28125*u.y)/max(.01,r.y);
+ float smear=texture2D(tDust,coords*.64).g;
+ for(int j=0;j<2;j++){
+   vec2 ext=abs(hit-vec2(0.,j==0?-47.63:-43.353))-vec2(.174,.761);
+   float d=max(ext.x,ext.y);
+   float spread=j==0?.104:.221;
+   float strip=(1.-smoothstep(-spread,spread,d))+.212*(1.-smoothstep(-.104,spread*3.,d));
+   c+=vec3(.208,.211,.168)*strip*smoothstep(.0,.21,r.y)*(.45+2.3*smear);
+ }
+ float fresnel=pow(1.-max(.0,dot(normalize(facing),n)),3.);
+ vec3 glass=localGlint(cameraPosition-facing,r,.944+smear*.617);
+ c+=min(glass,vec3(.478))*(.077+.221*fresnel);
+ c+=vec3(.093,.089,.072)*fresnel+.026*(smear-.258);
+ // Wide anti-glare bloom around the camera lamp, with a smaller sharp
+ // reflection displaced slightly by the offset between lens and lamp.
+ if(flash>.001){
+    vec3 eye=normalize(facing);
+    vec3 lamp=normalize(facing+vec3(.062,.059,.0));
+    float reach=pow(max(.0,dot(eye,-beamDir)),23.)*flash/(1.+dot(facing,facing)*.5);
+    float s=max(.0,dot(lamp,r));
+    float pickUp=pow(s,1735.)*.82+pow(s,108.)*(.043+.34*smear)+.011;
+    c+=vec3(1.,.963,.827)*pickUp*reach;
+ }
+ c+=.024*smoothstep(.846,.986,abs(u.x))*smoothstep(-.127,.634,u.y);
  gl_FragColor=vec4(c*(1.-.477*smoothstep(.105,.155,corner)),1.);
 }`
 
@@ -85,14 +112,29 @@ export function playback(u: Uniforms) {
     watch = { value: 0 },
     security = { value: null as T.Texture | null }
   const screen = new T.Mesh(
-    new T.PlaneGeometry(0.852, 0.639, 34, 26),
+    new T.PlaneGeometry(0.75, 0.5625, 52, 39),
     new T.ShaderMaterial({
       vertexShader: vert,
       fragmentShader: frag,
-      uniforms: { time: u.time, tape: { value: tape }, splice, security, watch, scan },
+      uniforms: {
+        tDust: u.tSteel,
+        flash: u.flash,
+        beamDir: u.beamDir,
+        indoor: u.indoor,
+        reflectRoomMin: u.reflectRoomMin,
+        reflectRoomMax: u.reflectRoomMax,
+        reflectOrigin: u.reflectOrigin,
+        reflectRegion: u.reflectRegion,
+        time: u.time,
+        tape: { value: tape },
+        splice,
+        security,
+        watch,
+        scan,
+      },
     })
   )
-  screen.position.set(READER[0] - 0.073, READER[1] + 0.017, READER[2] + 0.291)
+  screen.position.set(READER[0] - 0.081, READER[1] + 0.041, READER[2] + 0.255)
   const draw = (g: CanvasRenderingContext2D, p: HTMLCanvasElement | HTMLImageElement) => {
     g.fillStyle = '#060a09'
     g.fillRect(0, 0, 544, 408)

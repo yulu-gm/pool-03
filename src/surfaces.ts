@@ -16,6 +16,7 @@ uniform float flash;
 uniform vec3 beamOrigin;
 uniform vec3 beamDir;
 uniform float wet;
+uniform vec4 spray;
 uniform float quality;
 float sat(float a){return clamp(a,0.,1.);}
 float sq(float a){return a*a;}
@@ -196,6 +197,7 @@ void main(){
   float patina=clamp((.639-wear.g)*3.3,-.18,.87);
   float oxide=smoothstep(.09,.48,patina);
   float pitted=texture2D(tPaint,q*.883).g-.636;
+  float dripGlint=.0;
   float rough=.64, gloss=.0,moist=.0,grout=0.,edge=0.,scalePatch=0.,glazeSlope=0.;
   vec3 normal=n;
   if(tiling){
@@ -297,6 +299,19 @@ void main(){
       puddle+=.028*(scanned.r-.25)-.058*glazeSlope;
       float rim=smoothstep(.385,.42,puddle)*(1.-smoothstep(.423,.459,puddle));
       moist=(.11+.89*smoothstep(.393,.493,puddle))*gloss;
+      if(P.x>4.88&&P.x<5.81&&P.z>16.45&&P.z<17.45){
+        vec2 fromDrop=P.xz-spray.xy;
+        float r=length(fromDrop);
+        float pool=1.-smoothstep(.266,.313,r+.128*(s.x-.5)+.05*grain.y);
+        float phase=r-spray.z*.518;
+        float amplitude=exp(-875.*phase*phase)*exp(-4.6*spray.z)*pool;
+        vec2 wave=fromDrop/max(.005,r)*sin(phase*162.)*amplitude;
+        normal=normalize(normal+vec3(wave.x,.0,wave.y)*.278);
+        dripGlint=(.47+dot(normalize(vec2(.378,.86)),fromDrop/max(.005,r))*.41)*sin(phase*162.)*amplitude;
+        a*=1.-.28*pool;
+        moist=max(moist,pool*(.871+.25*amplitude));
+        gloss+=.27*pool;
+      }
       if(hasTracks>.5){
         float transfer=prints(P,footprint,grain.rgb);
         a*=1.-vec3(.44,.392,.338)*transfer;
@@ -427,6 +442,8 @@ void main(){
      light+=min(.38,bounce)*sunColor*vec3(.33,.39,.45)*(1.-smoothstep(5.2,6.46,P.y));
   }
   vec3 color=a*(l+light+torch(P,normal)+.0026);
+  color*=1.+.67*dripGlint;
+  color+=max(.0,dripGlint)*vec3(.15,.205,.217);
   if(tiling&&abs(n.x)>.99&&P.y>.1&&P.y<2.16){
     float dst=12.;
     if(abs(P.x-3.89)<.012)dst=length(P.zy-vec2(6.664,1.417));

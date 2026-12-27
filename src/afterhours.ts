@@ -129,6 +129,7 @@ export function afterHours(
       audio.emit('door', 32.71, floor, 0.698, 1.15)
     } else if (action === '按响前台铃') {
       events.ring = seconds
+      props.chime(seconds)
       audio.emit('bell', COUNTER[0], COUNTER[2], 0.85, 1)
     } else if (action.includes('蒸汽')) {
       hot = !hot
@@ -153,7 +154,7 @@ export function afterHours(
       if (raised === 1) audio.emit('knock', GATE, SILL, 0.47, 0.829)
     }
     power = smooth(power, on ? 1 : 0, on ? 8 : 13, dt)
-    props.archive(raised, power)
+    props.archive(raised, power, now - opening)
     if (p.x > 36.5 && p.z < -37.17) {
       const channel = props.reader.monitor()
       const t = now - channel.since
@@ -206,7 +207,7 @@ export function afterHours(
     events.ride = inTransit() ? 1 : 0
     events.night = walker.position().x > 21 && walker.position().x < 36.4 && walker.position().z < -30.48
     walker.car(floor, door)
-    props.control(floor, door, steam, valve, candles)
+    props.control(floor, door, steam, valve, candles, phase, now - started)
     audio.at(walker.position(), steam, events.ride)
   }
   return {

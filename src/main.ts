@@ -1,3 +1,4 @@
+import { jetX, jetZ, seep } from './seep'
 import { encounters } from './encounters'
 import { guide } from './guide'
 import { afterHours } from './afterhours'
@@ -598,8 +599,16 @@ async function boot() {
   ]
   let nextLeak = 3.38,
     inFlight: { x: number; z: number; at: number } | undefined
-  function waterFromAbove() {
+  function waterFromAbove(dt: number) {
     const p = walker.position()
+    const distance = Math.hypot(jetX - p.x, jetZ - p.z)
+    if (distance < 7.8 && p.wet > 0.19) {
+      const { age, index } = seep(time)
+      if (age < dt) {
+        const side = (jetX - p.x) * Math.cos(p.yaw) - (jetZ - p.z) * Math.sin(p.yaw)
+        sound.drip(side / Math.max(1, distance), distance + 0.811, index % 4)
+      }
+    }
     if (inFlight && time >= inFlight.at) {
       const a = inFlight.x - p.x,
         b = inFlight.z - p.z
@@ -659,7 +668,7 @@ async function boot() {
       const pos = walker.position()
       wet = pos.wet
       sound.mix(wet, pos.water)
-      waterFromAbove()
+      waterFromAbove(dt)
       light = smooth(light, lightOn ? 1 : 0, 32, dt)
       if (stamp !== Math.floor(duration)) {
         stamp = Math.floor(duration)

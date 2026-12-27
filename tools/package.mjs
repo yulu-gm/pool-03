@@ -24,6 +24,8 @@ const credits = [
   'Dirty Carpet — Rohit Seervi   https://polyhaven.com/a/dirty_carpet',
   'Worn Tile Floor — Dimitrios Savva   https://polyhaven.com/a/worn_tile_floor',
   'Interior Tiles — Charlotte Baglioni   https://polyhaven.com/a/interior_tiles',
+  'Walnut Veneer 02 — Jenelle van Heerden   https://polyhaven.com/a/walnut_veneer_02',
+  'Metal Plate 02 — Rob Tuytel   https://polyhaven.com/a/metal_plate_02',
   'Three.js and examples',
   read('node_modules/three/LICENSE'),
   'Rapier 3D compatibility build, Dimforge',

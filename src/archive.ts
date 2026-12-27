@@ -3,7 +3,7 @@ import type { Draught } from './annex.ts'
 
 export const GATE = 47.16
 export const SILL = -30.16
-export const READER: V = [47.16, 1.543, -51.914]
+export const READER: V = [47.16, 1.543, -52.17]
 export const TRANSFER: V = [47.16, 1.311, -33.627]
 export const inLibrary = (x: number, z: number) => x > 36.5 && z < -37.17
 export const inService = (x: number, z: number) => x > 36.5 && z < SILL && z >= -37.17
@@ -96,7 +96,9 @@ export function archive({ flat, roof, side, block, arch, fixture, walls }: Draug
   for (const x of [38.313, 41.13, 43.935, 50.385, 53.19, 56.01, 58.821]) {
     for (const z of [-42.374, -48.66]) {
       const span = z < -45 ? 4.034 : 4.531
-      block('z', x, z - span / 2, z + span / 2, 0, 2.117, 0.593, stock)
+      block('z', x, z - span / 2, z + span / 2, 0, 2.117, 0.593, stock, false)
+      // Walk against the shelf nosing, not the shallower lightmap proxy.
+      walls.push([x - 0.453, x + 0.453, z - span / 2 - 0.093, z + span / 2 + 0.093])
       fixture('stack', [x, 0, z], 0, span, ('0' + ++id).slice(-2))
     }
   }
@@ -122,9 +124,20 @@ export function archive({ flat, roof, side, block, arch, fixture, walls }: Draug
   // A continuous slot of indirect light illuminates the old wall lettering.
   flat(44.854, 49.466, n + 0.145, n + 0.427, 3.431, M.opal, -1, [7.982, 3.526, 1.949])
   for (const x of [45.227, 49.093]) {
-    flat(x - 0.179, x + 0.179, -52.5, -52.25, 1.309, M.opal, -1, [4.12, 2.886, 1.348])
+    flat(x - 0.179, x + 0.179, -52.5, -52.25, 1.309, M.indirect, -1, [4.12, 2.886, 1.348])
   }
-  side('x', -51.788, GATE - 0.357, GATE + 0.357, 1.267, 1.809, 1, M.opal, 0, [0.442, 1.218, 1.532])
+  side(
+    'x',
+    READER[2] + 0.123,
+    GATE - 0.357,
+    GATE + 0.357,
+    1.267,
+    1.809,
+    1,
+    M.indirect,
+    0,
+    [0.442, 1.218, 1.532]
+  )
   for (const [x, z, yaw] of [
     [50.67, -54.12, 0],
     [60.76, -47.13, -pi / 2],

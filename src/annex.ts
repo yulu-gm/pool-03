@@ -56,6 +56,7 @@ export const LOBBY = 35.32,
   MOON = -43.32
 export const carBounds = (z: number): AABB => [32.94, 35.64, z - 1.35, z + 1.35]
 export const VALVE = [39.78, 1.26, 17.73] as const
+export const CONTROL = [40.05, 0, 19.78] as const
 export const COUNTER = [23.56, 1.11, 35.39] as const
 export const BIRTHDAY = [-1.44, 0.956, 36.14] as const
 const pi = Math.PI
@@ -131,7 +132,7 @@ export function buildAnnex({
       const x = 36.64 + i * 7.04
       block('x', z, x - 0.387, x + 0.387, 0, 2.985, 0.808, M.pier, true, true, false)
       fixture('pier', [x, 0, z], 0, 1, String.fromCharCode(65 + i) + ' ' + (j + 1))
-      if (i === 0 || i === 2) fixture('stop', [x, 0, z + 1.17], pi / 2)
+      if (i === 0 || i === 2) fixture('stop', [x, 0, z + 1.323], pi / 2)
     }
   }
   // Intersecting service wall, ramp screen and a blind corner.
@@ -292,10 +293,11 @@ export function buildAnnex({
     strip(x, z, 2.48, kind === 0 ? green : kind === 1 ? tungsten : [27, 8.76, 2.64], x < 40 || x === 48.66)
   }
   fixture('valve', [...VALVE], pi / 2)
+  walls.push([39.67, 39.953, 17.416, 18.139])
   fixture('pump', [40.28, 0, 22.26], pi / 2)
   walls.push([39.69, 40.99, 21.27, 23.25])
-  fixture('panel', [40.05, 0, 19.78], pi / 2)
-  walls.push([39.7, 40.28, 19.27, 20.29])
+  fixture('panel', [...CONTROL], pi / 2)
+  walls.push([39.7, 40.372, 19.257, 20.303])
   fixture('plaque', [32.136, 1.58, 14.69], pi / 2, 1, '03')
   fixture('plaque', [41.03, 1.52, 25.99], pi, 1, '05')
   fixture('plaque', [56.569, 1.58, 6.72], -pi / 2, 1, '!')
@@ -407,7 +409,7 @@ export function buildAnnex({
             1.79,
             2.034,
             sign,
-            M.opal,
+            M.indirect,
             0,
             [18, 10.3, 4.63]
           )
@@ -448,7 +450,7 @@ export function buildAnnex({
   }
   for (const z of [32.42, 38.22]) {
     fixture('sconce', [32.607, 2.04, z], -pi / 2)
-    side('z', 32.46, z - 0.12, z + 0.12, 1.92, 2.162, -1, M.opal, 0, [25, 14.4, 7.4])
+    side('z', 32.46, z - 0.12, z + 0.12, 1.92, 2.162, -1, M.indirect, 0, [25, 14.4, 7.4])
   }
   for (const z of [32.5, 35.32, 38.14]) {
     flat(21.49, 22.59, z - 0.26, z + 0.26, 3.41, M.opal, -1, [13.4, 8, 3.38])

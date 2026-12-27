@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Uniforms } from './workshop'
+import { VALVE } from './annex'
 import { seeded } from './workshop'
 
 export function mistJet(u: Uniforms) {
@@ -7,9 +8,9 @@ export function mistJet(u: Uniforms) {
     rand = seeded(17385)
   const points: number[] = [],
     seed: number[] = []
-  for (let i = 0; i < 160; i++) {
-    points.push(40.02, 1.33, 17.74)
-    seed.push(rand(), rand(), rand(), rand())
+  for (let i = 0; i < 241; i++) {
+    points.push(VALVE[0] + 0.068, VALVE[1] + 0.07, VALVE[2] + 0.357)
+    seed.push(rand(), rand(), rand(), i >= 160 ? 1 + rand() : rand())
   }
   geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3))
   geometry.setAttribute('seed', new T.Float32BufferAttribute(seed, 4))
@@ -23,17 +24,18 @@ export function mistJet(u: Uniforms) {
       uniform vec2 size;
       varying vec3 fog;
       void main(){
-        float t=fract(time*(.335+.108*seed.x)+seed.z);
+        bool jet=seed.w>=1.;
+        float t=fract(time*(jet?1.446:(.335+.108*seed.x))+seed.z)*(jet?.057:1.);
         vec3 p=position;
         float reach=1.-exp(-3.2*t);
-        p.x+=reach*(2.36+1.11*seed.w);
-        p.y+=2.13*t*t+(.027+.921*t)*(seed.y-.5);
-        p.z+=(.074+1.97*t)*(seed.x-.5)+sin(seed.z+6.3*t)*.21;
+        p.x+=reach*(2.36+1.11*fract(seed.w));
+        p.y+=2.13*t*t+(.012+1.127*t)*(seed.y-.5);
+        p.z+=(.019+1.97*t)*(seed.x-.5)+sin(seed.z+6.3*t)*(.21*reach);
         vec4 v=modelViewMatrix*vec4(p,1.);
-        float pixels=(.134+1.7*t)*size.y*projectionMatrix[1][1]/max(.28,-2.*v.z);
+        float pixels=(.069+1.93*t)*size.y*projectionMatrix[1][1]/max(.28,-2.*v.z);
         gl_Position=projectionMatrix*v;
         gl_PointSize=clamp(pixels,1.,418.);
-        float f=smoothstep(.0,.041,t)*(1.-smoothstep(.34,.94,t));
+        float f=jet?.53*(1.-smoothstep(.006,.057,t)):smoothstep(.0,.013,t)*(1.-smoothstep(.34,.94,t));
         fog=vec3(seed.w,t,f*steam*smoothstep(.133,.721,-v.z)*(.072+.077*flash));
       }
    `,

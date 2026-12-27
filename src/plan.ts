@@ -12,6 +12,7 @@ export type Surface = {
   emit: V
   bend?: [number, number]
   phase: number
+  bakeOnly?: boolean
 }
 export type AABB = [number, number, number, number]
 export type Opening = [center: number, width: number, spring: number, round?: boolean]
@@ -69,6 +70,7 @@ export const M = {
   weave: 48,
   parchment: 49,
   shelves: 50,
+  indirect: 51,
 } as const
 export const albedo: V[] = [
   [0.665, 0.69, 0.649],
@@ -146,7 +148,10 @@ export function buildPlan() {
     phase = 0
   ) => {
     if (len(u) < 0.0002 || len(v) < 0.0002) return
-    faces.push({ p, u, v, n, m, hole, emit, bend, phase })
+    // Physical fixtures have their own visible lenses. Keep their diffuse
+    // emission in the solver without drawing a second glowing rectangle.
+    const bakeOnly = m === M.indirect
+    faces.push({ p, u, v, n, m: bakeOnly ? M.opal : m, hole, emit, bend, phase, bakeOnly })
   }
   function flat(x0: number, x1: number, z0: number, z1: number, y = 0, m: number = M.deck, up = 1, emit?: V) {
     if (x1 <= x0 || z1 <= z0) return
@@ -368,9 +373,9 @@ export function buildPlan() {
   thing('rail', [1.44, 0, -6.4], pi)
   thing('ladder', [-6.4, 0, 0.3], -pi / 2)
   thing('ladder', [2.45, 0, 6.5])
-  thing('drain', [-6.69, 0.002, 0.05], pi / 2, 12.9)
-  thing('drain', [-4.7, 0.002, 6.79], 0, 3.4)
-  thing('drain', [3.37, 0.002, 6.79], 0, 4.3)
+  thing('drain', [-6.565, 0.002, 0.05], pi / 2, 12.9)
+  thing('drain', [-4.7, 0.002, 6.665], 0, 3.4)
+  thing('drain', [3.37, 0.002, 6.665], 0, 4.3)
   thing('drain', [-2.96, 0.002, -6.69], 0, 6.88)
   thing('depth', [-5.14, 0.005, 6.925], 0, 1, '0.7 M')
   thing('depth', [2.48, 0.005, -6.89], pi, 1, '0.7 M')

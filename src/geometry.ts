@@ -15,7 +15,7 @@ export function architecture(plan: Plan, glass: boolean, night = false) {
   const mag = (p: V) => Math.hypot(...p)
   const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   for (const [id, f] of plan.faces.entries()) {
-    if (id >= plan.annexStart !== night || (f.m === M.sky) !== glass) continue
+    if (f.bakeOnly || id >= plan.annexStart !== night || (f.m === M.sky) !== glass) continue
     const [x, y, w, h] = atlas.rects[id]
     const { u, v, p, n } = f
     const U = mag(u),
