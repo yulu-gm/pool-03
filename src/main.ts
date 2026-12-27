@@ -4,6 +4,7 @@ import { nightShift } from './handoff'
 import { guide } from './guide'
 import { afterHours } from './afterhours'
 import { buildPlan } from './plan'
+import { levelNames, lower as stairLanding } from './towers'
 import { createRenderer, TextureLoadError } from './render'
 import { createWalker, shots, clamp, smooth, type Controls, type Pose } from './simulation'
 import { soundStage } from './audio'
@@ -266,6 +267,13 @@ async function boot() {
       .catch(() => text('浏览器未能开启环境音'))
     last = performance.now()
   }
+  function showArea() {
+    const { zone, deck, z } = walker.position()
+    // The south stair is the looping stair. At a landing match the level
+    // painted opposite the viewer without changing the encounter zone.
+    $('area').textContent =
+      zone === '循环楼梯' && deck && z < stairLanding ? levelNames[deck + 2] + ' 南楼梯' : zone
+  }
   function pause() {
     if (mode !== 'live') return
     resetInput()
@@ -277,7 +285,7 @@ async function boot() {
     // A release requested here must never pause the next walk.
     hadLock = false
     if (follow()) document.exitPointerLock()
-    $('area').textContent = walker.position().zone
+    showArea()
     $('fullscreen').textContent = document.fullscreenElement ? '退出全屏' : '全屏'
     select('jump').selectedIndex = 0
     panel.showModal()
@@ -304,7 +312,7 @@ async function boot() {
     engine.clearWaves()
     inFlight = undefined
     nextLeak = time + 4
-    $('area').textContent = walker.position().zone
+    showArea()
     engine.resize(sizeFactor)
   }
   function photo() {

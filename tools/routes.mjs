@@ -374,6 +374,24 @@ for (const [idx, places] of routes) {
   )
 }
 assert.equal(shots.length, 28)
+// Each public viewpoint needs a clear first step on its own slab. From
+// the bottom of the loading ramp, walking straight must reach the top.
+for (const [index, shot] of shots.entries()) {
+  walker.moveTo(...shot)
+  const start = walker.position()
+  assert.equal(start.deck, shot[4] || 0)
+  for (let i = 0; i < 21; i++) tick({ ...none, forward: 1 })
+  const end = walker.position()
+  assert.ok(Math.hypot(start.x - end.x, start.z - end.z) > 0.15, 'Blocked view ' + index)
+  if (index === 18) {
+    for (let j = 0; j < 960 && walker.position().z < -6.75; j++) tick({ ...none, forward: 1, fast: true })
+    assert.equal(walker.position().zone, '06 卸货台')
+  } else if (index === 23 || index === 26) {
+    for (let j = 0; j < 90; j++) tick({ ...none, forward: 1 })
+    assert.ok(walker.position().y > start.y + 0.17, 'Stairs not in front of view ' + index)
+  }
+}
+console.log('All 28 viewpoints clear, ramp and upper stair approaches passed')
 assert.ok(highest > 2.68 && lowest < -0.848)
 assert.ok(log.some((e) => e.water > 0) && log.some((e) => e.office && !e.water))
 walker.moveTo(37.46, 28, 0, 0)
