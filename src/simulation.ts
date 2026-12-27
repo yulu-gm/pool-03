@@ -2,6 +2,7 @@ import { atriumFloor, stairFloor, STOREY } from './towers'
 import { GATE, SILL, inLibrary, inService } from './archive'
 import { LOBBY, MOON } from './annex'
 import { handheld } from './handheld'
+import { clearLeaf, leafAngle } from './swivel'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { ground, type Plan, SEA, type AABB } from './plan'
 
@@ -168,7 +169,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     targetYaw: number = yaw,
     targetPitch: number = pitch
   const rig = handheld()
-  const flights = plan.steps.filter((t) => t[3] - t[2] < 0.52)
+  const flights = plan.steps.filter((t) => t[3] - t[2] < 0.52 || t[1] - t[0] < 0.52)
   let vx = 0,
     vz = 0,
     strafe = 0,
@@ -190,6 +191,16 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
   function random() {
     rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0
     return rng / 4294967296
+  }
+  let swing = leafAngle(0)
+  function locker(open: number) {
+    swing = leafAngle(open)
+    const p = clearLeaf(x, z, swing)
+    if (!p) return
+    x = p[0]
+    z = p[1]
+    player.setTranslation({ x, y: 0.85, z })
+    world.step()
   }
   const position = () => ({ x, z, y: floor, water, yaw, pitch, travel, laps, ...atmosphere(x, z) })
   function moveTo(nx: number, nz: number, nyaw: number, npitch: number) {
@@ -224,13 +235,21 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     yaw = smooth(yaw, targetYaw, 32, dt)
     pitch = smooth(pitch, targetPitch, 29, dt)
     let stairAhead = 0,
-      runOfTread = 0.411
+      runOfTread = 0.411,
+      eastbound = false
     for (const t of flights) {
-      if (x < t[0] || x > t[1] || z < t[2] - 0.44 || z > t[3] + 0.44) continue
-      const v = 1 - blend(0.04, 0.435, max(t[2] - z, z - t[3]))
+      const cross = t[1] - t[0] < 0.52
+      if (
+        cross
+          ? z < t[2] || z > t[3] || x < t[0] - 0.44 || x > t[1] + 0.44
+          : x < t[0] || x > t[1] || z < t[2] - 0.44 || z > t[3] + 0.44
+      )
+        continue
+      const v = 1 - blend(0.04, 0.435, cross ? max(t[0] - x, x - t[1]) : max(t[2] - z, z - t[3]))
       if (v > stairAhead) {
         stairAhead = v
-        runOfTread = t[3] - t[2]
+        runOfTread = cross ? t[1] - t[0] : t[3] - t[2]
+        eastbound = cross
       }
     }
     stairs = smooth(stairs, stairAhead, 14, dt)
@@ -251,12 +270,17 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     if (hypot(vx, vz) > 0.002) {
       kcc.computeColliderMovement(player, { x: vx * dt, y: 0, z: vz * dt })
       const d = kcc.computedMovement()
-      const tx = x + d.x,
+      let tx = x + d.x,
         tz = z + d.z
+      const clear = clearLeaf(tx, tz, swing)
+      if (clear) {
+        tx = clear[0]
+        tz = clear[1]
+      }
       if (inside(tx, tz, [-9.8, 61.92, -55.76, 44.12])) {
-        dx = d.x / dt
-        dz = d.z / dt
-        delta = hypot(d.x, d.z)
+        dx = (tx - x) / dt
+        dz = (tz - z) / dt
+        delta = hypot(tx - x, tz - z)
         x = tx
         z = tz
         player.setTranslation({ x, y: 0.85, z })
@@ -284,7 +308,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     travel += delta
     // The gait is driven by actual displacement, including bumps into furniture.
     // Shorten the stride on a stair, settle on a tread and recover at the landing.
-    const crossing = stairs * blend(0.15, 0.73, abs(dz))
+    const crossing = stairs * blend(0.15, 0.73, abs(eastbound ? dx : dz))
     const levelStep = 0.765 + 0.157 * blend(1.58, 3.16, pace) - 0.146 * water - 0.172 * low
     const stride = max(0.32, levelStep * (1 - crossing) + runOfTread * crossing)
     phase += delta / (stride * stepSize)
@@ -395,6 +419,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     pose,
     look,
     moveTo,
+    locker,
     hatch,
     car,
     ride,

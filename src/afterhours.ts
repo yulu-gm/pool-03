@@ -210,8 +210,19 @@ export function afterHours(
     props.control(floor, door, steam, valve, candles, phase, now - started)
     audio.at(walker.position(), steam, events.ride)
   }
+  function recover(open: boolean, powered: boolean) {
+    if (open) {
+      opening = 0
+      raised = 1
+      walker.hatch(1)
+    }
+    on = powered
+    power = on ? 1 : 0
+    props.archive(raised, power, 99)
+  }
   return {
     reset,
+    recover,
     tick,
     nearby,
     act,
@@ -227,6 +238,7 @@ export function afterHours(
       candles,
       raised,
       power,
+      on,
       reader: props.reader.state(),
       action: nearby(),
     }),

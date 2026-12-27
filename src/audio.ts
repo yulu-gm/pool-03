@@ -77,7 +77,8 @@ export type Effect = (
   gain?: number,
   rate?: number,
   offset?: number,
-  length?: number
+  length?: number,
+  source?: 'tv' | 'lcd'
 ) => void
 type Emitter = {
   x: number
@@ -87,6 +88,8 @@ type Emitter = {
   gain: GainNode
   filter: BiquadFilterNode
   src: AudioBufferSourceNode
+  speaker?: BiquadFilterNode
+  unit?: 'tv' | 'lcd'
 }
 export function soundStage(walls: AABB[] = []) {
   let ctx: AudioContext | null = null,
@@ -139,9 +142,20 @@ export function soundStage(walls: AABB[] = []) {
     }
     set(e.pan.pan, clamp(leftRight * 0.917, -0.959, 0.959))
     set(e.gain.gain, power)
-    set(e.filter.frequency, cutoff)
+    set(e.filter.frequency, Math.min(cutoff, e.unit === 'tv' ? 5160 : e.unit === 'lcd' ? 3190 : 12000))
   }
-  function emit(clip: Cue, x: number, z: number, gain = 0.5, rate = 1, offset = 0, length = 0, loop = false) {
+  function emit(
+    clip: Cue,
+    x: number,
+    z: number,
+    gain = 0.5,
+    rate = 1,
+    offset = 0,
+    length = 0,
+    source: boolean | 'tv' | 'lcd' = false
+  ) {
+    const loop = source === true,
+      unit = typeof source === 'string' ? source : undefined
     const isStep = clip === 'step' || clip === 'splash'
     const bank = isStep ? stepsBank : calls
     if (!ctx || !bank || (!moving && !loop)) return
@@ -151,10 +165,20 @@ export function soundStage(walls: AABB[] = []) {
       filter = ctx.createBiquadFilter()
     filter.type = 'lowpass'
     filter.Q.value = 0.28
-    const e = { x, z, src, pan, gain: level, filter, power: gain }
+    // The sound on the reel comes through a small mono speaker before
+    // it reaches the listener, at the position of the playback device.
+    const speaker = unit ? ctx.createBiquadFilter() : undefined
+    if (speaker) {
+      speaker.type = 'highpass'
+      speaker.frequency.value = unit === 'lcd' ? 451 : 254
+      speaker.Q.value = unit === 'lcd' ? 1.67 : 1.173
+      speaker.connect(filter)
+    }
+    const entry = speaker || filter
+    const e = { x, z, src, pan, gain: level, filter, power: gain, speaker, unit }
     src.buffer = bank
     src.playbackRate.value = rate
-    src.connect(filter)
+    src.connect(entry)
     filter.connect(level)
     level.connect(pan)
     pan.connect(bus)
@@ -177,7 +201,7 @@ export function soundStage(walls: AABB[] = []) {
         const fade = ctx.createGain()
         src.disconnect()
         src.connect(fade)
-        fade.connect(filter)
+        fade.connect(entry)
         const t = ctx.currentTime
         fade.gain.setValueAtTime(0.0, t)
         fade.gain.linearRampToValueAtTime(1, t + 0.012)
@@ -189,6 +213,7 @@ export function soundStage(walls: AABB[] = []) {
       src.disconnect()
       level.disconnect()
       pan.disconnect()
+      speaker?.disconnect()
       filter.disconnect()
       emitters.delete(e)
     }
@@ -222,6 +247,16 @@ export function soundStage(walls: AABB[] = []) {
       ride = lift
       update()
     }
+  }
+  function silenceDeck() {
+    if (!ctx) return
+    const t = ctx.currentTime
+    for (const e of emitters)
+      if (e.unit) {
+        e.power = 0
+        e.gain.gain.setTargetAtTime(0, t, 0.015)
+        e.src.stop(t + 0.085)
+      }
   }
   function stopCues() {
     for (const e of emitters) if (e !== vapour) e.src.stop()
@@ -456,6 +491,7 @@ export function soundStage(walls: AABB[] = []) {
     at,
     emit,
     stopCues,
+    silenceDeck,
     set: (state: boolean, gain: number) => {
       enabled = state
       volume = gain

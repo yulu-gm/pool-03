@@ -500,7 +500,7 @@ export function buildPlan() {
   thing('number', [-3.05, 1.78, 25.98], pi, 0.88, '04')
   thing('ring', [9.988, 1.38, 14.2], -pi / 2, 0.92)
   for (let i = 0; i < 8; i++) thing('locker', [-2.14 + i * 0.46, 0, 12.5])
-  walls.push([-2.37, 1.31, 12.5, 12.96])
+  walls.push([-2.37, 1.31, 12.5, 12.96]) // Moving leaf is resolved by the walker.
   // Office plan is continued below.
 
   const oh = 2.76,
@@ -815,6 +815,12 @@ export function buildPlan() {
   block('z', 14.48, -46.65, -41.72, bottom, eastCeil, 0.43, M.paper)
   block('x', -45.98, 17.12, east, bottom, eastCeil, 0.34, M.paper)
   thing('exit', [16.2, 2.12, -30.73], pi)
+  // The old enamel boards are part of the building, even before the
+  // tape is found. Arrows read from the visitor's side of the wall.
+  thing('wayplate', [-2.475, 1.709, 11.995], pi, 1, 'change')
+  thing('wayplate', [-4.21, 1.763, 15.696], pi, 1, 'bank')
+  thing('wayplate', [21.355, 1.721, 8.223], -pi / 2, 1, 'b1')
+  thing('wayplate', [20.219, 1.718, -0.594], 0, 1, 'park')
   const annexStart = faces.length
   const sets: typeof prop = []
   const fixture: typeof thing = (kind, p, r = 0, size = 1, tag = '') => sets.push({ kind, p, r, size, tag })

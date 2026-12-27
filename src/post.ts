@@ -1,3 +1,4 @@
+import { saltLight } from './coast'
 import { liquid } from './water'
 import { lightCommon } from './surfaces'
 import type { Plan } from './plan'
@@ -96,6 +97,7 @@ export function composite(plan: Plan) {
     .join('||')
   return (
     lightCommon +
+    saltLight +
     liquid +
     /* glsl */ `
 uniform sampler2D tAir;
@@ -124,6 +126,7 @@ uniform vec2 clipZ;
 uniform vec2 size;
 uniform vec4 ripples[8];
 uniform vec2 wake[8];
+uniform vec4 slipstream;
 uniform float mist;
 float zOf(float d){
  return clipZ.x*clipZ.y/(clipZ.y-d*(clipZ.y-clipZ.x));
@@ -186,6 +189,27 @@ vec3 water(vec3 opaque,vec3 ray,float t,vec3 hit){
       }
    }
  }
+ // A small bow wave and two broken ridges just aft of the animal.
+ // Their longitudinal axis comes from the actual head to tail vector.
+ if(slipstream.z>.2){
+    vec2 nose=contacts[0].xz;
+    vec2 offset=p.xz-nose;
+    if(dot(offset,offset)<11.){
+      vec2 f=normalize(mix(slipstream.xy,nose-contacts[3].xz,.62));
+      vec2 side=vec2(-f.y,f.x);
+      float s=dot(offset,side),u=.247-dot(offset,f);
+      float ring=length(vec2(s,min(u,.0)));
+      float width=.17+.314*max(.0,u);
+      vec2 grain=textureLod(tWave,p.xz*1.79-.353*time*f,lod).xy-.5;
+      float r=ring-width+.037*grain.x;
+      float power=smoothstep(.2,.94,slipstream.z)*min(1.37,slipstream.w)*exp(-.79*abs(u));
+      float crest=power*exp(-sq(r)*83.);
+      vec2 normal=normalize(side*s-f*min(u,.0)+vec2(.0001));
+      slope+=normal*(.164*sin(41.*r)+.049*cos(92.*r))*crest+grain*.347*crest;
+      air+=crest*(.347+.329*grain.x);
+      drift+=crest*f*.21;
+    }
+ }
  vec3 N=normalize(vec3(slope.x,1.,slope.y));
  float mu=sat(-dot(I,N));
  float F=fresnelWater(max(.015,mu));
@@ -222,9 +246,20 @@ vec3 water(vec3 opaque,vec3 ray,float t,vec3 hit){
  vec3 scatter=vec3(.014,.163,.198)*(.66+.67*s)*(1.-exp(-.94*path));
  bool midnight=eye.x>21.&&eye.z< -30.;
  if(midnight){
-    scatter*=vec3(.059,.098,.14);
-    absorption*=exp(-vec3(.78,.474,.32)*path);
-    F=mix(F,sqrt(F),.4);
+    float key=moonShade(p);
+    // Low sun cannot reach this pool. Only the four submerged fixtures
+    // behind the grid and the moon supply a directional highlight.
+    float gate=wallSconce(p.z);
+    float oc=dot(vec2(30.62-p.x,gate),vec2(30.62-p.x,gate));
+    float local=.018+.116*key+.87/(1.+oc*1.42);
+    float warm=pow(sat(dot(R,normalize(vec3(32.36-p.x,1.82,sconceOffset(p.z))))),84.);
+    scatter*=vec3(.094,.084,.067)*(.28+local*3.);
+    absorption*=exp(-vec3(.916,.309,.44)*path);
+    F=mix(F,sqrt(F),.171);
+    float aligned=max(.0,dot(R,moonRay));
+    reflected+=key*lunarTint*(1.07*pow(aligned,2247.)+.074*pow(aligned,241.));
+    reflected+=vec3(.303,.116,.047)*warm/(1.+oc);
+    reflected+=vec3(.007,.018,.022)*local;
  }
  vec3 beneath=bottom*absorption+scatter;
  vec3 color=mix(beneath,reflected,F);
@@ -250,11 +285,14 @@ vec3 water(vec3 opaque,vec3 ray,float t,vec3 hit){
     float band=smoothstep(.0,rho,r);
     float allow=step(hash21(u+84.),.047+.406*smoothstep(.46,.84,pockets));
     float mask=allow*bead*smoothstep(.0,.314,air-.099-grain*.184);
-    color=mix(color,vec3(.105,.267,.32)+(.36+1.04*s)*(.23*band+light),mask*.64);
-    color+=vec3(.032,.053,.057)*air*air*(.16+1.47*pockets);
+    color=mix(color,vec3(.105,.267,.32)+(.36+1.04*s)*(.23*band+light),mask*(midnight?.29:.64));
+    color+=vec3(.032,.053,.057)*min(1.,air*air)*(.16+1.47*pockets)*(midnight?.097:.81);
  }
- float fillet=(1.-smoothstep(.007,.052,thickness));
- color+=fillet*vec3(.027,.042,.051);
+ float fillet=1.-smoothstep(.001,midnight?.012:.032,thickness);
+ // A meniscus turns up into the reflecting surface. Its tint and
+ // brightness depend on the reflected light at that particular point.
+ vec3 wetLine=min(reflected*.068,vec3(.018,.028,.033));
+ color+=fillet*(midnight?wetLine*.118:wetLine+vec3(.003,.007,.008));
  return max(vec3(0.),color);
 }
 float interleave(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}

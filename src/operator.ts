@@ -14,6 +14,7 @@ export interface Operator {
   step: number
   vx: number
   vz: number
+  grip?: { at: T.Vector3; amount: number }
 }
 
 export const operatorLight = /* glsl */ `
@@ -69,12 +70,48 @@ export function createOperator(plan: Plan, sun: T.Vector3, mobile: boolean) {
     m.frustumCulled = false
     m.instanceMatrix.setUsage(T.DynamicDrawUsage)
     scene.add(m)
+    for (let j = 0; j < limit; j++) m.setColorAt(j, new T.Color(1, 1, 1))
     return m
   }
   const round = shapes(new T.SphereGeometry(1, 18, 12), 48)
   const block = shapes(new T.BoxGeometry(), 5)
-  const limbs = shapes(new T.CylinderGeometry(1, 0.83, 1, 16), 20)
-  const all = [round, block, limbs]
+  const limbs = shapes(new T.CylinderGeometry(1, 0.83, 1, 16), 32)
+  // A loose shell joins the hips and shoulders in the close CCTV view.
+  // Rows are measured along the centreline with a gathered hem and a
+  // turned-up collar. Only the low-rate monitor pass updates its vertices.
+  const bands = [
+    [-0.209, 0.207, 0.154],
+    [-0.162, 0.212, 0.156],
+    [-0.13, 0.198, 0.158],
+    [0.026, 0.217, 0.175],
+    [0.253, 0.192, 0.155],
+    [0.406, 0.201, 0.162],
+    [0.711, 0.214, 0.166],
+    [0.954, 0.228, 0.164],
+    [1.105, 0.218, 0.139],
+    [1.207, 0.17, 0.119],
+    [1.228, 0.126, 0.112],
+    [1.282, 0.132, 0.115],
+    [1.337, 0.131, 0.113],
+    [1.343, 0.082, 0.082],
+  ]
+  const sides = 22,
+    skin = new T.BufferGeometry()
+  const garment = new T.BufferAttribute(new Float32Array(bands.length * sides * 3), 3)
+  skin.setAttribute('position', garment)
+  const cells: number[] = []
+  for (let i = 0; i < bands.length - 1; i++)
+    for (let j = 0; j < sides; j++) {
+      const a = i * sides + j,
+        b = i * sides + ((j + 1) % sides)
+      cells.push(a, b, a + sides, b, b + sides, a + sides)
+    }
+  skin.setIndex(cells)
+  const jacket = shapes(skin, 1)
+  jacket.setMatrixAt(0, new T.Matrix4())
+  jacket.setColorAt(0, new T.Color(0.735, 0.735, 0.735))
+  jacket.count = 0
+  const all = [round, block, limbs, jacket]
   const uniforms = {
     waterShift,
     tOperator: { value: mask.texture },
@@ -87,8 +124,11 @@ export function createOperator(plan: Plan, sun: T.Vector3, mobile: boolean) {
   const q = new T.Quaternion(),
     yaw = new T.Quaternion()
   const shift = (a: T.Vector3, b: T.Vector3, k: number) => a.clone().addScaledVector(b, k)
-  const ell = (a: T.Vector3, x: number, y = x, z = x, rot = yaw) =>
+  const tint = new T.Color()
+  const ell = (a: T.Vector3, x: number, y = x, z = x, rot = yaw, shade = 1) => {
+    round.setColorAt(round.count, tint.setRGB(shade, shade, shade))
     round.setMatrixAt(round.count++, mat.compose(a, rot, dims.set(x, y, z)))
+  }
   function line(a: T.Vector3, b: T.Vector3, r: number) {
     const dir = b.clone().sub(a)
     const length = dir.length()
@@ -123,26 +163,57 @@ export function createOperator(plan: Plan, sun: T.Vector3, mobile: boolean) {
     const mid = chest.clone().lerp(root, 0.59)
     all.forEach((m) => (m.count = 0))
     // Skull, hair, chin, neck and a loose jacket.
-    ell(head, 0.092, 0.126, 0.11)
-    ell(local(head, 0, 0.051, -0.016), 0.098, 0.083, 0.108)
-    ell(local(head, 0, -0.055, 0.044), 0.079, 0.076, 0.073)
-    ell(local(head, 0, -0.007, 0.104), 0.023, 0.024, 0.027)
+    ell(head, 0.092, 0.126, 0.11, yaw, 1.57)
+    ell(local(head, 0, 0.051, -0.016), 0.098, 0.083, 0.108, yaw, 0.44)
+    ell(local(head, 0, 0.018, -0.05), 0.093, 0.094, 0.081, yaw, 0.457)
+    ell(local(head, 0, -0.055, 0.044), 0.079, 0.076, 0.073, yaw, 1.49)
+    ell(local(head, 0, -0.007, 0.104), 0.023, 0.024, 0.027, yaw, 1.55)
+    for (const s of [-1, 1]) ell(local(head, s * 0.089, 0.007, 0.012), 0.019, 0.035, 0.024, yaw, 1.45)
     line(chest, head, 0.067)
-    ell(chest, 0.216, 0.17, 0.132)
-    ell(mid, 0.18, 0.246, 0.132)
-    ell(root, 0.183, 0.144, 0.136)
-    line(root, chest, 0.143)
+    if (p.grip) {
+      const axis = chest.clone().sub(root).normalize()
+      const back = right.clone().cross(axis).normalize()
+      const tilt = Math.min(0.142, Math.max(0, chest.distanceTo(root) - 0.39))
+      const v = new T.Vector3()
+      let slot = 0
+      for (const [u, w, d] of bands) {
+        const c = root.clone().lerp(chest, u)
+        if (u > 1) c.addScaledVector(up, tilt * (u - 1) * 0.472)
+        for (let j = 0; j < sides; j++) {
+          const a = (2 * Math.PI * j) / sides
+          const crease = 0.0057 * Math.sin(4 * a + 3.8 * u) + 0.004 * Math.cos(11 * a - 0.9 * u)
+          const lift = 0.013 * Math.cos(a * 2.3 + u * 2.7)
+          v.copy(c)
+            .addScaledVector(right, Math.sin(a) * (w + crease))
+            .addScaledVector(back, Math.cos(a) * (d + crease))
+            .addScaledVector(axis, lift)
+          garment.setXYZ(slot++, v.x, v.y, v.z)
+        }
+      }
+      garment.needsUpdate = true
+      skin.computeVertexNormals()
+      jacket.count = 1
+    } else {
+      ell(chest, 0.216, 0.17, 0.132)
+      ell(mid, 0.18, 0.239, 0.131)
+      ell(local(chest, 0.0, 0.107, -0.026), 0.145, 0.052, 0.121, yaw, 0.56)
+      ell(local(mid, 0, -0.1, -0.005), 0.194, 0.064, 0.144, yaw, 0.73)
+      line(root, chest, 0.143)
+    }
+    ell(root, 0.176, 0.127, 0.135, yaw, 0.71)
     for (const sign of [-1, 1]) {
       const shoulder = local(chest, sign * 0.173, 0.017, 0)
       const hand = shift(eye, dir, sign > 0 ? 0.025 : 0.119)
         .addScaledVector(right, sign > 0 ? 0.058 : -0.039)
         .addScaledVector(top, sign > 0 ? -0.033 : -0.072)
-      const elbow = bend(shoulder, hand, local(new T.Vector3(), 0.64 * sign, -1, 0.4), 0.289)
+      if (sign < 0 && p.grip) hand.lerp(p.grip.at, p.grip.amount)
+      const elbow = bend(shoulder, hand, local(new T.Vector3(), 0.64 * sign, -1, 0.4), 0.32)
       ell(shoulder, 0.081, 0.08, 0.087)
       line(elbow, shoulder, 0.077)
       ell(elbow, 0.061)
       line(hand, elbow, 0.061)
-      ell(hand, 0.047, 0.053, 0.072, camera.quaternion)
+      ell(hand.clone().lerp(elbow, 0.25), 0.055, 0.058, 0.055, camera.quaternion, 0.658)
+      ell(hand, 0.044, 0.049, 0.069, camera.quaternion, 1.83)
       const hip = local(root, sign * 0.103, -0.015, 0)
       const swing = Math.cos(p.phase) * sign
       const lift = Math.max(0, -sign * Math.sin(p.phase))
@@ -158,14 +229,31 @@ export function createOperator(plan: Plan, sun: T.Vector3, mobile: boolean) {
       ell(knee, 0.081)
       ell(ankle, 0.055)
       line(ankle, knee, 0.076)
-      ell(local(ankle, 0, -0.029, 0.055), 0.059, 0.052, 0.139)
+      ell(local(ankle, 0, -0.029, 0.055), 0.059, 0.052, 0.139, yaw, 0.48)
     }
     const housing = shift(eye, top, -0.004).addScaledVector(dir, 0.019)
     block.setMatrixAt(block.count++, mat.compose(housing, camera.quaternion, dims.set(0.097, 0.108, 0.185)))
     line(shift(eye, dir, 0.105), shift(eye, dir, 0.166), 0.047)
     ell(shift(eye, dir, -0.094), 0.034, 0.029, 0.048, camera.quaternion)
-    ell(shift(housing, top, 0.065), 0.037, 0.018, 0.07, camera.quaternion)
+    ell(shift(housing, top, 0.065), 0.037, 0.018, 0.07, camera.quaternion, 0.46)
+    if (p.grip) {
+      // Loose tape strap doubles back under the right hand.
+      let previous = local(eye, 0.066, -0.051, -0.064)
+      for (let j = 1; j <= 9; j++) {
+        const a = j / 9
+        const to = local(
+          eye,
+          0.066 + 0.041 * Math.sin(a * Math.PI),
+          -0.051 - 0.171 * Math.sin(a * Math.PI),
+          -0.064 + 0.1 * a
+        )
+        line(previous, to, 0.0067)
+        previous = to
+      }
+      line(shift(eye, dir, 0.14), shift(eye, dir, 0.164), 0.054)
+    }
     all.forEach((m) => (m.instanceMatrix.needsUpdate = true))
+    round.instanceColor!.needsUpdate = true
     return root
   }
   function draw(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera, p: Operator | undefined) {
@@ -192,20 +280,24 @@ export function createOperator(plan: Plan, sun: T.Vector3, mobile: boolean) {
     vertexShader: `
      varying vec3 n;
      varying vec3 world;
+     varying float tint;
      void main(){
+       tint=instanceColor.x;
        world=(instanceMatrix*vec4(position,1.)).xyz;
-       n=normalize(mat3(instanceMatrix)*normal);
+       mat3 m=mat3(instanceMatrix);
+       n=normalize(m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
      }`,
     fragmentShader: `
      varying vec3 n;
      varying vec3 world;
+     varying float tint;
      void main(){
        float shade=.031+.027*clamp(world.y,.0,1.);
        float facing=max(.0,dot(normalize(n),vec3(-.12,.963,.228)));
        float fleck=fract(sin(dot(floor(world*157.),vec3(56.251,18.65,33.267)))*4582.);
        float rim=1.-abs(dot(normalize(cameraPosition-world),normalize(n)));
-       gl_FragColor=vec4(vec3(shade*(.076+.421*facing+.297*rim*rim)*(.89+fleck*.22)),1.);
+       gl_FragColor=vec4(vec3(shade*tint*(.085+.462*facing+.236*rim*rim)*(.89+fleck*.22)),1.);
      }`,
   })
   function monitor(

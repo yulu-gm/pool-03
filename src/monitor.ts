@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { route } from './blocking'
 import type { scenery } from './scenery'
 import type { Operator, createOperator } from './operator'
 import type { Uniforms } from './workshop'
@@ -18,6 +19,16 @@ export function securityMonitor(
   camera.lookAt(47.069, 1.226, -49.94)
   camera.updateMatrixWorld()
   const { reader, cast } = objects
+  const track = route(
+    0.817,
+    [41.956, -45.618],
+    [45.737, -45.618],
+    [45.878, -48.228],
+    [47.226, -48.562],
+    [48.618, -48.103],
+    [48.781, -45.62],
+    [52.193, -45.62]
+  )
   let rt: T.WebGLRenderTarget | undefined
   let last = -10,
     frameCount = 0,
@@ -35,32 +46,29 @@ export function securityMonitor(
       rt = new T.WebGLRenderTarget(448, 336, { type: T.UnsignedByteType, depthBuffer: true })
       reader.security.value = rt.texture
     }
-    const elapsed = Math.max(0, now - since) % 23.7
-    const progress = T.MathUtils.smoothstep(elapsed, 2.32, 8.32)
-    const opacity =
-      T.MathUtils.smoothstep(elapsed, 2.28, 3.29) * (1 - T.MathUtils.smoothstep(elapsed, 14.36, 15.56))
-    const step = Math.sin(Math.PI * progress)
-    const x = 45.691 + progress * 1.748,
-      z = -44.6 - progress * 4.607
-    const offset = Math.hypot(p.x - x, p.z - z)
-    const fade = opacity * T.MathUtils.smoothstep(offset, 0.7, 1.121)
-    guest = visitors && fade > 0.002
+    const elapsed = Math.max(0, now - since - 1.394)
+    const dist = Math.min(elapsed, 4.117) * 1.413 + Math.max(0, elapsed - 6.677) * 1.47
+    const pause =
+      T.MathUtils.smoothstep(elapsed, 3.852, 4.311) * (1 - T.MathUtils.smoothstep(elapsed, 6.193, 6.853))
+    const { x, z, yaw } = track.at(dist)
+    // One crossing per playback. Both ends are behind archive stacks.
+    const inRoom = visitors && elapsed > 0 && dist < track.length
+    guest = inRoom && dist > 3.501 && dist < 9.754
     // Only archive props lie in the monitoring frustum. No pass can ever
     // sample the target currently being drawn, even in a floor reflection.
     const previous = renderer.getRenderTarget()
     reader.screen.visible = false
     try {
-      if (guest)
+      if (inRoom)
         cast.show(
           0,
           [x, 0, z],
-          2.791 + 0.271 * progress,
+          yaw,
           now,
-          progress * 16.05,
-          0.62 * step,
-          0.21 + 0.29 * progress,
-          -0.26,
-          fade
+          dist * 4.61,
+          0.796 * (1 - pause),
+          0.19 + 0.49 * pause,
+          0.724 * pause
         )
       u.contacts.value[1].set(p.x, p.floor, p.z, 0.411)
       renderer.setRenderTarget(rt)
@@ -70,7 +78,7 @@ export function securityMonitor(
       frameCount++
     } finally {
       renderer.setRenderTarget(previous)
-      if (guest) cast.clear()
+      if (inRoom) cast.clear()
       u.contacts.value[1].set(0, -400, 0, 0)
       reader.screen.visible = true
     }

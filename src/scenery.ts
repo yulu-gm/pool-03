@@ -20,6 +20,8 @@ import { valveWheel, instruments, faceY, needleZ, needle } from './machinery'
 import { atrium } from './atrium'
 import { decorate } from './party'
 import { liftLeaf } from './lift'
+import { patrimony, items } from './deposition'
+import { shore } from './baths'
 import { hotel } from './hotel'
 import { LOBBY, MOON, VALVE, CONTROL, COUNTER } from './annex'
 
@@ -27,7 +29,9 @@ export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.G
   const batches = new Map<string, Plan['sets']>()
   for (const o of [
     ...plan.sets,
-    ...plan.prop.filter((o) => ['serviceDoor', 'vent', 'locker', 'socket', ...wetProps].includes(o.kind)),
+    ...plan.prop.filter((o) =>
+      ['serviceDoor', 'vent', 'locker', 'socket', 'wayplate', ...wetProps].includes(o.kind)
+    ),
   ]) {
     const [x, , z] = o.p
     // The moon pool and the archive share an 8 m grid cell across a solid wall.
@@ -49,6 +53,10 @@ export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.G
           locker(k, item.p[0])
           return
         }
+        if (item.kind === 'tripod') {
+          patrimony(k)
+          return
+        }
         if (item.kind === 'socket') {
           outlet(k)
           return
@@ -63,6 +71,7 @@ export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.G
         }
         services(k, item)
         hotel(k, item)
+        shore(k, item)
         decorate(k, item)
         atrium(k, item)
         storage(k, item)
@@ -86,15 +95,19 @@ export function scenery(plan: Plan, u: Uniforms) {
   group.add(vapor, smoke.plumes)
   const { sections, contact } = dress(plan, studio, group)
   const reader = playback(u)
+  const evidence = items(studio, group)
   const tapeKit = studio.kit(),
-    playKit = studio.kit()
+    playKit = studio.kit(),
+    storyKit = studio.kit()
   halfLoaded(tapeKit)
+  halfLoaded(storyKit, 17)
   playKey(playKit)
-  const tape = tapeKit.finish(),
+  const reel17 = storyKit.finish(),
+    tape = tapeKit.finish(),
     keycap = playKit.finish()
   tape.position.set(READER[0] - 0.25, READER[1] - 0.474, READER[2] + 0.355)
   keycap.position.set(READER[0] - 0.241, READER[1] - 0.523, READER[2] + 0.345)
-  group.add(tape, keycap)
+  group.add(tape, keycap, reel17)
   let loaded = -1,
     tapeStart = -1,
     playPressed = -1
@@ -157,6 +170,7 @@ export function scenery(plan: Plan, u: Uniforms) {
   )
   function tick(now: number, eye: T.Vector3) {
     smoke.tick(now, eye)
+    evidence.tick(now, eye)
     const elapsed = now - rang
     cap.visible = eye.z > 18 && eye.x < 42
     const spring =
@@ -175,14 +189,19 @@ export function scenery(plan: Plan, u: Uniforms) {
       loaded = tapeStart = playPressed = -1
     } else {
       if (loaded < 0) loaded = trigger
-      if (frame === 0) tapeStart = trigger
+      if (frame === 0 || frame === 8) {
+        tapeStart = trigger
+        if (frame === 8) loaded = trigger
+      }
       if (frame !== 7) playPressed = trigger
     }
     const clock = (frame === 7 ? trigger : now) - tapeStart - 0.38
     transport.value.set(tapeStart < 0 ? 0 : Math.max(0, clock), frame)
     const pull = loaded < 0 ? 0 : T.MathUtils.smootherstep(now - loaded, 0.058, 0.623)
-    tape.visible = reader.screen.visible && pull < 1
+    tape.visible = reader.screen.visible && pull < 1 && frame !== 8
     tape.position.z = READER[2] + 0.355 - 0.083 * pull
+    reel17.visible = reader.screen.visible && frame === 8 && pull < 1
+    reel17.position.copy(tape.position)
     keycap.visible = reader.screen.visible
     keycap.position.z =
       READER[2] + 0.345 - 0.007 * Math.max(0, 1 - Math.abs((now - playPressed - 0.093) * 9.6))
@@ -233,7 +252,7 @@ export function scenery(plan: Plan, u: Uniforms) {
     u.steam.value = steam
     u.candle.value = candles
   }
-  const cast = makeCast(studio, group, u.contacts.value)
+  const cast = makeCast(studio, group, u.contacts.value, u.slipstream.value)
   function emergency(amount: number, progress: number) {
     u.emergency.value = amount
     u.corridor.value = progress
@@ -245,6 +264,7 @@ export function scenery(plan: Plan, u: Uniforms) {
     group,
     tick,
     chime,
+    evidence,
     parts: { tape, keycap, cap, lever, key, hands, plumes: smoke.plumes },
     sections,
     contact,

@@ -1,10 +1,11 @@
 import * as T from 'three'
 import { indoorProbes } from './reflections'
 import { scenery } from './scenery'
+import { historian } from './rewind'
 import { securityMonitor } from './monitor'
-import lightProbes from '../assets/volume.png?inline'
+import lightProbes from '../assets/volume.webp?inline'
 import { floral, nightFrag } from './night'
-import nightMap from '../assets/annex.png?inline'
+import nightMap from '../assets/annex.webp?inline'
 import { tracks } from './tracks'
 import { createOperator, type Operator } from './operator'
 import { decodeDV } from './dv'
@@ -19,15 +20,15 @@ import { screenVert, airFrag, composite, filmFrag, adaptFrag, reduceFrag } from 
 import { gypsum, waveField } from './micro'
 import { type Plan, SEA, SUN } from './plan'
 import atlas from '../assets/atlas.json'
-import lightingMap from '../assets/lm.png?inline'
-import carpet from '../assets/dirty_carpet.jpg?inline'
-import wornTile from '../assets/worn_tile_floor.jpg?inline'
-import tileNormal from '../assets/worn_tile_floor_normal.jpg?inline'
-import glaze from '../assets/interior_tiles_rough.jpg?inline'
-import contacts from '../assets/contact.png?inline'
-import veneer from '../assets/walnut_veneer_02.jpg?inline'
-import mill from '../assets/metal_plate_02.jpg?inline'
-import plaster from '../assets/painted_plaster_wall.jpg?inline'
+import lightingMap from '../assets/lm.webp?inline'
+import carpet from '../assets/dirty_carpet.webp?inline'
+import wornTile from '../assets/worn_tile_floor.webp?inline'
+import tileNormal from '../assets/worn_tile_floor_normal.webp?inline'
+import glaze from '../assets/interior_tiles_rough.webp?inline'
+import contacts from '../assets/contact.webp?inline'
+import veneer from '../assets/walnut_veneer_02.webp?inline'
+import mill from '../assets/metal_plate_02.webp?inline'
+import plaster from '../assets/painted_plaster_wall.webp?inline'
 
 type Uniforms = Record<string, T.IUniform>
 const val = (value: any) => ({ value })
@@ -149,6 +150,10 @@ export async function createRenderer(
     tex.wrapS = tex.wrapT = T.RepeatWrapping
     tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   }
+  // The 4096-wide contact atlas and glaze sample only red. The tile
+  // normal uses XY. Keep every texel without uploading unused channels.
+  occlusion.format = sheen.format = T.RedFormat
+  damage.format = T.RGFormat
   occlusion.flipY = false
   occlusion.generateMipmaps = false
   occlusion.minFilter = occlusion.magFilter = T.LinearFilter
@@ -164,7 +169,8 @@ export async function createRenderer(
   if (plan.faces.length !== atlas.rects.length) throw Error('Rebuild static lighting with npm run bake')
   const depthSize = Math.min(renderer.capabilities.maxTextureSize, mobile ? 2048 : 4096)
   const u: Uniforms = {
-    contacts: val(Array.from({ length: 6 }, () => new T.Vector4(0, 0, 0, 0))),
+    slipstream: val(new T.Vector4()),
+    contacts: val(Array.from({ length: 10 }, () => new T.Vector4(0, 0, 0, 0))),
     tLight: val(lm),
     tProbes: val(probes),
     tFloral: val(floral()),
@@ -258,6 +264,14 @@ export async function createRenderer(
   const monitor = securityMonitor(renderer, scene, objects, shadowBody, u)
   const airFX = particles(u)
   scene.add(airFX)
+  function showRoom(p: T.Vector3) {
+    const night = p.x > 21 && p.x < 36.4 && p.z < -30.43
+    dry.root.visible = sky.visible = fittings.visible = !night
+    dry.tick(p)
+    annex.tick(p)
+    furniture.tick(p)
+  }
+  const review = historian(renderer, scene, objects, shadowBody, u, showRoom)
   const base = target(2, 2, true, type),
     mirror = target(2, 2, true, type),
     combined = target(2, 2, false, type)
@@ -487,17 +501,14 @@ export async function createRenderer(
     u.floorMirror.value = reflectedFloor ? 1 : 0
     // The dividing walls belong to the first atlas on both sides. They can
     // still be seen from the ends of the two new wings.
-    dry.root.visible = sky.visible = !moon
-    fittings.visible = !moon
-    dry.tick(camera.position)
-    annex.tick(camera.position)
-    furniture.tick(camera.position)
+    showRoom(camera.position)
     selectReflection(camera.position)
     drops.tick(now, camera.position)
     objects.tick(now, camera.position)
     marks.tick(now)
     shadowBody.draw(renderer, camera, u.quality.value > 0.5 ? body : undefined)
     monitor.update(now, camera, body)
+    review.update(now, camera)
     water.tick(now, dt, camera, reflecting)
     if (reflecting || reflectedFloor) prepareMirror(reflectedFloor ? 0 : SEA)
     renderer.setRenderTarget(base)
@@ -556,6 +567,7 @@ export async function createRenderer(
     renderer,
     objects,
     monitor,
+    review,
     draw,
     resize,
     ripple,

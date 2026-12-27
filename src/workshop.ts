@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { organic, translucence } from './organic'
 import { crystal } from './instruments'
 import { contactAtlas } from './occlusion'
 import { type Mark, printShop } from './print'
@@ -114,7 +115,7 @@ const frag =
   indoorLight +
   /* glsl */ `
 uniform sampler2D tProbes,tSigns,tPaint,tPrint,tSteel,tWalnut;
-uniform float veil,steam;
+uniform float steam;
 uniform vec2 transport;
 uniform vec3 liftSignal;
 // Project the moving rubber grip onto its own backplate. An area
@@ -216,7 +217,7 @@ void main(){
  float shine=.0;
  vec3 emit=vec3(.0);
  vec3 direction=normalize(vec3(-.547,.75,.353));
- if(abs(m-1.)<.23||abs(m-14.)<.23||abs(m-7.)<.23||abs(m-26.)<.23){
+ ${organic} if(abs(m-1.)<.23||abs(m-14.)<.23||abs(m-7.)<.23||abs(m-26.)<.23){
    bool dirty=abs(m-7.)<.23, enamel=m>25.;
    vec3 mill=texture2D(tSteel,sheet*.742+.023*wear.rg).rgb;
    float nick=texture2D(tField,q*vec2(3.,19.)).r;
@@ -247,6 +248,13 @@ void main(){
    if(abs(m-4.)<.23)emit=c*.76;
  }else if(abs(m-5.)<.23){
    emit=c*(.83+.22*wear.g+.14*noise.x);
+ }else if(abs(m-62.)<.24){
+   vec2 rock=vec2(P.x+P.z,P.y+abs(n.y)*P.z);
+   float salt=texture2D(tPaint,rock*.439).g;
+   float bottom=(1.-smoothstep(.0,.57,P.y+.036-.246*wear.g));
+   c*=clamp(.69+wear.r*.38+noise.g*.17+salt*.34-.427*bottom-.18*patina,.26,1.44);
+   n=normalize(n+noise*.148);
+   shine=.054+.134*bottom;
  }else if(abs(m-61.)<.24){
    float hem=smoothstep(.959,.966,tc.y);
    float thread=1.-smoothstep(.0005,.002+fwidth(tc.y),abs(tc.y-.969));
@@ -457,15 +465,13 @@ void main(){
    emit=c*counter(tc);
    c=vec3(.005,.012,.011);
  }else c*=.923+.169*wear.y+.133*noise.g-.134*patina;
- // A moving silhouette dissolves into tape grain only at the boundary
- // of a sighting. Ordinary furnishings always have full coverage.
  if(coverage<.38||mirror>.5&&P.y<-.115)discard;
- if(veil<.999&&hash21(floor(gl_FragCoord.xy)+floor(time*23.))>veil)discard;
  float pulse=failingTube(P);
  vec3 probes=diffuseAt(P+n*.149,n);
  if(m>56.5&&m<58.5)probes=max(probes,.84*diffuseAt(P+n*.461+vec3(.0,.336,.0),vec3(.0,.879,.476))+.027);
  vec3 lum=probes+.0019+.048*max(.0,n.y)*sqrt(probes);
  vec3 beam=torch(P,n);
+ ${translucence}
  // The coarse coating on stock labels scatters the camera lamp. Keep
  // reflected light out of the clipped shoulder of the DV white response.
  if(abs(m-25.)<.22||abs(m-29.)<.22||abs(m-38.)<.22){
@@ -480,6 +486,17 @@ void main(){
     if(flash>.001)beam*=1.-.92*handleShadow(pivot,beamOrigin-P+pivot,grip,vec2(.032));
  }
  vec3 lit=lum*pulse+beam+sunColor*sunAt(P,n)*max(.0,dot(n,toSun));
+ if(P.z< -30.58&&P.x>21.&&P.x<32.613){
+   lit=lum*vec3(.8,.719,.583)+beam+harborLight(P,n,v,.056*shine);
+   if(shine>.07)emit+=lunarTint*.263*shine*moonShade(P)*pow(sat(dot(reflect(-v,n),moonRay)),143.);
+ }
+ if(abs(m-65.)<.23&&P.y<.16){
+   float surface=1.-smoothstep(-.158,-.114,P.y);
+   float glint=surge(P.xz+.182*P.y)-.74;
+   lit*=mix(vec3(1.),absorb(P)*clamp(.923+.461*glint,.521,1.851),surface);
+   lit+=vec3(.009,.044,.052)*surface*max(.0,.961+glint);
+   shine*=1.-.56*surface;
+ }
  // Two low-voltage pilots and the nameplate backlight stay powered
  // while the tubes are off. Their falloff reaches the edge of the lever.
  if(blackout>.002&&abs(P.x-47.16)<.52&&abs(P.z+33.39)<.411&&abs(P.y-1.35)<.53){
@@ -560,7 +577,7 @@ export function atelier(uniforms: Uniforms) {
     g.textBaseline = 'middle'
     g.fillStyle = 'white'
     g.scale(Math.min(3.1, 242 / Math.max(1, g.measureText(text).width)), 1)
-    g.fillText(text, 0, 5, 246)
+    g.fillText(text, 0, 5)
     g.restore()
     signs.needsUpdate = true
     return i
@@ -568,7 +585,7 @@ export function atelier(uniforms: Uniforms) {
   const mat = new T.ShaderMaterial({
     vertexShader: vtx,
     fragmentShader: frag,
-    uniforms: { ...uniforms, veil: { value: 1 }, tSigns: { value: signs }, tPrint: { value: copies.map } },
+    uniforms: { ...uniforms, tSigns: { value: signs }, tPrint: { value: copies.map } },
   })
   const lookup = new Map<string, T.BufferGeometry>()
   function shared(key: string, f: () => T.BufferGeometry) {

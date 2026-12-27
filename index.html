@@ -5,7 +5,7 @@
  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
  <meta name="theme-color" content="#080c0c">
  <meta name="color-scheme" content="dark">
- <title>03 号池 · 闭馆以后 | 1998.07.18</title>
+ <title>03 号池 · 夜班交接 | 1998.07.18</title>
  <link rel="icon" href="data:,">
  <link rel="stylesheet" href="./src/style.css">
 </head>
@@ -26,12 +26,13 @@
      <div class="br" id="counter">0:00:00</div>
    </div>
    <div id="intro">
+     <div id="intro-clue"></div>
      <button id="start" type="button">
         <svg class="pointer" viewBox="0 0 22 28" fill="none" stroke="currentColor" stroke-width="1.65"><rect x="3" y="1.5" width="16" height="25" rx="8"/><path stroke-linecap="round" d="M11 7v4"/></svg>
         <span class="desktop">点击画面进入</span><span class="touch">轻触进入</span>
      </button>
-     <div class="actions desktop"><span><b>WASD</b> 移动</span><span>鼠标环视</span><span><b>Tab</b> 地图</span><span><b>Esc</b> 暂停</span></div>
-     <div class="actions touch">左侧移动　右侧环视</div>
+     <div class="actions desktop"><span><b>WASD</b> 移动</span><span>鼠标环视</span><span><b>J</b> 交班单</span><span><b>Tab</b> 地图</span><span><b>Esc</b> 暂停</span></div>
+     <div class="actions touch">左侧移动　右侧环视　暂停查看交班单</div>
    </div>
    <div id="tap-controls">
       <button id="pause-button" aria-label="暂停"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="4"><path d="M8 4v16M16 4v16"/></svg></button>
@@ -39,6 +40,7 @@
       <button id="light-button" class="touch" aria-label="开关相机灯"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 4h12v4l-3 4v9H9v-9L6 8zm0 4h12M11 14h2"/></svg></button>
    </div>
    <div id="joystick"><div></div></div>
+   <div id="memo" role="status" aria-live="polite" hidden></div>
    <button id="use" type="button" hidden><kbd>X</kbd><span id="interaction"></span></button>
    <div id="status" role="status"></div>
    <div id="saving" hidden><span class="dot"></span>正在录制片段</div>
@@ -53,7 +55,7 @@
    </div>
  </main>
  <dialog id="panel" aria-labelledby="head">
-   <header><div class="eyebrow"><i></i> PAUSE <span id="area">03 号池</span></div><div class="heads"><h1 id="head">拍摄暂停</h1><nav><button id="map-link" title="Tab">地图</button><button id="open-guide" title="I">磁带 <b id="entries">0 / 6</b></button></nav></div></header>
+   <header><div class="eyebrow"><i></i> PAUSE <span id="area">03 号池</span></div><div class="heads"><h1 id="head">拍摄暂停</h1><nav><button id="case-link" title="J">交班单</button><button id="map-link" title="Tab">地图</button><button id="open-guide" title="I">磁带 <b id="entries">0 / 6</b></button></nav></div></header>
    <button type="button" class="resume" id="resume" autofocus><span class="triangle"></span>继续探索</button>
    <section class="settings">
      <label>前往 <select id="jump" aria-label="前往位置"><option value="">选择位置</option><option value="0">03 号池 · 起点</option><option value="1">02 号池 · 天井</option><option value="2">办公区 · 入口</option><option value="3">更衣室 · 淋浴间</option><option value="4">办公区 · 长廊</option><option value="5">01 号池 · 高台</option><option value="6">浸水办公区</option><optgroup label="闭馆以后"><option value="7">B1 · 地下停车层</option><option value="8">02 · 管道间</option><option value="9">05 · 客房走廊</option><option value="10">05 · 旅馆大堂</option><option value="11">FUN · 宴会厅</option><option value="12">！· 疏散长廊</option><option value="14">188 · 采光中庭</option><option value="15">05 · 循环楼梯</option><option value="16">06 · 停电通道入口</option><option value="17">END · 录像资料室</option></optgroup></select></label>
@@ -75,30 +77,49 @@
       <span><kbd>WASD</kbd> 行走</span><span><kbd>Shift</kbd> 快走</span><span><kbd>C</kbd> 蹲下</span>
       <span><kbd>滚轮</kbd> 变焦</span><span><kbd>F</kbd> 补光</span><span><kbd>H</kbd> 取景框</span>
       <span><kbd>P</kbd> 拍照</span><span><kbd>R</kbd> 录像</span><span><kbd>M</kbd> 静音</span>
-      <span><kbd>Tab</kbd> 地图</span><span><kbd>I</kbd> 磁带</span><span><kbd>Esc</kbd> 暂停</span>
+      <span><kbd>Tab</kbd> 地图</span><span><kbd>I</kbd> 磁带</span><span><kbd>J</kbd> 交班单</span>
    </section>
    <p class="touch">按住左侧移动，向外推可快走。拖动右侧转身。</p>
  </dialog>
  <dialog id="journal" aria-label="拍摄手记">
-   <header><nav><button id="index-label">磁带索引</button><button id="map-tab">馆内地图</button></nav><button id="close-guide" aria-label="返回暂停菜单">返回　×</button></header>
+   <header><nav><button id="case-tab">交班单</button><button id="map-tab">馆内地图</button><button id="index-label">磁带索引</button></nav><button id="close-guide" aria-label="返回暂停菜单">返回　×</button></header>
+   <section id="file-view" hidden>
+     <article id="handbill">
+       <div class="office-line"><span>市立游泳馆　·　保卫科</span><span>№ &nbsp; 0 0 0 1 7</span></div>
+       <h2>夜 班 交 接 单</h2>
+       <div class="carbon"><span>1998 年 7 月 18 日</span><span>第二联　值班室留存</span></div>
+       <div class="ruled">
+          <div><b>移交物</b><span>一把铜钥匙，搪瓷牌上刻着 17。</span></div>
+          <div><b>交班人</b><span>陈师傅　<span class="absent">未到岗</span></span></div>
+          <div><b>备　注</b><span id="case-note"></span></div>
+       </div>
+       <div id="attachments"></div>
+       <div class="carbon tail"><span>接班人签字　____________</span><span id="file-count"></span></div>
+     </article>
+     <div id="case-clue"><h3 id="case-place"></h3><p id="case-route"></p>
+       <div class="case-actions"><button id="case-plan">在地图上查看</button><button id="case-visit">前往附近</button></div>
+     </div>
+     <footer><span id="case-local"></span><button id="save-case" hidden>保存交班单</button><button id="reset-case">重新交班</button></footer>
+   </section>
    <section id="tape">
      <p class="advice">把实体放在取景框中央，停留约一秒。靠近物件时按 X 或轻触提示。</p>
      <div id="slots"></div>
-     <footer><span id="storage">索引保存在本机浏览器中。</span><button id="sheet" hidden>保存六格合照 ↓</button><button id="erase" hidden>清除画面</button></footer>
+     <footer><span id="storage">索引保存在本机浏览器中。</span><button id="sheet" hidden>保存六格合照</button><button id="erase" hidden>清除画面</button></footer>
    </section>
    <section id="print" hidden>
      <img id="still" alt="">
-     <div><strong id="caption"></strong><a id="save-index" download>保存画面 ↓</a></div>
-     <button id="back-list">← 返回索引</button>
+     <div><strong id="caption"></strong><a id="save-index" download>保存画面</a></div>
+     <button id="back-list">返回索引</button>
    </section>
    <section id="plan-view" hidden>
      <div id="cartography">
        <div id="scale-bar"><span>↑ 北　·　点选地名即可前往</span><button id="scale-map" type="button" aria-controls="map-window" aria-pressed="false">＋ 放大</button></div>
-       <div id="map-window"><canvas id="blueprint" width="918" height="1260" aria-label="场馆俯视地图，红色箭头指示当前拍摄位置和方向"></canvas></div>
+       <div id="map-window"><canvas id="blueprint" width="918" height="1260" aria-label="场馆俯视地图，红色箭头指示拍摄位置和方向，金色圈标出线索位置"></canvas></div>
      </div>
      <aside>
        <h2><i></i><span id="here"></span></h2>
        <p>红色箭头表示你的位置和方向。放大后可拖动地图。</p>
+       <div id="plan-clue"><h3 id="plan-place"></h3><p id="plan-route"></p><button id="plan-route-line" aria-pressed="false">标出步行路线</button><button id="plan-visit">前往附近</button></div>
        <h3>从 03 号池出发</h3>
        <p>向北穿过拱门到天井。往南走，穿过 04 号池，在尽头寻找生日彩旗。</p>
        <h3>闭馆以后的路</h3>

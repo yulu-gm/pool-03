@@ -1,6 +1,8 @@
 import { build } from 'esbuild'
 import { mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { itinerary } from '../src/walksheet.ts'
+import { LOBBY, MOON } from '../src/annex.ts'
 import { buildPlan, ground } from '../src/plan.ts'
 mkdirSync('bake/tmp', { recursive: true })
 await build({
@@ -50,6 +52,20 @@ function reach([x, z]) {
   }
   throw Error('Unable to reach ' + [x, z] + ' from ' + JSON.stringify(s))
 }
+walker.moveTo(...shots[0])
+for (const [i, points] of itinerary.entries()) {
+  if (i === 2) walker.hatch(1)
+  if (i === 5) walker.car(LOBBY, 1)
+  if (i === 6) {
+    walker.car(LOBBY, 0)
+    walker.ride(MOON - LOBBY)
+    walker.car(MOON, 1)
+  }
+  for (const point of points) reach(point)
+  console.log('Night shift', i + 1, points.at(-1), walker.position().travel.toFixed(2), 'm')
+}
+walker.car(MOON, 0)
+walker.hatch(0)
 const routes = [
   [
     0,

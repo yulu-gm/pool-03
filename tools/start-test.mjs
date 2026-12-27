@@ -11,7 +11,7 @@ const base = 'http://localhost:4302'
 const hash = (b) => createHash('sha256').update(b).digest('hex')
 const sea = hash(readFileSync('assets/sea.mp3'))
 const transient = hash(readFileSync('assets/servo.mp3'))
-const light = readFileSync('assets/lm.png')
+const light = readFileSync('assets/lm.webp')
 const data = new Map()
 const site = readFileSync(path, 'utf8')
   .replace(/data:audio\/(?:mpeg|mp3);base64,([A-Za-z0-9+/=]+)/g, (_, v) => {
@@ -20,8 +20,8 @@ const site = readFileSync(path, 'utf8')
     data.set(key, b)
     return base + '/' + key
   })
-  .replace('data:image/png;base64,' + light.toString('base64'), base + '/light.png')
-assert.ok(data.has(sea) && data.has(transient) && site.includes('/light.png'))
+  .replace('data:image/webp;base64,' + light.toString('base64'), base + '/light.webp')
+assert.ok(data.has(sea) && data.has(transient) && site.includes('/light.webp'))
 const b = await chromium.launch({
   channel: 'chrome',
   headless: true,
@@ -55,10 +55,10 @@ try {
     if (u.pathname === '/')
       return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: site })
     const k = u.pathname.slice(1)
-    if (k === 'light.png') {
+    if (k === 'light.webp') {
       if (++attempt === 1 || outage) return route.fulfill({ status: 503 })
       await images
-      return route.fulfill({ status: 200, contentType: 'image/png', body: light })
+      return route.fulfill({ status: 200, contentType: 'image/webp', body: light })
     }
     if (k === transient && ++transport === 1) return route.fulfill({ status: 503 })
     if (!data.has(k)) return route.fulfill({ status: 404 })

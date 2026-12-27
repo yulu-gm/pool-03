@@ -2,7 +2,7 @@ import { chock, cone, pier, roller, ductwork } from './parking'
 import { panicDoor } from './doors'
 import { circulation, cabinet, feedGauge, shutOff } from './machinery'
 import { type Kit, pi, black, steel, gold, ivory, red, dirX, dirZ, X } from './workshop'
-import type { Plan } from './plan'
+import type { Plan, V } from './plan'
 
 const yellow = 0xf6c430
 export function services(k: Kit, item: Plan['sets'][number]) {
@@ -60,6 +60,42 @@ export function services(k: Kit, item: Plan['sets'][number]) {
         3,
         tag === '05' ? 'serif' : 'sans-serif'
       )
+      break
+    }
+    case 'elbows': {
+      const [sx, sz, main, branch] = tag.split(',').map(Number)
+      for (const [i, y] of [0.446, 1.255, 1.873, 2.206].entries()) {
+        const r = [0.077, 0.14, 0.089, 0.051][i]
+        const a = i === 1 && main ? 0.207 : r,
+          b = i === 1 && branch ? 0.207 : r
+        const tint = [0x554532, main ? 0x527168 : 0x914530, 0x988f7b, 0x605143][i]
+        const curve: V[] = Array.from({ length: 11 }, (_, j) => [
+          sx * (a + 0.104) * Math.cos((pi * j) / 20),
+          y,
+          sz * (b + 0.104) * Math.sin((pi * j) / 20),
+        ])
+        pipe(curve, Math.min(a, b) + 0.002, tint, 7, 18, 18)
+        for (const end of [0, 1]) {
+          const radius = end ? b : a,
+            axis = end ? dirX : dirZ
+          const p = curve[end ? 10 : 0],
+            t = radius + 0.017
+          cyl(p, t, 0.056, 0x5c4030, 7, axis, t, 20)
+          for (const d of [-0.022, 0.022])
+            cyl([p[0] + end * d, y, p[2] + (1 - end) * d], t + 0.006, 0.009, 0x906b4a, 7, axis, t + 0.006, 17)
+          if (!end && a > b)
+            cyl(
+              [p[0], y, p[2] + sz * 0.058],
+              sz > 0 ? b + 0.004 : a,
+              0.117,
+              tint,
+              7,
+              dirZ,
+              sz > 0 ? a : b + 0.004,
+              20
+            )
+        }
+      }
       break
     }
     case 'pipes': {

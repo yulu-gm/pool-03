@@ -92,7 +92,7 @@ push(
     W +
     ' ' +
     H +
-    '" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif"><title>03 号池 · 闭馆以后</title><desc>上方为北。A 到 R 标示 18 处取景起点。月池与旅馆之间乘电梯往返。</desc>'
+    '" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif"><title>03 号池 · 夜班交接</title><desc>上方为北。A 到 R 标示 18 处取景起点。月池与旅馆之间乘电梯往返。</desc>'
 )
 push(
   '<defs><pattern id="grid" width="85.1" height="85.1" x="80" y="221" patternUnits="userSpaceOnUse"><path d="M85.1 0H0V85.1" fill="none" stroke="#264d49" stroke-opacity=".14" stroke-width="1.2"/></pattern><pattern id="high" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#d9e2e1"/><path fill="none" stroke="#a5b8b6" stroke-width="1.2" d="M0 9L9 0"/></pattern><pattern id="plant" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#344547"/><path d="M0 7L7 0" stroke="#516867" stroke-width="1.15"/></pattern></defs>'
@@ -100,7 +100,7 @@ push(
 rect(0, 0, W, H, page)
 rect(77, 64, 10, 78, hot)
 t(118, 129, '03 号池', 64, ink, 700)
-t(437, 122, '闭馆以后', 33, dim, 530, 'letter-spacing="8"')
+t(437, 122, '夜班交接', 33, dim, 530, 'letter-spacing="8"')
 t(1682, 90, '1998. 7.18', 28, ink, 660, right + ' letter-spacing="4"')
 t(1682, 136, '场馆平面图    /    拍摄位置索引', 21, dim, 500, right + ' letter-spacing="3"')
 line(77, 175, 1682, 175, ink, 2.2)

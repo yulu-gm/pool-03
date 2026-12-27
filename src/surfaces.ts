@@ -60,15 +60,15 @@ vec3 torch(vec3 pos,vec3 n){
   float pat=1.6*exp(-r*10.)+5.8*exp(-r*79.)+.7*exp(-sq((r-.034)*46.));
   return vec3(1.05,1.,.825)*pat*max(0.,dot(n,l))*flash/(1.+.35*d*d);
 }
-uniform vec4 contacts[6];
+uniform vec4 contacts[10];
 float occlusion(vec3 p){
  float blocked=0.;
- for(int i=0;i<6;i++){
+ for(int i=0;i<10;i++){
    vec4 c=contacts[i];
    if(c.w>.0&&abs(p.y-c.y)<.12){
      vec2 dr=p.xz-c.xz;
      float k=dot(dr,dr)/(c.w*c.w);
-     blocked+=.48*exp(-k*1.62)+.16*exp(-k*.35);
+     if(k<16.)blocked+=i>1?.61*exp(-k*1.93)+.143*exp(-k*.381):.29*exp(-k*1.42)+.127*exp(-k*.35);
    }
  }
  return 1.-clamp(blocked,0.,.83);

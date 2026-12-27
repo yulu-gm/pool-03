@@ -4,6 +4,8 @@ import { clamp, smooth } from './simulation'
 import type { Effect } from './audio'
 import type { scenery } from './scenery'
 import type { Moments } from './afterhours'
+import { poolRoute } from './shoal'
+import { route, alarmRoute, stacksRoute, craneRoute, around, type Route } from './blocking'
 import { obscured } from './visibility'
 import * as T from 'three'
 
@@ -24,6 +26,10 @@ export function encounters(
   wave: Wave
 ) {
   const { cast } = objects
+  const cashier: [number, number, number, number][] = [
+    [23.091, 23.231, 32.475, 34.528],
+    [21.777, 23.227, 32.763, 32.841],
+  ]
   const high = plan.walls.filter(([a, b, c, d]) => !(a > 21 && b < 24 && c > 31 && d < 40))
   let mode = 1,
     region = '',
@@ -48,14 +54,41 @@ export function encounters(
     front = 0,
     lastLap = 0,
     response = -20
+  let path: Route,
+    exit: Route,
+    travel = 0,
+    facing = 0,
+    bias = 0,
+    miss = -1,
+    retire = 0,
+    arrival = 0
+  let take = 0,
+    ring = -80,
+    view = 0,
+    aimTime = 0,
+    delay = 0,
+    lean = 0,
+    current = 0
+  const visits = new Map<string, number>()
+  const random = (n: number) => {
+    const v = Math.sin(23.621 * n + 97.27 * take + 17.31 * start) * 3147.273
+    return v - Math.floor(v)
+  }
+  const offset = (x: number, z: number, yaw: number, u: number, v: number) =>
+    [x + cos(yaw) * u + sin(yaw) * v, z - sin(yaw) * u + cos(yaw) * v] as const
   const clock = new Map<string, number>()
   const visible: { i: number; x: number; y: number; z: number; weight: number }[] = []
   const triggered = new Set<string>()
+  const rotation = (from: number, towards: number, speed: number, dt: number) =>
+    from + clamp(around(towards - from), -dt * speed, dt * speed)
   function reset() {
     cast.clear()
     visible.length = 0
     region = ''
     attention = pace = phase = lastStep = cooling = dim = 0
+    ring = -80
+    view = travel = facing = lean = bias = retire = arrival = aimTime = delay = current = 0
+    miss = -1
     clock.clear()
     triggered.clear()
     objects.emergency(0, 0)
@@ -84,17 +117,48 @@ export function encounters(
     z: number,
     rotation: number,
     target: number,
-    coverage: number,
     a = 0,
     b = 0,
     c = 0,
     d = 0
   ) {
-    const fade = coverage * ease(0.977, 1.816, distance(x, z))
-    if (fade < 0.008) return
-    cast.show(i, [x, y, z], rotation, hour, a, b, c, d, fade)
-    if (fade > 0.54 && distance(x, z) < 23 && sees(x, z))
-      visible.push({ i, x, y: y + target, z, weight: fade })
+    cast.show(i, [x, y, z], rotation, hour, a, b, c, d)
+    if (i === 1) {
+      // Assess the exposed head rather than the hidden pivot behind B4.
+      const q = offset(x, z, rotation, a, 0.101 + 0.179 * min(1, abs(a) * 1.27))
+      x = q[0]
+      z = q[1]
+    }
+    if (distance(x, z) < 23 && distance(x, z) > 0.59 && sees(x, z))
+      visible.push({ i, x, y: y + target, z, weight: 1 })
+  }
+  function aisle(room: string) {
+    sign = room === 'paper' ? (pz > 0.69 ? 1 : -1) : pz < 20 ? 1 : -1
+    const h = (take % 2 === 0 ? 1 : -1) * (px < 26.4 ? 1 : -1)
+    path = room === 'paper' ? stacksRoute(pz, h) : alarmRoute(pz)
+    const entry = path.at(0)
+    ax = entry.x
+    az = entry.z
+    facing = entry.yaw
+    front = az * sign
+    delay = mode === 2 ? 0.19 : 0.49 + random(6) * 0.721
+    if (room === 'paper' && aim(ax, az) > 0.63 && sees(ax, az)) {
+      path = stacksRoute(pz, -h)
+      const other = path.at(0)
+      ax = other.x
+      az = other.z
+      facing = other.yaw
+    }
+  }
+  function pillar() {
+    slot = pz < -15 ? -19.62 : pz < -7.5 ? -12.54 : -5.46
+    const x = px > 48.2 && pz < -7.5 ? 50.72 : 43.68
+    facing = face(x, slot)
+    sign =
+      abs(around(facing - heading)) > 0.276 ? Math.sign(around(facing - heading)) : take % 2 === 0 ? 1 : -1
+    ax = x - 0.979 * sin(facing)
+    az = slot - 0.979 * cos(facing)
+    delay = mode === 2 ? 0.326 : 0.615 + random(4) * 0.693
   }
   function threshold(name: string) {
     if (region === name) return
@@ -102,35 +166,37 @@ export function encounters(
     region = name
     start = hour
     side = 0
+    take = visits.get(name) ?? 0
+    visits.set(name, take + 1)
     switch (name) {
-      case 'paper': {
-        sign = pz > 1 ? 1 : -1
-        ax = 27.13
-        az = sign > 0 ? -10.156 : 12.123
+      case 'paper':
+      case 'alarm':
+        aisle(name)
         break
-      }
-      case 'alarm': {
-        sign = pz < 20 ? 1 : -1
-        ax = 58.62
-        az = sign > 0 ? 6.21 : 43.47
-        front = az
+      case 'garage':
+        pillar()
         break
-      }
-      case 'garage': {
-        slot = pz < -15 ? -19.62 : pz < -7.5 ? -12.54 : -5.46
-        ax = px > 48.2 ? 50.72 : 43.68
-        sign = px > ax ? -1 : 1
-        az = slot + (pz < slot ? 1 : -1) * 1.03
-        break
-      }
       case 'hotel': {
-        sign = px < 29 ? 1 : -1
-        ax = sign > 0 ? 20.37 : 38.43
-        az = pz > 35 ? 42.65 : 28.08
+        const north = pz < 35.32
+        sign = px < 27 ? 1 : -1
+        const passage = north ? 28.093 : 42.676,
+          owner = north ? 15.371 : 19.051
+        const door = north ? 31.357 : 39.651
+        path = north
+          ? route(0.833, [owner, door], [owner, passage], [37.447, passage], [37.447, 31.76])
+          : route(0.748, [owner, door], [owner, passage], [49.182, passage], [51.812, passage])
+        travel = sign > 0 ? 0 : path.length
+        const q = path.at(travel)
+        ax = q.x
+        az = q.z
+        facing = q.yaw + (sign < 0 ? PI : 0)
+        delay = mode === 2 ? 0.937 : 1.414 + random(17) * 1.861
+        break
       }
     }
   }
   function tick(t: number, dt: number, flash: number, events: Moments) {
+    const previous = visible[0]
     cast.clear()
     visible.length = 0
     if (!mode) return
@@ -149,9 +215,19 @@ export function encounters(
     else if (px > 31.04 && pz > -30.22 && pz <= 5.11) next = 'garage'
     else if (pz > 25.98 && px < 9.65) next = 'party'
     else if (pz > 26.16 && px > 9.65 && px < 50.3) next = 'hotel'
-    else if (px > 21.66 && px < 31.73 && pz > -12.24 && pz < 15.99) next = 'paper'
+    else if (px > 21.66 && px < 31.73 && pz > -12.24 && pz < 21.04) next = 'paper'
     else if (px < 3.34 && pz < -11.7 && pz > -30.2) next = 'atrium'
     else if (mode === 2 && px < 5.39 && pz > -8.4 && pz < 9.1) next = 'pool'
+    // Crossing a volume boundary cannot erase something still in frame.
+    // Keep its old path until a wall or the edge of the lens masks it.
+    if (
+      next !== region &&
+      previous &&
+      distance(previous.x, previous.z) < 22.6 &&
+      aim(previous.x, previous.z) > 0.28 &&
+      sees(previous.x, previous.z)
+    )
+      next = region
     if (next !== region) lastLap = p.laps
     threshold(next)
     const age = hour - start,
@@ -194,236 +270,405 @@ export function encounters(
           sound('door', 4, () => effect('knock', 37.722, 31.331, 0.576, 0.614))
         break
       }
-      case 'paper': {
-        const loop = active ? 21 : 42
-        const cycle = age % loop,
-          u = cycle - (active ? 0.47 : 1.96)
-        if (u <= 0) {
-          attention = pace = phase = cooling = lastStep = 0
-          az = sign > 0 ? -10.156 : 12.123
+      case 'paper':
+      case 'alarm': {
+        const red = region === 'alarm'
+        if (retire) {
+          dim = smooth(dim, 0, 3, dt)
+          if (hour > retire && !red && aim(ax, az) < 0.717) {
+            take++
+            aisle(region)
+            retire = arrival = side = travel = attention = cooling = pace = phase = lastStep = aimTime = 0
+            miss = -1
+            start = t
+          }
           break
         }
-        const dist = distance(ax, az)
-        const watch = seenFor(ax, az)
-        const lit = nearLight(ax, az)
-        const before = (pz - az) * sign > 0
-        if (cooling == 0 && (dist < 2.77 || !before || (lit && attention > 0.6) || u > 17)) cooling = t
-        const retreat = cooling > 0
-        const leave = retreat ? t - cooling : -1
-        const reveal = ease(0, 1.26, u) * ease(1.81, 0.26, leave)
-        if (reveal < 0.008) break
-        const speed = retreat
-          ? -2.166
-          : watch && (attention > 4.04 || dist < 6.87)
-            ? 0.0
-            : watch
-              ? 0.82
-              : 1.84
-        pace = smooth(pace, speed, 6, dt)
-        az = clamp(az + dt * sign * pace, -10.85, 12.81)
-        phase += dt * pace * 3.303
-        const rate = clamp(abs(pace) * 0.751, 0, 1)
-        if (phase > lastStep + PI * 0.99) {
-          lastStep = phase
-          effect('step', ax, az, 0.57, 0.634)
+        if (!arrival) {
+          if (red && ((pz - az) * sign < (active ? 3.57 : 4.837) || age < 0.59)) break
+          if (age < delay) break
+          if (aim(ax, az) > 0.47 && sees(ax, az) && distance(ax, az) < 14.83) break
+          arrival = hour
+          effect(red ? 'pull' : 'drag', ax, az, 0.553, red ? 0.781 : 0.714)
         }
-        if (leave > 0) lastStep = phase
-        if (u > 1 && u < 3.1) sound('wire', loop - 2, () => effect('drag', ax, az, 0.75, 0.71))
-        if (watch && dist < 10.4 && u > 2.63)
-          sound('breath', 7.8, () => effect('breath', ax, az, 0.91, 0.687))
-        if (leave > 0 && leave < 0.4)
-          sound('retreat', 3, () => effect('pull', ax, az, 0.436, 1.19, 0.17, 1.892))
-        const yaw = sign === 1 ? 0 : PI
-        const faceYaw = face(ax, az) - yaw
+        const u = hour - arrival
+        const watching = seenFor(ax, az),
+          lit = nearLight(ax, az) && sees(ax, az)
+        const dist = distance(ax, az)
+        if (watching) aimTime += dt
+        const passed = red ? (pz - az) * sign < 0.38 : false
+        const stare = !red && watching && travel > 5.292 && travel < path.length - 4.71
+        if (
+          !cooling &&
+          ((lit && attention > 0.279) || dist < 4.794 || passed || aimTime > 5.273 + random(8) || u > 15.9)
+        ) {
+          cooling = t
+          if (dist < 4.82 || passed) side = -1
+          else side = 1
+          if (sees(ax, az)) effect('pull', ax, az, 0.331, 1.123, 0.19, 1.993)
+        }
+        const flight = cooling ? t - cooling : 0
+        const turn = side === -1 ? ease(0.02, 0.977, flight) : 0
+        const speed =
+          side === -1
+            ? -(dist < 3.62 ? 3.267 : 2.56) * ease(0.494, 0.951, flight)
+            : side === 1
+              ? 2.139
+              : red
+                ? active
+                  ? 2.79
+                  : 2.057
+                : stare
+                  ? attention > 1.872 || dist < 7.54
+                    ? 0.0
+                    : 0.911
+                  : 1.686 + 0.167 * sin(1.613 * u)
+        pace = smooth(pace, speed, side === -1 ? 11.72 : 5.93, dt)
+        const old = travel
+        travel = clamp(travel + pace * dt, 0, path.length)
+        const motion = path.at(travel)
+        ax = motion.x
+        az = motion.z
+        phase += abs(travel - old) * 4.47 + dt * turn * (1 - turn) * 13.87
+        const target = motion.yaw + turn * PI
+        facing += clamp(around(target - facing), -dt * 5.2, dt * 5.2)
+        const rate = clamp(abs(pace) * 0.561, 0, 1)
+        const gaze = clamp(around(face(ax, az) - facing), -1.028, 1.028)
+        bias = smooth(bias, gaze * (red ? 0.431 : 0.79), 7.84, dt)
+        if (watching && dist < 11.47 && u > 2.453)
+          sound('breath', 8.573, () => effect('breath', ax, az, 0.627, 0.631))
+        if (red) {
+          front = az * sign
+          dim = smooth(dim, 1, 3.117, dt)
+          if (u > 1.313) sound('clatter', 4.89, () => effect('drag', ax, az, 0.366, 1.28))
+        }
+        const away = travel >= path.length - 0.0001 || (side === -1 && travel < 0.003)
+        if (away && (!sees(ax, az) || aim(ax, az) < 0.279)) {
+          if (miss < 0) miss = t
+          if (t - miss > 0.82) {
+            retire = t + (active ? 6.91 : 19.14) + random(11) * 8
+            break
+          }
+        } else miss = -1
         perform(
           0,
           ax,
           0,
           az,
-          yaw,
-          1.412,
-          reveal,
+          facing,
+          1.396,
           phase,
-          rate,
-          ease(0.6, 4.79, attention) * 0.619,
-          clamp(atan2(sin(faceYaw), cos(faceYaw)), -0.771, 0.771)
+          away ? 0 : rate,
+          red ? 0.619 : ease(0.624, 3.36, attention) * 0.78,
+          bias
         )
-        break
-      }
-      case 'alarm': {
-        // The lit route runs away from the entrance. Meeting the figure
-        // head on or taking a side passage always ends the pursuit.
-        const advance = (pz - az) * sign
-        if (!side && (advance > 5.09 || (active && advance > 3.45)) && age > 0.79) {
-          side = 1
-          scurry = hour
-          effect('pull', ax, az, 0.604, 0.73)
+        const step = cast.figures[0].root.userData.step
+        if (step >= 0 && t - lastStep > 0.151) {
+          lastStep = t
+          effect('step', ax, az, step ? 0.48 : 0.56, step ? 0.597 : 0.648)
         }
-        if (!side) break
-        const u = hour - scurry
-        if (
-          !cooling &&
-          (distance(ax, az) < 2.53 || u > 16.71 || (nearLight(ax, az) && seenFor(ax, az) && attention > 0.52))
-        )
-          cooling = t
-        const retreat = cooling > 0,
-          h = retreat ? t - cooling : 0
-        const fade = ease(0.0, 0.96, u) * ease(1.55, 0.0, h)
-        const speed = retreat ? -2.31 : active ? 2.79 : 1.81
-        pace = smooth(pace, speed, 4, dt)
-        az = clamp(az + pace * sign * dt, 6.11, 43.762)
-        phase += dt * pace * 3.881
-        if (!retreat && phase > lastStep + PI) {
-          lastStep = phase
-          effect('step', ax, az, 0.574, 0.668)
-        }
-        if (fade > 0.3 && u > 1.21) sound('clatter', 4.85, () => effect('drag', ax, az, 0.486, 1.256))
-        front = az * sign
-        dim = fade
-        perform(0, ax, 0, az, sign === 1 ? 0 : PI, 1.32, fade, phase, 0.97, 0.659, 0.0)
         break
       }
       case 'garage': {
-        const period = active ? 14.61 : 27.88,
-          r = age % period
-        if (r < 0.52) {
-          cooling = 0
+        if (retire) {
+          if (hour > retire && (!sees(ax, az) || aim(ax, az) < 0.4)) {
+            take++
+            pillar()
+            retire = cooling = attention = lean = 0
+            start = t
+          }
           break
         }
-        let peep = ease(0.52, 2.66, r) * ease(active ? 11.87 : 14.7, active ? 9.6 : 12.63, r)
-        const x = ax - sign * 0.923 * peep
-        const z = az
-        const fright = nearLight(x, z) || distance(x, z) < 3.69
-        if (fright && !cooling && peep > 0.22) cooling = t
-        if (cooling) peep *= ease(1.18, 0.23, t - cooling)
-        const here = ax - sign * 0.923 * peep
-        const outward = sees(here, z)
-        if (peep > 0.46 && outward)
-          sound('teeth', 11.1, () => effect('legs', here, z, 0.465, 0.658, 0.271, 2.2))
-        if (cooling && t - cooling < 0.51) sound('flinch', 4, () => effect('breath', here, z, 0.57, 1.27))
+        const u = age - delay
+        if (u < 0) break
+        const [hx, hz] = offset(ax, az, facing, lean, 0.261)
+        const visible = sees(hx, hz)
+        const fright =
+          (nearLight(hx, hz) && visible) ||
+          distance(hx, hz) < 2.914 ||
+          abs(around(face(ax, az) - facing)) > 1.071
+        const watch = seenFor(hx, hz)
+        if (u < 0.154) sound('teeth', 11.1, () => effect('legs', ax, az, 0.391, 0.61, 0.271, 2.2))
+        if (
+          !cooling &&
+          ((fright && u > 0.91) || u > (active ? 9.7 : 11.1) + random(12) * 3.54 || attention > 6.132)
+        ) {
+          cooling = t
+          current = fright ? 0.63 : 1.94
+          view = abs(lean)
+        }
+        if (cooling && t - cooling < 0.51 && visible)
+          sound('flinch', 4, () => effect('breath', hx, hz, 0.439, 1.27))
+        const startle = cooling ? ease(0.043, current, t - cooling) : 0
+        const peek =
+          0.438 * ease(0.017, 1.32, u) +
+          0.433 * ease(1.321, 2.574, u) -
+          0.116 * ease(4.27, 4.968, u) +
+          0.096 * ease(6.497, 7.567, u)
+        lean = sign * (cooling ? view * (1 - startle) : peek + 0.012 * sin(u * 2.726))
+        bias = smooth(bias, clamp(around(face(hx, hz) - facing), -0.468, 0.468), watch ? 8.26 : 3.71, dt)
+        if (startle === 1 && (!sees(ax, az) || aim(ax, az) < 0.231)) {
+          retire = t + (active ? 4.43 : 16.63) + random(13) * 9.17
+          break
+        }
         perform(
           1,
-          here,
+          ax,
           1.25,
-          z,
-          face(here, z),
-          0.012,
-          ease(0.086, 0.65, peep),
-          -0.116 * sign,
-          fright ? 0.228 : 1,
-          -0.067 * sign
+          az,
+          facing,
+          -0.047,
+          lean,
+          fright ? 0.119 : 1,
+          -0.211 * lean + 0.037 * sin(t * 1.928),
+          bias
         )
         break
       }
       case 'plant': {
         const wake = t - events.hiss,
-          woken = wake >= 0.0 && wake < 11.51
-        if (!woken && (!active || age < 1.13)) break
-        const u = woken ? wake : (age - 1.13) % 19
-        const fade = ease(0.37, 1.384, u) * ease(10.93, 9.28, u)
-        if (fade < 0.006) break
-        const travel = ease(0.87, 4.77, u)
-        const away = ease(6.73, 10.81, u)
-        const east = px > 48 && !woken
-        const x = (east ? 53.73 : 42.753) - 0.858 * travel + sin(1.561 * u) * 0.287
-        const z = 9.17 + travel * 6.51 - 9.3 * away
-        const hunt = travel > 0.86 && away < 0.09
-        const yaw = hunt ? face(x, z) : ease(6.27, 7.508, u) * PI
-        const speed = hunt ? 0.11 : 0.82
-        phase += dt * speed * 12.62
-        sound('legs', 3.26, () => effect('legs', x, z, 0.654, hunt ? 0.77 : 1.43, 0.48, 3.996))
-        if (hunt) sound('hush', 4.657, () => effect('breath', x, z, 0.51, 1.144))
-        perform(2, x, 0.0, z, yaw, 0.419, fade, phase, speed, nearLight(x, z) ? 0.86 : 0.06)
+          woken = wake >= 0 && wake < 1.204
+        if ((woken && arrival < events.hiss) || (active && !arrival && age > 1.748 && retire < hour)) {
+          const tracks = craneRoute(px > 48.31 && !woken)
+          path = tracks.enter
+          exit = tracks.exit
+          arrival = woken ? events.hiss : hour
+          const q = path.at(0)
+          ax = q.x
+          az = q.z
+          facing = q.yaw
+          side = delay = cooling = phase = pace = lean = travel = attention = 0
+        }
+        if (!arrival) break
+        const u = t - arrival
+        if (u < 0.38) break
+        const lit = nearLight(ax, az) && sees(ax, az)
+        const hunt = side === 1
+        if (!side) {
+          const left = path.length - travel
+          pace = smooth(pace, min(3.331 + sin(u * 5.641) * 0.304, Math.sqrt(11.3 * left)), 10.861, dt)
+          travel = min(travel + dt * pace, path.length)
+          const mark = path.at(travel)
+          ax = mark.x
+          az = mark.z
+          facing = rotation(facing, mark.yaw, 4.7, dt)
+          if (travel >= path.length - 0.005) {
+            side = 1
+            delay = t
+            pace = 0
+            travel = 0
+          }
+        } else if (hunt) {
+          // Probing with the pedipalps leads the heavier carapace. It
+          // brakes before planting again to turn back into the cross pipe.
+          const d = distance(ax, az)
+          const goal = clamp(around(face(ax, az)), -1.179, 1.179)
+          facing = rotation(facing, goal, 1.394, dt)
+          if (t - delay > 0.33) sound('hush', 4.57, () => effect('breath', ax, az, 0.421, 1.134))
+          if (t - delay > 2.816 + random(33) * 0.816 || d < 1.538 || (lit && t - delay > 0.917)) {
+            side = 2
+            cooling = t
+            bias = around(exit.at(0).yaw - facing) > 0 ? 1 : -1
+            effect('legs', ax, az, 0.439, 1.31, 0.733, 1.44)
+          }
+        } else {
+          const q = exit.at(travel)
+          facing = rotation(facing, q.yaw, 3.271, dt)
+          const h = t - cooling
+          const alignment = abs(around(q.yaw - facing))
+          pace = smooth(pace, 3.633 * ease(0.916, 0.143, alignment) * ease(0.37, 0.86, h), 11.1, dt)
+          travel = min(travel + pace * dt, exit.length)
+          const mark = exit.at(travel)
+          ax = mark.x
+          az = mark.z
+          if (travel >= exit.length - 0.023 && (!sees(ax, az) || aim(ax, az) < 0.27)) {
+            arrival = 0
+            retire = t + 6.8 + random(32) * 8.97
+            break
+          }
+        }
+        if (!hunt) sound('legs', 2.586, () => effect('legs', ax, az, 0.511, 1.273, 0.48, 2.853))
+        phase += dt * (2.17 + pace * 4.247)
+        const velocity = clamp(pace * 0.311, 0, 1)
+        lean = smooth(lean, lit ? 0.91 : hunt ? 0.173 : 0.041, 7.39, dt)
+        perform(
+          2,
+          ax,
+          0.0,
+          az,
+          facing,
+          0.352,
+          phase,
+          velocity,
+          lean,
+          clamp(around(face(ax, az) - facing), -0.664, 0.664)
+        )
         break
       }
       case 'hotel': {
-        const r = t - events.ring
-        if (r < 18.34 && r >= 0.0) {
-          const x = 22.418,
-            z = 35.387
-          const shift = ease(0.734, 3.143, r) * ease(17.16, 14.247, r)
+        // A bell during the presentation does not teleport the attendant
+        // back to the service partition or reset the pendulum.
+        if (events.ring > ring && t - events.ring < 1.341 && t - ring > 12.93) ring = events.ring
+        const r = t - ring
+        const behind = obscured(cashier, px, pz, 22.314, 33.417)
+        if (r >= 0 && (r < 15.722 || (retire === 1 && !behind && aim(22.314, 33.417) > 0.178))) {
+          const to = ease(0.51, 3.351, r),
+            back = ease(12.308, 15.476, r)
+          const z = 33.417 + (to - back) * 1.931
+          const x = 22.314 + 0.182 * (to - back)
           const angle = face(x, z) - PI / 2
-          const nod = ease(3.93, 5.864, r) * ease(10, 8.83, r)
-          const gaze = atan2(sin(angle), cos(angle))
-          if (r > 1.18 && r < 2.33) sound('arrive', 4.2, () => effect('knock', 22.176, 35.05, 0.37, 0.824))
-          if (r > 5.48 && r < 6.31) sound('key', 4.2, () => effect('bell', 22.99, 35.43, 0.29, 0.62))
-          perform(
-            3,
-            x,
-            -0.941 * (1 - shift),
-            z,
-            PI / 2,
-            1.586,
-            ease(0.062, 0.52, shift),
-            0,
-            0,
-            clamp(gaze, -1.04, 1.04),
-            nod
-          )
-        } else {
-          const u = (age % (active ? 22 : 49)) - (active ? 1.044 : 3.28)
-          const path = clamp(u, 0, 12.938)
-          const z = az,
-            x = ax + sign * path * 0.697
-          const fade = ease(0, 1.334, u) * ease(13.73, 11.828, u) * ease(1.58, 3.09, distance(x, z))
-          if (fade > 0.033) {
-            const yaw = sign > 0 ? PI / 2 : -PI / 2
-            const angle = face(x, z) - yaw
-            if (aim(x, z) > 0.29) sound('heel', 0.741, () => effect('step', x, z, 0.351, 0.81))
-            perform(
-              3,
-              x,
-              0,
-              z,
-              yaw,
-              1.293,
-              fade,
-              path * 4.34,
-              0.765,
-              clamp(atan2(sin(angle), cos(angle)), -1.126, 1.126) * ease(9, 4, distance(x, z)),
-              0.037
-            )
-          }
+          const nod = ease(3.966, 5.587, r) * ease(11.082, 9.424, r)
+          const yaw = PI * 0.5 * (0.037 + 0.963 * ease(2.081, 3.269, r) + 0.961 * ease(11.758, 13.323, r))
+          const gaze =
+            clamp(around(angle + PI / 2 - yaw), -0.98, 0.983) * ease(1.194, 2.967, r) * ease(13.619, 11.77, r)
+          if (r > 1.04 && r < 2.11) sound('arrive', 4.2, () => effect('knock', 22.267, 33.511, 0.29, 0.864))
+          if (r > 5.13 && r < 6.16) sound('key', 4.2, () => effect('bell', 22.92, 35.451, 0.2, 0.797))
+          const rate = sin(PI * to) + sin(PI * back)
+          perform(3, x, 0, z, yaw, 1.544, (to + back) * 10.54, rate, gaze, nod)
+          if (obscured(cashier, px, pz, x, z)) visible.length = 0
+          if (cast.figures[3].root.userData.step >= 0 && rate > 0.109) effect('step', x, z, 0.241, 0.831)
+          retire = 1
+          break
         }
+        if (retire) {
+          retire = 2
+          break
+        }
+        if (age < delay) break
+        if (!arrival) {
+          if (aim(ax, az) > 0.438 && sees(ax, az)) break
+          arrival = t
+        }
+        pace = smooth(pace, 1.039 + 0.04 * sin(hour * 1.516), 5.214, dt)
+        travel = clamp(travel + sign * pace * dt, 0, path.length)
+        phase += dt * pace * 5.622
+        const q = path.at(travel)
+        ax = q.x
+        az = q.z
+        facing = rotation(facing, q.yaw + (sign < 0 ? PI : 0), 2.34, dt)
+        const away = sign > 0 ? travel >= path.length : travel <= 0
+        if (away && (!sees(ax, az) || aim(ax, az) < 0.271)) {
+          retire = 1
+          break
+        }
+        const angle = around(face(ax, az) - facing)
+        perform(
+          3,
+          ax,
+          0,
+          az,
+          facing,
+          1.428,
+          phase,
+          away ? 0 : 0.787,
+          clamp(angle, -1.07, 1.07) * ease(9, 4, distance(ax, az)),
+          0
+        )
+        if (cast.figures[3].root.userData.step >= 0) effect('step', ax, az, 0.37, 0.818)
         break
       }
       case 'party': {
-        const u = t - events.extinguish
-        if (u < 0.3 || u > 24 || events.candles > 0.233) break
-        const drift = ease(1, 9.47, u) * ease(21.9, 16.224, u)
-        const x = -0.163 - 0.461 * drift + 0.241 * sin(u * 0.801),
-          z = 41.298 - 3.219 * drift
-        const fade = ease(0.661, 2.58, u) * ease(21.79, 19.677, u)
-        if (u > 1.28 && u < 1.9) sound('paper', 4, () => effect('legs', x, z, 0.417, 0.514, 0.24, 1.664))
+        // The costume hangs from the same eight knots throughout the pass.
+        // The draught reaches the cluster a moment before it reaches the hem.
+        if (events.extinguish > arrival && t - events.extinguish < 1.046 && !arrival) {
+          retire = cooling = 0
+          arrival = events.extinguish
+          sign = px < -0.247 ? 1 : -1
+        }
+        if (!arrival) break
+        const u = t - arrival
+        if (u < 0.517 || u > 23.19) {
+          if (u > 23.19) arrival = 0
+          break
+        }
+        const out = ease(0.732, 4.291, u),
+          inside = ease(18.161, 22.946, u)
+        const wing = out * (1 - inside)
+        const pull = ease(3.453, 10.613, u) - ease(15.811, 19.61, u)
+        let deck = 1 - ease(0.091, 0.453, pull)
+        let x =
+          -0.245 +
+          sign * (2.677 * (1 - out) - 2.669 * inside) +
+          wing * (-0.246 + 0.245 * sin(u * 0.78) + 0.174 * cos(u * 1.276))
+        let z = 43.457 - 1.076 * wing - 4.124 * pull
+        // A close approach drives the rig back towards the inaccessible
+        // stage. Retreat along the depth and slip to one side, retaining
+        // clearance at the operator's head even on a fast walk.
+        if (!retire && u > 2.921 && u < 18.916 && distance(x, z) < 2.295) {
+          retire = t
+          current = px < x ? 1 : -1
+          effect('pull', x, z, 0.391, 0.834, 0.271, 1.948)
+        }
+        if (retire) {
+          const retreat = t - retire
+          const slip = ease(0.024, 0.568, retreat) * ease(18, 15, u)
+          x += current * 1.39 * slip
+          z += max(0, 42.442 - z) * ease(0.053, 1.87, retreat)
+          deck += (1 - deck) * ease(0.074, 1.92, retreat)
+        }
+        const draft =
+          sin(t * 0.583) * 0.32 +
+          0.49 * (sin(PI * out) + sin(PI * inside)) +
+          sin(PI * pull) * (u < 13 ? 0.94 : -0.91)
+        const gaze = around(face(x, z) - PI)
+        bias = smooth(bias, clamp(gaze, -0.589, 0.589) * pull, 1.76, dt)
+        const yaw = PI + bias + 0.126 * sin(t * 0.86) + sign * (1 - wing) * 1.348 - 0.132 * draft
+        if (u > 1.28 && u < 1.9) sound('paper', 4, () => effect('legs', x, z, 0.35, 0.514, 0.24, 1.664))
         if (u > 4.37 && u < 15.91)
-          sound('flutter', 6.83, () => effect('pull', x, z, 0.37, 0.613, 0.093, 3.841))
-        perform(4, x, 0, z, face(x, z), 1.483, fade, drift)
+          sound('flutter', 6.83, () => effect('pull', x, z, 0.317, 0.613, 0.093, 3.841))
+        if (u > 18.578) sound('sweep', 7, () => effect('legs', x, z, 0.217, 0.624, 0.641, 1.464))
+        perform(4, x, 0, z, yaw, 1.397 + 0.41 * deck, pull, deck, draft)
+        if (wing < 0.433) visible.length = 0
         break
       }
       case 'atrium':
       case 'moon':
       case 'pool': {
-        const night = region === 'moon'
-        const open = region === 'pool'
-        const u = age % (active || night ? 19.6 : 34.1)
-        const angle = u * 0.367 - 1.174
-        const a = night ? 1.29 : 1.593,
-          b = night ? 4.104 : 2.213
-        const x = (night ? 25.843 : open ? -1.22 : -3.676) + a * sin(angle)
-        const z = (night ? -43.37 : open ? -0.198 : -21.28) + b * cos(angle)
-        const vx = a * cos(angle) * 0.367,
-          vz = -b * sin(angle) * 0.367
-        const rise = ease(0.8, 2.973, u) * ease(14, 11.197, u)
-        const fade = ease(0.18, 1.91, u) * ease(15.172, 13.229, u)
-        if (fade < 0.005) break
-        const lift = rise * ease(1.317, 2.465, distance(x, z)) * (nearLight(x, z) ? 0.047 : 1)
-        pace = smooth(pace, lift, 2.62, dt)
-        if (pace > 0.23)
-          sound('ripples', 0.53, () => {
-            wave(x, -0.064 + z, t, 0.434 + 0.232 * pace, vx, vz)
-            if (pace > 0.45) sound('fin', 2.55, () => effect('splash', x, z, 0.447, 0.689))
+        const night = region === 'moon',
+          open = region === 'pool'
+        const channel = poolRoute(night ? -43 : open ? 0 : -19)
+        if (!arrival) {
+          arrival = t || 0.001
+          travel = random(51) * 0.767
+        }
+        const q = channel.sample(travel)
+        const dist = distance(q.x, q.z)
+        const spooked = nearLight(q.x, q.z) || dist < 1.94
+        const nextBreath = age - delay
+        const rise = ease(1.721, 3.563, nextBreath) * ease(11.326, 8.695, nextBreath)
+        if (nextBreath > (active || night ? 19.763 : 31.392) + random(0) * 7.36) delay = age
+        if (spooked) cooling = t
+        const safe = cooling ? ease(0.962, 3.139, t - cooling) : 1
+        const lift = rise * safe
+        lean = smooth(lean, lift, spooked ? 4.278 : 1.861, dt)
+        const speed =
+          (night ? 1.291 : open ? 1.059 : 0.981) +
+          0.146 * cos(t * 1.769) +
+          0.159 * sin(travel * 1.587) +
+          0.633 * (1 - safe)
+        pace = smooth(pace, speed, 2.721, dt)
+        phase += dt * (2.589 + 1.28 * pace + 0.311 * sin(travel * 1.19))
+        const vx = sin(q.yaw) * pace,
+          vz = cos(q.yaw) * pace
+        const depth = -channel.depth + 0.198
+        const h = depth + (-0.183 - depth) * lean + 0.011 * sin(phase * 0.463)
+        if (lean > 0.193)
+          sound('ripples', 0.427, () => {
+            wave(q.x + 0.104 * vx, q.z + 0.104 * vz, t, 0.326 + 0.353 * lean, vx, vz)
+            if (lean > 0.76) {
+              const aft = channel.sample(travel - 0.967)
+              wave(aft.x, aft.z, t, 0.271, -0.68 * vz, 0.68 * vx)
+              sound('fin', 2.92, () => effect('splash', q.x, q.z, 0.361, 0.659))
+            }
           })
-        perform(5, x, -0.507 + pace * 0.154, z, atan2(vx, vz), 0.213 * pace, fade, angle, pace)
+        if (spooked && lean > 0.52)
+          sound('dive', 4.85, () => {
+            wave(q.x, q.z, t, 0.793, vx, vz)
+            effect('splash', q.x, q.z, 0.626, 0.812)
+          })
+        perform(5, q.x, h, q.z, q.yaw, 0.1 * lean, travel, lean, phase, pace)
+        if (lean < 0.432) visible.length = 0
+        travel = (travel + dt * pace) % channel.length
         break
       }
     }
@@ -433,7 +678,7 @@ export function encounters(
   function subject(camera: T.Camera) {
     for (const obj of visible) {
       const p = testPoint.set(obj.x, obj.y, obj.z).project(camera)
-      if (p.z >= 1 || p.z <= 0 || abs(p.x) > 0.46 || abs(p.y) > 0.543) continue
+      if (p.z >= 1 || p.z <= 0 || abs(p.x) > 0.612 || abs(p.y) > 0.602) continue
       return obj.i
     }
     return -1

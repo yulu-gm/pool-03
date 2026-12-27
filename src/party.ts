@@ -154,9 +154,11 @@ export function decorate(k: Kit, item: Plan['sets'][number]) {
     case 'dais': {
       for (const a of [-1, 1]) {
         at([a * 3.764, 2.211, 0], 0, () => cloth(3.269, 3.547, 0x911e2b, 19, 0.148, 0.054))
+        at([a * 3.246, 2.204, 1.44], 0, () => cloth(2.674, 3.511, 0x6e1722, 15, 0.069, 0.028))
+        at([a * 3.768, 2.225, 1.563], 0, () => cloth(1.626, 3.512, 0x881724, 11, 0.052, 0.017))
         for (let i = 0; i < 5; i++) {
-          const x = (3.079 + 0.29 * i) * a
-          const z = Math.min(i === 4 ? 1.312 : 1.555, 0.833 + rand() * 0.72)
+          const x = (3.272 + 0.259 * i) * a
+          const z = i > 2 ? 0.436 + rand() * 0.683 : 1.821 + rand() * 0.209
           weight(x, 0.453, z)
           balloon(x, 0.497, z, 2.059 + rand() * 1.324, pick())
         }

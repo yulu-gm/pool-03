@@ -55,7 +55,12 @@ void main(){
     vec3 feed=texture2D(security,point).rgb;
     float lum=dot(feed,vec3(.23,.68,.09));
     float grey=sqrt(smoothstep(.003,1.,lum/(.244+lum)));
-    c=max(c,vec3(.84,1.,.887)*grey+.024+(noise-.5)*.11);
+    if(watch>1.5){
+       vec3 faded=sqrt(max(vec3(0.),feed/(.216+feed)));
+       vec3 frame=mix(vec3(dot(faded,vec3(.22,.67,.11))),faded,.768);
+       float dropout=1.-.62*step(.989,rand(vec2(l,floor(time*5.))))*step(.92,abs(u.y));
+       c=max(c,frame*vec3(1.149,1.,.932)*dropout+.012+(noise-.5)*.051);
+    }else c=max(c,vec3(.84,1.,.887)*grey+.024+(noise-.5)*.11);
  }
  c=mix(c,vec3(noise),.59*seek+.021);
  c*=.897-.102*bar;
@@ -174,7 +179,7 @@ export function playback(u: Uniforms) {
   function sync(entries: Frame[]) {
     const before = count()
     frames = entries.slice()
-    if (current > 0 && (current === 7 ? before > count() : !frames[current - 1])) {
+    if (current > 0 && current !== 8 && (current === 7 ? before > count() : !frames[current - 1])) {
       current = -1
       order++
       standby()
@@ -232,16 +237,52 @@ export function playback(u: Uniforms) {
     picture.src = selected.jpg
   }
   const label = () =>
-    current < 0
-      ? '播放录像带'
-      : current === 7
-        ? count()
-          ? '倒带至片头'
-          : '重播 03 号池'
-        : frames.some((f, i) => i >= current && f)
-          ? '下一张记录'
-          : '切换至 07 号监控'
+    current === 8
+      ? '退出 17 号带'
+      : current < 0
+        ? '播放录像带'
+        : current === 7
+          ? count()
+            ? '倒带至片头'
+            : '重播 03 号池'
+          : frames.some((f, i) => i >= current && f)
+            ? '下一张记录'
+            : '切换至 07 号监控'
   let visitors = true
+  let shown = -1
+  function insert(now: number) {
+    order++
+    splice.value = now
+    scan.value = 0.71
+    watch.value = 2
+    current = 8
+    shown = -1
+    osd(0)
+  }
+  function eject() {
+    if (current !== 8) return
+    order++
+    current = -1
+    watch.value = 0
+    shown = -1
+    standby()
+  }
+  function osd(elapsed: number) {
+    const sec = Math.min(10, Math.max(0, Math.floor(elapsed - 0.54)))
+    if (shown === sec || current !== 8) return
+    shown = sec
+    g.save()
+    g.fillStyle = '#000'
+    g.fillRect(0, 0, 544, 408)
+    g.fillStyle = '#e7efe5'
+    g.font = 'bold 24px monospace'
+    g.fillText(sec === 10 ? 'STILL  Ⅱ' : 'PLAY  ►', 29, 47)
+    g.fillText('SP  17', 416, 47)
+    g.fillText('1998. 7.17', 29, 372)
+    g.fillText('23:10:' + String(sec + 22), 383, 372)
+    g.restore()
+    tape.needsUpdate = true
+  }
   return {
     screen,
     addCover,
@@ -249,10 +290,13 @@ export function playback(u: Uniforms) {
     play,
     label,
     security,
+    insert,
+    eject,
+    osd,
     allowVisitors: (enabled: boolean) => {
       visitors = enabled
     },
-    monitor: () => ({ live: current === 7, since: splice.value, visitors }),
+    monitor: () => ({ roll: current === 8, live: current === 7, since: splice.value, visitors }),
     state: () => ({ current, count: count(), ready }),
   }
 }

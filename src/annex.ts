@@ -257,6 +257,20 @@ export function buildAnnex({
         : [x - span / 2, x + span / 2, Math.min(b, z), Math.max(b, z)]
     )
   }
+  // Pair the horizontal return lines around the actual outside corners.
+  for (const [x, z, sx, sz, a, b] of [
+    [44.4, 13.67, -1, 1, 0, 0],
+    [44.4, 17.38, -1, -1, 0, 0],
+    [51.6, 13.67, 1, 1, 1, 0],
+    [51.6, 17.38, 1, -1, 0, 0],
+    [40.84, 11.74, 1, 1, 0, 0],
+    [39.14, 14.94, 1, -1, 1, 1],
+  ]) {
+    fixture('elbows', [x, 0, z], 0, 1, [sx, sz, a, b].join(','))
+    const u = x + sx * (a ? 0.463 : 0.358),
+      v = z + sz * (b ? 0.463 : 0.358)
+    walls.push([Math.min(x, u), Math.max(x, u), Math.min(z, v), Math.max(z, v)])
+  }
   for (const [x, z, yaw, span] of [
     [42.62, 15.66, pi / 2, 20.68],
     [54.06, 15.66, pi / 2, 20.68],
@@ -575,7 +589,7 @@ export function buildAnnex({
   barrier('x', s, l, r, mh, -1, M.granite)
   barrier('x', n, l, r, mh, 1, M.granite)
   side('z', l, n, s, 0, mh, 1, M.night, 0, [0.179, 0.328, 0.63])
-  walls.push([l - 0.29, l, n, s])
+  walls.push([l - 0.29, l + 0.365, n, s])
   roof(l, r, n, s, mh, M.granite)
   flat(l, r, n, n + 1.44, 0, M.granite)
   flat(l, r, s - 1.44, s, 0, M.granite)
@@ -604,7 +618,51 @@ export function buildAnnex({
   for (const b of [n + 1.97, n + 6.94, s - 1.97, s - 6.94]) {
     side('z', 32.421, b - 0.098, b + 0.098, 1.471, 1.966, -1, M.opal, 0, [26, 9.62, 2.34])
     fixture('lantern', [32.616, 1.71, b], -pi / 2)
+    fixture('basinJet', [30.62, -0.475, b], -pi / 2)
     side('z', 30.614, b - 0.32, b + 0.32, -0.56, -0.389, -1, M.opal, 0, [0.86, 6.91, 10.73])
   }
-  for (const z of [n + 0.02, s - 0.02]) fixture('moonSeal', [26.56, 2.03, z], z < MOON ? 0 : pi)
+  // A second pair of stair flights connects the landing of the lift to
+  // the central opening. Surface, collision, depth and caustics use the
+  // identical tread rectangles, including the last submerged riser.
+  for (const [edge, sign] of [
+    [22.22, 1],
+    [30.62, -1],
+  ]) {
+    const a = MOON - 1.64,
+      b = MOON + 1.64
+    for (let j = 1; j < 5; j++) {
+      const x0 = edge + sign * 0.415 * (j - 1),
+        x1 = edge + sign * 0.415 * j
+      const l = Math.min(x0, x1),
+        r = Math.max(x0, x1),
+        y = -j * 0.166
+      flat(l, r, a, b, y, M.deck)
+      side('z', x1, a, b, y - 0.166, y, sign, M.ceramic)
+      side('x', a, l, r, -0.83, y, -1, M.ceramic)
+      side('x', b, l, r, -0.83, y, 1, M.ceramic)
+      steps.push([l, r, a, b, y])
+    }
+    fixture('stepRail', [edge, 0, MOON], (-sign * pi) / 2)
+    for (const z of [MOON - 1.487, MOON + 1.487])
+      walls.push([
+        sign > 0 ? edge - 0.288 : edge - 1.881,
+        sign > 0 ? edge + 1.881 : edge + 0.288,
+        z - 0.029,
+        z + 0.029,
+      ])
+  }
+  for (const z of [n + 0.012, s - 0.012]) fixture('moonSeal', [26.92, 2.137, z], z < MOON ? 0 : pi)
+  for (let i = 0; i < 5; i++) {
+    const z = n + 2.528 + 5.056 * i
+    fixture('seaRail', [21.71, 0, z], pi / 2)
+    fixture('portal', [22.807, 0, z], pi / 2)
+  }
+  fixture('tripod', [24.156, 0, -55.135], 0.393)
+  walls.push([23.852, 24.496, -55.46, -54.822])
+  fixture('badClock', [32.603, 3.281, -43.32], -pi / 2)
+  for (const z of [n + 1.44, s - 1.44]) {
+    fixture('stepRail', [26.92, 0, z], z < MOON ? pi : 0)
+    for (const x of [25.433, 28.407])
+      walls.push([x - 0.029, x + 0.029, z < MOON ? z - 0.292 : z - 1.885, z < MOON ? z + 1.885 : z + 0.292])
+  }
 }

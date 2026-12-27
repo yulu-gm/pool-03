@@ -2,6 +2,9 @@ import { type Plan, type AABB, type V } from './plan'
 import { LOBBY, MOON } from './annex'
 import { reel } from './cast'
 import type { Walker } from './simulation'
+import { leg } from './walksheet'
+import { dossier } from './docket'
+import { destination, evidenceLabels, type NightShift, type Capture } from './handoff'
 
 type Landing = [number, number, string, string, number]
 const stops: Landing[] = [
@@ -54,8 +57,9 @@ export function guide(
   plan: Plan,
   walker: Walker,
   view: HTMLCanvasElement,
-  visit: (i: number) => void,
-  sync: (e: (Entry | null)[]) => void
+  visit: (i: number, near?: boolean) => void,
+  sync: (e: (Entry | null)[]) => void,
+  handoff: NightShift
 ) {
   const dialog = get<HTMLDialogElement>('journal'),
     map = get<HTMLCanvasElement>('blueprint')
@@ -157,6 +161,7 @@ export function guide(
       count === entries.length ? 'END SEARCH  06/06' : 'INDEX  0' + (subject + 1) + '   ' + two(count) + '/06'
     counter.hidden = false
   }
+  const folder = get('file-view')
   const close = () => {
     if (dialog.open) dialog.close()
   }
@@ -164,6 +169,30 @@ export function guide(
     close()
     visit(i)
   }
+  const near = () => {
+    const g = destination(handoff.current())
+    if (g) {
+      close()
+      visit(g.stop, true)
+    }
+  }
+  const layFile = dossier(
+    handoff,
+    () => choose(true),
+    near,
+    (e: Capture, n: number) => {
+      full.src = e.jpg
+      full.alt = evidenceLabels[n]
+      const file = get<HTMLAnchorElement>('save-index')
+      file.href = e.jpg
+      file.download = 'POOL-03-017-' + two(n) + '.jpg'
+      get('caption').textContent = '交班单　' + evidenceLabels[n] + '  /  ' + e.stamp
+      get('back-list').textContent = '返回交班单'
+      frame.hidden = false
+      folder.hidden = true
+      dialog.scrollTop = 0
+    }
+  )
   function layoutTape() {
     slots.replaceChildren()
     reel.forEach(([name, place, hint], i) => {
@@ -201,7 +230,7 @@ export function guide(
       detail.textContent = entry ? locationLabel(entry, i) : hint
       const move = document.createElement('button')
       move.className = 'scene-link'
-      move.textContent = '前往现场　↗'
+      move.textContent = '前往现场'
       move.onclick = () => leaveFor(entry?.location ?? indexStops[i])
       unit.append(photo, head, detail, move)
       slots.append(unit)
@@ -231,6 +260,7 @@ export function guide(
     uz = (z: number) => oz + zoom * z
   function layoutPlan() {
     const g = context
+    const showRoute = trace.getAttribute('aria-pressed') === 'true'
     g.fillStyle = '#0a1519'
     g.fillRect(0, 0, map.width, map.height)
     g.fillStyle = '#32464c'
@@ -260,7 +290,30 @@ export function guide(
           z = o.p[2]
         box([x - 0.648, x + 0.648, z - 0.14, z + 0.14], '#c38b67')
       }
+    if (showRoute) {
+      const route = leg(handoff.current())
+      if (route) {
+        g.save()
+        g.beginPath()
+        route.forEach(([x, z], i) => (i ? g.lineTo(ux(x), uz(z)) : g.moveTo(ux(x), uz(z))))
+        g.lineJoin = 'round'
+        g.lineCap = 'round'
+        g.lineWidth = 7
+        g.strokeStyle = '#141e1bba'
+        g.stroke()
+        g.lineWidth = 4
+        g.strokeStyle = '#ffde88'
+        g.setLineDash([7, 7])
+        g.stroke()
+        g.restore()
+      }
+    }
     for (const [x, z, id, title, i] of stops) {
+      if (
+        showRoute &&
+        leg(handoff.current())?.some(([px, pz]) => Math.abs(px - x) < 3.2 && Math.abs(pz - z) < 1.7)
+      )
+        continue
       if (i === 13 && !secret) continue
       g.font = 'bold 25px system-ui,sans-serif'
       g.textAlign = 'center'
@@ -283,6 +336,29 @@ export function guide(
     ] as const) {
       g.fillStyle = '#ffcc86'
       g.fillText(label, ux(x), uz(z))
+    }
+    const d = destination(handoff.current())
+    get('plan-clue').hidden = !d
+    if (d) {
+      get('plan-place').textContent = d.name
+      get('plan-route').textContent = d.route
+      const x = ux(d.x),
+        z = uz(d.z)
+      g.save()
+      g.translate(x, z)
+      g.beginPath()
+      g.arc(0, 0, 16, 0, Math.PI * 2)
+      g.lineWidth = 9
+      g.strokeStyle = '#09150fd9'
+      g.stroke()
+      g.lineWidth = 4
+      g.strokeStyle = '#ffd379'
+      g.stroke()
+      g.beginPath()
+      g.arc(0, 0, 5, 0, Math.PI * 2)
+      g.fillStyle = '#ffdc84'
+      g.fill()
+      g.restore()
     }
     const p = walker.position()
     g.save()
@@ -326,6 +402,13 @@ export function guide(
     pane.scrollLeft = enlarge ? (ux(p.x) * map.clientWidth) / map.width - pane.clientWidth * 0.5 : 0
     pane.scrollTop = enlarge ? (uz(p.z) * map.clientHeight) / map.height - pane.clientHeight * 0.5 : 0
   }
+  const trace = get('plan-route-line')
+  trace.onclick = () => {
+    const active = trace.getAttribute('aria-pressed') !== 'true'
+    trace.setAttribute('aria-pressed', String(active))
+    trace.textContent = active ? '收起步行路线' : '标出步行路线'
+    layoutPlan()
+  }
   toggle.onclick = () => magnify(!scaled)
   map.onpointerdown = (e) => {
     mouse = e.pointerType === 'mouse' && scaled && e.button === 0
@@ -357,39 +440,52 @@ export function guide(
     const b = map.getBoundingClientRect(),
       x = ((e.clientX - b.left) * map.width) / b.width,
       z = ((e.clientY - b.top) * map.height) / b.height
+    const d = destination(handoff.current())
+    if (d && Math.hypot(x - ux(d.x), z - uz(d.z)) < 22) {
+      near()
+      return
+    }
     const match = stops.find(
       ([px, pz, , , i]) =>
         (i !== 13 || secret) && Math.abs(x - Math.min(854, ux(px))) < 63 && Math.abs(z - uz(pz)) < 24
     )
     if (match) leaveFor(match[4])
   }
-  function choose(blueprint: boolean) {
+  let inFile = false
+  function choose(blueprint: boolean, casebook = false) {
+    inFile = casebook
+    folder.hidden = !casebook
+    get('case-tab').setAttribute('aria-pressed', String(inFile))
+    get('back-list').textContent = '返回索引'
     frame.hidden = true
     plate.hidden = !blueprint
-    tape.hidden = blueprint
+    tape.hidden = blueprint || casebook
     get('map-tab').setAttribute('aria-pressed', String(blueprint))
-    get('index-label').setAttribute('aria-pressed', String(!blueprint))
+    get('index-label').setAttribute('aria-pressed', String(!blueprint && !casebook))
     if (blueprint) {
       magnify(false)
       layoutPlan()
-    } else layoutTape()
+    } else if (casebook) layFile()
+    else layoutTape()
     dialog.scrollTop = 0
   }
-  function open(blueprint = false) {
-    choose(blueprint)
+  function open(blueprint = false, casebook = false) {
+    choose(blueprint, casebook)
     if (!dialog.open) dialog.showModal()
     dialog.scrollTop = 0
   }
   get('open-guide').onclick = () => open(false)
   get('map-link').onclick = () => open(true)
+  get('case-link').onclick = () => open(false, true)
+  get('case-tab').onclick = () => choose(false, true)
   get('index-label').onclick = () => choose(false)
   get('map-tab').onclick = () => choose(true)
-  get('back-list').onclick = () => choose(false)
+  get('back-list').onclick = () => choose(false, inFile)
   get('close-guide').onclick = close
   dialog.addEventListener('cancel', (e) => {
     if (!frame.hidden) {
       e.preventDefault()
-      choose(false)
+      choose(false, inFile)
     }
   })
   dialog.addEventListener('click', (e) => {

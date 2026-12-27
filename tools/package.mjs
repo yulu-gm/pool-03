@@ -1,4 +1,5 @@
 import { build } from 'esbuild'
+import { compactPhysics } from './pack-physics.mjs'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 
 const read = (name) => readFileSync(name, 'utf8')
@@ -12,7 +13,8 @@ const result = await build({
   splitting: false,
   legalComments: 'inline',
   write: false,
-  loader: { '.png': 'dataurl', '.jpg': 'dataurl', '.mp3': 'dataurl' },
+  plugins: [compactPhysics()],
+  loader: { '.webp': 'dataurl', '.mp3': 'dataurl' },
 })
 const js = result.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')
 const credits = [
@@ -28,6 +30,8 @@ const credits = [
   'Metal Plate 02 — Rob Tuytel   https://polyhaven.com/a/metal_plate_02',
   'Three.js and examples',
   read('node_modules/three/LICENSE'),
+  'fflate (compressed physics loader)',
+  read('node_modules/fflate/LICENSE'),
   'Rapier 3D compatibility build, Dimforge',
   read('node_modules/@dimforge/rapier3d-compat/LICENSE'),
 ].join('\n')

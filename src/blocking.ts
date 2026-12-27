@@ -1,0 +1,107 @@
+// Metre-parametrised tracks with circular corners. The bends are tangent
+// to both straight runs, so that even a fast retreat has a continuous yaw.
+export type Node = [number, number]
+export type Mark = { x: number; z: number; yaw: number }
+const { sin, cos, hypot, min, max, PI, atan2 } = Math
+export const around = (a: number) => atan2(sin(a), cos(a))
+export function route(r: number, ...points: Node[]) {
+  type Section = { x: number; z: number; yaw: number; start: number; end: number; bend: number }
+  const parts: Section[] = []
+  let total = 0
+  let [x, z] = points[0]
+  function add(length: number, yaw: number, bend = 0) {
+    const part = { x, z, yaw, start: total, end: total + length, bend }
+    total += length
+    parts.push(part)
+    const end = sample(part, total)
+    x = end.x
+    z = end.z
+  }
+  function sample(p: Section, u: number): Mark {
+    const d = u - p.start,
+      angle = p.yaw + d * p.bend
+    if (!p.bend) return { x: p.x + sin(angle) * d, z: p.z + cos(angle) * d, yaw: angle }
+    return {
+      x: p.x + (cos(p.yaw) - cos(angle)) / p.bend,
+      z: p.z + (sin(angle) - sin(p.yaw)) / p.bend,
+      yaw: angle,
+    }
+  }
+  for (let i = 1; i < points.length; i++) {
+    const [u, v] = points[i],
+      a = atan2(u - x, v - z),
+      d = hypot(u - x, v - z)
+    const next = points[i + 1]
+    if (!next) {
+      add(d, a)
+      break
+    }
+    const [l, m] = next
+    const theta = around(atan2(l - u, m - v) - a),
+      k = Math.tan(Math.abs(theta) * 0.5)
+    const f = min(d * 0.86, hypot(l - u, m - v) * 0.469, r * k)
+    add(d - f, a)
+    if (f > 0.0001) {
+      const radius = f / k
+      add(radius * Math.abs(theta), a, Math.sign(theta) / radius)
+    }
+  }
+  return {
+    length: total,
+    at(offset: number) {
+      const u = min(total, max(0, offset))
+      const p = parts.find((p) => p.end >= u) || parts[parts.length - 1]
+      const q = sample(p, u)
+      q.yaw = around(q.yaw)
+      return q
+    },
+  }
+}
+export type Route = ReturnType<typeof route>
+
+export function stacksRoute(z: number, side: number) {
+  const north = z > 0.69,
+    d = north ? 1 : -1
+  const gap = north ? (z > 8 ? -5.106 : -9.426) : z < -7 ? 7.855 : 12.175
+  const next = gap + d * (Math.abs(z - gap) > 13 ? 8.64 : 4.32)
+  const cx = 27.146
+  // The wall at the beginning of the aisle hides both the first reach
+  // round the corner and the eventual weight transfer into a side aisle.
+  const start = cx + side * (side > 0 ? 3.751 : 3.987),
+    exit = cx - side * (side > 0 ? 4.017 : 3.754)
+  return route(
+    0.817,
+    [start, gap - 1.804 * d],
+    [start, gap],
+    [cx, gap],
+    [cx, next],
+    [exit, next],
+    [exit, next - 3.827 * d]
+  )
+}
+export function alarmRoute(z: number) {
+  const start = z < 20 ? 8.088 : 42.625
+  const end = z < 20 ? 22.139 : 28.103
+  return route(0.684, [54.917, start], [58.638, start], [58.638, end], [54.718, end])
+}
+export function craneRoute(east: boolean) {
+  if (east)
+    return {
+      enter: route(0.943, [50.99, 3.467], [53.417, 3.467], [53.37, 9.291], [53.241, 15.414]),
+      exit: route(0.898, [53.241, 15.414], [49.012, 15.51], [45.027, 15.484]),
+    }
+  return {
+    enter: route(
+      1.061,
+      [45.461, 3.137],
+      [42.615, 3.137],
+      [42.671, 9.924],
+      [42.217, 13.218],
+      [42.229, 15.421]
+    ),
+    exit: route(0.786, [42.229, 15.421], [42.069, 13.297], [37.417, 13.273], [33.517, 13.279]),
+  }
+}
+export function arcBack(angle: number, time: number, direction: number) {
+  return angle + direction * PI * time * time * (3 - 2 * time)
+}

@@ -1,7 +1,7 @@
 import { buildPlan, albedo, SUN, M } from '../src/plan.ts'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { deflateSync, crc32 } from 'node:zlib'
+import { dataMap } from './image.mjs'
 
 const plan = buildPlan()
 const mode = process.argv[2] || 'final'
@@ -71,69 +71,23 @@ execFileSync(
 )
 execFileSync(tmp + '/baker', [], { input: input.join(' '), stdio: ['pipe', 'inherit', 'inherit'] })
 const data = readFileSync(tmp + '/lm.raw')
-function be(x) {
-  const b = Buffer.alloc(4)
-  b.writeUInt32BE(x)
-  return b
-}
-function chunk(type, buf) {
-  let b = Buffer.concat([Buffer.from(type), buf])
-  return Buffer.concat([be(buf.length), b, be(crc32(b))])
-}
 let ptr = 0
 function encode(list, height, file) {
-  const stride = 3 * width + 1,
-    rgb = Buffer.alloc(stride * height)
+  const rgb = Buffer.alloc(3 * width * height)
   for (const { w, h, x, y } of list) {
     for (let j = -pad; j < h + pad; j++)
       for (let i = -pad; i < w + pad; i++) {
         const ix = ptr + (Math.min(w - 1, Math.max(i, 0)) + w * Math.min(h - 1, Math.max(j, 0))) * 3
-        const t = (y + j) * stride + (x + i) * 3 + 1
+        const t = ((y + j) * width + x + i) * 3
         rgb[t] = data[ix]
         rgb[t + 1] = data[ix + 1]
         rgb[t + 2] = data[ix + 2]
       }
     ptr += w * h * 3
   }
-
-  for (let y = 0; y < height; y++) {
-    const i = y * stride
-    rgb[i] = 1
-    for (let j = i + stride - 1; j > i + 3; j--) rgb[j] -= rgb[j - 3]
-  }
-  const encoded = Buffer.concat([
-    Buffer.from('89504e470d0a1a0a', 'hex'),
-    chunk('IHDR', Buffer.concat([be(width), be(height), Buffer.from([8, 2, 0, 0, 0])])),
-    chunk('IDAT', deflateSync(rgb, { level: 9 })),
-    chunk('IEND', Buffer.alloc(0)),
-  ])
-  writeFileSync('assets/' + file + '.png', encoded)
-  console.log('saved', file, encoded.length)
+  dataMap(rgb, 3, width, height, file)
 }
-function volume() {
-  const width = 666,
-    height = 912
-  const src = readFileSync(tmp + '/light-volume.raw')
-  const stride = 3 * width + 1,
-    rgb = Buffer.alloc(stride * height)
-  if (src.length !== width * height * 3) throw Error('lighting volume size')
-  for (let y = 0; y < height; y++) {
-    const i = y * stride
-    rgb[i] = 1
-    for (let x = 0; x < stride - 1; x++) {
-      const off = (stride - 1) * y + x
-      rgb[i + x + 1] = src[off] - (x > 2 ? src[off - 3] : 0)
-    }
-  }
-  const png = Buffer.concat([
-    Buffer.from('89504e470d0a1a0a', 'hex'),
-    chunk('IHDR', Buffer.concat([be(width), be(height), Buffer.from([8, 2, 0, 0, 0])])),
-    chunk('IDAT', deflateSync(rgb, { level: 9 })),
-    chunk('IEND', Buffer.alloc(0)),
-  ])
-  writeFileSync('assets/volume.png', png)
-}
-volume()
+dataMap(readFileSync(tmp + '/light-volume.raw'), 3, 666, 912, 'volume')
 encode(halls, height, 'lm')
 encode(annex, nightHeight, 'annex')
 if (ptr !== data.length) throw Error('atlas data size')

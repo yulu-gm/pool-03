@@ -61,7 +61,8 @@ const d2 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const bound = (v) => Math.min(1, Math.max(0, v))
 let wallSamples = 0
 for (const { kind, p, r } of plan.prop) {
-  if (!['shower', 'number', 'arrow', 'ring', 'locker', 'socket', 'serviceDoor'].includes(kind)) continue
+  if (!['shower', 'number', 'arrow', 'ring', 'locker', 'socket', 'serviceDoor', 'wayplate'].includes(kind))
+    continue
   const n = [Math.sin(r), 0, Math.cos(r)]
   const contact = kind === 'shower' ? p.map((v, i) => v - 0.66 * n[i]) : p
   const mounted = plan.faces.some((f) => {

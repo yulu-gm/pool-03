@@ -76,7 +76,10 @@ export function floral() {
   return t
 }
 
-export const wingLight = /* glsl */ `
+import { beyond, saltLight } from './coast'
+export const wingLight =
+  saltLight +
+  /* glsl */ `
 uniform float emergency, blackout;
 uniform vec3 warden;
 uniform float corridor;
@@ -102,8 +105,8 @@ float failingTube(vec3 p){
 }
 vec3 airOf(vec3 color,vec3 p){
  float d=distance(p,cameraPosition);
- vec3 dust=p.x>36.45&&p.z< -30.1?(p.z< -37.?vec3(.078,.061,.032):vec3(.009,.017,.014)):p.z< -30.?vec3(.047,.076,.139):p.z>26.16&&p.x<50.?vec3(.127,.088,.055):p.x>56.8&&p.z>5.16?vec3(.247,.014,.009):vec3(.072,.094,.104);
- float k=1.-exp(-d*d*(p.z< -30.?.00123:p.z>5.&&p.z<26.&&p.x>32.?.00119:.000562));
+ vec3 dust=p.x>36.45&&p.z< -30.1?(p.z< -37.?vec3(.078,.061,.032):vec3(.009,.017,.014)):p.z< -30.?vec3(.027,.041,.049):p.z>26.16&&p.x<50.?vec3(.127,.088,.055):p.x>56.8&&p.z>5.16?vec3(.247,.014,.009):vec3(.072,.094,.104);
+ float k=1.-exp(-d*d*(p.z< -30.?(p.x>21.&&p.x<36.4?.00053:.00123):p.z>5.&&p.z<26.&&p.x>32.?.00119:.000562));
  return mix(color,dust,k*.71);
 }
 `
@@ -127,32 +130,7 @@ float seam(float p,float hw,float aa){
 float edge(float d,float aa){
  return 1.-smoothstep(-aa,aa+.00001,d);
 }
-vec3 midnight(vec3 dir){
- vec3 source=normalize(vec3(-1.,.322,-.546));
- float ang=distance(source,dir);
- float horizon=1.-smoothstep(-.08,.35,dir.y);
- vec3 sky=mix(vec3(.0012,.0028,.012),vec3(.026,.055,.123),horizon);
- vec2 uv=dir.zy*1.8;
- float clouds=.59*noise2(uv*vec2(.67,1.414)+.064)+.28*noise2(uv*vec2(1.37,4.)+.12)+.13*noise2(uv*vec2(5.,11.86));
- float cloud=smoothstep(.443,.674,clouds)*(.21+.79*smoothstep(.047,.28,ang));
- vec3 white=vec3(.693,.876,1.);
- vec2 id=floor(uv*126.);
- float star=smoothstep(.992,1.,hash21(id))*exp(-136.*sq(length(fract(uv*126.)-.5)));
- sky+=star*2.1;
- sky+=white*(.00233/(.003+sq(ang)));
- sky=mix(sky,vec3(.006,.013,.039)+white*.001/(.017+sq(ang)),cloud*.85);
- vec2 face=(dir.zy-source.zy)*8.;
- float maria=smoothstep(.44,.73,.46*noise2(.061*face)+.31*noise2(.195*face)+.23*noise2(.513*face));
- sky+=white*edge(ang-.068,.0017)*(6.71-3.*maria)*(1.-.27*cloud);
- // The far sea is only seen between the columns.
- if(dir.y<.004){
-   vec2 coords=vec2(dir.z*2.,.06/(.012-dir.y));
-   float cap=noise2(coords*vec2(1.,3.)+time*.006);
-   float trail=exp(-sq((dir.z-source.z)*11.))*.349*cap;
-   sky=mix(sky,vec3(.006,.013,.022)*(.34+.88*cap)+white*trail,smoothstep(-.004,.016,-dir.y));
- }
- return sky;
-}
+${beyond}
 vec3 reflection(vec3 base,vec2 micro,float amount,float rough,float fresnel){
  if(mirror>.5||amount<.002||floorMirror<.002)return base;
  vec4 a=mirrorVP*vec4(P.x,-P.y,P.z,1.);
@@ -466,19 +444,74 @@ void main(){
    a=mix(tile,vec3(.593,.543,.448),bright);
    a*=.872+.288*chipped.x+.187*grain.x-.324*joint-.422*dirt-.23*rot;
    gloss=.321-.19*dirt;rough=.46;
- }else if(abs(m-35.)<.2||abs(m-2.)<.2){
-   vec2 stride=m<3.?vec2(.141):vec2(.82,.517);
-   vec2 cut=q/stride;
-   cut.x+=floor(cut.y)*.5;
-   float joint=max(seam(cut.x,.0042,dd.x/stride.x),seam(cut.y,.0063,dd.y/stride.y));
-   a=vec3(.115,.159,.211)*(.39+.61*hash21(floor(cut))+.431*grain.r+.15*chipped.g-.37*joint);
-   a*=1.+pit*1.43-.29*rot;
-   a*=1.-.437*seam(P.y*.869,.01,dd.y*.869)*(wall?1.:0.);
-   float water=exp(-abs(P.y+.098)*.738);
-   a+=vec3(.07,.154,.196)*water;
+ }else if(abs(m-35.)<.2||abs(m-2.)<.2||abs(m-1.)<.2){
+   // Granite facing above a green mosaic liner. Wet stones share a
+   // dark waterline, while salt blooms remain above the splash zone.
+   bool liner=abs(m-2.)<.2;
+   bool steps=m<1.45,top=up>.88;
+   vec2 stride=liner?vec2(.079,.079):top?vec2(.736,.511):vec2(.928,.461);
+   if(steps)stride=vec2(.326,.415);
+   vec2 cut=(q+.002)/stride;
+   if(!liner&&!steps)cut.x+=floor(cut.y)*.5;
+   float stone=hash21(floor(cut));
+   float gap=liner?.00157:.005;
+   vec2 width=dd/stride;
+   vec2 distanceEdge=abs(fract(cut+.5)-.5)*stride;
+   vec2 side=mix(vec2(-1.),vec2(1.),step(vec2(.5),fract(cut)));
+   vec2 bevel=side*(1.-smoothstep(vec2(.001),vec2(.008)+dd*.6,distanceEdge))*(1.-smoothstep(vec2(.006),vec2(.026),dd));
+   float joint=max(seam(cut.x,gap/stride.x,width.x),seam(cut.y,gap/stride.y,width.y));
+   float rim=exp(-abs(P.y+.079)*2.);
+   float vertical=texture2D(tField,q*vec2(.846,.082)).r;
+   float weep=smoothstep(.45,.78,.37*medium.r+.45*vertical+.31*dust.r)*smoothstep(.085,.459,.31*grain.b-.13*rot+.164);
+   float line=P.y+.094+.013*(.89*grain.b+1.73*medium.g-1.1);
+   float brine=(.47+.53*grain.g)*exp(-abs(line-.031-.137*weep)*11.7);
+   float damp=1.-smoothstep(-.015,.78,line-.26*weep);
+   float frost=smoothstep(.48,.72,.49*chipped.r+.36*grain.b+.27*vertical);
+   if(liner){
+     a=mix(vec3(.11,.218,.187),vec3(.327,.443,.384),stone);
+     float lane=abs(mod(P.x-23.61+1.345,2.69)-1.345);
+     float mark=min(lane-.075,abs(abs(P.z+43.32)-8.58)-.054+step(.426,lane));
+     if(top)a=mix(a,vec3(.028,.081,.086),1.-smoothstep(-.011,.012+px,mark));
+     a*=.923+.27*grain.g-.23*joint-.416*dirt;
+   }else{
+     a=mix(vec3(.215,.22,.219),vec3(.296,.304,.284),stone);
+     if(top)a*=vec3(.661,.683,.684);
+     if(up<-.6)a=mix(a,vec3(.414,.387,.353),.711);
+     if(abs(P.y-6.84)<.24||abs(P.y-4.49)<.117)a*=.791;
+     a*=.778+.294*medium.x+.169*grain.g+.174*grain.b+.16*chipped.g-.31*joint-.243*rot-.14*dirt-.159*weep;
+     a*=1.-.366*damp;
+     a+=vec3(.242,.214,.167)*(brine+.123*weep+.079*frost);
+     if(wall&&P.x>32.53&&P.y<1.17)a*=vec3(.413,.496,.48);
+     if(steps)a*=1.-.543*(1.-smoothstep(.025,.034+px,abs(fract(q.y/.415+.5)-.5)*.415));
+   }
+   if(wall){
+     vec3 tangent=abs(n.x)>.69?vec3(.0,.0,1.):vec3(1.,.0,.0);
+     n=normalize(n+(.13*bevel.x+.12*scratch.x)*tangent+vec3(.0,.183*bevel.y+scratch.y*.22,.0));
+   }else n=normalize(n+vec3(scratch.x+.286*bevel.x,0.,scratch.y+.263*bevel.y)*.392);
+   float soft=foot*.143+.856*rim;
    float beam=surge(P.xz+n.zx*P.y*.53-vec2(P.y*.24,0.));
-   lamp*=1.+.614*water*(beam-.81);
-   lamp+=vec3(.017,.049,.075)*water*(1.2+.41*beam);
+   float mount=wallSconce(P.z);
+   float wash=exp(-.23*sq(30.58-P.x)-.19*sq(mount)-.75*abs(P.y+.417));
+   float dapple=clamp(beam-.86,-.57,1.4);
+   vec3 spill=vec3(.006,.031,.037)*soft*(.41+.59*wash+.39*beam);
+   // Mix down the blue sky fill without losing the occlusion in the bake.
+   lamp*=vec3(.826,.713,.51);
+   lamp+=vec3(.005,.006,.008)+spill;
+   lamp+=harborLight(P,n,view,liner?.13:.024);
+   lamp+=vec3(.013,.082,.089)*wash*(.23+.78*beam);
+   lamp*=1.+(.163+.137*wash)*soft*dapple;
+   lamp*=1.-.27*brine;
+   if(top&&P.y>-.02&&P.y<.014&&mirror<.5){
+     vec4 reflected=mirrorVP*vec4(P.x,-.23,P.z,1.);
+     vec2 center=reflected.xy/max(.01,reflected.w)*.5+.5;
+     float fade=smoothstep(.0,.077,min(min(center.x,1.-center.x),min(center.y,1.-center.y)));
+     float glossMask=smoothstep(.29,.584,medium.r*.527+dust.r*.4+.21*chipped.r-.47*joint);
+     vec2 warp=.009*smear+.011*n.xz;
+     vec3 gleam=texture2D(tMirror,center+warp).rgb;
+     vec3 r=reflect(-view,n);
+     float cut=pow(sat(dot(r,moonRay)),262.)*moonShade(P);
+     spec+=min(gleam,vec3(.841))*fade*(.009+.43*fresnel)*glossMask+lunarTint*cut*.174*glossMask;
+   }
  }else if(abs(m-31.)<.2||abs(m-38.)<.2){
    vec2 grainPos=wall?q.yx:q;
    float cut=texture2D(tField,grainPos*vec2(3.029,.091)).g;

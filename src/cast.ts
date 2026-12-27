@@ -1,7 +1,9 @@
 import * as T from 'three'
 import type { Studio } from './workshop'
 import { concierge } from './concierge'
-import { tether, stoker, swimmer, crescent, guest } from './creatures'
+import { tether, stoker, crescent } from './creatures'
+import { swimmer } from './shoal'
+import { guest } from './guest'
 import type { V } from './plan'
 
 export const reel = [
@@ -17,7 +19,7 @@ export type Figure = {
   root: T.Group
   animate: (time: number, a: number, b: number, c: number, d: number) => void
 }
-export function makeCast(studio: Studio, parent: T.Group, contact: T.Vector4[]) {
+export function makeCast(studio: Studio, parent: T.Group, contact: T.Vector4[], slipstream: T.Vector4) {
   const figures: Figure[] = [
     tether(studio),
     crescent(studio),
@@ -26,35 +28,35 @@ export function makeCast(studio: Studio, parent: T.Group, contact: T.Vector4[]) 
     guest(studio),
     swimmer(studio),
   ]
-  const masks = figures.map((o) => {
-    parent.add(o.root)
-    o.root.visible = false
-    const veil = { value: 1 }
-    const material = new T.ShaderMaterial({
-      vertexShader: studio.mat.vertexShader,
-      fragmentShader: studio.mat.fragmentShader,
-      uniforms: { ...studio.mat.uniforms, veil },
-    })
-    o.root.traverse((obj) => {
-      if (obj instanceof T.Mesh) obj.material = material
-    })
-    return veil
-  })
-  const radii = [0.478, 0.428, 0.599, 0.322, 0.438, 0.711]
+  for (const f of figures) {
+    parent.add(f.root)
+    f.root.visible = false
+  }
+  const radii = [0.433, 0.382, 0.534, 0.306, 0.384, 0.558]
   function clear() {
     for (const f of figures) f.root.visible = false
+    slipstream.set(0, 0, 0, 0)
     for (const e of contact) e.set(0, -400, 0, 0)
   }
-  function show(i: number, p: V, yaw: number, t: number, a = 0, b = 0, c = 0, d = 0, opacity = 1) {
+  function show(i: number, p: V, yaw: number, t: number, a = 0, b = 0, c = 0, d = 0) {
     const f = figures[i],
       o = f.root
-    masks[i].value = opacity
+    if (i === 5) slipstream.set(Math.sin(yaw), Math.cos(yaw), b, d)
     o.visible = true
     o.position.set(...p)
     o.rotation.y = yaw
-    if (i === 5) contact[i].set(p[0], -0.82, p[2], radii[i] * Math.sqrt(opacity))
-    else if (p[1] > -0.08) contact[i].set(p[0], 0, p[2], radii[i] * Math.sqrt(opacity))
+    const ground = i === 5 ? (p[2] < -30 ? -0.83 : p[2] < -10 ? -0.65 : -0.85) : 0
+    if (p[1] > -0.08 || i === 5) contact[0].set(p[0], ground, p[2], radii[i])
     f.animate(t, a, b, c, d)
+    const prints = o.userData.prints as { point: T.Vector3; radius: number; height: number }[] | undefined
+    if (prints) {
+      const s = Math.sin(yaw),
+        c = Math.cos(yaw)
+      prints.forEach(({ point: { x, y, z }, radius, height }, j) => {
+        const r = radius * Math.max(0, 1 - (y - height) * 5.3)
+        contact[2 + j].set(p[0] + c * x + s * z, ground, p[2] - x * s + c * z, r)
+      })
+    }
     o.updateMatrixWorld()
   }
   return { figures, clear, show }

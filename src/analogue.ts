@@ -471,9 +471,9 @@ function rack(k: Kit) {
     })
   }
 }
-export function halfLoaded(k: Kit) {
+export function halfLoaded(k: Kit, mark = 0) {
   k.bevel(X, [0.188, 0.025, 0.103], 0x272923, 27, 0.003)
-  k.print(cassetteSticker(0), [0, 0, 0.052], 0.159, 0.019)
+  k.print(cassetteSticker(mark), [0, 0, 0.052], 0.159, 0.019)
   k.box([0, 0.012, 0], [0.181, 0.002, 0.093], graphite, 37)
   for (const a of [-1, 1]) {
     k.rect([0.052 * a, 0.0135, 0], 0.043, 0.053, 0x4d4a42, 28, up)

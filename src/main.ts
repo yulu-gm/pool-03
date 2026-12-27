@@ -1,5 +1,6 @@
 import { jetX, jetZ, seep } from './seep'
 import { encounters } from './encounters'
+import { nightShift } from './handoff'
 import { guide } from './guide'
 import { afterHours } from './afterhours'
 import { buildPlan } from './plan'
@@ -84,22 +85,35 @@ async function boot() {
   const { camera } = engine
   const estate = afterHours(walker, engine.objects, sound)
   const residents = encounters(plan, engine.objects, walker, (...args) => sound.emit(...args), engine.ripple)
+  const handoff = nightShift(
+    walker,
+    estate,
+    engine,
+    (...args) => sound.emit(...args),
+    canvas,
+    plan,
+    sound.silenceDeck
+  )
   const notebook = guide(
     plan,
     walker,
     canvas,
-    (i) => {
-      go(i)
+    (i, near) => {
+      go(i, near)
       play()
     },
-    engine.objects.reader.sync
+    engine.objects.reader.sync,
+    handoff
   )
   const use = $<HTMLButtonElement>('use')
   use.onclick = () => {
-    if (mode === 'live') estate.act()
+    if (mode === 'live') {
+      handoff.act()
+      syncAction()
+    }
   }
   function syncAction() {
-    const label = estate.nearby()
+    const label = handoff.label()
     use.hidden = !label
     if ($('interaction').textContent !== label) $('interaction').textContent = label
   }
@@ -235,11 +249,12 @@ async function boot() {
     walker.clearZoom()
     $('zoom-button').innerText = '1×'
   }
-  function go(i: number) {
-    const t = shots[i] || shots[0]
+  function go(i: number, near = false) {
+    const t = near ? handoff.approach() || shots[i] : shots[i] || shots[0]
     walker.moveTo(t[0], t[1], t[2], t[3])
     estate.reset()
     residents.reset()
+    handoff.interrupt()
     introTime = 0
     wet = walker.position().wet
     zoomValue = 1
@@ -366,14 +381,24 @@ async function boot() {
     if (mode === 'paused') drawView(0)
   })
   window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || mode === 'paused') return
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
     const c = e.code
+    if (mode === 'paused') {
+      if (c === 'KeyJ' && !e.repeat) {
+        e.preventDefault()
+        if ($<HTMLDialogElement>('journal').open && $('case-tab').getAttribute('aria-pressed') === 'true') {
+          notebook.close()
+          play()
+        } else notebook.open(false, true)
+      }
+      return
+    }
     if (mode === 'intro') {
-      if (c === 'KeyI' || (c === 'Tab' && !e.shiftKey && e.target === body)) {
+      if (c === 'KeyI' || c === 'KeyJ' || (c === 'Tab' && !e.shiftKey && e.target === body)) {
         e.preventDefault()
         play(false)
         pause()
-        notebook.open(c === 'Tab')
+        notebook.open(c === 'Tab', c === 'KeyJ')
         return
       }
       if (['Enter', 'Space'].includes(c)) {
@@ -398,10 +423,10 @@ async function boot() {
       pause()
       return
     }
-    if (c === 'KeyI' || c === 'Tab') {
+    if (c === 'KeyI' || c === 'KeyJ' || c === 'Tab') {
       e.preventDefault()
       pause()
-      notebook.open(c === 'Tab')
+      notebook.open(c === 'Tab', c === 'KeyJ')
       return
     }
     if (
@@ -422,7 +447,7 @@ async function boot() {
     keys.add(c)
     if (c === 'KeyF') torch()
     if (c === 'KeyX') {
-      estate.act()
+      handoff.act()
       syncAction()
     }
     if (c === 'KeyH') {
@@ -559,7 +584,7 @@ async function boot() {
     current: Pose | undefined
   const view = () => walker.pose(camera.aspect, mode === 'intro' ? time * 0.54 : introTime)
   function drawView(dt: number) {
-    const p = view()
+    const p = handoff.view(view(), camera.aspect)
     let [x, y, z, yaw, pitch, roll, fov, room = wet, led = light] = override || [
       p.x,
       p.y,
@@ -579,6 +604,7 @@ async function boot() {
       camera.updateProjectionMatrix()
     }
     engine.draw(time, dt, room, led, walker.operator())
+    if (mode === 'live' && !override) handoff.expose(dt)
     if (mode === 'live' && !override)
       notebook.record(residents.subject(camera), duration, dt, walker.zoomLevel(), estate.events.night)
     record.afterFrame()
@@ -652,6 +678,7 @@ async function boot() {
       if (estate.inTransit()) motion.forward = motion.right = 0
       walker.step(dt, motion)
       estate.tick(time, dt)
+      handoff.tick(time, dt, duration, Math.hypot(motion.right, motion.forward) > 0.09)
       syncAction()
       residents.tick(time, dt, light, estate.events)
       sound.motor(walker.motor())
@@ -715,6 +742,7 @@ async function boot() {
       estate,
       residents,
       notebook,
+      handoff,
     })
   }
   drawView(1 / 60)

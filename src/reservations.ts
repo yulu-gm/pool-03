@@ -315,6 +315,26 @@ const register = (right: boolean) =>
       }
       line(g, burgundy, 1.96, 328, y, 335, y + 6, 349, y - 8)
     }
+    if (right) {
+      // Left on top of the carbon copy. Show the clue on the sloped page.
+      g.save()
+      g.translate(193, 304)
+      g.rotate(-0.061)
+      fill(g, '#422d2070', -148, -94, 305, 197)
+      fill(g, '#f2dfb7', -151, -101, 305, 197)
+      fill(g, '#622f2421', -151, -101, 305, 5)
+      for (let i = 0; i < 4; i++) line(g, '#8c716642', 1.6, -142, -58 + i * 47, 145, -58 + i * 47)
+      type(g, '夜班交接', -84, -79, 18, burgundy, 117, 'bold serif')
+      type(g, '17 / 07 / 98', 73, -78, 18, burgundy, 130, 'bold monospace')
+      g.rotate(0.018)
+      type(g, '00 层，站在水里', -9, -32, 29, pen, 241, 'italic serif')
+      type(g, '回头拍门上的钟。', 4, 16, 28, pen, 268, 'italic serif')
+      line(g, '#1c2843', 1.7, -113, -15, -94, -12, -53, -16)
+      type(g, '23 : 10 : 32', -39, 62, 22, pen, 157, 'italic serif')
+      type(g, '陈', 102, 67, 30, pen, 38, 'italic serif')
+      line(g, '#412e293d', 1.5, 138, -99, 140, 90)
+      g.restore()
+    }
     type(g, right ? 'FOLIO     142' : 'FOLIO     141', 194, 458, 14, rules, 180, 'monospace')
     stain(g, w, h, 0.121)
   })
@@ -356,7 +376,7 @@ export function ledger(k: Kit) {
     19,
     5
   )
-  k.at([0.143, 0.0785, 0.061], -1.294, () => {
+  k.at([-0.122, 0.0785, 0.067], -1.294, () => {
     k.cyl(X, 0.006, 0.157, 0x262c28, 47, dirX, 0.006, 18)
     rod([-0.094, 0, 0], [-0.078, 0, 0], 0.001, gold, 14, 0.005)
     for (const x of [-0.056, 0.051, 0.079]) k.cyl([x, 0, 0], 0.0068, 0.004, gold, 14, dirX)
