@@ -1,6 +1,7 @@
 // Shell fittings left behind after the administrative staff moved out.
 // All lengths in metres. The low cabinets recur on either side of the flood.
 import * as T from 'three'
+import { chips, peel } from './remnants'
 import { type Kit, X, up, pi, ink, black, dirZ, steel, dirX, seeded } from './workshop'
 import { graphic, fill, line, type, border } from './print'
 import type { Plan } from './plan'
@@ -411,6 +412,13 @@ function scars(k: Kit, width: number, seed: number) {
 export function tenancy(k: Kit, o: Plan['sets'][number]) {
   switch (o.kind) {
     case 'cove': {
+      if (Math.abs(o.p[0] - 25.055) < 0.012 && Math.abs(o.p[2] - 6.39) < 0.012) {
+        chips(k, [0.485, 0, 0.038], 0.267, 0.232, 12, 4726, 'wall', 1.3)
+      }
+      if (Math.abs(o.p[0] - 29.255) < 0.012 && Math.abs(o.p[2] - 2.07) < 0.012) {
+        peel(k, [-0.678, 0.575, 0.0003], true, 0.132, 0.031, 733)
+        chips(k, [-0.602, 0, 0.039], 0.134, 0.171, 9, 1456, 'wall')
+      }
       const w = o.size - 0.002
       k.box([0, 0.053, 0.0046], [w, 0.104, 0.0097], 0x695139, 6)
       k.box([0, 0.102, 0.006], [w, 0.016, 0.012], 0x765e4b, 26)

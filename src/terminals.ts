@@ -1,6 +1,8 @@
 // Fixed crossbar equipment. The same cabinets are visible from either aisle.
 // Depth, ferrules and links are geometry. Only the small parts behind the
 // relay covers, the paper inserts and the engraved legends use the print atlas.
+import { chips, peel } from './remnants'
+import { leafFinish } from './enamel'
 import { type Kit, X, dirZ, pi, steel, up, seeded } from './workshop'
 import { movement } from './linebench'
 import { frames, rackRows } from './levels'
@@ -131,6 +133,22 @@ function serviceCard(i: number, j: number) {
   })
 }
 
+// A missing service slip leaves part of a torn paper backing in the groove.
+const fragment = graphic('pbx-stub', 137, 42, (g, w, h) => {
+  g.save()
+  g.beginPath()
+  g.moveTo(0, 0)
+  for (let y = 0; y <= h; y += 2) g.lineTo(19 + y * 0.54 + Math.sin(y * 9.94) * 4 + Math.sin(y * 3.47) * 2, y)
+  g.lineTo(0, h)
+  g.closePath()
+  g.clip()
+  fill(g, '#ac9c7f', 0, 0, w, h)
+  fill(g, '#d1c6ab', 0, 0, 18, h)
+  line(g, '#696053', 1.4, 3, 19, 49, 19)
+  barcode(g, 7, 23, 58, 13, 8)
+  stain(g, w, h, 0.25)
+  g.restore()
+})
 function screw(k: Kit, x: number, y: number, z: number) {
   k.cyl([x, y, z], 0.006, 0.005, steel, 1, dirZ, 0.007, 6)
   k.rect([x, y, z + 0.0028], 0.008, 0.0015, shadow, 6, [0, 0, Math.sin(127 * x + y * 28)])
@@ -154,14 +172,18 @@ function door(k: Kit, p: number, i: number, j: number, card: Mark) {
   const { box, rect, at, print, cyl } = k
   const coat = [0x646e60, 0x7f7e6c, 0x636d64, 0x5b655e][(i + Math.floor(j / 2)) % 4]
   at([p, 1.186, 0.036], 0, () => {
-    box(X, [0.713, 1.971, 0.063], coat, 26)
+    k.bevel(X, [0.713, 1.971, 0.063], coat, leafFinish.exchange + i * 3 + j, 0.0047)
+    // A single contact patch sees the finger pull, hinge leaves, card
+    // rails and the closely spaced pressed lips of both ventilation slots.
+    k.receive([0, 0, 0.03181], 0.701, 1.952, X, 153, 0.721, 0.071, 0.008)
     louvres(k, 0, 0.673, 0.032, 8)
     louvres(k, 0, -0.701, 0.032, 4)
     // Recessed latch, barrel lock, tapered handle and two hinge barrels.
     rect([0.279, -0.029, 0.032], 0.066, 0.216, shadow, 6)
-    box([0.279, -0.029, 0.038], [0.057, 0.204, 0.01], iron, 1)
+    k.bevel([0.279, -0.029, 0.038], [0.057, 0.204, 0.01], iron, 1, 0.0033)
     rect([0.279, -0.043, 0.044], 0.045, 0.154, shadow, 6)
-    box([0.279, -0.046, 0.052], [0.031, 0.129, 0.019], 0x9c9883, 1, [-0.097, 0, 0])
+    k.bevel([0.279, -0.046, 0.052], [0.031, 0.129, 0.019], 0x9c9883, 1, 0.0058, [-0.097, 0, 0])
+    box([0.279, -0.096, 0.042], [0.019, 0.021, 0.018], 0x494133, 7)
     cyl([0.279, 0.045, 0.049], 0.016, 0.015, brass, 1, dirZ, 0.017, 11)
     rect([0.279, 0.045, 0.057], 0.004, 0.021, shadow, 6, [0, 0, -0.37])
     for (const y of [-0.655, 0.665]) {
@@ -171,8 +193,14 @@ function door(k: Kit, p: number, i: number, j: number, card: Mark) {
     }
     if (j === 0 && i % 2 === 0) print(card, [0, 0.357, 0.0325], 0.264, 0.098)
     else {
-      box([0, 0.357, 0.036], [0.235, 0.086, 0.008], 0x343b33, 1)
-      if ((i + j) % 4) print(serviceCard(i, j), [0, 0.357, 0.0406], 0.209, 0.069)
+      k.bevel([0, 0.357, 0.036], [0.239, 0.089, 0.008], 0x54574a, 1, 0.002)
+      const slip = (i + j) % 4 ? serviceCard(i, j) : fragment
+      print(slip, [0, 0.357, 0.04072], 0.209, 0.069, slip === fragment && i % 2 ? [0, 0, pi] : X)
+      for (const s of [-1, 1]) {
+        box([0, 0.357 + s * 0.036, 0.0424], [0.222, 0.007, 0.007], 0x838477, 1)
+        box([0, 0.357 + s * 0.0326, 0.04545], [0.221, 0.004, 0.002], 0x7b7162, 1)
+        cyl([s * 0.114, 0.357, 0.041], 0.004, 0.004, steel, 1, dirZ, 0.0035, 8)
+      }
     }
   })
 }
@@ -305,8 +333,34 @@ function tray(k: Kit, x: number) {
     const bottom = x > 48 ? 7.536 : 7.421,
       top = x < 36 ? 16.021 : x > 48 ? 16.198 : 16.097
     for (const s of [-1, 1])
-      box([s * 0.36, 2.973, (bottom + top) * 0.5], [0.042, 0.161, top - bottom + 0.018], steel, 1)
-    for (let i = 0; i < 20; i++) box([0, 2.922, 7.66 + i * 0.433], [0.708, 0.05, 0.067], casework, 1)
+      k.project('rail' + x + '|' + s, () =>
+        box([s * 0.36, 2.973, (bottom + top) * 0.5], [0.042, 0.161, top - bottom + 0.018], steel, 1)
+      )
+    // The outer channel is spliced with overlapping zinc straps.
+    for (const s of [-1, 1])
+      k.project(
+        'rail' + x + '|' + s,
+        () => {
+          for (const b of [-1, 1])
+            box([s * 0.38, 2.973 + b * 0.076, (bottom + top) / 2], [0.019, 0.011, top - bottom], 0x73766d, 1)
+          for (const z of [10.085, 12.774, 15.463]) {
+            box([s * 0.385, 2.973, z], [0.01, 0.123, 0.248], 0x70756e, 1)
+            for (const y of [2.939, 3.006])
+              for (const dz of [-0.087, 0.087]) {
+                cyl([s * 0.391, y, z + dz], 0.013, 0.006, 0x515752, 7, [0, 0, pi / 2], 0.013, 10)
+                cyl([s * 0.397, y, z + dz], 0.0094, 0.011, steel, 1, [0, 0, pi / 2], 0.0094, 6)
+              }
+          }
+        },
+        s < 0 ? 2 : 3
+      )
+    k.project(
+      'trunk' + x,
+      () => {
+        for (let i = 0; i < 20; i++) box([0, 2.922, 7.66 + i * 0.433], [0.708, 0.05, 0.067], casework, 1)
+      },
+      5
+    )
     for (const s of [-1, 1]) {
       const z = s < 0 ? bottom : top
       const bend = s < 0 ? x > 48 : x < 36
@@ -324,7 +378,7 @@ function tray(k: Kit, x: number) {
         const dx = (j - 2) * 0.094,
           coat = j % 2 ? 0x342e28 : 0x584434
         const end = bend ? z - s * 0.177 : z - s * 0.061
-        rod([dx, 2.99, 11.82], [dx, 2.99, end], 0.043, coat, 6, 0.043, 8)
+        k.project('trunk' + x, () => rod([dx, 2.99, 11.82], [dx, 2.99, end], 0.043, coat, 6, 0.043, 8), 5)
         if (bend) {
           k.pipe(
             [
@@ -353,33 +407,61 @@ export function relayRow(k: Kit, card: Mark, row: number) {
     if (Math.abs(0.5 * (a + b) - rackRows[row]) > 0.01) continue
     at([(a + b) * 0.5, STOREY, (c + d) * 0.5], 0, () => {
       k.receive([0, 0.00064, 0], 1.65, 3.311, up, 53, 0.719, 0.372, 0.216)
-      box([0, 0.066, 0], [0.714, 0.132, 2.253], 0x363833, 26)
-      box([0, 0.119, 0], [0.662, 0.128, 2.327], 0x353c36, 1)
-      box([0, 0.152, 0], [0.755, 0.074, 2.288], iron, 1)
-      box([0, 1.171, 0], [0.601, 2.118, 2.312], 0x27322e, 1)
-      box([0, 2.25, 0], [0.765, 0.087, 2.361], casework, 26)
-      for (const s of [-1, 1]) {
-        box([0, 0.178, s * 1.156], [0.708, 0.042, 0.039], iron, 1)
-        for (const t of [-1, 1]) {
-          box([t * 0.356, 1.216, s * 1.112], [0.064, 2.063, 0.063], 0x625f52, 1)
-          box([t * 0.312, 0.037, s * 1.144], [0.091, 0.074, 0.076], iron, 7)
-          cyl([t * 0.312, 0.081, s * 1.16], 0.018, 0.016, steel, 1, X, 0.019, 6)
-        }
-        at([0, 0, s * 1.159], s < 0 ? pi : 0, () => {
-          box([0, 1.174, 0], [0.67, 2.125, 0.016], casework, 26)
-          for (const y of [0.366, 1.935]) louvres(k, 0, y, 0.0087, 6)
-          box([0, 1.617, 0.016], [0.282, 0.109, 0.015], iron, 1)
-          print(plates[i], [0, 1.617, 0.0241], 0.254, 0.092)
-          for (const t of [-1, 1]) for (const y of [0.217, 1.603, 2.141]) screw(k, t * 0.304, y, 0.009)
-        })
-        at([0.308 * s, 0, 0], (s * pi) / 2, () => {
-          for (let j = 0; j < 3; j++) {
-            const p = (j - 1) * step
-            if (s < 0 && i % 3 !== 1) door(k, p, i, j, card)
-            else at([p, 0, 0], 0, () => crossbar(k, i, j, s))
+      if (i === 3 || i === 5 || i === 1) {
+        k.at([-0.356, 0, 0], -pi / 2, () => {
+          chips(k, [-0.826, 0, 0.038], 0.29, 0.162, 16, 617 + i)
+          if (i === 3) {
+            chips(k, [0.616, 0, 0.024], 0.274, 0.094, 13, 581)
+            peel(k, [-0.571, 0, 0.124], false, 0.093, 0.017, 74)
           }
         })
+      } else if (i === 2 || i === 6) {
+        chips(k, [0.225, 0, 1.173], 0.128, 0.121, 11, 423 + i)
       }
+      const skin = 'frame' + i
+      k.project(skin, () => {
+        box([0, 0.066, 0], [0.714, 0.132, 2.253], 0x363833, 26)
+        box([0, 0.119, 0], [0.662, 0.128, 2.327], 0x353c36, 1)
+        box([0, 0.152, 0], [0.755, 0.074, 2.288], iron, 1)
+        box([0, 1.171, 0], [0.601, 2.118, 2.312], 0x27322e, 1)
+        box([0, 2.25, 0], [0.765, 0.087, 2.361], casework, 26)
+        for (const s of [-1, 1]) {
+          box([0, 0.178, s * 1.156], [0.708, 0.042, 0.039], iron, 1)
+          for (const t of [-1, 1]) {
+            box([t * 0.356, 1.216, s * 1.112], [0.064, 2.063, 0.063], 0x625f52, 1)
+            box([t * 0.312, 0.037, s * 1.144], [0.091, 0.074, 0.076], iron, 7)
+            k.project(
+              skin,
+              () => cyl([t * 0.312, 0.081, s * 1.16], 0.018, 0.016, steel, 1, X, 0.019, 6),
+              s < 0 ? 0 : 1
+            )
+          }
+          k.project(
+            skin,
+            () =>
+              at([0, 0, s * 1.159], s < 0 ? pi : 0, () => {
+                box([0, 1.174, 0], [0.67, 2.125, 0.016], casework, 26)
+                for (const y of [0.366, 1.935]) louvres(k, 0, y, 0.0087, 6)
+                box([0, 1.617, 0.016], [0.282, 0.109, 0.015], iron, 1)
+                print(plates[i], [0, 1.617, 0.0241], 0.254, 0.092)
+                for (const t of [-1, 1]) for (const y of [0.217, 1.603, 2.141]) screw(k, t * 0.304, y, 0.009)
+              }),
+            s < 0 ? 0 : 1
+          )
+          k.project(
+            skin,
+            () =>
+              at([0.308 * s, 0, 0], (s * pi) / 2, () => {
+                for (let j = 0; j < 3; j++) {
+                  const p = (j - 1) * step
+                  if (s < 0 && i % 3 !== 1) door(k, p, i, j, card)
+                  else at([p, 0, 0], 0, () => crossbar(k, i, j, s))
+                }
+              }),
+            s < 0 ? 2 : 3
+          )
+        }
+      })
       // The rigid cable chase lands on the roof ferrules. The curved
       // branches stop against the main padded tray, not inside the rungs.
       for (const s of [-1, 1]) {
@@ -388,20 +470,26 @@ export function relayRow(k: Kit, card: Mark, row: number) {
       }
       for (let j = 0; j < 5; j++) {
         const x = (j - 2) * 0.084
-        cyl([x, 2.311, -0.235], 0.046, 0.046, iron, 1, X, 0.048, 8)
-        pipe(
-          [
-            [x, 2.301, -0.235],
-            [x, 2.636, -0.235],
-            [x, 2.765, -0.17],
-            [x, 2.818, 0.059],
-            [x, 2.84, 0.291],
-          ],
-          0.036,
-          j % 3 === 0 ? 0x393634 : 0x6e422b,
-          6,
-          12,
-          7
+        k.project(
+          'feeder' + i,
+          () => {
+            cyl([x, 2.311, -0.235], 0.046, 0.046, iron, 1, X, 0.048, 8)
+            pipe(
+              [
+                [x, 2.301, -0.235],
+                [x, 2.636, -0.235],
+                [x, 2.765, -0.17],
+                [x, 2.818, 0.059],
+                [x, 2.84, 0.291],
+              ],
+              0.036,
+              j % 3 === 0 ? 0x393634 : 0x6e422b,
+              6,
+              12,
+              7
+            )
+          },
+          j === 0 ? 2 : j === 4 ? 3 : 0
         )
       }
       box([0, 2.891, 0.297], [0.551, 0.142, 0.209], iron, 26)

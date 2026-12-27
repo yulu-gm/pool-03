@@ -245,6 +245,7 @@ export async function createRenderer(
     contacts: val(Array.from({ length: 10 }, () => new T.Vector4(0, 0, 0, 0))),
     tLight: val(lm),
     tProbes: val(probes),
+    tGear: val(lm2),
     tFloral: val(floral()),
     floorMirror: val(0),
     mirrorHeight: val(0),

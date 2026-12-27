@@ -524,6 +524,12 @@ export function makeFittings(plan: Plan, uniforms: Record<string, T.IUniform>) {
         break
       }
       case 'shower': {
+        // The return of the arch finishes 30 mm short of the tiled divider.
+        // Fill the corner under the springing with a small glazed quadrant.
+        if (p[2] < 20) {
+          box([0.93, 1.28, -0.657], [0.044, 2.56, 0.041], [0.175, 0.239, 0.192], 0, 0.005)
+          box([0.912, 1.28, -0.637], [0.005, 2.556, 0.004], [0.074, 0.103, 0.081])
+        }
         // Escutcheons sit flush with the tile, with a short return behind the valve.
         for (const x of [-0.093, 0.093]) {
           cylinder([x, 0.97, -0.648], 0.061, 0.026, brushed, 2, [pi / 2, 0, 0], 0.052, 24)

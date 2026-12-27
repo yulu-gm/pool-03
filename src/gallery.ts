@@ -2,6 +2,7 @@ import { bearer, dropRod, sleeve } from './serviceMounts'
 import { type Kit, type Studio, pi, steel, black, ivory, up, X, seeded, dirX, dirZ } from './workshop'
 import { type V } from './plan'
 import { serviceLabel } from './print'
+import { chips } from './remnants'
 import { rectifier } from './rectifiers'
 import { mountedSigns } from './wayfinding'
 import {
@@ -133,7 +134,15 @@ function banister(k: Kit, e: Edge, y: number, uphill = 0, rust = false, first = 
       const rods = hand ? [[lead, tail]] : bays
       for (const [a, b] of rods) {
         const x = uphill && hand ? lead + 0.121 : a
-        rod(run(x, level), run(uphill && b === tail ? join : b, level), r, tint, material, r, 10)
+        rod(
+          run(x, level),
+          run(uphill && b === tail ? join : b, level),
+          r,
+          tint,
+          hand && rampSide ? 82 : material,
+          r,
+          hand && rampSide ? 16 : 10
+        )
       }
       if (!uphill) continue
       // The rolled elbow shares a tangent with both runs. Flatten the
@@ -148,7 +157,7 @@ function banister(k: Kit, e: Edge, y: number, uphill = 0, rust = false, first = 
           side * radius * (1 - Math.cos(a)),
         ])
       }
-      pipe(curve, r, tint, material, hand ? 14 : 10, hand ? 12 : 9)
+      pipe(curve, r, tint, hand && rampSide ? 82 : material, hand ? 14 : 10, hand ? 12 : 9)
       const cap = r + 0.005
       cyl(curve[7], cap, 0.062, iron, 1, dirZ, cap, 10)
       rod(run(join - 0.024, level), run(join + 0.024, level), cap, iron, 1, cap, 10)
@@ -198,10 +207,13 @@ function banister(k: Kit, e: Edge, y: number, uphill = 0, rust = false, first = 
     }
   })
 }
-function tube(k: Kit, x: number, y: number, z: number, turn: boolean) {
+function tube(k: Kit, x: number, y: number, z: number, turn: boolean, light: V) {
   const { at, box, rod } = k
   at([x, y, z], turn ? pi / 2 : 0, () => {
     box([0, 0.049, 0], [1.578, 0.092, 0.242], 0x8f9188, 1)
+    // Frosted snap-on lens extends past the side rails. The emitting
+    // sheet at its back remains the source used in the radiosity solve.
+    box([0, -0.028, 0], [1.489, 0.053, 0.184], light, 84)
     box([0, 0.105, 0], [1.051, 0.025, 0.156], iron, 1)
     for (const i of [-1, 1]) {
       box([i * 0.761, -0.016, 0], [0.031, 0.077, 0.241], 0x99927a, 27)
@@ -220,9 +232,17 @@ function cage(k: Kit, p: V, tall = 1.44) {
     box([0, 0.174, 0], [1.298, 0.062, 0.659], iron, 1)
     for (const x of [-0.589, 0.589])
       for (const z of [-0.28, 0.28]) {
-        cyl([x, 0.073, z], 0.073, 0.06, black, 6, dirZ, 0.073, 12)
-        cyl([x, 0.073, z], 0.029, 0.068, steel, 1, dirZ)
-        for (const s of [-1, 1]) rod([x, 0.073, z + s * 0.034], [x, 0.169, z + s * 0.034], 0.011, iron, 1)
+        // The cart in the service corridor has just rolled out from
+        // the wall. Its swivel forks still point down the short tracks.
+        at([x, 0, z], stripped ? pi / 2 : 0, () => {
+          cyl([0, 0.073, 0], 0.073, 0.06, black, 6, dirZ, 0.073, 12)
+          cyl([0, 0.073, 0], 0.029, 0.068, steel, 1, dirZ)
+          for (const side of [-1, 1]) {
+            rod([0, 0.073, side * 0.034], [0, 0.169, side * 0.034], 0.011, iron, 1)
+            cyl([0, 0.073, side * 0.043], 0.013, 0.009, 0x71675a, 7, dirZ, 0.013, 6)
+          }
+          cyl([0, 0.148, 0], 0.038, 0.012, iron, 7, X, 0.039, 10)
+        })
         rod([x, 0.153, z], [x, tall, z], 0.022, steel, 1)
       }
     for (const sign of [-1, 1]) {
@@ -234,22 +254,54 @@ function cage(k: Kit, p: V, tall = 1.44) {
     for (let i = 0; i < 4; i++)
       box([0, 0.253 + (i * (tall - 0.274)) / 3, -0.28], [1.17, 0.021, 0.021], steel, 1)
     if (stripped) {
+      // A loose bungee hooked to the second rear rail, folded back
+      // across the exposed pan. Both ends clear the carton on the right.
+      const rung = 0.253 + (tall - 0.274) / 3
+      const hooks = [-0.427, -0.079]
+      for (const x of hooks) {
+        k.pipe(
+          [
+            [x, rung - 0.061, -0.299],
+            [x, rung + 0.008, -0.301],
+            [x, rung + 0.021, -0.288],
+            [x, rung + 0.021, -0.271],
+            [x, rung + 0.003, -0.259],
+            [x, rung - 0.084, -0.258],
+          ],
+          0.0051,
+          0x797565,
+          7,
+          16,
+          7
+        )
+        cyl([x, rung - 0.087, -0.258], 0.014, 0.044, 0x51483b, 7, X, 0.012, 9)
+        for (const y of [-0.068, -0.083, -0.101])
+          cyl([x, rung + y, -0.258], 0.0144, 0.003, 0x8c846f, 1, X, 0.0144, 9)
+      }
       k.pipe(
         [
-          [-0.427, 0.429, -0.281],
-          [-0.351, 0.216, -0.114],
-          [-0.063, 0.211, 0.152],
-          [0.181, 0.211, 0.124],
-          [0.232, 0.216, -0.128],
-          [0.173, 0.537, -0.282],
+          [hooks[0], rung - 0.094, -0.258],
+          [-0.419, 0.348, -0.226],
+          [-0.387, 0.246, -0.162],
+          [-0.359, 0.218, -0.119],
+          [-0.259, 0.216, 0.034],
+          [-0.137, 0.216, 0.142],
+          [-0.072, 0.216, 0.139],
+          [-0.046, 0.216, 0.051],
+          [-0.057, 0.216, -0.108],
+          [-0.067, 0.256, -0.183],
+          [-0.079, 0.393, -0.236],
+          [hooks[1], rung - 0.094, -0.258],
         ],
-        0.014,
-        0x85582e,
+        0.0108,
+        0x8e6532,
         8,
-        21,
-        6
+        54,
+        7
       )
-      box([-0.481, 0.213, 0.102], [0.192, 0.002, 0.164], 0xb3a16c, 29, [0, -0.32, 0])
+      k.shade([0.259, 0.2055, 0.011], 0.481, 0.444, 0.067, 0.564, up)
+      k.shade([-0.473, 0.2054, 0.104], 0.156, 0.139, 0.035, 0.52, up)
+      box([-0.481, 0.2067, 0.102], [0.192, 0.002, 0.164], 0xb3a16c, 29, [0, -0.32, 0])
     }
     for (let j of [-1, 1]) {
       const count = stripped ? (j === 1 ? 1 : 0) : 2 + Math.floor(4 * r())
@@ -272,6 +324,29 @@ function receiving(k: Kit) {
   const [a, b, c, d] = ramp
   for (const x of [a - 0.065, b + 0.065])
     banister(k, { at: x, horizontal: false, lo: c, hi: d, sign: 1 }, 0, h, true)
+  // The raking rail passes just above the pier cap. A short, offset
+  // saddle ties it to a bolted shoe on the pier, outside the walking line.
+  const pitch = Math.atan2(h, d - c)
+  for (const side of [-1, 1]) {
+    const x = side < 0 ? a - 0.13 : b + 0.13,
+      z = -12.55
+    const y = 1.046 + ((z - c) * h) / (d - c)
+    const axis = x - side * 0.065
+    k.receive([x, 3.5704, z], 0.154, 0.551, up, 161, 0.761, 0.092, 0.014)
+    k.bevel([x, 3.581, z], [0.138, 0.022, 0.294], 0x655948, 7, 0.003)
+    for (const t of [-1, 1])
+      for (const l of [-1, 1]) {
+        const u = x + 0.044 * t,
+          w = z + l * 0.105
+        cyl([u, 3.594, w], 0.017, 0.004, 0x403c32, 7, X, 0.017, 10)
+        cyl([u, 3.604, w], 0.012, 0.016, 0x8e8875, 7, X, 0.012, 6)
+        cyl([u, 3.614, w], 0.007, 0.005, dull, 1, X, 0.007, 8)
+      }
+    box([x, 3.59 + (y - 3.64) * 0.5, z], [0.041, y - 3.64, 0.067], dull, 7)
+    box([x - side * 0.033, y - 0.055, z], [0.109, 0.029, 0.069], iron, 7, [-pitch, 0, 0])
+    cyl([axis, y, z], 0.042, 0.082, 0x806344, 7, [pi / 2 - pitch, 0, 0], 0.042, 16)
+    for (const t of [-1, 1]) cyl([x + 0.023 * t, y - 0.081, z], 0.009, 0.01, steel, 1, dirX, 0.009, 6)
+  }
   for (let x of [55.327, 56.67]) {
     rod([x, 2.68, -23.258], [x, 3.561, -23.258], 0.011, steel, 1)
     rod([x, 6.726, -7.119], [x, 7.75, -7.119], 0.011, steel, 1)
@@ -368,6 +443,10 @@ function receiving(k: Kit) {
     bearer(k, 52.346, seat, z, 1.694)
     for (const x of [51.553, 53.139]) dropRod(k, x, z, seat, 7.74)
   }
+  at([52.743, h, 0.175], -pi / 2, () => {
+    chips(k, [-0.482, 0, 0.038], 0.274, 0.144, 19, 4528)
+    chips(k, [0.874, 0, 0.035], 0.204, 0.079, 9, 5089, 'lime')
+  })
   for (let i = 0; i < 3; i++) at([52.974, h, -0.752 + i * 0.927], -pi / 2, () => rectifier(k, i))
 }
 function stairs(k: Kit) {
@@ -437,6 +516,8 @@ function stairs(k: Kit) {
   for (let i = 0; i < 24; i++) {
     const y = h + (i + 1) * 0.17,
       z = c + i * 0.42
+    if (i === 4 || i === 18 || i === 10)
+      chips(k, [a + 0.162, y, z + 0.297], 0.106, 0.085, 7, 8191 + i, 'lime')
     box([(a + b) / 2, y - 0.011, z - 0.004], [2.675, 0.023, 0.008], dull, 1)
     box([(a + b) / 2, y + 0.005, z + 0.062], [2.674, 0.01, 0.015], iron, 1)
   }
@@ -737,6 +818,8 @@ function corridor(k: Kit) {
       rod([0.441, 1.036, 0.111], [0.306, 1.036, 0.127], 0.019, dull, 1)
     })
   }
+  chips(k, [27.432, top, 27.061], 0.226, 0.154, 13, 2245, 'lime')
+  chips(k, [23.745, top, 26.996], 0.076, 0.139, 11, 4652)
   cage(k, [26.814, top, 26.699])
   cage(k, [16.232, top, 26.676])
   at([23.544, top, 28.029], pi / 2, () => trim(k, 0, 0, 0, 1.98, 2.368))
@@ -767,7 +850,7 @@ export function gallery(studio: Studio, group: T.Group) {
   put(3, cross)
   put(4, corridor)
   put(5, (k) => {
-    for (const t of upperLights()) tube(k, t.x, t.y, t.z, t.turn)
+    for (const t of upperLights()) tube(k, t.x, t.y, t.z, t.turn, t.color)
   })
   const relay = serviceLight(studio, group)
   function tick(t: number, eye: T.Vector3) {

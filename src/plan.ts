@@ -15,6 +15,7 @@ export type Surface = {
   bend?: [number, number]
   phase: number
   bakeOnly?: boolean
+  receiver?: string
 }
 export type AABB = [number, number, number, number]
 export type Opening = [center: number, width: number, spring: number, round?: boolean]

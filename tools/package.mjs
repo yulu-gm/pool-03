@@ -2,6 +2,7 @@ import { build, transformSync } from 'esbuild'
 import { gzipSync } from 'node:zlib'
 import { gunzipSync } from 'fflate'
 import assert from 'node:assert/strict'
+import { packText } from './pack-text.mjs'
 import { compactPhysics } from './pack-physics.mjs'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 
@@ -44,7 +45,7 @@ const result = await build({
   plugins: [compactPhysics(), lightCharts],
   loader: { '.webp': 'dataurl', '.mp3': 'dataurl' },
 })
-const js = result.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')
+const js = (await packText(result.outputFiles[0].text)).replaceAll(/<\/script/gi, '<\\/script')
 const credits = [
   '03 号池   /   POOL 03',
   'Environment, light transport solver and shaders created for this project.',

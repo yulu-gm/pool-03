@@ -16,26 +16,28 @@ const rects = plan.faces.map((f, id) => {
   // Small steel details are resolved in the finish shader. Reserve the
   // densest sampling for visible indoor surfaces and the camera route.
   const scale = id < plan.annexStart ? 1 : id >= plan.upperStart ? 0.684 : 0.873
-  const density = f.bakeOnly
-    ? 0.021
-    : scale *
-      (f.m === M.sky || f.m === M.lamp || f.m === M.opal || f.m === M.skylit
-        ? 0.025
-        : f.m === M.shelves
-          ? ppm * 0.51
-          : f.m === M.conduit
-            ? ppm * 0.669
-            : f.m === M.weave || f.m === M.parchment
-              ? ppm * 0.837
-              : f.m === M.service || f.m === M.riser
-                ? ppm * 0.49
-                : f.m === M.facade
-                  ? ppm * 0.636
-                  : f.m === M.steel || f.m === M.white || f.m === M.plaster || f.m === M.ceiling
-                    ? ppm * 0.65
-                    : f.m === M.paper || f.m === M.carpet
-                      ? ppm * 0.84
-                      : ppm)
+  const density = f.receiver
+    ? ppm * 0.416
+    : f.bakeOnly
+      ? 0.021
+      : scale *
+        (f.m === M.sky || f.m === M.lamp || f.m === M.opal || f.m === M.skylit
+          ? 0.025
+          : f.m === M.shelves
+            ? ppm * 0.51
+            : f.m === M.conduit
+              ? ppm * 0.669
+              : f.m === M.weave || f.m === M.parchment
+                ? ppm * 0.837
+                : f.m === M.service || f.m === M.riser
+                  ? ppm * 0.49
+                  : f.m === M.facade
+                    ? ppm * 0.636
+                    : f.m === M.steel || f.m === M.white || f.m === M.plaster || f.m === M.ceiling
+                      ? ppm * 0.65
+                      : f.m === M.paper || f.m === M.carpet
+                        ? ppm * 0.84
+                        : ppm)
   const w = Math.max(2, Math.ceil(Math.hypot(...f.u) * density))
   const h = Math.max(2, Math.ceil(Math.hypot(...f.v) * density))
   return { id, w, h, x: 0, y: 0 }

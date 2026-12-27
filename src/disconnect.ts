@@ -1,3 +1,4 @@
+import { leafFinish } from './enamel'
 import { type Kit, dirZ, dirX, pi, X, ink, steel, black, red, ivory } from './workshop'
 import { bolt, grip, hazardSign, hinge, screw, electrical } from './hardware'
 import {
@@ -81,7 +82,7 @@ export function disconnect(k: Kit) {
       [0.575, 0.687, 0.017, 0.027],
     ],
     lid,
-    26
+    leafFinish.cutout
   )
   for (const s of [-1, 1]) {
     hinge(k, [-0.298, s * 0.21, 0.199], 0.104, lip, 0.013)

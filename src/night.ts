@@ -2,6 +2,9 @@ import * as T from 'three'
 import { stalls, bayCentre, bayWidth } from './fixtures'
 import { behindGlass } from './pane'
 import { diffusers } from './diffusers'
+import { wearFunctions, vinylWear, stairWear, riserWear, cartWear } from './traffic'
+import { machineFloor, oldRunner, returnTraffic, sweatingSill, moonRim } from './operation'
+import { concreteFinish } from './concrete'
 import { lightCommon } from './surfaces'
 import { waterTransfer } from './tracks'
 
@@ -196,6 +199,8 @@ float edge(float d,float aa){
 }
 ${beyond}
 ${behindGlass}
+${concreteFinish}
+${wearFunctions}
 vec3 reflection(vec3 base,vec2 micro,float amount,float rough,float fresnel){
  if(mirror>.5||amount<.002||floorMirror<.002)return base;
  if(abs(P.y-mirrorHeight)>.085)return base;
@@ -204,18 +209,31 @@ vec3 reflection(vec3 base,vec2 micro,float amount,float rough,float fresnel){
  vec2 f=min(pt,1.-pt);
  float fade=smoothstep(.0,.056,min(f.x,f.y));
  vec2 coord=pt+micro*mix(.0011,.019,rough);
- if(mirrorHeight>1.){
-    // Wide, continuously filtered highlights on wax. The reflected image
-    // has already been clipped above the floor and includes occluders.
-    float lod=2.74+2.24*rough;
-    vec3 wax=textureLod(tMirror,coord,lod).rgb;
-    return mix(base,min(wax,vec3(.81)),amount*(.101+.743*fresnel)*fade*floorMirror);
+ bool gallery=abs(props.x-23.)<.22&&P.z>5.1;
+ if(mirrorHeight>1.||abs(props.x-28.)<.21||(gallery&&rough>.724)){
+    // The worn finish is dry. Integrate a broad lobe in screen space at
+    // all render scales. Roll off the *radiance* of bare fluorescent tubes
+    // before mixing them into a dark tile, preserving the colour of the lamp.
+    float footprint=.043+.098*rough;
+    float lod=log2(max(1.,float(textureSize(tMirror,0).y)*footprint*.56));
+    vec2 tap=vec2(.22,.34)*footprint;
+    vec3 wax=.4*textureLod(tMirror,coord,lod).rgb;
+    wax+=.15*(textureLod(tMirror,coord+tap,lod).rgb+textureLod(tMirror,coord-tap,lod).rgb+
+             textureLod(tMirror,coord+vec2(-tap.x,tap.y),lod).rgb+textureLod(tMirror,coord+vec2(tap.x,-tap.y),lod).rgb);
+    vec3 lum=vec3(.263,.656,.081);
+    float shoulder=.109+.62*sqrt(max(.0,dot(base,lum)));
+    wax/=1.+dot(wax,lum)/shoulder;
+    return mix(base,wax,amount*(.051+.248*fresnel)*fade*floorMirror);
  }
  // A continuous optical footprint. Several widely spaced samples made
  // a single strip light look like a row of disconnected duplicate lights.
  float lod=.533+3.049*rough+.534*(1.-smoothstep(.06,.871,fresnel));
  if(abs(props.x-32.)<.25)lod=2.246+2.04*rough;
+ bool bay=abs(props.x-23.)<.22;
+ if(bay)lod=max(lod,log2(float(textureSize(tMirror,0).y)*(.0054+.017*rough)));
  vec3 incoming=textureLod(tMirror,coord,lod).rgb;
+ if(gallery)incoming/=1.+dot(incoming,vec3(.263,.656,.081))*1.84;
+ if(bay)incoming/=1.+dot(incoming,vec3(.263,.656,.081))*(1.07+rough*2.13);
  float fres=.044+.771*fresnel;
  return mix(base,min(incoming,vec3(2.056)/(1.+rough*4.31)),amount*fres*fade*floorMirror);
 }
@@ -246,6 +264,18 @@ void main(){
    return;
  }
  if(abs(m-36.)<.2){gl_FragColor=vec4(midnight(-view),1.);return;}
+ if(abs(m-37.)<.2&&P.y<.191&&((P.z< -29.81&&P.z> -29.95&&P.x>37.)||P.x>61.91&&P.x<62.091&&P.z< -12.)){
+   // Daylight across the concrete beyond a half-open shutter. Project
+   // the grey apron away from the lens, behind the rubber toe of the door.
+   float run=P.y/max(.036,view.y);
+   vec2 yard=P.xz-run*view.xz;
+   float grit=texture2D(tField,yard*.932).g;
+   float scour=texture2D(tField,yard*.217).r;
+   float spill=.040+.112*smoothstep(.0,.67,run);
+   float shade=.554+.446*smoothstep(.0,.116,min(face.x,1.-face.x));
+   vec3 outside=col*spill*(.606+.46*grit+.308*scour)*shade;
+   gl_FragColor=vec4(airOf(outside,P),1.);return;
+ }
  if(abs(m-37.)<.2||abs(m-9.)<.2){
    vec3 colMask=vec3(1.);
    vec2 rim=min(face,1.-face);
@@ -299,10 +329,13 @@ void main(){
     // The outer stringer sits above a vertical wall, not below its own steps.
     if(shaft&&P.x<33.)h-=4.08*clamp((P.z-16.2)/10.08,.0,1.);
     float heel=exp(-4.1*max(.0,h));
-    vec2 lines=vec2(q.x*.629,q.y*.087);
-    float drip=texture2D(tField,lines).x;
-    float bloom=smoothstep(.599,.884,drip*.58+medium.g*.36+rot*.389+grain.g*.122);
     if(m<52.5){
+       vec2 coatUV=q+vec2(.41,-.237)*dot(P.xz,n.xz);
+       vec2 lines=coatUV*vec2(.629,.087);
+       float drip=varied(tField,lines+.019*dust.rg).x;
+       float pitWall=varied(tPaint,mat2(.542,.238,-.238,.542)*coatUV).g-.636;
+       float flake=clamp((.003-pitWall)*3.29,-.279,.851);
+       float bloom=smoothstep(.599,.884,drip*.58+medium.g*.36+flake*.389+grain.g*.122);
        float split=h+(.006+.045*bloom)*(grain.b-.36)+.002*pit;
        vec3 lower=high&&!shaft?vec3(.247,.167,.092):vec3(.104,.228,.203);
        if(P.z<2.)lower=vec3(.114,.167,.186);
@@ -310,8 +343,18 @@ void main(){
        a=mix(a,lower,mask);
        a*=1.-.57*edge(abs(split-1.223)-.014,dd.y)-.687*edge(split-.122,dd.y);
        float joint=seam(q.x/3.625,.00084,dd.x/3.625);
-       a*=.824+.334*grain.r+.153*medium.g+pit*1.854-.41*rot-.38*joint;
+       a*=.824+.334*grain.r+.153*medium.g+pitWall*1.854-.41*flake-.38*joint;
        a*=1.-.34*heel-.15*dirt-bloom*vec3(.163,.24,.289);
+       // Abraded gloss where a hand truck has caught the skirting.
+       vec2 offset=sampleOrigin(vec2(floor(q.x/2.76),dot(P.xz,n.xz)));
+       float slide=(fract(q.x/2.76)-.261-.482*offset.y)*2.76;
+       float height=h-.153-.326*offset.x+.046*(offset.y-.5)*slide+.004*(grain.x-.5);
+       float hit=max(abs(height)-.007-.016*offset.y,abs(slide)-.13-.333*offset.y);
+       float bruise=edge(hit+.017*(grain.g-.5)+.033*flake,px);
+       bruise+=.4*edge(abs(height-.034)-.003,px)*edge(abs(slide+.074)-.138,px);
+       float scratchMask=mask*step(.46,offset.x)*sat(.328+.563*grain.g-.26*drip);
+       a*=1.-.73*bruise*scratchMask*smoothstep(.16,.64,.56*grain.x+.44*medium.x)-.178*exp(-54.*abs(h-.124))*mask;
+       ${cartWear}
        a+=.036*mask*pow(max(.0,1.-abs(dot(n,view))),4.)*(.32+polish);
     }else if(m<53.5){
        bool stepFace=shaft&&P.x<35.53;
@@ -331,13 +374,27 @@ void main(){
        a*=1.-.249*step(.942,batchTone);
        if(stepFace){
           float lip=mod(P.z-16.2,.42);
-          a=mix(a,vec3(.526,.346,.146)*damage,edge(lip-.06,dd.y)*(.93-.52*dirt));
-          a*=1.-.66*edge(abs(lip-.081)-.018,dd.y);
+          ${stairWear}
        }
        if(!stepFace){
-         gloss=(.173+.137*polishMask)*(1.-.742*joint-.158*dirt);
-         rough=.454+.219*(1.-polishMask);
-         smear*=.39;
+         vec2 ends=abs(fract(grid+.5)-.5)*pitch;
+         // Grit settles in the unbuffed border. A damaged corner exposes
+         // dark adhesive under the tile, with a short chalky broken edge.
+         vec2 cutSide=sampleOrigin(floor(grid)*.893+vec2(5.17,-9.48));
+         vec2 edgeDist=mix(fract(grid),1.-fract(grid),step(vec2(.5),cutSide))*pitch;
+         float corner=dot(edgeDist,vec2(.58+cutSide.x,1.26-cutSide.x*.71))+
+                      .009*(grain.r-.5)+.007*(medium.g-.5);
+         float flaw=hash21(floor(grid)+vec2(1.12,7.33));
+         float chip=(.009+.016*dust.r)*step(.949,flaw);
+         float nick=edge(corner-chip,px)*step(.001,chip)*sat(.022/max(px,.001));
+         float border=exp(-113.*min(ends.x,ends.y));
+         a*=1.-.164*border*(.24+.71*grain.x+.27*rot)-.527*nick;
+         a+=.027*edge(abs(corner-chip)-.003,px)*step(.001,chip)*sat(.009/max(px,.001));
+         float haze=.63*polishMask+.37*smoothstep(.24,.73,curl*.43+dust.x*.57);
+         ${vinylWear}
+         gloss=(.128+.227*haze)*(1.-.811*joint-.476*dirt);
+         rough=.886-.179*haze;
+         smear*=.49;
        }
     }else if(m<54.5){
        vec2 grid=q/vec2(2.11,2.402);
@@ -349,7 +406,8 @@ void main(){
        a*=1.-.68*tyre*scar;
        float stripe=edge(abs(abs(P.x-55.985)-1.018)-.054,dd.x);
        if(up>.99)stripe=max(stripe,edge(abs(P.z+6.991)-.045,dd.y));
-       a=mix(a,vec3(.59,.413,.105)*damage,stripe*(.919-.72*dirt-.375*bloom));
+       float loss=smoothstep(.577,.858,.47*tyre+medium.g*.36+rot*.412+grain.g*.186);
+       a=mix(a,vec3(.59,.413,.105)*damage,stripe*sat(.919-.72*dirt-.375*loss));
        gloss=up>.99?.101:.0;rough=.42;
     }else{
        // Sheared lozenges are pressed into just the walking face. Outside
@@ -397,6 +455,7 @@ void main(){
      a*=.547+.77*carpet.g+.367*grain.r+.16*medium.y+.181*crosshatch-.24*rot;
      a=mix(a,vec3(.31,.216,.083),stripe*.91);
      a*=1.-.347*edge(border-.053,px)-.304*dirt;
+     ${returnTraffic}
    }else if(m<49.5){
      a*=.744+.179*grain.r+.27*medium.g+.04*hash21(floor(q*1.6))-.31*rot+pit;
      a*=1.-.19*seam(q.x/.74,.002,dd.x/.74)-.311*foot-.164*dirt;
@@ -442,7 +501,10 @@ void main(){
           a=mix(a,vec3(.687,.503,.149),paint);
           a*=1.-.51*edge(abs(tread-.063)-.006,dd.y);
         }
-        if(wall)a*=.512;
+        if(wall){
+          a*=.512;
+          ${riserWear}
+        }
      }
    }else if(m<42.5){
      vec2 tile=q/vec2(.464,.258);
@@ -454,6 +516,7 @@ void main(){
      a*=.722+.14*hash21(floor(tile))+.16*grain.g+.161*medium.z;
      a*=1.-.256*grout-.219*belt-.242*rot+pit*1.24-.297*drain-.22*foot;
      a*=1.-.31*exp(-abs(mod(P.y,3.21)-.18)*6.);
+     ${sweatingSill}
      if(P.y<1.078)a*=vec3(.473,.567,.572);
    }else{
      float line=max(seam(q.x/.823,.005,dd.x/.823),seam(q.y/.823,.005,dd.y/.823));
@@ -465,6 +528,8 @@ void main(){
         a*=1.-.371*pool;
      }
    }
+ }else if(wall&&m>=21.5&&m<24.5){
+   a=garageWall(col,q,dd,n,m>23.5);
  }else if(m>=21.5&&m<26.5){
    // Cast concrete form joints, plugged ties, diagonal stalls and abraded paint.
    vec2 form=q/vec2(2.4,1.22);
@@ -473,28 +538,18 @@ void main(){
    float board=hash21(floor(form));
    float plug=length((fract(form*2.+.5)-.5)*vec2(1.2,.61));
    float band=seam(q.x*9.,.036,dd.x*9.);
-   a*=.73+.126*board+medium.g*.257+grain.y*.136-.29*line-.066*band;
+   bool garageFloor=abs(m-23.)<.2&&up>.99;
+   // The parking deck is trowelled in place. Board impressions only
+   // survive on the soffit and retaining walls, never on the wearing face.
+   if(garageFloor)a*=.76+.136*dust.r+.222*medium.g+.145*grain.y;
+   else a*=.73+.126*board+medium.g*.257+grain.y*.136-.29*line-.066*band;
    a*=1.+pit*1.91-.43*rot-.247*dirt;
    if(wall){
      float runoff=texture2D(tField,q*vec2(1.14,.054)).r;
      float streak=smoothstep(.614,.964,.68*runoff+.64*dust.x+.24*rot);
      a*=1.-streak*vec3(.276,.314,.379)-.23*foot;
      a*=1.-.51*edge(plug-.016,px)*sat(.021/max(px,.001));
-     if(m<24.5){
-       bool pier=m>23.5;
-       float z=P.y+.006*(grain.g-.5);
-       float paint=smoothstep(.42,.642,.731*grain.x+.327*medium.g+.41*rot);
-       float high=step(z,1.27);
-       vec3 yellow=vec3(.591,.373,.048);
-       float border=step(z,.182)+step(1.127,z)*step(z,1.174);
-       vec3 base=pier?yellow:vec3(.108,.274,.28);
-       if(pier){
-         float diagonal=seam((q.x*sign(n.x-n.z)+q.y*.72)/.401,.234,(dd.x+dd.y)*2.49);
-         base=mix(base,vec3(.018,.021,.023),diagonal*step(z,.722)*step(.217,z));
-       }
-       a=mix(a,base*damage,high*(.952-.45*paint));
-       a*=1.-.67*border;
-     }else if(m<25.5){
+     if(m<25.5){
        vec2 block=q/vec2(.452,.214);
        block.x+=.5*floor(block.y);
        float brick=max(seam(block.x,.008,dd.x/.452),seam(block.y,.018,dd.y/.214));
@@ -516,7 +571,7 @@ void main(){
        }
      }
    }
-   if(abs(m-23.)<.2&&up>.99){
+   if(garageFloor){
      vec2 pos=P.xz;
      float side=100.,run=100.;
      ${stallLimits}
@@ -527,7 +582,7 @@ void main(){
      float wear=smoothstep(.26,.79,grain.r*.56+medium.g*.27+.56*rot+.16*dirt);
      // Two wheel paths in the drive aisle. Turn-in scuffs are arcs rather
      // than a periodic sine wave stamped everywhere, even through walls.
-     float lane=abs(mod(pos.y+26.7+7.08,14.16)-7.08);
+     float lane=abs(mod(pos.y+26.7,14.16)-7.08);
      float tread=abs(lane+.194*sin(.387*pos.x)-.772);
      float bend=abs(length(pos-vec2(42.51,-15.48))-4.714);
      float turn=abs(bend-.789);
@@ -535,21 +590,41 @@ void main(){
      float tyre=texture2D(tField,pos*vec2(.127,.912)).r;
      float skid=max(.64*(1.-smoothstep(.078,.411,tread)),arc*(1.-smoothstep(.077,.269,turn)));
      skid=max(skid,.59*(1.-smoothstep(.06,.337,abs(side-.758)))*smoothstep(.43,.728,medium.x));
-     a*=.811+.261*chipped.g+.32*grain.r-.385*skid*smoothstep(.286,.732,tyre);
+     // The pump gallery shares the slab finish, but has no road traffic.
+     float cars=1.-smoothstep(2.18,4.73,pos.y);
+     skid*=cars;
+     float path=min(tread,mix(1.,turn,arc));
+     float rubber=1.-smoothstep(.063,.104+.041*medium.r,path);
+     float groove=.63*seam(path/.039,.11,px/.039)+.15*seam(path/.063,.27,px/.063);
+     float contact=cars*rubber*(1.-.82*groove)*smoothstep(.383,.69,.75*tyre+.25*dust.r);
+     a*=.811+.261*chipped.g+.32*grain.r-.324*skid*smoothstep(.286,.732,tyre)-.247*contact;
      a=mix(a,vec3(.702,.656,.472)*damage,mark*(.89-.81*wear));
      vec2 arrow=pos.yx-vec2(-5.46,46.991);
      float stem=edge(abs(arrow.x+.288)-.744,dd.x)*edge(abs(arrow.y)-.111,dd.y);
      float tip=edge(abs(arrow.x-.667)-.472,dd.x)*edge(abs(arrow.y)+.647*arrow.x-.73,dd.y);
      a=mix(a,vec3(.623,.432,.162)*damage,max(stem,tip)*(.839-.738*wear));
-     vec2 cuts=pos/vec2(3.52,3.54)+.031;
-     a*=1.-.57*max(seam(cuts.x,.0015,dd.x/3.52),seam(cuts.y,.0015,dd.y/3.54));
-     float wetness=dust.x*.37+medium.r*.477+polish*.16+grain.g*.04;
-     float tide=smoothstep(.491,.524,wetness-.054*skid);
-     gloss=.116+.88*tide;
-     rough=.64-.546*tide;
-     a*=1.-.332*tide;
-     a+=.027*edge(abs(wetness-.505)-.006,.013);
-     smear*=.983-.84*tide;
+     vec2 cuts=(pos-vec2(36.669,-26.7))/vec2(3.52,3.54);
+     float gap=min(abs(fract(cuts.x+.5)-.5)*3.52,abs(fract(cuts.y+.5)-.5)*3.54);
+     float spall=edge(gap-.007-.021*rot-.002*grain.x,px);
+     a*=.957+.094*hash21(floor(cuts))-.219*spall;
+     a*=1.-(.56-.217*mark)*max(seam(cuts.x,.0013,dd.x/3.52),seam(cuts.y,.0013,dd.y/3.54));
+     // Low points between the saw cuts hold actual pools of water.
+     // A darker, much rougher damp margin survives outside the waterline.
+     vec2 crown=1.-2.*abs(fract(cuts)-.5);
+     vec3 level=varied(tField,mat2(.062,.024,-.017,.052)*pos+.719);
+     vec3 trough=varied(tField,mat2(.147,-.086,.109,.137)*pos+.029*level.rb);
+     float depth=.62*(level.r-.5)+.24*(trough.r-.5)+.092*(polish-.5)+.047*(grain.r-.5)
+                +.006-.044*skid-.012*contact-.042*crown.x*crown.y;
+     float aa=.008+.63*fwidth(depth);
+     float damp=smoothstep(-.14,.06,depth);
+     float tide=smoothstep(.029-aa,.067+aa,depth);
+     float rim=edge(abs(depth-.036)-.005,aa);
+     gloss=.087+.209*damp+.632*tide;
+     rough=.693-.231*damp-.341*tide;
+     a*=1.-.225*damp-.147*tide;
+     a+=.006*rim;
+     smear*=.96-.842*tide;
+     ${machineFloor}
    }
  }
  else if(m<28.5&&m>26.5){
@@ -617,6 +692,7 @@ void main(){
    a=mix(a,vec3(dot(a,vec3(.38,.49,.13))),.248*corridorNap+.103*worn);
    a*=.31+.831*fibre/.246+.22*nap-.26*dirt+.074*worn;
    a*=.812+.218*grain.g+.17*dust.r-.21*smoothstep(1.452,1.688,path);
+   ${oldRunner}
    a+=vec3(.017,.011,.007)*fresnel;
  }else if(abs(m-32.)<.22){
    // Polished marble, brass inlay, rosette and black/ivory border.
@@ -709,6 +785,7 @@ void main(){
      if(wall&&P.x>32.53&&P.y<1.17)a*=vec3(.413,.496,.48);
      if(steps)a*=1.-.543*(1.-smoothstep(.025,.034+px,abs(fract(q.y/.415+.5)-.5)*.415));
    }
+   ${moonRim}
    if(wall){
      vec3 tangent=abs(n.x)>.69?vec3(.0,.0,1.):vec3(1.,.0,.0);
      n=normalize(n+(.13*bevel.x+.12*scratch.x)*tangent+vec3(.0,.183*bevel.y+scratch.y*.22,.0));

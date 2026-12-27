@@ -1,5 +1,5 @@
 import { stalls, bayCentre, plantLights, feeds } from './fixtures.ts'
-import { well, ramp } from './levels.ts'
+import { ductRuns, well, ramp } from './levels.ts'
 import { archive } from './archive.ts'
 import { towers } from './towers.ts'
 import { M, type AABB, type Axis, type Opening, type V } from './plan.ts'
@@ -185,7 +185,7 @@ export function buildAnnex({
     if (rot === 0) side('x', z + 0.11, x - 2.39, x + 2.39, 0.014, 0.182, 1, M.opal, 0, [0.69, 1.73, 3.4])
     else side('z', x - 0.11, z - 2.39, z + 2.39, 0.014, 0.128, -1, M.opal, 0, [4.9, 4.5, 2.89])
   }
-  for (const x of [34.76, 48.96, 59.12]) fixture('duct', [x, 2.802, -12.5], 0, 35)
+  for (const x of ductRuns) fixture('duct', [x, 2.802, -12.5], 0, 35)
   for (const z of [-23.12, -8.92, -1.32])
     fixture(
       'way',

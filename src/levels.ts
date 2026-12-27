@@ -162,6 +162,9 @@ export const partitions: AABB[][] = [
   ],
 ]
 // Keep a clear egress line from the stairs. Trays and racks share their centreline.
+export const ductRuns = [34.76, 48.96, 59.12]
+// Four galvanised trapezes per structural bay. Off-axis to clear the beams.
+export const ductHangers = Array.from({ length: 20 }, (_, i) => -26.7 + (i - 1.5) * (7.08 / 4))
 export const rackRows = [35.586, 41.38, 45.4, 49.42]
 export const frames: AABB[] = []
 for (const x of rackRows)

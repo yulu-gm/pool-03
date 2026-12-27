@@ -13,6 +13,8 @@ import {
   partitions,
   furniture,
   frames,
+  rackRows,
+  ductRuns,
   bridgeDoors,
   bridgeRails,
   bounds,
@@ -141,7 +143,38 @@ export function upperWorks(
   // Formwork under the bridge, ledges and equipment cast soft shadows in
   // the indirect pass. These simplified occluders aren't visible geometry.
   cast(() => {
-    for (const p of frames) solid(p, h, h + 2.29, M.riser)
+    // Keep a full irradiance chart for each face of built-in equipment.
+    // Air probes in these opaque cases have zero radiance. The visible
+    // doors, louvers, pipe skins and labels use the chart on their side.
+    const casing = (key: string, p: AABB, y: number, t: number, m: number) => {
+      const start = faces.length
+      solid(p, y, t, m)
+      for (let i = start; i < faces.length; i++) faces[i].receiver = key
+    }
+    for (const [i, p] of frames.entries()) {
+      casing('frame' + i, p, h, h + 2.29, M.riser)
+      const x = (p[0] + p[1]) / 2,
+        z = (p[2] + p[3]) / 2 - 0.235
+      casing('feeder' + i, [x - 0.217, x + 0.217, z - 0.044, z + 0.044], h + 2.297, h + 2.814, M.iron)
+    }
+    for (const x of rackRows) {
+      const a = x > 48 ? 7.55 : 7.445,
+        b = x < 36 ? 16.006 : x > 48 ? 16.17 : 16.069
+      casing('trunk' + x, [x - 0.23, x + 0.23, a, b], h + 2.897, h + 3.033, M.iron)
+      for (const s of [-1, 1]) {
+        const c = x + s * 0.36
+        casing('rail' + x + '|' + s, [c - 0.021, c + 0.021, a, b], h + 2.8925, h + 3.0535, M.conduit)
+      }
+    }
+    // The bulk of the air trunk shades the ceiling. The small gap above
+    // the transverse beams admits light from the neighbouring parking bay.
+    for (const x of ductRuns) {
+      casing('air' + x, [x - 0.442, x + 0.442, -29.986, 4.986], 2.676, 2.928, M.conduit)
+      for (const dx of [0.653, 0.836]) {
+        const c = x + dx
+        casing('water' + x + '|' + dx, [c - 0.047, c + 0.047, -29.986, 4.986], 2.785, 2.879, M.iron)
+      }
+    }
     for (const [i, p] of furniture[1].slice(frames.length).entries()) {
       if (i === 2) {
         solid([43.842, 44.29, 20.53, 20.99], h + 0.449, h + 0.556, M.shelves)
@@ -176,11 +209,7 @@ export function upperWorks(
   })
   // Colour shifts are physically mixed across portals. The cool row at
   // the base of the ramp is the original B1 lighting.
-  const mercury: V = [11.73, 17.29, 16.38],
-    old: V = [13.56, 10.72, 6.23],
-    sodium: V = [26.46, 10.1, 2.73],
-    cold: V = [13.53, 19.03, 22.89]
-  for (const { x, z, y, turn, color } of upperLights(mercury, old, sodium, cold)) {
+  for (const { x, z, y, turn, color } of upperLights()) {
     const a = turn ? 0.094 : 0.747,
       b = turn ? 0.747 : 0.094
     flat(x - a, x + a, z - b, z + b, y, M.opal, -1, color)
@@ -195,12 +224,20 @@ export function upperWorks(
   // A missing glass block in the staff room casts a cold rectangular pool.
   side('x', 12.142, 36.83, 39.36, top + 1.18, top + 2.85, 1, M.skylit, 0, [1.17, 1.83, 2.44])
 }
-export function upperLights(
-  mercury: V = [1, 1, 1],
-  old: V = mercury,
-  sodium: V = mercury,
-  cold: V = mercury
-) {
+export const switchLights: [number, V][] = [
+  [34.546, [13.56, 10.72, 6.23]],
+  [37.847, [13.53, 19.03, 22.89]],
+  [39.45, [17.86, 13.37, 7.22]],
+  [43.47, [13.56, 10.72, 6.23]],
+  [47.47, [11.73, 17.29, 16.38]],
+  [51.43, [13.56, 10.72, 6.23]],
+]
+export const switchAisle = 12.387
+export function upperLights() {
+  const mercury: V = [11.73, 17.29, 16.38],
+    old: V = [13.56, 10.72, 6.23],
+    sodium: V = [26.46, 10.1, 2.73],
+    cold: V = [13.53, 19.03, 22.89]
   const lamps: { x: number; z: number; y: number; turn: boolean; color: V }[] = []
   const add = (x: number, z: number, c: V, o = false, y = 7.261) => lamps.push({ x, z, y, turn: o, color: c })
   add(50.94, -13.75, mercury, true)
@@ -209,15 +246,7 @@ export function upperLights(
   add(54.89, -5.927, mercury)
   add(50.99, -2.85, mercury, true)
   add(50.63, 5.56, sodium, true)
-  for (const [x, c] of [
-    [34.546, old],
-    [37.847, cold],
-    [39.45, sodium],
-    [43.47, old],
-    [47.47, mercury],
-    [51.43, old],
-  ] as [number, V][])
-    add(x, 11.99, c, true)
+  for (const [x, c] of switchLights) add(x, switchAisle, c, true)
   add(44.44, 19.08, [6.53, 10.183, 9.47])
   add(37.92, 27.89, old)
   for (const [x, c] of [

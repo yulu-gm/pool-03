@@ -1,3 +1,4 @@
+import { leafFinish } from './enamel'
 import { type Kit, X, dirX, dirZ, up, pi, steel, black } from './workshop'
 import { type, graphic, fill, line, border, circle, barcode, stain } from './print'
 import { bolt, screw, hinge } from './hardware'
@@ -131,7 +132,7 @@ export function rectifier(k: Kit, j: number) {
   box([0, 0.064, -0.003], [0.844, 0.128, 0.39], 0x343933, 7)
   bevel([0, 1.056, 0], [0.887, 1.888, 0.443], 0x38433e, 26, 0.009)
   box([0, 1.087, 0.223], [0.838, 1.736, 0.008], seal, 6)
-  bevel([0, 1.087, 0.234], [0.824, 1.727, 0.022], body, 26, 0.006)
+  bevel([0, 1.087, 0.234], [0.824, 1.727, 0.022], body, leafFinish.rectifier + j, 0.006)
   for (const d of [-1, 1]) {
     box([0, 1.079 + 0.894 * d, 0.222], [0.871, 0.055, 0.013], body, 26)
     for (const x of [-0.411, 0.411]) screw(k, [x, 1.079 + 0.894 * d, 0.229], 0.006, steel)

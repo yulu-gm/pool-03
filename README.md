@@ -4,7 +4,7 @@
 
 市政安全调查员丹尼尔·默瑟次日晚进馆核查，一夜未归。18 日清晨六点四十，搜救组去了海堤。你是录像组的接班人 C. Hsu。门卫从窗口递来一张派工单，右上角别着一把钥匙。
 
-[**在线漫游**](https://pool-03.wuchenglin-yulu.chatgpt.site) · [下载单文件离线版](https://github.com/yulu-gm/pool-03/releases/latest/download/POOL-03.html) · [55 秒实机走拍](https://github.com/yulu-gm/pool-03/releases/download/v3.3.0/POOL-03-Room-Tone.mp4) · [12 组画面对比](https://github.com/yulu-gm/pool-03/releases/download/v3.3.0/POOL-03-Repairs.html) · [场馆地图](docs/plan.svg)
+[**在线漫游**](https://pool-03.wuchenglin-yulu.chatgpt.site) · [下载单文件离线版](https://github.com/yulu-gm/pool-03/releases/latest/download/POOL-03.html) · [52 秒实机走拍](https://github.com/yulu-gm/pool-03/releases/download/v3.3.1/POOL-03-Maintenance.mp4) · [16 组实机对照](https://pool-03.wuchenglin-yulu.chatgpt.site/compare/) · [场馆地图](docs/plan.svg)
 
 ![03 号池，阳光穿过长拱廊落在浅水和瓷砖上](docs/pool.jpg)
 
@@ -15,6 +15,26 @@
 六种原创实体会被脚步、灯光或特定动作吸引。它们可以靠近、观察或跟随你。没有伤害、死亡或限时通关。按 **Esc → 实体** 可选「偶遇」「活跃」或「关闭 · 安静漫游」。关闭实体也能完成整个夜班。
 
 如果想离线游玩，从 [Releases](https://github.com/yulu-gm/pool-03/releases/latest) 下载 **POOL-03.html**，用开启硬件加速、支持 WebGL 2 的浏览器打开。文件内含引擎、物理模块、贴图和声音。如果手机文件管理器禁止执行本地脚本，可以直接打开在线版。
+
+## 光与材质 · 3.3.1
+
+从 B1 的黄色扶手旁往下看。红管前的吊杆上挂着几根丝。按 **F** 打开补光，横移一步，积了灰的蛛丝会一截一截地亮起来。[拖动中线看补光试拍](https://pool-03.wuchenglin-yulu.chatgpt.site/compare/#03b)，能看出这些细丝是怎么系在横梁和吊杆上的。
+
+回到 B3 柱边，让光扫过绿色护墙漆。旧水痕沿着模板接缝和堵孔往下走，墙根有一片起皮的白碱。
+
+| 06　电话交换机房 | B1　坡道下的吊架 |
+|:---:|:---:|
+| ![过道两侧的机柜，柜门上有百叶和纸卡，顶灯照亮中央的通道](docs/pbx-cases.jpg) | ![机顶灯照到吊杆和风管接缝之间的蛛网](docs/hangers.jpg) |
+
+沿坡道上到 06，走进 **PBX** 门。门内的方砖只剩一层磨薄的旧蜡，暖光一直铺到柜脚。和楼下停车位里的积水对比，能看出两种地面的区别。机柜、线槽和风管都重新参与了光照烘焙。关掉补光，仍能分辨出锁、纸卡和百叶下的阴影。
+
+| 06　机柜下沿 | 07　物流车 |
+|:---:|:---:|
+| ![锈水从机柜底角渗到方砖接缝，旁边有一道脚轮擦痕](docs/pbx-base.jpg) | ![松紧绳绕过纸箱，钩在车架上，墙边可见底架擦过的印子](docs/cart.jpg) |
+
+柜门上的漆从折边鼓起，几块碎屑落到了地上。再往上走一层，踏步中间的黄漆已磨薄。跟着走廊里的两道轮印，能找到靠墙停放的行李车。浸水办公室的文件柜、淋浴间的皂盘和泵房的阀门也各自留下了水迹。
+
+[在线查看 16 组对照](https://pool-03.wuchenglin-yulu.chatgpt.site/compare/) 或[下载本次实机对照](https://github.com/yulu-gm/pool-03/releases/download/v3.3.1/POOL-03-Maintenance.html)。打开后拖动中线，或按 **A** 看更新前、**B** 看更新后、**D** 恢复对照。每组有两个机位，两版使用相同的镜头参数和补光设置。
 
 ## 机房夜巡 · 3.3
 
@@ -30,7 +50,7 @@
 - **浸水办公室**　从 01 号池往东走。进门后留意水下的方砖、柜底散开的纸张和柱脚的旧水线。走回门外，水色随空间和水深过渡。
 - **采光楼梯**　修正了栏杆下钢板和混凝土重合导致的闪烁。黄墙办公室的灯箱、车库卷门和上层楼梯间也做了移动复验。
 
-[下载 12 组实机复审对照](https://github.com/yulu-gm/pool-03/releases/download/v3.3.0/POOL-03-Repairs.html)，打开 HTML 后拖动中线。每组可以切换两个机位。两版使用相同的相机位置、朝向、焦距和补光设置。
+[观看 55 秒机房夜巡](https://github.com/yulu-gm/pool-03/releases/download/v3.3.0/POOL-03-Room-Tone.mp4) · [下载 12 组实机复审对照](https://github.com/yulu-gm/pool-03/releases/download/v3.3.0/POOL-03-Repairs.html)，打开 HTML 后拖动中线。每组可以切换两个机位。两版使用相同的相机位置、朝向、焦距和补光设置。
 
 ## 同一座钟 · 3.2
 
@@ -85,7 +105,7 @@ DV 会留下最多 17 张现场附照。点照片可以放大和单独保存，�
 
 在线版会核对 WebP 数据长度，并在下载或解码失败后重新请求。木纹、地毯等表面材质连续两次读取失败时，会先用内置的小图进入场馆，再在后台尝试换回原图。四张照明和阴影图需要完整数据，若重试后仍然无法读取，可用右上角「重新加载」。缺少某一种声音时，其余声音和拍摄功能仍可使用。
 
-离线 HTML 约 **19.99 MiB**，比 3.2.0 增加约 194 KiB。在线版单独加载 11 张场景贴图和 9 份声音，含页面、样式和引擎的资源原始大小约 **15.78 MiB**。预览短片、画面对比页和源码均独立下载。
+离线 HTML 约 **19.93 MiB**，比 3.3.0 减少约 64 KiB。在线版单独加载 11 张场景贴图和 9 份声音，含页面、样式和引擎的资源原始大小约 **15.67 MiB**。短片、对照页和源码均独立下载。网页版对照页只加载当前机位的两张图。
 
 [观看 47 秒实机短片《17 号带》](https://github.com/yulu-gm/pool-03/releases/download/v3.1.0/POOL-03-Tape-17.mp4) · 3.1 版，保留早期人物设定。
 
@@ -220,6 +240,10 @@ npm run build
 | `src/levels.ts`、`src/architecture.ts`、`src/gallery.ts`、`src/floorplan.ts` | 三个楼层的平面边界、门洞、坡道、连桥、栏杆和分层导览 |
 | `src/exchange.ts`、`src/pane.ts`、`src/pen.ts` | 走纸记录仪与线路仪表、窗玻璃后的动作、单线笔迹 |
 | `src/transfer.ts` | 门间、楼梯和挑空处的混响、色温、反射与雾量过渡 |
+| `src/equipmentLight.ts`、`src/bounce.ts` | 机柜、线槽、风管的分面光照和环境漫反射 |
+| `src/concrete.ts`、`src/sheetMetal.ts`、`src/silk.ts` | 模板接缝、局部旧漆、镀锌风管、立体蛛丝 |
+| `src/enamel.ts`、`src/patina.ts`、`src/remnants.ts` | 柜门局部漆面、五金与木材磨损、立体漆片和剥落的墙纸 |
+| `src/traffic.ts`、`src/operation.ts`、`src/moisture.ts` | 脚轮及踏步磨损、泵房地面、地毯压痕、墙纸受潮和瓷砖水垢 |
 | `src/print.ts`、`src/occlusion.ts`、`src/reflections.ts` | 印刷图集、局部接触阴影和表面反射 |
 | `src/playback.ts`、`src/monitor.ts` | CRT 曲面屏、磁带寻迹和 07 号虚拟监控机位 |
 | `src/night.ts`、`src/workshop.ts`、`src/scenery.ts`、`src/batches.ts` | 反光地面、夜景、灯光探针、道具批处理与隔墙遮挡 |
@@ -249,7 +273,7 @@ npm run build
 | `src/main.ts`、`src/style.css` | 输入、手势、暂停与设置、自适应分辨率和取景器 |
 | `bake/radiosity.cpp`、`bake/bake.mjs` | 静态场景光线求交、多次漫反射、光照贴图分配与编码 |
 
-打包时，`tools/pack-physics.mjs` 对 Rapier 内嵌的 WebAssembly 进行 gzip 压缩，并用 fflate 解压校验。`tools/package.mjs` 复用该解压器，按原字节还原照明图的坐标表。七张材质贴图使用高质量 WebP，四张照明数据图使用无损 WebP。单通道和双通道数据在 GPU 上只保留着色器实际采样的分量。
+打包时，`tools/pack-physics.mjs` 对 Rapier 内嵌的 WebAssembly 进行 gzip 压缩，并用 fflate 解压校验。`tools/pack-text.mjs` 集中压缩着色器等长文本，保留原有的插值表达式。构建时校验物理模块与文本的解压结果。`tools/package.mjs` 按原字节还原照明图的坐标表。七张材质贴图使用高质量 WebP，四张照明数据图使用无损 WebP。单通道和双通道数据在 GPU 上只保留着色器实际采样的分量。
 
 建筑间接照明使用离线烘焙的光照贴图。光照在静态建筑上反弹七次。水面在运行时用 32 个色散波分量和细波纹叠加，脚步和落水点再向有深度变化的二维波动场施加脉冲。平面反射使用独立视角，折射先计算水下几何的视深，再结合真实波面法线做逐像素修正。聚光网格将光束投到水下或 03 号池的长拱廊与端墙。光斑亮度来自网格变形前后的面积比。
 
@@ -295,6 +319,8 @@ npm run build
 
 `npm run test:highlights` 针对干燥办公室和浸水办公室，分别在三种成像模式下对比急转前后的灯光。测试还会在固定机位检查灯具亮度和天花板上方是否出现偏移的光斑。三个卷门机位还会检查帘片下半部的异常高光。
 
+先运行 `npm run build`，再用 `npm run test:surfaces` 在 1120 × 840 和 640 × 480 下检查 06 入口地砖的反光、两排柜门和线槽的明暗、坡道蛛网的覆盖范围、卷门漏光随距离的变化，以及 B3 绿漆的周期性。对照帧与统计量保存在 `checks/surfaces-chrome/`。
+
 `npm run test:details` 检查电闸、磁带进出、电视指示灯、前台铜铃、仪表、电梯楼层、蜡烛和淋浴滴水的状态变化，并验证局部阴影和印刷图集。
 
 `npm run test:service` 在键盘与模拟触屏下测试物件、轿厢门碰撞、月池往返与解锁持久化。`npm run test:sightings` 用取景器拍完六种实体，测试单张与六格照片导出、刷新恢复、逐张回放、地图跳转、安静模式与清除索引。
@@ -309,7 +335,7 @@ npm run build
 
 `npm run test:story` 通过键盘和模拟触屏完成从开柜到签收的调查，核查两盘录像、电话、登记簿、时钟、往返电梯、照片导出、两段录音、刷新恢复与重新交班。`npm run test:continuity` 检查旧存档迁移、放下寻像器、阀旁检修牌、提前挂断后重新接听、未看清的簿页、退带中断与重新查看回执。`npm run test:walk` 用普通和快走两种速度实走整条交班路线，不使用跳转。
 
-可选的 `node tools/webkit.mjs` 和 `node tools/highlight-test.mjs --webkit` 使用 Playwright 的 WebKit 构建。先通过 `npx playwright-core install webkit` 安装测试引擎。触屏测试用浏览器模拟多点触控，实际设备的图形性能、媒体编码和文件下载支持会有差异。
+可选的 `node tools/webkit.mjs`、`node tools/surface-test.mjs --webkit` 和 `node tools/highlight-test.mjs --webkit` 使用 Playwright 的 WebKit 构建。先通过 `npx playwright-core install webkit` 安装测试引擎。触屏测试用浏览器模拟多点触控，实际设备的图形性能、媒体编码和文件下载支持会有差异。
 
 ## 素材与许可
 

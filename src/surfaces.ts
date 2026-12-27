@@ -1,3 +1,4 @@
+import { flowToDrain, floodedStock, wickedPaper, brokenFacing, turnedPile } from './moisture'
 import { lampVisibility } from './fieldlight'
 import { boardSites } from './fixtures'
 import { diffusers } from './diffusers'
@@ -275,6 +276,7 @@ void main(){
     float silt=sat(debris*.65+(.57+.42*s.g)*exp(-bank*4.13));
     a=mix(a,vec3(.155,.147,.116)*(.71+.432*grain.x),silt*.706);
     a*=1.+.586*pitted-.207*patina-.097*oxide;
+    ${floodedStock}
     // Inlaid transition to the mosaic, below the open arch only.
     float sill=abs(P.x-5.694);
     a*=.49+.51*smoothstep(.029,.034+aa,sill);
@@ -376,6 +378,7 @@ void main(){
     }
     rough=mix(clamp((floorTile?.159:.072)+.086*glazeSlope+.067*scalePatch,.035,.29),.5,grout);
     gloss=(1.-grout)*(.75+.54*tl)*(1.-.62*scalePatch);
+    ${flowToDrain}
     if(floorTile&&n.y>.9&&P.y>-.015){
       float puddle=noise2(q*.49+.019*grain.xy)*.52+broad.x*.36+s.x*.12-.167*patina;
       puddle+=.028*(scanned.r-.25)-.058*glazeSlope;
@@ -384,7 +387,8 @@ void main(){
       if(P.x>4.88&&P.x<5.81&&P.z>16.45&&P.z<17.45){
         vec2 fromDrop=P.xz-spray.xy;
         float r=length(fromDrop);
-        float pool=1.-smoothstep(.266,.313,r+.128*(s.x-.5)+.05*grain.y);
+        float wash=length(vec2(fromDrop.x*1.152+.024,fromDrop.y*.743-.101));
+        float pool=1.-smoothstep(.197,.254,wash+.154*(s.x-.5)+.089*(grain.y-.5)-.023*exp(-114.*rimD));
         float phase=r-spray.z*.518;
         float amplitude=exp(-875.*phase*phase)*exp(-4.6*spray.z)*pool;
         vec2 wave=fromDrop/max(.005,r)*sin(phase*162.)*amplitude;
@@ -425,13 +429,7 @@ void main(){
     a*=1.-vec3(.125,.174,.246)*stain;
     a*=1.-.148*exp(-abs(q.y-.249+.036*broad.r)*13.)*smoothstep(.57,.83,scrape)*(.38+.72*s.r);
     a*=1.+pitted*1.14-patina*vec3(.37,.47,.55)-oxide*.074;
-    if(P.z< -30.53){
-      float capillary=1.-smoothstep(.09,.51,P.y-.128*s.r-.09*patina);
-      float level=P.y-.053*(texture2D(tField,vec2(q.x*.86,q.y*.069)).r)-.108*patina;
-      float residue=exp(-abs(level-.27)*48.)*(.45+.55*s.g);
-      a*=1.-capillary*vec3(.379,.297,.202);
-      a*=1.-vec3(.216,.18,.154)*residue;
-    }
+    ${wickedPaper}
     if(P.y<.112){
       a=mix(vec3(.186,.127,.061),vec3(.305,.218,.116),s.g)*(.91+.22*grain.r);
       a*=.68+.37*smoothstep(.002,.038,P.y);
@@ -479,11 +477,7 @@ void main(){
       float lifted=smoothstep(.48,.91,warp*.67+.224*patina+.31*grain.g);
       float hem=exp(-min(join,1.-join)*52.)*lifted;
       a*=1.+hem*(join<.5?.277:-.538);
-      // At the projecting pier only the painted corner was struck.
-      if(abs(P.x-25.77)<.176&&abs(P.z-6.39)<.166&&P.y<1.01){
-         float damage=(1.-smoothstep(.002,.045+.079*oxide,length(P.xz-vec2(25.77,6.39))))*smoothstep(.438,.791,grain.g+.16*s.r);
-         a=mix(a,vec3(.316,.243,.177),damage*.86);
-      }
+      ${brokenFacing}
     }
     float ceilingY=P.z< -39.51?5.45:2.76;
     a*=1.-.37*exp(-abs(ceilingY-P.y)*73.);
@@ -524,6 +518,7 @@ void main(){
     float rub=smoothstep(.198,.675,.348*streak+.34*tuft.r+.31*s.g);
     a*=1.-footpath*vec3(.218,.206,.147)*(.441+.695*rub);
     a+=footpath*vec3(.012,.009,.004)*smoothstep(.026,.51,-view.z);
+    ${turnedPile}
     vec2 cabinet=pos-vec2(16.262,4.784);
     if(abs(cabinet.y)<.81&&abs(cabinet.x)<1.998){
       vec2 d=abs(cabinet)-vec2(1.461,.432);

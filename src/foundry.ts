@@ -1,4 +1,5 @@
 import { plantLights } from './fixtures'
+import { switchLights, switchAisle } from './architecture'
 
 // Casing and pipe iron. Gravity accumulates grime below the split line
 // and chalk on the crown. Use survey coordinates so flaking paint holds
@@ -60,6 +61,28 @@ function row(column: number) {
     .join('+')
 }
 export const chaseGlints = /* glsl */ `
+ // Integrate a rough reflection over the diffuser's projected outline.
+ // Seen at a shallow angle the emitted solid angle becomes very small.
+ vec3 relayGlint(vec3 r,vec3 n,float gloss) {
+   if(r.y<=.018||P.y>=7.261)return vec3(.0);
+   float path=(7.261-P.y)/r.y;
+   vec2 hit=P.xz+path*r.xz;
+   float blur=.018+path*(.043+.225*sq(1.-min(1.,gloss)));
+   vec2 radii=vec2(.094,.747);
+   vec2 sigma=sqrt(radii*radii*.35+blur*blur);
+   vec3 result=vec3(.0);
+   const vec4 tubes[${switchLights.length}]=vec4[](${switchLights.map(([x, c]) => 'vec4(' + [x, ...c].join(',') + ')').join(',')});
+   for(int j=0;j<${switchLights.length};j++){
+     vec4 lamp=tubes[j];
+     vec2 source=vec2(lamp.x,${switchAisle});
+     if(abs(source.x-P.x)>3.45)continue;
+     vec2 offset=(hit-source)/sigma;
+     result+=lamp.yzw*exp(-.5*dot(offset,offset));
+   }
+   float area=radii.x*radii.y*.35/(sigma.x*sigma.y);
+   return result*area*smoothstep(.0,.46,r.y)*smoothstep(.0,.14,dot(n,r));
+ }
+
  vec3 plantStrip(vec3 r,float gloss) {
    if(r.y<.038 || P.y>=2.48)return vec3(.0);
    if(P.x<40.84&&P.z>11.74&&P.z<14.94)return ${row(35.89)};

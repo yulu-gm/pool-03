@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cobwebs } from './silk'
 import { tenancy } from './tenancy'
 import { gallery } from './gallery'
 import { wetProps, plumbing } from './plumbing'
@@ -100,11 +101,12 @@ export function scenery(plan: Plan, u: Uniforms) {
   const liftSignal = (u.liftSignal = { value: new T.Vector3(5, 0, 0) })
   const transport = (u.transport = { value: new T.Vector2(-10, -1) })
   const occlusion = horizon(plan)
-  const studio = atelier(u)
+  const studio = atelier(u, plan)
   const smoke = waxSmoke(u)
   const vapor = mistJet(u)
   const group = new T.Group()
   group.add(vapor, smoke.plumes)
+  const threads = cobwebs(u, group)
   const { sections, upstairs, contact } = dress(plan, studio, group)
   const reader = playback(u)
   const evidence = items(studio, group)
@@ -189,6 +191,7 @@ export function scenery(plan: Plan, u: Uniforms) {
     })
   )
   function tick(now: number, eye: T.Vector3) {
+    threads(eye)
     upstairs.tick(now, eye)
     smoke.tick(now, eye)
     evidence.tick(now, eye)

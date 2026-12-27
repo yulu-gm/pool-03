@@ -1,5 +1,5 @@
 import { bearer, dropRod, sleeve } from './serviceMounts'
-import { well } from './levels'
+import { ductHangers, well } from './levels'
 import { type Kit, ink, pi, X, up, black, dirZ, steel } from './workshop'
 import { bolt, screw, hazardSign } from './hardware'
 import { plate, cream, ink as dark } from './print'
@@ -101,8 +101,17 @@ export function pier(k: Kit, tag: string) {
   for (let j = 0; j < 4; j++)
     k.at(X, (j * pi) / 2, () => {
       const z = j % 2 ? 0.389 : 0.406
-      k.text(tag, [0, 1.91, z], 0.644, 0.433, 0x153438, 24)
-      k.text('B1', [0, 2.263, z], 0.316, 0.199, 0x203233, 24)
+      // At a return wall the stencil would be cut in half by concrete.
+      const returns = [
+        ['B 2', 'D 1'],
+        ['A 1', 'C 4'],
+        ['B 3', 'D 2'],
+        ['B 1', 'D 4'],
+      ]
+      if (!returns[j].includes(tag)) {
+        k.text(tag, [0, 1.91, z], 0.644, 0.433, 0x153438, 24)
+        k.text('B1', [0, 2.263, z], 0.316, 0.199, 0x203233, 24)
+      }
       for (const s of [-1, 1]) {
         const x = (j % 2 ? 0.358 : 0.338) * s
         k.box([x, 0.384, z + 0.009], [0.092, 0.756, 0.034], tar, 6)
@@ -114,13 +123,25 @@ export function pier(k: Kit, tag: string) {
     })
 }
 export function roller(k: Kit) {
-  const { box, rod, cyl, text, print } = k
+  const { box, rod, cyl, print } = k
   k.receive([0, 0.00049, 0.244], 4.896, 0.482, up, 64, 0.334, 0.353, 0.057)
-  box([0, 1.363, 0.074], [4.91, 2.688, 0.076], ink)
+  // Stop the backing behind the bottom seal, above the daylight gap.
+  // The former 15 mm slit strobed as the camera crossed a DV scanline.
+  box([0, 1.4155, 0.074], [4.91, 2.583, 0.076], ink)
+  box([0, 0.16, 0.151], [4.822, 0.074, 0.034], tar, 6)
+  box([0, 0.135, 0.169], [4.807, 0.021, 0.017], 0x282925, 6)
   box([0, 1.468, 0.132], [4.85, 2.56, 0.09], 0x4d5653, 7)
   for (let j = 0; j < 29; j++) {
     const y = 0.271 + j * 0.083
-    box([0, y, 0.182], [4.851, 0.074, 0.008], j % 3 === 0 ? 0x696f69 : 0x717773, 26, [-0.064, 0, 0])
+    const painted = Math.abs(y - 1.451) < 0.411
+    box(
+      [0, y, 0.182],
+      [4.851, 0.074, 0.008],
+      j % 3 === 0 ? 0x696f69 : 0x717773,
+      painted ? 83 : 26,
+      [-0.064, 0, 0],
+      painted ? 'B1' : undefined
+    )
     rod([-2.427, y - 0.036, 0.184], [2.427, y - 0.036, 0.184], 0.005, 0x353938, 7, 0.005, 7)
   }
   box([0, 0.216, 0.178], [4.91, 0.066, 0.067], tar, 6)
@@ -138,7 +159,6 @@ export function roller(k: Kit) {
     print(hazardSign(), [a * 2.631, 2.841, 0.276], 0.121, 0.098)
     cyl([a * 2.623, 1.417, 0.069], 0.018, 2.634, steel, 7)
   }
-  text('B1', [0, 1.451, 0.189], 1.266, 0.738, 0xe4d7b5, 24)
 }
 export function ductwork(k: Kit, length: number, axis = 34.76) {
   const { box, cyl } = k
@@ -146,10 +166,22 @@ export function ductwork(k: Kit, length: number, axis = 34.76) {
     channels = [0.653, 0.836],
     seat = -0.1635
   // Folded underside, lock seams along both edges, split slip joints.
-  box(X, [0.884, 0.252, length - 0.024], 0x73766d, 1)
+  const skin = 'air' + axis
+  k.project(skin, () => box(X, [0.884, 0.252, length - 0.024], 0x92958f, 79))
   for (const s of [-1, 1]) {
-    box([s * 0.221, -0.126, 0], [0.442, 0.007, length - 0.024], 0x74776e, 1, [0, 0, 0.009 * s])
-    box([s * 0.439, -0.123, 0], [0.014, 0.018, length - 0.02], 0x595c52, 1)
+    k.project(
+      skin,
+      () => {
+        box([s * 0.221, -0.126, 0], [0.442, 0.007, length - 0.024], 0x7f847e, 79, [0, 0, 0.009 * s])
+        box([s * 0.439, -0.123, 0], [0.014, 0.018, length - 0.02], 0x595c52, 1)
+      },
+      5
+    )
+    // Pittsburgh fold at the upper lip of each duct, turned inwards.
+    k.project(skin, () => {
+      box([s * 0.44, 0.122, 0], [0.012, 0.041, length - 0.061], 0x83877e, 80)
+      box([s * 0.431, 0.139, 0], [0.021, 0.008, length - 0.06], 0x989b8e, 80)
+    })
     const z = s * end
     // Continuous angle frame over the firestop, backed by the wall.
     box([0, 0, z - s * 0.008], [1.015, 0.386, 0.017], tar, 6)
@@ -160,13 +192,39 @@ export function ductwork(k: Kit, length: number, axis = 34.76) {
     for (const x of channels) sleeve(k, [x, 0.03, z], s < 0 ? 0 : pi, 0.055, 0.031)
   }
   for (const x of channels)
-    cyl([x, 0.03, 0], 0.055, length - 0.024, x > 0.75 ? 0x8a4435 : 0x51524d, 72, dirZ, 0.055, 12)
+    k.project(
+      'water' + axis + '|' + x,
+      () => cyl([x, 0.03, 0], 0.055, length - 0.024, x > 0.75 ? 0x8a4435 : 0x51524d, 72, dirZ, 0.055, 16),
+      -2
+    )
   // Four hangers per 7.08 m bay, staggered between beams and battens.
-  const pitch = 7.08 / 4
-  for (let world = -26.7 - pitch * 1.5; world < end - 12.75; world += pitch) {
+  for (const world of ductHangers) {
+    if (world >= end - 12.75) continue
     const z = world + 12.5
-    box([0, 0, z + 0.11], [0.914, 0.29, 0.039], 0x474943, 1)
-    for (const s of [-1, 1]) box([0, 0, z + 0.11 + s * 0.017], [0.929, 0.306, 0.013], 0x696d63, 1)
+    k.project(skin, () => {
+      box([0, 0, z + 0.11], [0.914, 0.29, 0.039], 0x474943, 80)
+      for (const s of [-1, 1]) {
+        box([0, 0, z + 0.11 + s * 0.017], [0.929, 0.306, 0.013], 0x8f8f82, 80)
+        box([s * 0.449, 0.118, z + 0.11], [0.038, 0.071, 0.052], 0x80776a, 80)
+      }
+    })
+    // Corner-cleat screws can be seen from the ramp and the opposite rim.
+    if (axis > 58 && world > well[2] && world < well[3]) {
+      for (const side of [-1, 1]) {
+        k.project(
+          skin,
+          () => {
+            cyl([side * 0.418, 0.156, z + 0.11], 0.011, 0.009, steel, 1, X, 0.012, 6)
+          },
+          4
+        )
+        k.project(
+          skin,
+          () => cyl([-0.469, side * 0.094, z + 0.11], 0.013, 0.012, steel, 7, [0, 0, pi / 2], 0.013, 6),
+          2
+        )
+      }
+    }
     box([0, -0.134, z], [0.889, 0.012, 0.061], tar, 6)
     bearer(k, 0.219, seat, z, 1.552)
     for (const x of [-0.504, 0.942]) {
@@ -174,7 +232,9 @@ export function ductwork(k: Kit, length: number, axis = 34.76) {
       // Two fixings anchor its outrigger to the solid part of the slab.
       const open = axis + x > well[0] && axis + x < well[1] && world > well[2] && world < well[3]
       if (open) {
-        box([-0.106, 0.73, z], [0.905, 0.057, 0.086], 0x616057, 1)
+        box([-0.106, 0.73, z], [0.905, 0.057, 0.086], 0x616057, 7)
+        for (const side of [-1, 1]) box([-0.108, 0.707, z + side * 0.043], [0.883, 0.011, 0.019], 0x827768, 7)
+        box([-0.559, 0.73, z], [0.002, 0.038, 0.064], 0x262622, 6)
         for (const a of [-0.137, 0.263]) cyl([a, 0.694, z], 0.024, 0.019, steel, 1, X, 0.024, 6)
       }
       dropRod(k, x, z, seat, open ? 0.702 : 0.758)

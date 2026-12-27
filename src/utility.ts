@@ -1,3 +1,5 @@
+import { chips } from './remnants'
+import { leafFinish } from './enamel'
 import { washKit } from './washkit'
 import { type Kit, up, dirZ, ink, X } from './workshop'
 import { graphic, fill, type, line, border, stain } from './print'
@@ -21,6 +23,8 @@ export function locker(k: Kit, x: number) {
   const { box, shade } = k
   const n = 11 + Math.round((x + 2.14) / 0.46)
   const cracked = n === 17
+  if (n === 11 || n === 14 || n === 18)
+    chips(k, [0, 0, 0.442], 0.217, 0.148, n === 14 ? 6 : 12, 7345 + n, 'jade')
   // Side-by-side folded sheet steel carcasses share the kick recess.
   if (cracked) {
     box([0, 0.937, 0.026], [0.451, 1.873, 0.04], 0x213737, 26)
@@ -56,7 +60,7 @@ export function lockerLeaf(k: Kit, n = 17) {
         [0.424, 1.766, 0.003, 0.439],
       ],
       paint,
-      56,
+      leafFinish.locker + n - 11,
       X,
       2
     )
