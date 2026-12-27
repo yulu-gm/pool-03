@@ -4,6 +4,7 @@ import shore from '../assets/sea.mp3?inline'
 import noises from '../assets/calls.mp3?inline'
 import times from './calls.json'
 import { obscured } from './visibility'
+import { freshAsset } from './retry'
 import type { AABB } from './plan'
 import ambience from '../assets/pool.mp3?inline'
 import ballast from '../assets/office.mp3?inline'
@@ -328,13 +329,13 @@ export function soundStage(walls: AABB[] = []) {
       src.start()
     }
     const connect = async (url: string, install: (clip: AudioBuffer) => void) => {
-      const decode = async () => ac.decodeAudioData(await bytes(url))
+      const decode = async (path: string) => ac.decodeAudioData(await bytes(path))
       let clip: AudioBuffer
       try {
-        clip = await decode()
+        clip = await decode(url)
       } catch (error) {
         if (url.startsWith('data:')) throw error
-        clip = await decode()
+        clip = await decode(await freshAsset(url, 1, 211))
       }
       install(clip)
       loaded++

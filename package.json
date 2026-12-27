@@ -1,6 +1,6 @@
 {
   "name": "stillwater-03",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "03 • 游泳馆 | A first-person architectural film in Three.js",
   "scripts": {
     "dev": "vite",
@@ -26,7 +26,8 @@
     "test:start": "node tools/start-test.mjs",
     "test:field": "node tools/field-test.mjs",
     "test:story": "node tools/story-test.mjs && node tools/story-test.mjs --mobile",
-    "test:walk": "node tools/walk-test.mjs"
+    "test:walk": "node tools/walk-test.mjs",
+    "bake:previews": "node tools/material-previews.mjs"
   },
   "type": "module",
   "dependencies": {

@@ -13,7 +13,18 @@ const sea = hash(readFileSync('assets/sea.mp3'))
 const transient = hash(readFileSync('assets/servo.mp3'))
 const light = readFileSync('assets/lm.webp')
 const data = new Map()
-const site = readFileSync(path, 'utf8')
+const surfaces = [
+  'dirty_carpet',
+  'painted_plaster_wall',
+  'worn_tile_floor',
+  'worn_tile_floor_normal',
+  'interior_tiles_rough',
+  'walnut_veneer_02',
+  'metal_plate_02',
+]
+const files = new Map(),
+  requests = new Set()
+let site = readFileSync(path, 'utf8')
   .replace(/data:audio\/(?:mpeg|mp3);base64,([A-Za-z0-9+/=]+)/g, (_, v) => {
     const b = Buffer.from(v, 'base64'),
       key = hash(b)
@@ -21,6 +32,13 @@ const site = readFileSync(path, 'utf8')
     return base + '/' + key
   })
   .replace('data:image/webp;base64,' + light.toString('base64'), base + '/light.webp')
+for (const name of surfaces) {
+  const f = name + '.webp',
+    b = readFileSync('assets/' + f)
+  files.set(f, b)
+  site = site.replace('data:image/webp;base64,' + b.toString('base64'), base + '/' + f)
+  assert.ok(site.includes('/' + f))
+}
 assert.ok(data.has(sea) && data.has(transient) && site.includes('/light.webp'))
 const b = await chromium.launch({
   channel: 'chrome',
@@ -60,6 +78,22 @@ try {
       await images
       return route.fulfill({ status: 200, contentType: 'image/webp', body: light })
     }
+    if (files.has(k)) {
+      const attempt = Number(u.searchParams.get('retry') || 0)
+      if (!outage && !oneMissing) {
+        requests.add(k + ':' + attempt)
+        // Reproduce a cached, successful HTTP response containing truncated WebP.
+        if (attempt < 2)
+          return route.fulfill({
+            status: 200,
+            headers: { 'Cache-Control': 'public, max-age=7200' },
+            contentType: 'image/webp',
+            body: files.get(k).subarray(0, 34),
+          })
+        await gate
+      }
+      return route.fulfill({ status: 200, contentType: 'image/webp', body: files.get(k) })
+    }
     if (k === transient && ++transport === 1) return route.fulfill({ status: 503 })
     if (!data.has(k)) return route.fulfill({ status: 404 })
     if (k === sea && oneMissing) return route.fulfill({ status: 404 })
@@ -92,6 +126,7 @@ try {
   power()
   await p.waitForFunction(() => window.info?.().count > 2)
   assert.equal(attempt, 2)
+  assert.deepEqual(await p.evaluate(() => engine.materialStatus()), { pending: 7, restored: 0 })
   await key('w')
   await p.waitForFunction(() => info().mode === 'live' && info().sound.state === 'running')
   await p.waitForTimeout(320)
@@ -113,7 +148,14 @@ try {
   await p.waitForTimeout(340)
   assert.ok((await status())[1])
   release()
+  await p.waitForFunction(() => engine.materialStatus().restored === 7)
+  for (const f of files.keys())
+    for (const a of [0, 1, 2]) assert.ok(requests.has(f + ':' + a), 'Missing retry ' + f + ' ' + a)
   await p.waitForFunction(() => info().sound.ready)
+  assert.deepEqual(await p.evaluate(() => engine.materialStatus()), { pending: 0, restored: 7 })
+  await p.waitForTimeout(351)
+  assert.equal(await p.evaluate(() => engine.renderer.getContext().getError()), 0)
+  console.log('Recovered all seven damaged HTTP 200 textures during uninterrupted recording')
   assert.deepEqual(await p.evaluate(() => [info().sound.loaded, info().sound.unavailable]), [9, 0])
   assert.equal(transport, 2)
   await p.keyboard.down('w')

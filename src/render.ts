@@ -20,6 +20,8 @@ import { screenVert, airFrag, composite, filmFrag, adaptFrag, reduceFrag } from 
 import { gypsum, waveField } from './micro'
 import { type Plan, SEA, SUN } from './plan'
 import atlas from '../assets/atlas.json'
+import preview from '../assets/material-mips.json'
+import { freshAsset } from './retry'
 import lightingMap from '../assets/lm.webp?inline'
 import carpet from '../assets/dirty_carpet.webp?inline'
 import wornTile from '../assets/worn_tile_floor.webp?inline'
@@ -113,31 +115,98 @@ export async function createRenderer(
   const field = gypsum(),
     waves = waveField()
   const loader = new T.TextureLoader()
-  const maps = [
-    lightingMap,
-    carpet,
-    plaster,
-    wornTile,
-    tileNormal,
-    glaze,
-    nightMap,
-    lightProbes,
-    veneer,
-    mill,
-    contacts,
+  // Some browsers will accept a truncated response as soon as the WebP
+  // header identifies its dimensions. Verify the RIFF data before decoding.
+  async function bitmap(path: string) {
+    if (path.startsWith('data:')) return loader.loadAsync(path)
+    const r = await fetch(path)
+    if (!r.ok) throw new TextureLoadError()
+    const file = await r.blob()
+    if (file.size < 20) throw new TextureLoadError()
+    const head = new DataView(await file.slice(0, 12).arrayBuffer())
+    if (
+      head.getUint32(0) !== 0x52494646 ||
+      head.getUint32(8) !== 0x57454250 ||
+      head.getUint32(4, true) + 8 !== file.size
+    )
+      throw new TextureLoadError()
+    const local = URL.createObjectURL(file)
+    try {
+      const texture = await loader.loadAsync(local)
+      await (texture.image as HTMLImageElement).decode()
+      return texture
+    } finally {
+      URL.revokeObjectURL(local)
+    }
+  }
+  // Pair each detail map with its own lowest mip. Light charts and probe
+  // coordinates are precise data, so never use a resized image in their place.
+  const maps: [string, string?][] = [
+    [lightingMap],
+    [carpet, preview.carpet],
+    [plaster, preview.plaster],
+    [wornTile, preview.wornTile],
+    [tileNormal, preview.tileNormal],
+    [glaze, preview.glaze],
+    [nightMap],
+    [lightProbes],
+    [veneer, preview.veneer],
+    [mill, preview.mill],
+    [contacts],
   ]
-  let done = 0
+  const recovering = new Set<string>()
+  let done = 0,
+    restored = 0
   progress?.(0, maps.length)
-  const read = async (url: string) => {
+  async function refresh(map: T.Texture, url: string) {
+    recovering.add(url)
+    const update = async (attempt: number, delay: number) => {
+      const full = await bitmap(await freshAsset(url, attempt, delay))
+      // Uniforms across water, props and walls point to this same object.
+      // Release the smaller GPU allocation before changing its dimensions.
+      map.dispose()
+      map.image = full.image
+      map.needsUpdate = true
+      recovering.delete(url)
+      restored++
+    }
+    for (const [attempt, delay] of [
+      [2, 1511],
+      [3, 5173],
+    ]) {
+      try {
+        await update(attempt, delay)
+        return
+      } catch {}
+    }
+    if (!navigator.onLine)
+      window.addEventListener(
+        'online',
+        () => {
+          void update(4, 311).catch(() => {})
+        },
+        { once: true }
+      )
+  }
+  async function read([url, miniature]: [string, string?]) {
     let image: T.Texture
     try {
-      image = await loader.loadAsync(url)
+      image = await bitmap(url)
     } catch {
       if (url.startsWith('data:')) throw new TextureLoadError()
       try {
-        image = await loader.loadAsync(url)
+        image = await bitmap(await freshAsset(url, 1, 223))
       } catch {
-        throw new TextureLoadError()
+        if (miniature) {
+          image = await loader.loadAsync('data:image/webp;base64,' + miniature)
+          void refresh(image, url)
+        } else {
+          try {
+            image = await bitmap(await freshAsset(url, 2, 914))
+          } catch {
+            throw new TextureLoadError()
+          }
+        }
       }
     }
     progress?.(++done, maps.length)
@@ -571,6 +640,7 @@ export async function createRenderer(
     draw,
     resize,
     ripple,
+    materialStatus: () => ({ pending: recovering.size, restored }),
     footprint: marks.step,
     setLook,
     setVideoMode,
