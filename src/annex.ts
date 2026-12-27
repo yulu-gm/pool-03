@@ -1,3 +1,4 @@
+import { stalls, bayCentre, plantLights, feeds } from './fixtures.ts'
 import { well, ramp } from './levels.ts'
 import { archive } from './archive.ts'
 import { towers } from './towers.ts'
@@ -57,6 +58,7 @@ export const LOBBY = 35.32,
   MOON = -43.32
 export const carBounds = (z: number): AABB => [32.94, 35.64, z - 1.35, z + 1.35]
 export const VALVE = [39.78, 1.26, 17.73] as const
+export const PUMP = [40.28, 0, 22.26] as const
 export const CONTROL = [40.05, 0, 19.78] as const
 export const COUNTER = [23.56, 1.11, 35.39] as const
 export const BIRTHDAY = [-1.44, 0.956, 36.14] as const
@@ -140,9 +142,11 @@ export function buildAnnex({
       const x = 36.64 + i * 7.04
       block('x', z, x - 0.387, x + 0.387, 0, 2.985, 0.808, M.pier, true, true, false)
       fixture('pier', [x, 0, z], 0, 1, String.fromCharCode(65 + i) + ' ' + (j + 1))
-      if (i === 0 || i === 2) fixture('stop', [x, 0, z + 1.323], pi / 2)
     }
   }
+  // 3.52 m stalls, two banks at each aisle. The loading ramp and the
+  // aisle leading to the archive never get a wheel stop across them.
+  for (const [, lane, offsets] of stalls) for (const i of offsets) fixture('stop', [bayCentre(i), 0, lane])
   // Intersecting service wall, ramp screen and a blind corner.
   block('z', 43.68, -19.62, -12.54, 0, H, 0.35, M.cement, true, true, false)
   block('x', -5.46, 50.72, 57.76, 0, H, 0.34, M.cement, true, true, false)
@@ -171,6 +175,7 @@ export function buildAnnex({
         true
       )
     }
+  for (const id of ['desk', 'bay', 'bank'] as const) fixture('fixed-camera', [...feeds[id].lens], 0, 1, id)
   for (const [x, z, rot] of [
     [40.45, -29.99, 0],
     [53.51, -29.99, 0],
@@ -182,7 +187,13 @@ export function buildAnnex({
   }
   for (const x of [34.76, 48.96, 59.12]) fixture('duct', [x, 2.802, -12.5], 0, 35)
   for (const z of [-23.12, -8.92, -1.32])
-    fixture('way', [47.16, 2.497, z], 0, 1, z === -23.12 ? 'P    B1' : z === -8.92 ? '←  03' : '02    ↑')
+    fixture(
+      'way',
+      [z === -1.32 ? 42.62 : 47.16, 2.497, z],
+      0,
+      1,
+      z === -23.12 ? 'P    B1' : z === -8.92 ? '←  03' : '02    ↑'
+    )
   for (const [x, z] of [
     [38.31, -18.44],
     [38.89, -17.55],
@@ -196,19 +207,19 @@ export function buildAnnex({
     walls.push([x - 0.138, x + 0.138, z - 0.138, z + 0.138])
   }
   for (const [x, z, r, label] of [
-    [31.79, -2.41, -pi / 2, 'B1'],
-    [31.79, -23.86, -pi / 2, 'B1'],
-    [31.79, 11.89, -pi / 2, '02'],
-    [28.72, 25.99, pi, '05'],
-    [-5.03, 25.99, pi, 'FUN'],
+    [31.8, -2.41, -pi / 2, 'B1'],
+    [31.8, -23.86, -pi / 2, 'B1'],
+    [31.8, 11.89, -pi / 2, '02'],
+    [28.72, 26, pi, '05'],
+    [-5.03, 26, pi, 'FUN'],
   ] as const)
     fixture('plaque', [x, 1.592, z], r, 1, label)
   for (const [x, z, yaw, text] of [
-    [32.135, -2.42, pi / 2, '03'],
-    [32.135, -23.91, pi / 2, '03'],
-    [44.44, 4.985, pi, '02'],
-    [56.96, 4.985, pi, '!'],
-    [52.03, 4.985, pi, '02'],
+    [32.12, -2.42, pi / 2, '03'],
+    [32.12, -23.91, pi / 2, '03'],
+    [44.44, 5, pi, '02'],
+    [56.96, 5, pi, '!'],
+    [51.68, 5, pi, '02'],
   ] as const)
     fixture('plaque', [x, 1.48, z], yaw, 1, text)
   // 02. Pipe chases alongside a pump room. Closed housings are solid to the
@@ -301,28 +312,18 @@ export function buildAnnex({
   }
   const tungsten: V = [32, 17.5, 7.6],
     green: V = [13.1, 25.2, 21.8]
-  for (const [x, z, kind] of [
-    [42.54, 7.34, 0],
-    [42.54, 13.03, 1],
-    [42.54, 18.9, 2],
-    [42.54, 24.73, 1],
-    [54, 8.46, 1],
-    [54, 15.36, 2],
-    [54, 22.47, 0],
-    [35.89, 13.34, 2],
-    [48.66, 15.63, 0],
-  ]) {
+  for (const [x, z, kind] of plantLights) {
     strip(x, z, 2.48, kind === 0 ? green : kind === 1 ? tungsten : [27, 8.76, 2.64], x < 40 || x === 48.66)
   }
   fixture('valve', [...VALVE], pi / 2)
   walls.push([39.67, 39.953, 17.416, 18.139])
-  fixture('pump', [40.28, 0, 22.26], pi / 2)
+  fixture('pump', [...PUMP], pi / 2)
   walls.push([39.69, 40.99, 21.27, 23.25])
   fixture('panel', [...CONTROL], pi / 2)
   walls.push([39.7, 40.372, 19.257, 20.303])
-  fixture('plaque', [32.136, 1.58, 14.69], pi / 2, 1, '03')
-  fixture('plaque', [41.03, 1.52, 25.99], pi, 1, '05')
-  fixture('plaque', [56.569, 1.58, 6.72], -pi / 2, 1, '!')
+  fixture('plaque', [32.12, 2.59, 13.34], pi / 2, 0.68, '03')
+  fixture('plaque', [41.03, 1.52, 26], pi, 1, '05')
+  fixture('plaque', [56.58, 1.58, 6.72], -pi / 2, 1, '!')
 
   // Evacuation route. The two transverse links are separate fire doors.
   const eh = 3.13
@@ -342,8 +343,20 @@ export function buildAnnex({
   }
   for (let j = 0; j < 10; j++) {
     const z = 7.21 + 3.91 * j
-    strip(58.62, z, eh, j === 0 || j === 9 ? [37.7, 10.9, 6.4] : [40, 1.48, 0.95])
-    fixture('redDoor', [60.325, 0, z], -pi / 2)
+    // Emergency fittings on two circuits. A single service tube has
+    // survived opposite E-04, with weaker batteries on either side.
+    const light: V =
+      j === 0 || j === 9
+        ? [27.85, 8.822, 4.94]
+        : j === 3
+          ? [5.48, 7.894, 9.12]
+          : j === 2 || j === 5 || j === 8
+            ? [9.68, 1.36, 0.78]
+            : j === 6
+              ? [13.81, 1.89, 0.93]
+              : [26.55, 1.584, 1.019]
+    strip(58.62, z, eh, light)
+    fixture('redDoor', [60.325, 0, z], -pi / 2, 1, 'E-' + String(j + 1).padStart(2, '0'))
     if (j % 3 === 1) fixture('exitBox', [58.62, 2.517, z + 0.8], 0)
   }
   fixture('fire', [58.62, 0, 5.33])
@@ -376,8 +389,17 @@ export function buildAnnex({
     for (let i = 0; i < 9; i++) {
       const x = 11.78 + i * 4.54
       if (i === 3 || i === 4) continue
-      flat(x - 0.296, x + 0.296, z - 0.296, z + 0.296, hh - 0.214, M.opal, -1, [11, 6.9, 3.43])
-      fixture('ceilingLamp', [x, hh, z])
+      flat(
+        x - 0.296,
+        x + 0.296,
+        z - 0.296,
+        z + 0.296,
+        hh - 0.214,
+        M.indirect,
+        -1,
+        i === 5 || (i === 2 && z < 35) ? [3.367, 2.316, 1.125] : [10.53, 6.81, 3.259]
+      )
+      fixture('ceilingLamp', [x, hh, z], 0, i === 5 || (i === 2 && z < 35) ? 0.31 : 1)
     }
   }
   // The two shafts occupy the sealed blocks behind the original guest rooms.
@@ -440,11 +462,11 @@ export function buildAnnex({
     }
   }
   for (const [x, z, r, tag] of [
-    [28.56, 26.333, 0, '03'],
-    [41.08, 26.333, 0, '02'],
-    [10.34, 44.305, pi, 'FUN'],
-    [50.076, 29.384, -pi / 2, '!'],
-    [50.076, 41.253, -pi / 2, '!'],
+    [28.56, 26.32, 0, '03'],
+    [41.08, 26.32, 0, '02'],
+    [10.34, 44.32, pi, 'FUN'],
+    [50.1, 29.327, -pi / 2, '!'],
+    [50.1, 41.292, -pi / 2, '!'],
   ] as const)
     fixture('plaque', [x, 1.62, z], r, 0.86, tag)
   const top = 6.86
@@ -466,7 +488,16 @@ export function buildAnnex({
       fixture('post', [x, 0, z + s * 0.86], 0, top)
     }
     for (const x of [23.69, 30.04]) {
-      flat(x - 0.28, x + 0.28, z - 1.9 * s - 0.28, z - 1.9 * s + 0.28, hh - 0.214, M.opal, -1, [15, 9.8, 5.3])
+      flat(
+        x - 0.28,
+        x + 0.28,
+        z - 1.9 * s - 0.28,
+        z - 1.9 * s + 0.28,
+        hh - 0.214,
+        M.indirect,
+        -1,
+        [15, 9.8, 5.3]
+      )
       fixture('ceilingLamp', [x, hh, z - 1.9 * s])
     }
   }
@@ -475,36 +506,41 @@ export function buildAnnex({
     side('z', 32.46, z - 0.12, z + 0.12, 1.92, 2.162, -1, M.indirect, 0, [25, 14.4, 7.4])
   }
   for (const z of [32.5, 35.32, 38.14]) {
-    flat(21.49, 22.59, z - 0.26, z + 0.26, 3.41, M.opal, -1, [13.4, 8, 3.38])
+    flat(21.716, 22.364, z - 0.282, z + 0.282, 3.41, M.opal, -1, [18.343, 11.739, 5.125])
     fixture('deskLamp', [22.04, 3.41, z], pi / 2)
   }
   for (let i = 0; i < 10; i++) {
     const ang = pi * i * 0.2,
       x = 26.98 + 1.377 * Math.sin(ang),
       z = 35.32 + 1.377 * Math.cos(ang)
-    flat(x - 0.15, x + 0.15, z - 0.15, z + 0.15, 3.98, M.opal, -1, [18, 11.9, 5.41])
+    flat(x - 0.15, x + 0.15, z - 0.15, z + 0.15, 3.98, M.indirect, -1, [16, 10.7, 4.98])
   }
-  flat(26.52, 27.44, 34.86, 35.78, 4.827, M.opal, -1, [8.4, 5, 3.21])
+  flat(26.52, 27.44, 34.86, 35.78, 4.827, M.indirect, -1, [8.4, 5, 3.21])
   fixture('chandelier', [26.98, 3.98, 35.32], 0, top)
   // Reception cabinet and counter cast soft contact shadows in the terrazzo.
   block('z', 23.44, 32.49, 38.15, 0, 1.04, 0.761, M.oak)
   block('z', 21.446, 31.97, 38.67, 0, 3.39, 0.65, M.oak)
-  block('z', 22.67, 32.49, 33.02, 0, 1.04, 1.08, M.oak)
-  block('z', 22.67, 37.62, 38.15, 0, 1.04, 1.08, M.oak)
+  const counterBack = 23.44 - 0.761 / 2
+  block('z', (22.13 + counterBack) / 2, 32.49, 33.02, 0, 1.04, counterBack - 22.13, M.oak)
+  // Keep the staff opening below the hinged return. Both ends used to be
+  // closed with a floor-high block, trapping the clerk inside the desk.
+  block('z', 22.5295, 37.668, 38.095, 1.026, 1.055, 0.831, M.oak)
+  fixture('staff-leaf', [22.5295, 0, 37.882], 0)
   fixture('reception', [23.44, 0, 35.32], pi / 2)
   fixture('bell', [...COUNTER], pi / 2)
   for (const z of [30.32, 40.31]) {
     fixture('pot', [21.57, 0, z])
     walls.push([21.38, 21.78, z - 0.184, z + 0.184])
   }
-  for (const [x, z, r] of [
-    [30.93, 33.12, 0.074],
-    [30.42, 32.79, 0.87],
-    [30.51, 37.47, 1.32],
-  ]) {
-    fixture('case', [x, 0, z], r)
-    walls.push([x - 0.289, x + 0.289, z - 0.22, z + 0.22])
-  }
+  fixture('porter-cart', [30.66, 0, 32.98], 0.226)
+  walls.push([30.049, 31.271, 32.563, 33.397])
+  fixture('case', [30.975, 0, 37.356], 1.318)
+  walls.push([30.76, 31.19, 36.992, 37.72])
+  // Worn leather waiting bench along the solid wall, clear of the lift.
+  fixture('waiting', [32.178, 0, 38.277], -pi / 2)
+  walls.push([31.846, 32.483, 37.474, 39.08])
+  fixture('room-tray', [25.467, 0, 44.037], -0.084)
+  walls.push([25.18, 25.758, 43.835, 44.241])
   // Party room. A curtain runs along a raised dais, with two islands
   // of child-sized furniture and an aisle to either hotel entrance.
   const party = 4.18
@@ -531,7 +567,13 @@ export function buildAnnex({
         x,
         z,
         party,
-        x === -7.62 ? [6.44, 9.68, 10.02] : z > 40 ? [6.35, 4.59, 2.81] : [10.83, 9.126, 6.63],
+        x === -7.62
+          ? [5.44, 8.68, 10.02]
+          : z > 40
+            ? [2.85, 1.99, 1.21]
+            : x === 7.64 || (x === 0.04 && z < 36)
+              ? [3.711, 3.19, 2.07]
+              : [9.81, 8.126, 5.83],
         1.12,
         0.543
       )
@@ -544,17 +586,20 @@ export function buildAnnex({
     fixture('partyTable', [x, 0, z], 0, 7.36)
     for (let i = 0; i < 7; i++)
       for (const s of [-1, 1]) {
-        const a = x + s * (1.084 + Math.sin(43.47 * i + s + z) * 0.124),
-          b = z + (i - 3) * 0.99
+        const askew = (x > 0 && s < 0 && i === 1) || (x < 0 && s > 0 && i === 5)
+        const a = x + s * (1.132 + Math.sin(43.47 * i + s + z) * 0.079 + (askew ? 0.384 : 0)),
+          b = z + (i - 3) * 0.99 + (askew ? 0.121 : 0)
         if (((i === 3 || i === 4) && s === 1 && x < 0) || (i === 2 && x > 0 && s < 0)) continue
-        fixture('chair', [a, 0, b], (-s * pi) / 2 + 0.182 * Math.sin(a * 2 + b), 1, '')
-        walls.push([a - 0.205, a + 0.205, b - 0.211, b + 0.211])
+        fixture('chair', [a, 0, b], (-s * pi) / 2 + (askew ? 0.802 : 0.173 * Math.sin(a * 2 + b)), 1, '')
+        const pad = askew ? 0.252 : 0.215
+        walls.push([a - pad, a + pad, b - pad, b + pad])
       }
   }
   block('z', -1.44, 35.58, 36.7, 0, 0.786, 1.12, M.white)
   fixture('cake', [...BIRTHDAY])
   block('x', 43.16, -5.7, 5.21, 0, 0.453, 2.32, M.oak)
   fixture('dais', [-0.245, 0, 44.31], pi)
+  walls.push([-6.264, -5.7, 42.287, 43.093])
   fixture('party', [0, 0, 35.32])
   for (const [x, z] of [
     [-4.09, 29.32],
@@ -571,9 +616,9 @@ export function buildAnnex({
       fixture('gifts', [x, 0, z], x < 0 ? 0.5 : -0.37)
       walls.push([x - 0.515, x + 0.515, z - 0.348, z + 0.348])
     }
-  fixture('plaque', [-5.066, 1.54, 26.336], 0, 1, '04')
-  fixture('plaque', [9.44, 1.54, 29.544], -pi / 2, 0.91, '05')
-  fixture('plaque', [9.44, 1.54, 41.01], -pi / 2, 0.91, '05')
+  fixture('plaque', [-5.066, 1.54, 26.32], 0, 1, '04')
+  fixture('plaque', [9.46, 1.54, 29.544], -pi / 2, 0.91, '05')
+  fixture('plaque', [9.46, 1.54, 41.01], -pi / 2, 0.91, '05')
   // The lift cars coincide after a pure translation. Movement between the
   // two happens behind shut leaves. Relative position and direction survive.
   function lift(z: number, c: number, d: number, h: number, m: number) {

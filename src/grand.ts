@@ -300,20 +300,36 @@ export function pigeonholes(k: Kit) {
   const { box, rod, cyl, ring, print } = k
   const rand = seeded(98251)
   box([0, 1.788, -1.621], [6.429, 2.619, 0.096], 0x200f09, 2)
-  k.receive([0, 1.802, -1.5725], 6.332, 2.546, X, 76, 0.81, 0.387)
-  for (let i = 0; i <= 20; i++) box([-3.178 + 0.318 * i, 1.826, -1.493], [0.024, 2.604, 0.264], 0x60351e, 33)
-  for (let j = 0; j <= 8; j++) {
+  k.receive([0, 1.389, -1.5725], 6.332, 1.813, X, 76, 0.81, 0.387)
+  for (let i = 0; i <= 20; i++) box([-3.178 + 0.318 * i, 1.325, -1.493], [0.024, 1.626, 0.264], 0x60351e, 33)
+  // The reachable key and mail bays end at the top of the fifth course.
+  // Shallow lockable doors conceal stationery stock above the moulding.
+  for (let j = 0; j < 10; j++) {
+    const x = -2.86 + 0.636 * j
+    k.bevel([x, 2.611, -1.466], [0.629, 0.871, 0.215], j % 3 === 0 ? 0x68351e : 0x61331e, 33, 0.006)
+    box([x, 2.613, -1.357], [0.483, 0.702, 0.009], 0x502715, 2)
+    for (const a of [-1, 1]) {
+      box([x + a * 0.25, 2.611, -1.354], [0.019, 0.734, 0.022], 0x865332, 33)
+      box([x, 2.611 + a * 0.362, -1.354], [0.508, 0.019, 0.021], 0x865332, 2)
+      box([x + (j % 2 ? 0.295 : -0.295), 2.6 + a * 0.283, -1.352], [0.049, 0.072, 0.013], brass, 14)
+    }
+    cyl([x + (j % 2 ? -0.279 : 0.279), 2.264, -1.344], 0.022, 0.044, brass, 14, dirZ, 0.016, 9)
+  }
+  box([0, 2.145, -1.458], [6.463, 0.057, 0.352], 0x713d24, 2)
+  box([0, 3.095, -1.469], [6.475, 0.081, 0.366], 0x925133, 2)
+  for (let j = 0; j <= 5; j++) {
     const y = 0.518 + j * 0.321
     box([0, y, -1.493], [6.424, 0.027, 0.271], 0x925133, 2)
-    if (j === 8) break
+    if (j === 5) break
     for (let i = 0; i < 20; i++) {
       const x = -3.019 + 0.318 * i,
-        room = 501 + i + j * 20
+        room = 501 + i + [60, 0, 20, 40, 80][j]
       const label = plate('tag' + room, String(room), '', '#392718', '#edd9aa', 48, 23)
       box([x, y, -1.349], [0.078, 0.031, 0.017], brass, 14)
       print(label, [x, y, -1.339], 0.057, 0.024)
-      if (rand() < 0.44) continue
-      if (rand() < 0.46) {
+      const mail = j === 0 || j === 4
+      if (rand() < (mail ? 0.738 : 0.364)) continue
+      if (mail || rand() < 0.218) {
         const count = 1 + Math.floor(5 * rand())
         for (let t = 0; t < count; t++)
           k.at([x, y + 0.021 + t * 0.014, -1.466 + rand() * 0.018], rand() * 0.134 - 0.064, () => {

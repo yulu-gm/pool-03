@@ -244,23 +244,34 @@ const indexCard = graphic('indexCard', 164, 94, (g, w, h) => {
   type(g, '03', 134, 64, 30, carbon, 40)
   stain(g, w, h)
 })
-function stock(k: Kit, id: number, rnd: () => number, lo: number, hi: number, y: number, primary: boolean) {
-  const tape = rnd() < 0.41 && !primary
+function stock(
+  k: Kit,
+  id: number,
+  rnd: () => number,
+  lo: number,
+  hi: number,
+  y: number,
+  primary: boolean,
+  filed: boolean
+) {
+  const tape = filed ? id !== 5 : rnd() < 0.41 && !primary
   const series = Math.floor(rnd() * 23)
-  const count = primary ? (y > 1.3 ? 16 : 19) : 6 + Math.floor(rnd() * 14)
+  const count = filed ? 33 : primary ? (y > 1.3 ? 16 : 19) : 6 + Math.floor(rnd() * 14)
   const length = hi - lo,
-    fit = Math.min(count, Math.floor((length - 0.217) / 0.048))
-  let x = primary
-    ? lo + (y > 1.3 ? 0.197 : 0.087)
-    : lo + 0.058 + rnd() * Math.max(0.0, length - fit * 0.044 - 0.375)
+    fit = Math.min(count, Math.floor((length - (filed ? 0.073 : 0.217)) / (filed ? 0.039 : 0.048)))
+  let x = filed
+    ? lo + 0.02
+    : primary
+      ? lo + (y > 1.3 ? 0.197 : 0.087)
+      : lo + 0.058 + rnd() * Math.max(0.0, length - fit * 0.044 - 0.375)
   const first = x
-  const grouped = rnd() < 0.226 && !primary
+  const grouped = filed || (rnd() < 0.226 && !primary)
   const lineY = tape ? 0.202 : 0.201 + rnd() * 0.053
   const colour = Math.floor(rnd() * 17)
   const stride = [1, 5, 7, 11][Math.floor(4 * rnd())]
   const lean = rnd() < 0.46 ? 0.109 + 0.208 * rnd() : 0
   for (let j = 0; j < fit; j++) {
-    const cassette = primary ? (y > 1.3 ? j < 7 : j >= 14) : tape
+    const cassette = primary && !filed ? (y > 1.3 ? j < 7 : j >= 14) : tape
     const style = (series + j * stride + colour) % (cassette ? 16 : 24)
     const w = cassette ? 0.034 + rnd() * 0.006 : 0.021 + 0.031 * rnd()
     const h = cassette ? 0.197 + rnd() * 0.008 : grouped ? lineY : 0.186 + rnd() * 0.084
@@ -272,7 +283,7 @@ function stock(k: Kit, id: number, rnd: () => number, lo: number, hi: number, y:
     k.at([t, y + 0.5 * (Math.cos(a) * h + w * Math.sin(a)), z], [0, 0, a], () =>
       volume(k, style, cassette, w, h, d)
     )
-    x += w + 0.0012 + rnd() * 0.0028 + Math.sin(a) * h
+    x += w + (filed ? 0.00046 : 0.0012) + rnd() * 0.00191 + Math.sin(a) * h
   }
   k.shade([(x + first) / 2, y + 0.00041, 0.367], x - first, 0.124, 0.048, 0.64, up)
   k.shade([(x + first) / 2, y + 0.109, 0.299], x - first, 0.203, 0.11, 0.71)
@@ -353,7 +364,12 @@ export function shelving(k: Kit, s: number, tag: string) {
           const lo = -a + (bay * s) / 3 + 0.028,
             hi = lo + s / 3 - 0.056
           const primary = bay === 1 && (id === 5 || id === 6 || id === 2 || id === 9) && (i === 3 || i === 4)
-          if (primary || rnd() < 0.242) stock(k, id, rnd, lo, hi, y + 0.019, primary)
+          // Some bays have already been emptied. VHS runs staying together have
+          // a much more uniform outline than the remaining reference books.
+          const filed =
+            ((id === 7 && side < 0) || (id === 5 && side > 0) || (id === 12 && side > 0)) && i >= 2 && i <= 4
+          const odds = id % 5 === 1 ? 0.136 : id % 4 === 0 ? 0.342 : 0.224
+          if (primary || filed || rnd() < odds) stock(k, id, rnd, lo, hi, y + 0.019, primary, filed)
           else if (rnd() < 0.093) horizontal(k, lo + 0.216 + rnd() * (hi - lo - 0.431), y + 0.019, rnd, id)
           else if (rnd() < 0.05)
             print(indexCard, [lo + 0.151, y + 0.0196, 0.375], 0.145, 0.083, [-pi * 0.5, 0, 0.103])

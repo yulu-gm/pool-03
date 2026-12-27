@@ -4,6 +4,19 @@ import { STOREY } from './towers.ts'
 // Each outline is shared by the slab, railing, collision and plan drawing.
 // Storeys can overlap in X/Z. Only the two ramps and the tower join them.
 export const ramp: AABB = [54.79, 57.18, -23.04, -7.42]
+export const rampPours = 20
+export const stairCount = 24
+// Locate the load-bearing shoe on the flat of the pour/tread, not
+// on the continuous slope of the handrail. Heights are above the run.
+export function shoeOnRun(length: number, position: number, isRamp: boolean) {
+  const count = isRamp ? rampPours : stairCount
+  const depth = length / count
+  const i = Math.max(0, Math.min(count - 1, Math.floor(position / depth)))
+  return {
+    at: Math.max(i * depth + 0.095, Math.min((i + 1) * depth - 0.095, position)),
+    top: (STOREY * (i + 1)) / count + (isRamp ? 0.064 : 0),
+  }
+}
 export const flight: AABB = [32.84, 35.52, 16.2, 26.28]
 export const well: AABB = [52.536, 58.89, -18.65, -7.42]
 export const rooflight: AABB = [32.84, 38.15, 16.2, 26.28]
@@ -93,6 +106,14 @@ export function bounds(e: Edge, half = 0.064): AABB {
   const { horizontal, at, lo, hi } = e
   return horizontal ? [lo, hi, at - half, at + half] : [at - half, at + half, lo, hi]
 }
+// Only the free span has a thin steel edge. The stairwell has a thicker
+// concrete fascia, even where the handrails follow the same outline.
+export const stairRails: Edge[] = [
+  { horizontal: true, at: 16.2, lo: 32.84, hi: 38.15, sign: -1 },
+  { horizontal: true, at: 26.28, lo: 35.52, hi: 38.15, sign: 1 },
+  { horizontal: false, at: 38.15, lo: 16.2, hi: 26.28, sign: 1 },
+]
+export const bridgeRails = outline(crossway).filter((e) => !e.horizontal || e.at !== 29.94)
 export const rails: Edge[][] = [
   [],
   [
@@ -107,12 +128,7 @@ export const rails: Edge[][] = [
       sign: i ? 1 : -1,
     })),
   ],
-  [
-    { horizontal: true, at: 16.2, lo: 32.84, hi: 38.15, sign: -1 },
-    { horizontal: true, at: 26.28, lo: 35.52, hi: 38.15, sign: 1 },
-    { horizontal: false, at: 38.15, lo: 16.2, hi: 26.28, sign: 1 },
-    ...outline(crossway).filter((e) => !e.horizontal || e.at !== 29.94),
-  ],
+  [...stairRails, ...bridgeRails],
 ]
 export const perimeters = [1, 2].map((f) => {
   const outlineRects: AABB[] = f === 1 ? [...slabs[1], well, flight] : [...slabs[2].slice(0, 3), rooflight]
@@ -145,8 +161,10 @@ export const partitions: AABB[][] = [
     [38.15, 38.56, 16.1, 16.3],
   ],
 ]
+// Keep a clear egress line from the stairs. Trays and racks share their centreline.
+export const rackRows = [35.586, 41.38, 45.4, 49.42]
 export const frames: AABB[] = []
-for (const x of [37.36, 41.38, 45.4, 49.42])
+for (const x of rackRows)
   for (const z of [10.74, 14.22]) frames.push([x - 0.389, x + 0.389, z - 1.16, z + 1.16])
 export const furniture: AABB[][] = [
   [],
@@ -163,6 +181,7 @@ export const furniture: AABB[][] = [
     [33.63, 35.04, 14.06, 14.84],
     [26.03, 27.61, 26.32, 27.04],
     [15.6, 16.92, 26.3, 26.96],
+    [33.579, 35.086, 15.356, 15.979],
   ],
 ]
 export const walls: AABB[][] = [

@@ -3,6 +3,8 @@ import { M, type AABB, type V, type Surface } from './plan.ts'
 import {
   slabs,
   flight,
+  rampPours,
+  stairCount,
   well,
   ramp,
   rooflight,
@@ -12,6 +14,7 @@ import {
   furniture,
   frames,
   bridgeDoors,
+  bridgeRails,
   bounds,
   type Edge,
 } from './levels.ts'
@@ -63,14 +66,23 @@ export function upperWorks(
   // continue above the low end, so split the skirt into shallow pours.
   for (const s of [-1, 1]) {
     const x = s < 0 ? A : B
-    for (let i = 0; i < 20; i++) {
-      const z = C + (run * i) / 20,
-        next = z + run / 20
-      const top = ((i + 1) * h) / 20 + 0.064
+    for (let i = 0; i < rampPours; i++) {
+      const z = C + (run * i) / rampPours,
+        next = z + run / rampPours
+      const top = ((i + 1) * h) / rampPours + 0.064
       side('z', x + 0.13 * s, z, next, 0, top, s, M.cement)
-      side('z', x, z, next, (i * h) / 20, top, -s, M.cement)
+      side('z', x, z, next, (i * h) / rampPours, top, -s, M.cement)
       flat(Math.min(x, x + s * 0.13), Math.max(x, x + s * 0.13), z, next, top, M.cement)
-      side('x', z, Math.min(x, x + s * 0.13), Math.max(x, x + s * 0.13), (i * h) / 20, top, -1, M.cement)
+      side(
+        'x',
+        z,
+        Math.min(x, x + s * 0.13),
+        Math.max(x, x + s * 0.13),
+        (i * h) / rampPours,
+        top,
+        -1,
+        M.cement
+      )
     }
   }
   side('x', D, A - 0.13, B + 0.13, 0, 3.56, 1, M.cement)
@@ -78,7 +90,7 @@ export function upperWorks(
   // The first riser is visible from the switch room. The side returns
   // descend to a concrete plinth, with a continuous handrail above it.
   const [x, X, z, Z] = flight
-  for (let j = 0; j < 24; j++) {
+  for (let j = 0; j < stairCount; j++) {
     const a = z + j * 0.42,
       y = h + (j + 1) * 0.17
     flat(x, X, a, a + 0.42, y, M.linoleum)
@@ -111,10 +123,9 @@ export function upperWorks(
     solid(p, top + 2.37, ridge, M.distemper)
   side('x', 29.94, 36.59, 38.346, top + 2.46, ridge, -1, M.distemper)
   for (const x of bridgeDoors) side('x', 29.94, x - 0.83, x + 0.83, top + 2.27, ridge, -1, M.distemper)
-  for (const e of rails[2])
-    if (e.at > 29.94 || e.lo >= 29.94) edge({ ...e, sign: -e.sign }, top - 0.178, top, M.bridge)
+  for (const e of bridgeRails) edge({ ...e, sign: -e.sign }, top - 0.178, top, M.bridge)
   // Opal roof, dark mullions and suspended tie beams.
-  flat(...rooflight, ridge, M.skylit, -1, [1.49, 2.027, 2.42])
+  flat(...rooflight, ridge, M.skylit, -1, [1.84, 2.615, 3.22])
   for (let i = 1; i < 7; i++) {
     const z = 16.2 + 1.44 * i
     solid([32.84, 38.15, z - 0.062, z + 0.062], ridge - (i % 2 ? 0.108 : 0.311), ridge, M.conduit, false)
@@ -144,7 +155,7 @@ export function upperWorks(
         solid([44.721, 46.562, 21.422, 22.051], h + 0.873, h + 1.607, M.iron)
         solid([42.248, 43.06, 21.339, 21.92], h + 0.872, h + 1.151, M.riser)
       } else if (i === 4) solid([59.524, 60.475, -5.634, -5.136], h + 0.202, h + 0.766, M.shelves)
-      else solid(p, h, h + [2.24, 0, 0, 1.92][i], M.shelves)
+      else solid(p, h, h + [1.372, 0, 0, 1.92][i], M.shelves)
     }
     for (const [i, p] of furniture[2].entries()) {
       if (i === 1) {
@@ -152,6 +163,9 @@ export function upperWorks(
         for (let x of [33.742, 34.928])
           for (let z of [14.114, 14.746])
             solid([x - 0.023, x + 0.023, z - 0.023, z + 0.023], top, top + 0.408, M.iron)
+      } else if (i === 4) {
+        solid(p, top + 0.299, top + 0.439, M.riser)
+        solid([p[0], p[1], 15.862, 15.961], top + 0.442, top + 0.838, M.shelves)
       } else solid(p, top + (i === 0 ? 0 : 0.18), top + (i === 0 ? 0.872 : 0.751), M.riser)
     }
     for (const f of [1, 2])
@@ -172,7 +186,7 @@ export function upperWorks(
     flat(x - a, x + a, z - b, z + b, y, M.opal, -1, color)
   }
   // The desk lamp is an area source, behind a metal shade.
-  flat(43.064, 43.254, 21.374, 21.55, 5.576, M.indirect, -1, [19.14, 13.11, 6.92])
+  flat(43.064, 43.254, 21.374, 21.55, 5.576, M.indirect, -1, [36.14, 23.87, 10.92])
   // Visible spill beneath the loading sign at the head of the ramp.
   flat(55.594, 56.406, -23.912, -23.836, 2.901, M.indirect, -1, [10.19, 13.2, 13.24])
   // A vertical fire baffle shelters the return of the scissor stair.
@@ -196,14 +210,15 @@ export function upperLights(
   add(50.99, -2.85, mercury, true)
   add(50.63, 5.56, sodium, true)
   for (const [x, c] of [
-    [35.47, old],
+    [34.546, old],
+    [37.847, cold],
     [39.45, sodium],
     [43.47, old],
     [47.47, mercury],
     [51.43, old],
   ] as [number, V][])
     add(x, 11.99, c, true)
-  add(44.44, 19.08, mercury)
+  add(44.44, 19.08, [6.53, 10.183, 9.47])
   add(37.92, 27.89, old)
   for (const [x, c] of [
     [16.61, cold],

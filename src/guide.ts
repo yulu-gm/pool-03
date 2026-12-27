@@ -2,6 +2,7 @@ import { type Plan, type AABB, type V } from './plan'
 import { LOBBY, MOON } from './annex'
 import { reel } from './cast'
 import type { Walker } from './simulation'
+import { fieldTranslations } from './subtitles'
 import { upperLabels, notes, servicePlan } from './floorplan'
 import { ramp } from './levels'
 import { leg } from './walksheet'
@@ -184,6 +185,9 @@ export function guide(
     () => choose(true),
     near,
     (e: Capture, n: number) => {
+      const words = get('still-zh')
+      words.textContent = e.site === 'PA' ? fieldTranslations[n] || '' : ''
+      words.hidden = !words.textContent
       full.src = e.jpg
       full.alt = evidenceLabels[n]
       const file = get<HTMLAnchorElement>('save-index')
@@ -211,6 +215,8 @@ export function guide(
         img.alt = name
         photo.append(img)
         photo.onclick = () => {
+          get('still-zh').hidden = true
+          get('still-zh').textContent = ''
           full.src = entry.jpg
           full.alt = name
           const file = get<HTMLAnchorElement>('save-index')

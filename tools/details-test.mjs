@@ -135,8 +135,11 @@ try {
     o.control(35.32, 0, 1, 0, 1)
     draw('running-plant', 'plant', 13)
     const hands = a.hands.map((m) => m.rotation.z)
+    const pressure = () => ((1.936 - a.localHand.rotation.z) * 160) / 4.208
+    evidence.head = [pressure()]
     o.control(35.32, 0, 0, 1, 1)
     draw('idle-plant', 'plant', 15.4)
+    evidence.head.push(pressure())
     evidence.needles = a.hands.map((m, i) => Math.abs(m.rotation.z - hands[i]))
     draw('rest', 'hotel', 16)
     const y = a.cap.position.y
@@ -183,6 +186,10 @@ try {
   assert.equal(e.cam[1], 7)
   assert.equal(e.cam[0], e.hold)
   assert.deepEqual(e.rewind, [0, 0, false])
+  assert.ok(
+    Math.abs(e.head[0] - 50) < 0.3 && Math.abs(e.head[1] - 30) < 0.3,
+    'Pump gauge should retain static pressure'
+  )
   assert.ok(e.needles[0] > 2 && e.needles[1] > 1.2 && e.needles[2] < 0.03)
   assert.ok(e.strike > 0.006 && Math.abs(e.bell) < 0.0001)
   assert.ok(e.smoke && e.clear)

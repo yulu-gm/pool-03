@@ -294,54 +294,19 @@ export function makeFittings(plan: Plan, uniforms: Record<string, T.IUniform>) {
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     if (tag === 'exit') {
-      ctx.fillStyle = '#005531'
+      // Both faces mark the opening itself. A single arrow on the two
+      // opposing faces used to refer to opposite sides of the corridor.
+      const diffuser = ctx.createLinearGradient(0, 0, 0, 256)
+      diffuser.addColorStop(0, '#928a6d')
+      diffuser.addColorStop(0.46, '#f4ebd1')
+      diffuser.addColorStop(1, '#948e70')
+      ctx.fillStyle = diffuser
       ctx.fillRect(0, 0, 512, 256)
-      ctx.strokeStyle = '#cbffea'
-      ctx.lineWidth = 6
-      ctx.strokeRect(11, 11, 490, 234)
-      ctx.fillStyle = 'white'
-      ctx.fillRect(286, 35, 115, 187)
-      ctx.fillStyle = '#005531'
-      ctx.fillRect(330, 51, 71, 171)
-      ctx.fillStyle = 'white'
-      ctx.beginPath()
-      ctx.arc(323, 66, 15, 0, 2 * pi)
-      ctx.fill()
-      ctx.lineCap = 'round'
-      ctx.lineWidth = 17
-      ctx.strokeStyle = 'white'
-      const path = (p: number[][]) => {
-        ctx.beginPath()
-        ctx.moveTo(p[0][0], p[0][1])
-        p.slice(1).forEach(([x, y]) => ctx.lineTo(x, y))
-        ctx.stroke()
-      }
-      path([
-        [213, 130],
-        [79, 130],
-        [129, 86],
-      ])
-      path([
-        [79, 130],
-        [129, 174],
-      ])
-      path([
-        [290, 126],
-        [317, 97],
-        [350, 98],
-        [371, 124],
-      ])
-      path([
-        [333, 96],
-        [315, 147],
-        [361, 157],
-        [379, 199],
-      ])
-      path([
-        [315, 147],
-        [286, 183],
-        [252, 200],
-      ])
+      ctx.translate(256, 136)
+      ctx.scale(0.88, 1.21)
+      ctx.font = 'bold 201px Arial'
+      ctx.fillStyle = '#9a0804'
+      ctx.fillText('EXIT', 0, 0, 464)
     } else {
       ctx.font = tag.length < 3 ? 'bold 250px Arial' : 'bold 136px Arial'
       ctx.translate(256, 133)
@@ -360,7 +325,12 @@ export function makeFittings(plan: Plan, uniforms: Record<string, T.IUniform>) {
       .scale(new T.Vector3(size, size, size))
       .setPosition(...p)
     const upright =
-      kind === 'ladder' || kind === 'rail' || kind === 'stairRail' || kind === 'depth' || kind === 'drain'
+      kind === 'ladder' ||
+      kind === 'rail' ||
+      kind === 'stairRail' ||
+      kind === 'depth' ||
+      kind === 'drain' ||
+      kind === 'threshold'
     findSupport(p, upright ? [0, 1, 0] : kind === 'vent' ? [0, -1, 0] : [Math.sin(r), 0, Math.cos(r)])
     switch (kind) {
       case 'rail': {
@@ -629,17 +599,34 @@ export function makeFittings(plan: Plan, uniforms: Record<string, T.IUniform>) {
           }
         break
       }
+      case 'threshold': {
+        // Fluted aluminium covering the exposed end of the carpet and
+        // folding over the edge of the first submerged tread.
+        box([0, 0.003, 0.011], [2.924, 0.011, 0.084], brushed, 2, 0.002)
+        box([0, -0.013, -0.027], [2.924, 0.034, 0.009], brushed, 2, 0.002)
+        for (const z of [-0.016, -0.008, 0, 0.008]) box([0, 0.009, z], [2.918, 0.002, 0.0038], steel, 1)
+        for (let i = 0; i < 10; i++) {
+          const x = -1.385 + i * 0.308
+          cylinder([x, 0.009, 0.031], 0.006, 0.0024, steel, 1, undefined, 0.006, 9)
+          box([x, 0.0106, 0.031], [0.008, 0.001, 0.0014], dark, 0, 0, [0, i * 0.761, 0])
+        }
+        break
+      }
       case 'exit': {
         const ceiling = p[2] < -30.56 ? 2.72 : 2.76
         const gap = ceiling - p[1]
         box([0, (gap + 0.129) / 2, 0], [0.026, gap - 0.129, 0.037], brushed, 2)
         box([0, gap - 0.008, 0], [0.098, 0.018, 0.082], brushed, 2, 0.004)
         box([0, 0, 0], [0.55, 0.28, 0.084], [0.138, 0.16, 0.14], 0, 0.008)
-        print('exit', [0, 0, 0.043], 0.508, 0.247, [1.4, 1.84, 1.55], false, true)
+        for (const d of [-1, 1]) {
+          box([0.237 * d, 0.138, 0], [0.036, 0.012, 0.056], brushed, 2)
+          box([0.237 * d, -0.138, 0], [0.036, 0.012, 0.056], brushed, 2)
+        }
+        print('exit', [0, 0, 0.043], 0.508, 0.247, [1.23, 1.181, 0.952], false, true)
         add(
           new T.PlaneGeometry(0.508, 0.247),
           [0, 0, -0.043],
-          [0.72, 1.06, 0.79],
+          [1.097, 1.024, 0.844],
           4,
           [0, pi, 0],
           label('exit')

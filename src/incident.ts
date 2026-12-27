@@ -66,7 +66,7 @@ export const tapes = {
   hail: { at: cutToB1 + 3.719, words: 'Hello?', zh: '有人吗？' },
   request: { at: ringAt + 2.084, words: 'Can I hear last night’s call?', zh: '能让我听听昨晚那通电话吗？' },
   reach: { at: rollOver + 1.086, words: 'Hey, can you hear me?', zh: '喂，能听见我吗？' },
-  rescue: { at: rollOver + 3.461, words: 'Hold on. I’m coming in.', zh: '坚持住，我这就下去。' },
+  rescue: { at: rollOver + 3.461, words: 'Hold on. I’m coming in.', zh: '坚持住，我这就过来。' },
 } as const
 const translated = (line: keyof typeof tapes) => tapes[line].words + '　「' + tapes[line].zh + '」'
 export const lineOne = '7 月 16 日夜，封了四年的 00 号池呼救线响了。录音里没人说话。'
@@ -105,7 +105,7 @@ export const marks = [
   '05  /  TEL',
   '04  /  CARBON',
   '00  /  CH 17',
-  '00  /  23.10.32',
+  '00  /  CAM 04',
   '06  /  07.16',
   '06  /  07.17',
   'B1  /  CAM 02',
@@ -125,7 +125,7 @@ export const evidenceLabels = [
   '总机便条',
   '柜内存根',
   '串入的画面',
-  '落水前一秒',
+  '北岸台阶',
   '总机来电',
   '隔夜来访',
   '停车层监控',

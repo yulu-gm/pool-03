@@ -21,14 +21,14 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
       }
       box([0, 2.491, 0.026], [2.083, 0.113, 0.134], wood, 2)
       box([0, 2.651, 0.053], [0.916, 0.295, 0.129], 0x323023, 14)
-      text(tag, [0, 2.652, 0.121], 0.647, 0.198, 0xffdc9b, 4, 'serif')
+      text(tag === 'STAIR' ? 'STAIR B' : tag, [0, 2.652, 0.121], 0.647, 0.198, 0xffdc9b, 4, 'serif')
       break
     }
     case 'motel': {
       const [floor, , col] = tag.split('-').map(Number)
       const low = floor < 2
       const color = rand() < 0.81 ? 0x353f44 : 0x777d75
-      box([0, -0.883, 0.091], [1.948, 0.096, 0.281], cap, 26)
+      box([0, -0.883, 0.118], [1.948, 0.096, 0.227], cap, 26)
       if (low) box([0, -0.852, 0.224], [1.899, 0.016, 0.027], 0x8a948d, 26)
       for (const a of [-1, 1]) {
         box([a * 0.878, 0, 0.073], [0.079, 1.76, 0.145], color, 1)
@@ -108,8 +108,8 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
     }
     case 'sill': {
       const span = o.p[2] === 29.94 && Math.abs(o.p[1] - 9.63) < 0.01 ? 5.812 : s
-      box([0, 0.19, 0.085], [span, 0.136, 0.183], 0x92938c, 1)
-      box([0, 0.086, 0.064], [span, 0.061, 0.136], 0x413f38, 1)
+      box([0, 0.19, 0.091], [span, 0.136, 0.171], 0x92938c, 1)
+      box([0, 0.086, 0.07], [span, 0.061, 0.124], 0x413f38, 1)
       for (let x of [-s * 0.45, s * 0.45]) {
         cyl([x, 1.605, 0.131], 0.064, 3.21, 0x483f34, 7, X, 0.064, 10)
         cyl([x, 0.795, 0.131], 0.082, 0.083, steel, 1, X, 0.082, 10)
@@ -173,18 +173,24 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
       // Local +Z follows the upward run, +X points towards the central void.
       railHardware(k)
       const rise = 2.04
+      const railAt = (z: number) => 1.066 + ((rise + 0.11) * (z + 0.156)) / 5.624
       for (let i = 0; i <= 12; i++) {
-        const z = i * 0.44,
-          y = i * 0.17
-        const x = -0.031
-        box([x, y + 0.536, z], [0.033, 1.106, 0.033], rail, 1)
-        if (i < 12)
-          for (let j = 1; j < 3; j++) box([x, y + 0.619, z + 0.147 * j], [0.017, 0.976, 0.017], rail, 1)
+        const t = 0.44 * i,
+          floor = Math.min(12, i + 1) * 0.17
+        // Base plates lie on the treads at +63 mm. The upper cut of
+        // every baluster follows the sloped handrail, not the next tread.
+        for (let j = 0; j < (i === 12 ? 1 : 3); j++) {
+          const z = t + 0.063 + (j * 0.44) / 3
+          const lo = floor + (j ? -0.004 : i < 12 ? 0.012 : -0.007),
+            hi = railAt(z)
+          const w = j ? 0.017 : 0.033
+          box([-0.037, (lo + hi) / 2, z], [w, hi - lo, w], rail, 26)
+        }
       }
       for (let x of [-0.037, -3.063]) {
         rod([x, 1.066, -0.156], [x, rise + 1.176, 5.468], 0.042, rail, 1, 0.042, 9)
       }
-      rod([-0.037, 0.218, 0], [-0.037, rise + 0.218, 5.28], 0.023, 0x323739, 1)
+      rod([-0.037, 0.239, 0.063], [-0.037, rise + 0.239, 5.343], 0.023, 0x323739, 1)
       for (let i = 0; i <= 8; i++) box([i * 0.169, 0.54, -0.035], [0.032, 1.084, 0.032], rail, 1)
       box([0.678, 1.073, -0.038], [1.433, 0.071, 0.077], rail, 1)
       break
@@ -196,9 +202,13 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
     }
     case 'stair-lobby': {
       box([0, 2.979, -1.038], [1.48, 0.091, 0.528], frame, 1)
-      box([1.023, 2.669, 0.044], [0.062, 0.286, 0.623], black, 1)
-      rect([1.078, 2.664, 0.044], 0.586, 0.239, [0.026, 0.626, 0.317], 5, [0, pi / 2, 0])
-      text('OUT', [1.083, 2.663, 0.04], 0.48, 0.171, ivory, 4, 'sans-serif', [0, pi / 2, 0])
+      for (const x of [-0.524, 0.524]) {
+        rod([x, 3.019, -1.038], [x, 3.9, -1.038], 0.009, steel, 1)
+        cyl([x, 3.876, -1.038], 0.044, 0.042, frame, 1)
+      }
+      box([1.475, 2.723, 0.06], [0.076, 0.284, 0.649], frame, 1)
+      rect([1.514, 2.729, 0.06], 0.608, 0.237, [0.026, 0.419, 0.211], 5, [0, pi / 2, 0])
+      text('EXIT', [1.518, 2.724, 0.06], 0.436, 0.177, ivory, 4, 'sans-serif', [0, pi / 2, 0])
       break
     }
   }

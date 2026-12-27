@@ -1,3 +1,4 @@
+import { washKit } from './washkit'
 import { type Kit, up, dirZ, ink, X } from './workshop'
 import { graphic, fill, type, line, border, stain } from './print'
 import { screw, hinge } from './hardware'
@@ -26,23 +27,11 @@ export function locker(k: Kit, x: number) {
     for (const s of [-1, 1]) box([s * 0.219, 0.947, 0.214], [0.017, 1.841, 0.408], green, 26)
     for (const y of [0.081, 1.547, 1.854]) box([0, y, 0.22], [0.44, 0.017, 0.389], 0x3a605d, 26)
     k.rod([-0.2, 1.49, 0.211], [0.2, 1.49, 0.211], 0.012, metal, 1)
-    for (let j = 0; j < 5; j++)
-      k.bevel(
-        [0.117 + j * 0.015, 1.211, 0.186 + Math.cos(j * 4.1) * 0.024],
-        [0.032, 0.569, 0.135],
-        j % 3 ? 0x74888a : 0x546c6f,
-        8,
-        0.013
-      )
+    washKit(k)
     k.bevel([0, 1.068, 0.251], [0.41, 0.014, 0.321], 0x627c77, 26, 0.004)
     k.bevel([0, 1.057, 0.409], [0.407, 0.026, 0.008], metal, 7, 0.003)
     k.box([-0.029, 1.136, 0.17], [0.176, 0.111, 0.021], 0x344c46, 7)
     k.shade([-0.034, 1.0757, 0.324], 0.241, 0.154, 0.061, 0.826, up)
-    for (let j = 0; j < 3; j++) {
-      const x = -0.126 + j * 0.118
-      k.cyl([x, 0.163, 0.351], 0.041, 0.135, j ? 0x787163 : 0x83917e, 26, X, 0.046, 11)
-      k.cyl([x, 0.232, 0.351], 0.041, 0.011, metal, 1)
-    }
   } else {
     box([0, 0.939, 0.201], [0.456, 1.869, 0.399], green, 26)
     box([0, 0.968, 0.407], [0.443, 1.794, 0.022], 0x162b2a, 0)

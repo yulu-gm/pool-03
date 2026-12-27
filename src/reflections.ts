@@ -26,6 +26,8 @@ export function indoorProbes(
     [24.12, 1.62, 34.832, 21.75, 0, 29.62, 32.63, 7.04, 41.02],
     [47.28, 1.523, -50.91, 36.91, 0, -55.96, 62.12, 3.62, -37.32],
     [41.693, 1.426, 20.793, 39.14, 0, 14.94, 44.4, 3.04, 26.0],
+    [54.03, 1.584, 15.11, 51.6, 0, 5.32, 56.58, 3.04, 26],
+    [50.61, 5.671, -0.614, 48.7, 4.08, -4.26, 53.22, 7.74, 2.02],
     [-0.51, 1.753, 35.501, -10, 0, 26.32, 9.46, 4.18, 44.32],
     [44.02, 5.6, 19.01, 40.42, 4.08, 16.2, 47.15, 7.74, 22.24],
     [43.27, 5.57, 11.711, 32.84, 4.08, 7.42, 53.22, 7.74, 16.2],
@@ -38,16 +40,30 @@ export function indoorProbes(
   }))
   let active = -1
   function select(eye: T.Vector3) {
-    const index = stations.findIndex(
-      (p) =>
-        eye.y >= p.min.y &&
-        eye.y < p.max.y &&
-        eye.x > p.min.x - 1 &&
-        eye.x < p.max.x + 1 &&
-        eye.z > p.min.z - 1 &&
-        eye.z < p.max.z + 1
-    )
-    if (index === active) return
+    // Fade as the lens leaves the capture volume. Where two rooms
+    // touch, let the box-projected light die away at their common door
+    // instead of switching the sampled room in a single frame.
+    let index = -1,
+      nearest = Infinity,
+      next = Infinity
+    for (const [i, s] of stations.entries()) {
+      if (eye.y < s.min.y || eye.y >= s.max.y) continue
+      const gap = Math.max(s.min.x - eye.x, eye.x - s.max.x, s.min.z - eye.z, eye.z - s.max.z)
+      if (gap < nearest) {
+        next = nearest
+        nearest = gap
+        index = i
+      } else next = Math.min(next, gap)
+    }
+    if (nearest >= 1) index = -1
+    const blend =
+      index < 0
+        ? 0
+        : T.MathUtils.smoothstep(1 - nearest, 0, 0.895) * T.MathUtils.smoothstep(next - nearest, 0, 1.097)
+    if (index === active) {
+      u.reflectRegion.value = blend
+      return
+    }
     active = index
     u.indoor.value = null
     u.reflectRegion.value = 0
@@ -81,7 +97,7 @@ export function indoorProbes(
     u.reflectOrigin.value.copy(s.at)
     u.reflectRoomMin.value.copy(s.min)
     u.reflectRoomMax.value.copy(s.max)
-    u.reflectRegion.value = index + 1
+    u.reflectRegion.value = blend
   }
   return select
 }
@@ -90,13 +106,13 @@ uniform samplerCube indoor;
 uniform vec3 reflectOrigin,reflectRoomMin,reflectRoomMax;
 uniform float reflectRegion;
 vec3 localGlint(vec3 P,vec3 ray,float roughness){
-   if(reflectRegion<.5)return vec3(0.);
+   if(reflectRegion<.001)return vec3(0.);
    vec3 outside=max(reflectRoomMin-P,P-reflectRoomMax);
    if(max(max(outside.x,outside.y),outside.z)>.07)return vec3(0.);
    vec3 bound=mix(reflectRoomMin,reflectRoomMax,step(vec3(0.),ray));
    vec3 dt=abs(bound-P)/max(abs(ray),vec3(.001));
    vec3 hit=P+ray*min(dt.x,min(dt.y,dt.z));
    vec3 env=textureLod(indoor,hit-reflectOrigin,roughness).rgb;
-   return min(env,vec3(3.67));
+   return min(env,vec3(3.67))*reflectRegion;
 }
 `

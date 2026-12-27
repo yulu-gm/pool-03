@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { castIron, chaseGlints } from './foundry'
 import { organic, translucence } from './organic'
 import { crystal } from './instruments'
 import { contactAtlas } from './occlusion'
@@ -115,6 +116,7 @@ const frag =
   indoorLight +
   /* glsl */ `
 uniform sampler2D tProbes,tSigns,tPaint,tPrint,tSteel,tWalnut;
+uniform mat4 modelMatrix;
 uniform float steam;
 uniform vec2 transport;
 uniform vec3 liftSignal;
@@ -187,6 +189,7 @@ float strip(vec3 r,vec3 origin,vec2 halfSpan,float polish){
  float spread=.016+(1.007-min(1.,polish))*.117*d;
  return (1.-smoothstep(-spread*.62,spread,max(gap.x,gap.y)))/(1.+d*.27);
 }
+${chaseGlints}
 float luminaires(vec3 r,float gloss){
  if(P.x>36.4&&P.z< -37.2){
     vec2 s=vec2(47.16-P.x,-47.63-P.z);
@@ -217,7 +220,7 @@ void main(){
  float shine=.0;
  vec3 emit=vec3(.0);
  vec3 direction=normalize(vec3(-.547,.75,.353));
- ${organic} if(abs(m-1.)<.23||abs(m-14.)<.23||abs(m-7.)<.23||abs(m-26.)<.23){
+ ${organic} ${castIron} if(abs(m-1.)<.23||abs(m-14.)<.23||abs(m-7.)<.23||abs(m-26.)<.23){
    bool dirty=abs(m-7.)<.23, enamel=m>25.;
    vec3 mill=texture2D(tSteel,sheet*.742+.023*wear.rg).rgb;
    float nick=texture2D(tField,q*vec2(3.,19.)).r;
@@ -231,6 +234,40 @@ void main(){
    c*=mix(.781+.17*nick+.127*noise.b+.161*wear.y,weathering,dirty?.76:enamel?.56:.11);
    if(enamel||dirty)c=mix(c,vec3(.32,.283,.21),chip*.61*pitting);
    shine=(dirty?.471:enamel?.419:.833)-.295*rust+.16*chip;
+ }else if(abs(m-77.5)<.72){
+   // BAY 06. Fold, paint, abrasion and the stencilled number all travel
+   // with the curtain. Integrate the trough and hem separately. Neither
+   // one should glitter as the operator walks towards the door.
+   vec2 local=P.xy-modelMatrix[3].xy;
+   // A low cart has bowed three slats and left rubber on the projecting lip.
+   vec2 dent=(local-vec2(-.575,.593))*vec2(2.11,8.21);
+   float bend=exp(-dot(dent,dent));
+   float row=(local.y-.1025)/.081+.131*bend;
+   float footprint=clamp(fwidth(row),.001,1.);
+   float d=abs(fract(row+.5)-.5);
+   float h=abs(fract(row+.412)-.5);
+   float gain=1.-smoothstep(.21,.68,footprint);
+   float rim=(1.-smoothstep(.023,.088+.48*footprint,h))*.127/(.127+.68*footprint);
+   float valley=(1.-smoothstep(.025,.061+.5*footprint,d))*.092/(.092+.68*footprint);
+   vec3 mill=texture2D(tSteel,local*.746).rgb;
+   vec3 w=texture2D(tField,local*vec2(1.17,3.26)).rgb;
+   float stain=smoothstep(.16,.307,mill.r-mill.b+.13*w.r);
+   float old=sin(68.73*floor(row)+4.51);
+   float paint=.756+.605*mill.g+.16*w.g+.062*old;
+   if(m>77.5){
+     coverage=texture2D(tSigns,tc).r*smoothstep(.021,.392,.531*w.r+.45*w.b+.203*mill.g);
+     paint*=.923-.463*valley*gain;
+   }else c=mix(c,vec3(.166,.06,.027),stain*.465);
+   float edgeRub=smoothstep(1.234,1.429,abs(local.x)+.046*(w.x-.5));
+   float low=1.-smoothstep(.09,.51,local.y+.19*(w.g-.5));
+   float scuff=1.-smoothstep(.003,.026+.062*w.x,abs(local.y-.583-.027*local.x-.031*w.r));
+   float damp=smoothstep(.339,.678,.45*w.r+.62*mill.g+.208*stain);
+   c=mix(c,vec3(.069,.044,.022),.69*damp*max(low,edgeRub));
+   c*=paint*(.875+.15*smoothstep(.05,.39,local.y)-.28*edgeRub-.57*scuff*bend*(.4+damp));
+   c+=vec3(.047,.036,.021)*damp*rim*gain*max(edgeRub,bend);
+   c*=.958+gain*(.073*(fract(row)-.5)-.524*valley+.29*rim);
+   n=normalize(n+.035*(w-.5)+vec3(-.071*dent.x*bend,.056-.33*dent.y*bend+gain*(.187*rim-.23*valley),.0));
+   shine=.113+.041*mill.g+.073*gain*rim;
  }else if(abs(m-2.)<.23||abs(m-33.)<.23){
    vec2 grain=m<3.?sheet:sheet.yx;
    vec3 slab=texture2D(tWalnut,grain*vec2(.773,1.19)+vec2(.627*col.g,.363*col.b)).rgb;
@@ -241,9 +278,7 @@ void main(){
    n=normalize(n+vec3(.0,slab.r-.634,noise.x)*.147);
    shine=.113+.103*fibre-.04*aged;
  }else if(m>2.8&&m<4.25||abs(m-24.)<.23){
-   vec4 label=texture2D(tSigns,tc);
-   coverage=label.a;
-   c*=label.rgb;
+   coverage=texture2D(tSigns,tc).r;
    if(m>20.)coverage*=smoothstep(.19,.397,.36*wear.x+.29*noise.g+.264*wear.r+.17-.35*patina);
    if(abs(m-4.)<.23)emit=c*.76;
  }else if(abs(m-5.)<.23){
@@ -255,6 +290,16 @@ void main(){
    c*=clamp(.69+wear.r*.38+noise.g*.17+salt*.34-.427*bottom-.18*patina,.26,1.44);
    n=normalize(n+noise*.148);
    shine=.054+.134*bottom;
+ }else if(abs(m-73.)<.24){
+   float end=min(tc.y,1.-tc.y);
+   float selvedge=1.-smoothstep(.012,.021,end);
+   float yarn=texture2D(tField,q*vec2(5.,18.)).g;
+   float band=1.-smoothstep(.011,.018,abs(end-.043));
+   float seam=1.-smoothstep(.0008,.0031,abs(end-.017));
+   c*=.659+.257*yarn+.233*wear.g+.28*noise.b+.119*selvedge-.36*seam;
+   c*=1.-vec3(.61,.436,.387)*band;
+   n=normalize(n+.231*noise);
+   shine=.035;
  }else if(abs(m-61.)<.24){
    float hem=smoothstep(.959,.966,tc.y);
    float thread=1.-smoothstep(.0005,.002+fwidth(tc.y),abs(tc.y-.969));
@@ -353,12 +398,20 @@ void main(){
    c*=.93+.286*noise.x+.244*wear.y-.86*seed*crisp;
    c+=vec3(.73,.317,.061)*seed*seed*crisp;
    shine=.264;
- }else if(abs(m-25.)<.22||abs(m-32.)<.22||abs(m-58.)<.22){
+ }else if(abs(m-25.)<.22||abs(m-74.)<.22||abs(m-32.)<.22||abs(m-58.)<.22){
    vec4 decal=texture2D(tPrint,tc);
    c*=pow(decal.rgb,vec3(2.13))*(.935+.084*wear.r+.102*noise.g-.117*patina);
    coverage=decal.a;
    if(abs(m-32.)<.22)emit=c*.843;
    shine=.037;
+   if(abs(m-74.)<.22){
+     // Fired enamel. Keep light letters behind the same grazing sheen
+     // as the background and introduce faint, directional rain streaks.
+     float dirt=texture2D(tField,vec2((P.x+P.z)*1.91,P.y*.213)).r;
+     c*=.944+.187*dirt-.182*aged+.105*noise.r;
+     n=normalize(n+.031*noise);
+     shine=.094+.095*wear.g-.074*aged;
+   }
  }else if(abs(m-27.)<.22||abs(m-57.)<.22||abs(m-6.)<.22||abs(m-37.)<.22){
    float scratch=texture2D(tSteel,sheet*.694).g;
    float dust=smoothstep(.24,.64,scratch*.48+.184*noise.r+.251*wear.b+.197*patina);
@@ -465,25 +518,45 @@ void main(){
    emit=c*counter(tc);
    c=vec3(.005,.012,.011);
  }else c*=.923+.169*wear.y+.133*noise.g-.134*patina;
+ if(P.x>13.26&&P.x<14.85&&P.z< -35.232&&P.z> -37.33&&P.y<.09){
+   float h=P.y+.115+.047*(wear.r-.5)+.009*(noise.g-.5);
+   float paper=step(24.5,m)*step(m,25.5)+step(28.5,m)*step(m,29.5);
+   float tide=exp(-abs(h-.029)*89.);
+   float wicking=(1.-smoothstep(.001,.049+.026*paper,h))*(1.-.446*paper*(1.-smoothstep(-.53,-.42,P.y)));
+   c*=1.-vec3(.327,.297,.255)*wicking-.151*paper*wicking;
+   c=mix(c,vec3(.201,.169,.095)*(.74+.629*wear.r),tide*.417);
+   shine+=.32*tide+.134*wicking;
+ }
  if(coverage<.38||mirror>.5&&P.y<-.115)discard;
  float pulse=failingTube(P);
  vec3 probes=diffuseAt(P+n*.149,n);
+ // An enamel sign flush against a wall can fall between probes in
+ // the masonry. Sample a little farther out into its own room.
+ if(abs(m-74.)<.22){
+   vec3 room=diffuseAt(P+n*.479,normalize(n+vec3(.0,.37,.0)));
+   probes=max(probes,.739*room+.165*probes+.009);
+ }
  if(m>56.5&&m<58.5)probes=max(probes,.84*diffuseAt(P+n*.461+vec3(.0,.336,.0),vec3(.0,.879,.476))+.027);
- vec3 lum=probes+.0019+.048*max(.0,n.y)*sqrt(probes);
+ vec3 lum=probes+lightThroughOpenings(P,n)+.0019+.048*max(.0,n.y)*sqrt(probes);
+ bool plant=P.x>32.119&&P.x<56.581&&P.y<3.041&&P.z>5.319&&P.z<26.001;
  vec3 beam=torch(P,n);
  ${translucence}
  // The coarse coating on stock labels scatters the camera lamp. Keep
  // reflected light out of the clipped shoulder of the DV white response.
- if(abs(m-25.)<.22||abs(m-29.)<.22||abs(m-38.)<.22){
-    float scatter=P.z< -37.18&&P.x>36.41?.72:.369;
+ if(abs(m-25.)<.22||abs(m-74.)<.22||abs(m-29.)<.22||abs(m-38.)<.22){
+    float scatter=plant||abs(m-74.)<.22?.813:P.z< -37.18&&P.x>36.41?.72:.369;
     beam/=1.+scatter*max(.0,beam.g-.25);
+ }
+ bool casting=abs(m-72.)<.22||abs(m-75.5)<.74;
+ if(plant && (casting||abs(m-7.)<.22||abs(m-26.)<.22||abs(m-14.)<.22||abs(m-1.)<.22)){
+    beam/=1.+.265*max(.0,beam.g-.43);
  }
  vec3 pivot=P-vec3(47.16,1.217,-33.279);
  if(abs(pivot.x)<.42&&abs(pivot.y)<.62&&abs(pivot.z)<.45){
     float a=-2.643*(1.-blackout);
     vec2 grip=mat2(cos(a),sin(a),-sin(a),cos(a))*vec2(-.161,.041);
     lum*=1.-.648*handleShadow(pivot,vec3(.0,1.255,1.289),grip,vec2(.71,.133));
-    if(flash>.001)beam*=1.-.92*handleShadow(pivot,beamOrigin-P+pivot,grip,vec2(.032));
+    if(flash>.001&&hasBeam<.5)beam*=1.-.92*handleShadow(pivot,beamOrigin-P+pivot,grip,vec2(.032));
  }
  vec3 lit=lum*pulse+beam+sunColor*sunAt(P,n)*max(.0,dot(n,toSun));
  if(P.z< -30.58&&P.x>21.&&P.x<32.613){
@@ -536,15 +609,28 @@ void main(){
    float band=pow(sat(r.y),19.);
    vec3 spec=diffuseAt(P+.11*n,r)*pulse;
    vec3 tint=abs(m-14.)<.22||abs(m-46.)<.22?vec3(1.,.679,.312):vec3(1.);
-   color+=shine*tint*((.93*spot+.37*soft+1.81*band+.099+.32*grazing)*spec+.035*grazing*sqrt(probes)*pulse);
+   if(plant){
+     float patinated=clamp(.67+.29*wear.x+.281*noise.g-.23*patina,.29,1.);
+     vec3 glint=plantStrip(r,shine);
+     color+=tint*shine*patinated*(glint*(.56+.83*shine+.87*grazing)*pulse+
+           (.42*band+.063+.274*grazing)*spec+.028*grazing*sqrt(probes)*pulse);
+   }else color+=shine*tint*((.93*spot+.37*soft+1.81*band+.099+.32*grazing)*spec+.035*grazing*sqrt(probes)*pulse);
    float highlight=luminaires(r,shine);
    color+=tint*shine*highlight*vec3(.792,.911,.88)*(.22+.9*shine+1.17*grazing)*pulse;
    float reflectivity=m>45.5&&m<47.5?(m<46.5?.583:.163):abs(m-28.)<.2?.533:abs(m-14.)<.2?.294:abs(m-1.)<.2?.144:abs(m-42.)<.22?.231:abs(m-9.)<.22?.134:.0;
-   if(reflectivity>.01&&quality>.1){
+   if(casting)reflectivity=.136*shine;
+   else if(abs(m-26.)<.22||abs(m-74.)<.22)reflectivity=.079*shine;
+   if(reflectivity>.01&&quality>.1&&reflectRegion>.001){
       float mip=m>45.5&&m<47.5?.623+.713*aged:abs(m-9.)<.22?.804:1.56+.534*aged;
+      if(casting||abs(m-26.)<.22||abs(m-74.)<.22)mip=3.65-1.546*shine;
       color+=tint*localGlint(P,r,mip)*reflectivity*(.654+.76*grazing)*pulse;
    }
-   color+=shine*pow(sat(dot(r,v)),95.)*torch(P,n)*.629;
+   if(flash>.001){
+     // At arm's length the lamp is well away from the optical axis.
+     float facing=sat(dot(r,normalize(beamOrigin-P)));
+     if(plant)color+=shine*pow(facing,casting?42.+60.*shine:88.)*beam*.347;
+     else color+=shine*pow(facing,95.)*beam*.629;
+   }
  }
  if(P.z>26.||P.x>31.8||P.x>21.&&P.z< -30.)color=airOf(color,P);
  else color=haze(color,P);
@@ -560,7 +646,13 @@ export function atelier(uniforms: Uniforms) {
   sheet.width = sheet.height = 2048
   const g = sheet.getContext('2d')!
   const cache = new Map<string, number>()
+  // Stencilled glyphs are monochrome. Store coverage in red, leaving
+  // the ink colour on the mesh. This also frees room for the larger
+  // full-colour sheet of small type and equipment faces.
+  g.fillStyle = 'black'
+  g.fillRect(0, 0, sheet.width, sheet.height)
   const signs = new T.CanvasTexture(sheet)
+  signs.format = T.RedFormat
   signs.anisotropy = 8
   function label(text: string, font: string = 'sans-serif', style = 'bold') {
     const key = style + font + text

@@ -1,6 +1,7 @@
 // Use the public interaction keys. Camera relocations skip only the long,
 // level stretches which are covered by the separate physical route tests.
 import { chromium } from 'playwright-core'
+import { tapes } from '../src/incident.ts'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -30,6 +31,19 @@ const p = await browser.newPage({
   hasTouch: mobile,
 })
 const errors = []
+const captions = new Set()
+await p.exposeFunction('observeCaption', (text) => {
+  captions.add(text)
+})
+await p.addInitScript(() =>
+  document.addEventListener('DOMContentLoaded', () => {
+    const node = document.getElementById('subtitle')
+    if (node)
+      new MutationObserver(() => {
+        if (!node.hidden && node.textContent) window.observeCaption(node.textContent)
+      }).observe(node, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] })
+  })
+)
 p.on('pageerror', (e) => errors.push(e.message.slice(0, 428)))
 p.on('console', (e) => {
   if (e.type() === 'error') errors.push(e.text().slice(0, 453))
@@ -234,7 +248,9 @@ try {
     localStorage.getItem('pool03.nightshift.2')?.length,
   ])
   assert.ok(done[0].saved && done[0].evidence === 13 && done[1].locks > 19 && done[2] < 950000)
-  console.log('Reviewed both tapes', done)
+  for (const phrase of Object.values(tapes))
+    assert.ok(captions.has(phrase.zh), 'Missing caption for ' + phrase.words)
+  console.log('Reviewed both tapes and all four spoken captions', done)
   await use('放下寻像器')
   await check(() => handoff.report().detail === 'cassette' && !!handoff.current().stills[16])
   await shot('cassette')

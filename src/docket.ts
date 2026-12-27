@@ -1,3 +1,4 @@
+import { sheet } from './carbon'
 import { listening } from './compare'
 import { entries, note as remark, sequence, marks } from './incident'
 import { destination, evidenceLabels, type CaseFile, type NightShift, type Capture } from './handoff'
@@ -32,6 +33,13 @@ export function dossier(
     btn = get<HTMLButtonElement>('save-case')
   const local = get('case-local')
   const compare = listening(handoff, get('sound-reel'))
+  // The original carbon copy stays with the duty sheet. It isn't an
+  // exposure, and reviewing it must not add a still or advance the case.
+  get('order-copy').onclick = () =>
+    enlarge(
+      { stamp: '1998.07.18   06:40', site: 'PA', jpg: sheet('dispatch').toDataURL('image/jpeg', 0.962) },
+      0
+    )
   function lay() {
     const state = handoff.current(),
       goal = destination(state)

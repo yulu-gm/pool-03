@@ -1,3 +1,6 @@
+import { lampVisibility } from './fieldlight'
+import { boardSites } from './fixtures'
+import { diffusers } from './diffusers'
 import { liquid, apparentPosition } from './water'
 import { waterTransfer } from './tracks'
 import { operatorLight } from './operator'
@@ -50,6 +53,7 @@ float sunAt(vec3 pos,vec3 n){
   }
   return a*castShade(pos);
 }
+${lampVisibility}
 vec3 torch(vec3 pos,vec3 n){
   if(flash<.001)return vec3(0.);
   vec3 l=beamOrigin-pos;
@@ -58,7 +62,7 @@ vec3 torch(vec3 pos,vec3 n){
   float theta=max(0.,dot(-l,beamDir));
   float r=1.-theta;
   float pat=1.6*exp(-r*10.)+5.8*exp(-r*79.)+.7*exp(-sq((r-.034)*46.));
-  return vec3(1.05,1.,.825)*pat*max(0.,dot(n,l))*flash/(1.+.35*d*d);
+  return vec3(1.05,1.,.825)*pat*max(0.,dot(n,l))*flash*lampShade(pos,n,l,d)/(1.+.35*d*d);
 }
 uniform vec4 contacts[10];
 float occlusion(vec3 p){
@@ -112,6 +116,7 @@ export const buildingFrag =
   lightCommon +
   liquid +
   waterTransfer +
+  diffusers +
   /* glsl */ `
 uniform sampler2D tLight,tReflected;
 uniform float bounceReady;
@@ -148,6 +153,18 @@ vec3 glazing(vec3 p,vec3 r,float rough){
   vec3 probe=p+r*min(d.x,min(d.y,d.z))-vec3(-1.6,1.36,4.6);
   return textureLod(tEnv,probe,clamp(rough*17.4+.61,1.5,5.7)).rgb;
 }
+// Negative left in the printed vinyl under the removed backboard.
+float ghostSign(vec3 p,vec4 rect,float roughness){
+ vec2 local=p.xz-rect.xy;
+ if(dot(local,local)>1.17)return 1.;
+ float orth=mix(abs(local.y),abs(local.x),rect.w);
+ if(orth>.004)return 1.;
+ float u=mix(local.x,local.y,rect.w);
+ vec2 d=abs(vec2(u,p.y-1.515))-rect.z*vec2(.5,.321);
+ float mask=max(d.x,d.y)+.009*roughness;
+ float ring=exp(-sq((mask-.009)*74.));
+ return 1.+.147*(1.-smoothstep(-.021,.013,mask))-.284*ring;
+}
 float leaves(vec2 p,vec2 deriv){
   vec2 r=p/vec2(.204,.358);
   float row=floor(r.x);
@@ -181,11 +198,38 @@ void main(){
     gl_FragColor=vec4(sky,1.);return;
   }
   if(mat>8.5&&mat<9.5){
-    float f=clamp(min(min(faceUV.x,faceUV.y),min(1.-faceUV.x,1.-faceUV.y))*16.,0.,1.);
-    float tubes=sin(faceUV.y*18.84955)*.5+.5;
-    float louvers=stripe(faceUV.x*22.,.027,du.x*22.);
-    vec3 lc=col*(.39+.61*f)*(.87+.19*tubes)*(1.-louvers*.62);
-    gl_FragColor=vec4(lc*(.97+.025*flicker),1.);
+    vec3 lens=troffer(faceUV,q,col,max(.0,dot(n,view)));
+    gl_FragColor=vec4(lens*(.971+.029*flicker),1.);
+    return;
+  }
+  if(mat>36.5&&mat<37.5){
+    vec2 mesh=vec2(q.x+q.y,q.y-q.x)*45.;
+    float wire=lampGrid(mesh,.029);
+    vec3 glass=texture2D(tField,q*.532).rgb;
+    vec3 transmitted=col*(.771+.471*glass.g+.21*glass.b)*(1.-.58*wire);
+    float edge=min(min(faceUV.x,1.-faceUV.x)*2.,min(faceUV.y,1.-faceUV.y));
+    transmitted*=.47+.53*smoothstep(.0,.103,edge);
+    // Project a ray to the slat guides. At a distance one DV sample may
+    // cover multiple aluminium folds. Integrate their area instead of
+    // depth-testing a stack of subpixel quads against the bright glass.
+    vec2 dir=view.xy/max(.192,view.z);
+    vec2 guide=P.xy-vec2(16.34,2.182)+dir*.036;
+    float rail=clamp(floor(guide.x/.992+.5),-1.,1.);
+    float height=rail==0.?18.:21.;
+    float tilt=rail<0.?-.024:(rail==0.?.014:.006);
+    float axis=guide.x-rail*.992;
+    float row=-guide.y/(.048-tilt*axis/height);
+    float fw=max(.0001,fwidth(row));
+    float distance=abs(fract(row+.5)-.5);
+    float width=clamp(.367+.061*rail+.27*dir.y,.195,.488);
+    float weight=1.-smoothstep(width-.5*fw,width+.5*fw,distance);
+    float crisp=1.-smoothstep(.29,1.032,fw);
+    weight=mix(2.*width,weight,crisp);
+    float inside=smoothstep(-.63,-.344,row)*(1.-smoothstep(height+.44,height+.69,row));
+    float lip=(1.-smoothstep(.046,.126+.227*fw,abs(distance-width)))*crisp;
+    vec3 paint=vec3(.098,.093,.061)*(.945+.151*glass.g+.136*crisp*sin(row*6.2832));
+    paint+=.059*lip;
+    gl_FragColor=vec4(mix(transmitted,paint,weight*inside),1.);
     return;
   }
   vec3 s=texture2D(tField,q*.38).rgb;
@@ -200,7 +244,42 @@ void main(){
   float dripGlint=.0;
   float rough=.64, gloss=.0,moist=.0,grout=0.,edge=0.,scalePatch=0.,glazeSlope=0.;
   vec3 normal=n;
-  if(tiling){
+  float flooded=officeWater(P.xz);
+  bool composition=abs(mat-56.)<.5;
+  if(composition){
+    // Twelve-inch marbled composition tile. Cut each square from a
+    // different part of the roll, with alternating machine directions.
+    const float unit=.3048;
+    vec2 st=(P.xz-vec2(5.66,-30.56))/unit;
+    vec2 tile=floor(st), local=fract(st)-.5;
+    float roll=hash21(tile+1.734), dyeLot=hash21(tile.yx-15.17);
+    vec2 grainAxis=mod(tile.x+tile.y,2.)>.5?local.yx:local;
+    vec2 mottled=grainAxis+vec2(roll,dyeLot)*2.1;
+    vec3 veins=texture2D(tField,mottled*vec2(.137,.461)).rgb;
+    vec3 chips=texture2D(tField,(mottled+.032*veins.rb)*vec2(.523,.812)).rgb;
+    float finish=.89+.155*roll+.072*dyeLot;
+    float mottling=.198*(veins.x-.5)+.154*(chips.g-.5)+.09*(grain.y-.5);
+    float fleck=smoothstep(.63,.83,chips.b)*(.54+.46*grain.b);
+    float blendOut=1.-smoothstep(.045,.265,footprint);
+    a*=mix(.996,finish+mottling-.117*fleck,blendOut);
+    a*=vec3(1.+.052*(dyeLot-.5),1.,1.-.081*(dyeLot-.5));
+    vec2 border=(.5-abs(local))*unit;
+    float edgeD=min(border.x,border.y);
+    float aa=max(.0004,.77*footprint);
+    float joint=(1.-smoothstep(.0,.0016+aa,edgeD))*min(1.,.00237/aa);
+    float glue=(1.-smoothstep(.001,.009+aa,edgeD))*(.1+.43*oxide)*(.27+.73*roll);
+    a*=1.-.61*joint-.72*glue;
+    float age=texture2D(tField,P.xz*vec2(.079,.243)+.062*wear.rg).r;
+    float debris=smoothstep(.53,.834,.48*age+.27*s.r+.144*veins.r+.224*patina);
+    float bank=textureLod(tBasin,bathUV(P.xz),0.).g;
+    float silt=sat(debris*.65+(.57+.42*s.g)*exp(-bank*4.13));
+    a=mix(a,vec3(.155,.147,.116)*(.71+.432*grain.x),silt*.706);
+    a*=1.+.586*pitted-.207*patina-.097*oxide;
+    // Inlaid transition to the mosaic, below the open arch only.
+    float sill=abs(P.x-5.694);
+    a*=.49+.51*smoothstep(.029,.034+aa,sill);
+    l*=flicker;
+  }else if(tiling){
     bool floorTile=mat>.5&&mat<1.5;
     bool sub=mat>1.5&&mat<2.5;
     float pitch=sub?.0975:(floorTile?.245:.151);
@@ -257,6 +336,9 @@ void main(){
       a+=salt*vec3(.125,.111,.078)*smoothstep(.23,.71,s.g+.21*patches);
     }
     if(sub&&abs(n.y)<.85&&P.y>-.09755)a=vec3(.032,.134,.189)*(.94+.2*tl);
+    if(flooded>.0&&abs(n.y)<.58&&P.y<.01){
+      a=mix(a,vec3(.209,.194,.166)*(.811+.265*tl-.227*oxide),flooded*.793);
+    }
     float baseDirt=(1.-smoothstep(.0,.23,abs(P.y)))*(.034+.143*(1.-macro));
     if(!floorTile&&abs(n.y)<.01){
       vec3 stains=texture2D(tField,q*vec2(.63,.075)).rgb;
@@ -356,6 +438,53 @@ void main(){
       a*=1.-.53*exp(-abs(P.y-.088)*254.);
       a+=.076*exp(-abs(P.y-.102)*400.);
     }else a*=1.-.23*exp(-(P.y-.112)*54.);
+    if(flooded>.0){
+      float grit=texture2D(tField,vec2(q.x*.54,q.y*.463)).g;
+      float line=P.y+.115+.021*(grain.b-.5)+.038*(grit-.51)+.046*oxide;
+      float soak=1.-smoothstep(.018,.185+oxide*.13,line);
+      float tide=exp(-abs(line-.044)*79.);
+      a*=1.-flooded*soak*vec3(.296,.183,.127);
+      a+=flooded*tide*vec3(.094,.097,.077)*smoothstep(.26,.74,grit);
+      // Intermittent edge glints from the wet lacquer, just above the meniscus.
+      float varnish=(1.-smoothstep(.0,.112,abs(line)))*smoothstep(.31,.78,grain.y);
+      a+=.043*varnish*flooded;
+    }
+    if(P.z>-30.56&&abs(n.y)<.5){
+      float ring=1.;
+      if(P.y>.83 && P.y<2.205){
+      ${boardSites.map(([x, z, angle, w]) => 'ring*=ghostSign(P,vec4(' + [x, z, w, Math.abs(Math.sin(angle))].map((v) => v.toFixed(4)).join(',') + '),grain.r-.38);').join('\n')}
+      }
+      // Worn paint where the corner of a desk scraped the wall during
+      // a move. Break at each return, with a few clean lengths in between.
+      float along=abs(n.x)>.5?P.z:P.x;
+      float plane=dot(P.xz,n.xz);
+      float face=floor(plane*17.+.5)+n.z*711.+n.x*172.;
+      float bay=along*.503+hash21(vec2(face,5.1));
+      vec2 site=vec2(floor(bay),face);
+      float score=texture2D(tField,vec2(q.x*.228,P.y*13.17)).r;
+      float scrapeRange=smoothstep(.462,.79,.3*s.r+.56*broad.x+.42*score);
+
+      float halfLength=.111+.302*hash21(site+13.);
+      float offset=fract(bay)-.5;
+      float wear=(1.-smoothstep(halfLength-.095,halfLength,abs(offset)+.041*(score-.5)));
+      float height=.638+.271*hash21(site-2.05)+.074*offset;
+      float accident=hash21(site+37.);
+      float marks=exp(-abs(P.y-height-.012*(warp-.5)-.014*(grain.x-.5))*93.)*.68*step(.67,accident);
+      marks+=.816*exp(-abs(P.y-.281-.14*(warp-.5)+.019*patina-.046*offset)*64.)*step(accident,.28);
+      marks+=.42*exp(-abs(P.y-.174-.085*(grain.x-.5))*37.)*step(.729,hash21(site-3.));
+      marks*=wear;
+      a*=ring*(1.-scrapeRange*marks);
+      // The raised lip curls and catches the light on one side of a loose lap.
+      float join=fract((q.x+.09)/.612);
+      float lifted=smoothstep(.48,.91,warp*.67+.224*patina+.31*grain.g);
+      float hem=exp(-min(join,1.-join)*52.)*lifted;
+      a*=1.+hem*(join<.5?.277:-.538);
+      // At the projecting pier only the painted corner was struck.
+      if(abs(P.x-25.77)<.176&&abs(P.z-6.39)<.166&&P.y<1.01){
+         float damage=(1.-smoothstep(.002,.045+.079*oxide,length(P.xz-vec2(25.77,6.39))))*smoothstep(.438,.791,grain.g+.16*s.r);
+         a=mix(a,vec3(.316,.243,.177),damage*.86);
+      }
+    }
     float ceilingY=P.z< -39.51?5.45:2.76;
     a*=1.-.37*exp(-abs(ceilingY-P.y)*73.);
     a*=vec3(.97,1.015,1.04);
@@ -384,6 +513,55 @@ void main(){
     a*=1.-.23*patina-.1*oxide;
     a*=1.-.093*stripe(q.x*.49,.0009,du.x*.49);
     a+=.019*pow(1.-sat(dot(n,view)),3.);
+    // A paired traffic lane through the long aisle, narrow heel paths at
+    // the turns, and a rectangle of undisturbed pile behind a former desk.
+    vec2 pos=P.xz;
+    float lane=pos.x-27.051-.116*sin(.72*pos.y)-.057*(s.g-.5);
+    float track=exp(-sq((abs(lane)-.247)*2.611))*smoothstep(-11.,-6.8,pos.y)*(1.-smoothstep(11.22,15.,pos.y));
+    float exitway=exp(-sq((pos.y+.77+.087*(s.g-.5))*.99))*smoothstep(25.651,28.74,pos.x);
+    float doorWay=exp(-sq((pos.y-8.223+.093*(broad.x-.5))*.904))*(1.-smoothstep(12.82,19.02,pos.x));
+    float footpath=max(track,max(exitway,doorWay));
+    float rub=smoothstep(.198,.675,.348*streak+.34*tuft.r+.31*s.g);
+    a*=1.-footpath*vec3(.218,.206,.147)*(.441+.695*rub);
+    a+=footpath*vec3(.012,.009,.004)*smoothstep(.026,.51,-view.z);
+    vec2 cabinet=pos-vec2(16.262,4.784);
+    if(abs(cabinet.y)<.81&&abs(cabinet.x)<1.998){
+      vec2 d=abs(cabinet)-vec2(1.461,.432);
+      float imprint=max(d.x,d.y)+.017*(grain.r-.5);
+      float shoe=length(abs(cabinet)-vec2(1.387,.327));
+      a*=1.+.168*(1.-smoothstep(-.081,.051,imprint))-.194*exp(-abs(imprint-.007)*48.)-.566*exp(-sq(shoe*29.));
+    }
+    vec2 recovery=floor((pos-vec2(16.142,5.357))/.5);
+    if((recovery.x==.0&&recovery.y==.0)||(recovery.x==-1.&&recovery.y==.0))a*=vec3(.834,.921,.983);
+    if(pos.x>30.52){
+      float swing=abs(length(vec2(pos.x-31.842,abs(pos.y+.77)-1.14))-1.086);
+      a*=1.-.221*exp(-sq(swing*45.))*rub;
+    }
+    // Narrow, soft bands of cool light scattered through the service
+    // hatch. The centre blind is raised a little higher than its neighbours.
+    if(pos.y>5.681&&pos.y<8.116&&pos.x>14.641&&pos.x<19.471){
+       float depth=pos.y-4.363;
+       vec2 hit=vec2(pos.x-16.34-.305*depth,depth*.657);
+       vec2 frame=vec2(1.461,.564)-abs(hit-vec2(.0,1.662));
+       float gate=smoothstep(-.064,.087,min(frame.x,frame.y));
+       float mull=abs(abs(hit.x)-.496);
+       float rail=clamp(floor(hit.x/.992+.5),-1.,1.);
+       float bottom=rail==0.?1.301:1.161;
+       float slope=rail<0.?-.024:(rail==0.?.014:.006);
+       float phase=(2.182-hit.y-.73*slope*(hit.x-.992*rail))/.048;
+       float fill=.341+.156*cos(6.283*phase)*(1.-smoothstep(.209,.616,du.y*13.7));
+       float blind=mix(1.,fill,smoothstep(bottom-.036,bottom+.055,hit.y));
+       l+=vec3(.126,.206,.239)*gate*blind*(.344+.656*smoothstep(.009,.081,mull));
+    }
+    // Carpet wicks water beyond the nosing, with an uneven drying edge.
+    if(P.z< -29.47 && abs(P.x-16.2)<1.69){
+      float dx=max(abs(P.x-16.2)-1.385,0.);
+      float d=length(vec2(dx*2.,P.z+30.56))-.328*stainMask-.173*tuft.b-.057*patina;
+      float damp=1.-smoothstep(.03,.428,d);
+      float rim=exp(-abs(d-.271)*34.);
+      a*=1.-damp*vec3(.448,.421,.386)-rim*.117;
+      a+=damp*.009*pow(1.-sat(dot(n,view)),2.);
+    }
     l*=flicker;
   }else if(mat>5.5&&mat<6.5){
     vec2 g=q/vec2(.6,.6);
@@ -399,6 +577,15 @@ void main(){
     a*=vec3(.924,1.,1.23);
     a*=1.-.61*rim;
     a=mix(a,vec3(.456,.41,.317),line);
+    vec2 panel=fract(g)-.5;
+    float mineral=smoothstep(.578,.71,grain.x*.69+texture2D(tField,q*vec2(4.81,9.07)).g*.396);
+    a*=1.-.192*mineral*(1.-rim)*(1.-smoothstep(.015,.068,footprint));
+    vec2 da=abs(q-vec2(16.23,6.19));
+    float flood=length(da*vec2(.91,1.781))+.226*patina+.048*grain.r;
+    float wetEdge=exp(-sq((flood-.516)*33.))+.26*exp(-sq((flood-.681)*48.));
+    a*=1.-vec3(.113,.196,.311)*(wetEdge+.43*(1.-smoothstep(.38,.54,flood)));
+    float toe=exp(-abs(abs(panel.y)-.463)*79.)*step(.842,hash21(floor(g)));
+    a*=1.-.199*toe;
     l*=flicker;
   }else{
     a*=.882+.12*s.y+.085*grain.g+.037*broad.x;
@@ -407,7 +594,7 @@ void main(){
   }
   float sun=sunAt(P,n);
   vec3 light=sunColor*sun*max(0.,dot(normal,toSun));
-  if(tiling&&P.y<3.28&&wet>.001){
+  if((tiling||composition)&&P.y<3.28&&wet>.001){
     float h=max(.0,P.y+.115);
     float depth=max(-.115-P.y,0.);
     float k=exp(-1.09*h);
@@ -424,13 +611,13 @@ void main(){
       float rho=.92*max(.0,dot(normal,L))*toSun.y/max(.05,L.y);
       light=sunColor*rho*lightAtEntry*absorb(P)*(.92+.08*caust)*(.265+.735*beam);
       l*=1.+wet*(vec3(.12,.157,.17)*caust+vec3(.105,.158,.19)*(bounce-1.));
-      l+=vec3(.0022,.027,.035)*wet*(.8+.113*caust+.087*bounce);
+      l+=vec3(.0022,.027,.035)*wet*(.8+.113*caust+.087*bounce)*(1.-flooded);
     }else{
       vec2 source=P.xz+n.xz*(h*.73+.19)+vec2(.33,.51)*h;
       float bounce=concentrated(source)-1.;
       float gain=(.285*max(.085,1.-abs(n.y))+.044)*k;
       l*=max(vec3(.15),1.+(caust*.88+.49*bounce)*gain*vec3(.61,.86,1.)*wet);
-      l+=vec3(.0014,.023,.027)*wet*k*max(.0,.7+caust*.48+.28*bounce);
+      l+=vec3(.0014,.023,.027)*wet*k*max(.0,.7+caust*.48+.28*bounce)*(1.-flooded);
     }
   }
   // The western windows have a clear view of the water in the day hall.

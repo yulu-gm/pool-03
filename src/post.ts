@@ -34,6 +34,7 @@ float contact(vec3 viewPos, float rotation){
   vec3 b=viewPos-pos(center-vec2(0.,e.y)),t=pos(center+vec2(0.,e.y))-viewPos;
   vec3 normal=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t)+vec3(0.,0.,1e-12));
   float radius=min(.483,.152-.044*viewPos.z);
+  float closeUp=(1.-smoothstep(.953,3.731,-viewPos.z))*smoothstep(.33,.99,quality);
   vec2 disk=vec2(cos(rotation),sin(rotation));
   const mat2 turn=mat2(-.737369,.67549,-.67549,-.737369);
   float total=0.;
@@ -42,14 +43,17 @@ float contact(vec3 viewPos, float rotation){
     if(i>=taps)break;
     disk=turn*disk;
     float frac=(float(i)+.81)/float(taps);
-    vec2 d=radius*.482*disk*frac/(lens*max(.12,-viewPos.z));
+    // In a close-up the flange, the gauge rim and even the bolt head
+    // need samples close to the centre. Reuse the same spiral budget.
+    float spacing=mix(frac,frac*(.269+.731*frac),closeUp);
+    vec2 d=radius*.482*disk*spacing/(lens*max(.12,-viewPos.z));
     vec2 uv=center+d;
     vec3 delta=pos(uv)-viewPos;
     float len=length(delta);
     float horizon=dot(normal,delta)/max(.0001,len);
     total+=max(.0,horizon-.073)*(1.-smoothstep(radius*.14,radius,len));
   }
-  return clamp(1.-total*3.53/float(taps),.345,1.);
+  return clamp(1.-total*(3.53+.23*closeUp)/float(taps),.321,1.);
 }
 void main(){
   vec3 P=pos(st);
@@ -155,6 +159,7 @@ vec3 water(vec3 opaque,vec3 ray,float t,vec3 hit){
  float lod=clamp(log2(max(.94,longest*56.)),0.,4.);
  vec4 wave=readSurface(p.xz,lod);
  float thickness=length(hit-p);
+ float office=officeWater(p.xz);
  float contact=smoothstep(.003,.078,thickness);
  // Intersect the first estimate of the displaced sheet, then refine the normal.
  float dy=wave.z*contact;
@@ -235,6 +240,9 @@ vec3 water(vec3 opaque,vec3 ray,float t,vec3 hit){
  vec3 flatT=refract(I,vec3(0.,1.,0.),.7502);
  float path=clamp(thickness/.7502,.0,1.7);
  vec2 difference=(T.xz*(flatT.y/min(T.y,-.23))-flatT.xz)*path;
+ // In the flood the low-relief tile joins resolve the wake below the
+ // surface. Preserve the displaced ray when it rolls off a travelling crest.
+ difference*=1.+office*(.273+min(.42,1.45*length(wave.xy)));
  difference+=dy*(I.xz/min(I.y,-.24)-flatT.xz/flatT.y);
  vec2 uv=onScreen(hit+vec3(difference.x,0.,difference.y));
  float z1=zOf(texture2D(tDepth,uv).r);
@@ -244,6 +252,19 @@ vec3 water(vec3 opaque,vec3 ray,float t,vec3 hit){
  path=mix(path,clamp(length(qS-p)/.7502,.0,1.7),trust*.73);
  vec3 absorption=exp(-vec3(2.07,.503,.32)*path);
  vec3 scatter=vec3(.014,.163,.198)*(.66+.67*s)*(1.-exp(-.94*path));
+ // Shallow floodwater is lit by whatever reaches this particular patch of
+ // floor. Fixed cyan in-scattering made the shadows brighter than the lamps.
+ if(office>.0001){
+    float incident=max(.0,dot(bottom,vec3(.248,.656,.096)));
+    vec3 turbidity=textureLod(tField,p.xz*.193+vec2(.173,.227),2.).rgb;
+    float fines=.88+.23*turbidity.x+.165*air;
+    float travelLength=path*fines;
+    vec3 transmission=exp(-vec3(.902,.612,.534)*travelLength);
+    vec3 ambient=mix(vec3(incident),bottom,.29);
+    vec3 returnLight=ambient*vec3(.421,.489,.463)*(1.-exp(-.716*travelLength));
+    absorption=mix(absorption,transmission,office);
+    scatter=mix(scatter,returnLight,office);
+ }
  bool midnight=eye.x>21.&&eye.z< -30.;
  if(midnight){
     float key=moonShade(p);
@@ -261,13 +282,16 @@ vec3 water(vec3 opaque,vec3 ray,float t,vec3 hit){
     reflected+=vec3(.303,.116,.047)*warm/(1.+oc);
     reflected+=vec3(.007,.018,.022)*local;
  }
+ // At the last pixel of a pier, a bilinear mirror tap can straddle the
+ // occluder and the tube above it. Bound only that subpixel silhouette.
+ reflected=mix(reflected,min(reflected,1.7*bottom+vec3(.008)),office*(1.-smoothstep(.02,.097+min(.213,longest*.92),thickness)));
  vec3 beneath=bottom*absorption+scatter;
  vec3 color=mix(beneath,reflected,F);
  float sparkle=dot(R,toSun);
  float peak=pow(sat(sparkle),1570.)*s;
  float skirt=pow(sat(sparkle),137.)*s;
  color+=sunColor*(peak*(.66+4.98*F)+.045*skirt);
- color+=vec3(.017,.034,.038)*s*(.24+abs(slope.x)*4.);
+ color+=vec3(.017,.034,.038)*s*(.24+abs(slope.x)*4.)*(1.-.83*office);
  if(air>.007){
     vec2 pool=p.xz-drift;
     vec2 curl=textureLod(tWave,pool*.305+.17,0.).rg-.5;
@@ -285,8 +309,9 @@ vec3 water(vec3 opaque,vec3 ray,float t,vec3 hit){
     float band=smoothstep(.0,rho,r);
     float allow=step(hash21(u+84.),.047+.406*smoothstep(.46,.84,pockets));
     float mask=allow*bead*smoothstep(.0,.314,air-.099-grain*.184);
-    color=mix(color,vec3(.105,.267,.32)+(.36+1.04*s)*(.23*band+light),mask*(midnight?.29:.64));
-    color+=vec3(.032,.053,.057)*min(1.,air*air)*(.16+1.47*pockets)*(midnight?.097:.81);
+    vec3 beadLight=mix(vec3(.105,.267,.32),.069+min(reflected*.29+bottom*.56,vec3(.223)),office);
+    color=mix(color,beadLight+(.36+1.04*s)*(.23*band+light),mask*(midnight?.29:.64));
+    color+=mix(vec3(.032,.053,.057),vec3(.029,.028,.021),office)*min(1.,air*air)*(.16+1.47*pockets)*(midnight?.097:.81);
  }
  float fillet=1.-smoothstep(.001,midnight?.012:.032,thickness);
  // A meniscus turns up into the reflecting surface. Its tint and
@@ -471,8 +496,8 @@ void main(){
        vec2 stepUV=flow*(r*.5);
        vec3 a=texture2D(source,v+stepUV).rgb;
        vec3 b=texture2D(source,v-stepUV).rgb;
-       float profile=1.-.76*r*r;
-       vec3 sensitivity=vec3(.05,.148,.022);
+       float profile=1.-.94*r*r;
+       vec3 sensitivity=vec3(.096,.285,.043);
        float wa=profile/(1.+dot(sensitivity,a)),wb=profile/(1.+dot(sensitivity,b));
        total+=a*wa+b*wb;
        weights+=wa+wb;

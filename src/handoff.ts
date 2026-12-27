@@ -12,6 +12,7 @@ import { READER } from './archive'
 import { COUNTER } from './annex'
 import type { Plan } from './plan'
 import { obscured } from './visibility'
+import { subtitle, takenFromLocker } from './subtitles'
 
 import {
   deskPhone,
@@ -599,7 +600,7 @@ export function nightShift(
         wait = t + 0.814
         cut = t + 6.914
         file.trail = records.slice(-101)
-        next(2, '存根上写着「B1　06 资料室」。')
+        next(2, '')
         effect('load', 0.532, 13.09, 0.273, 1.347, 0.518, 0.821)
         return
       case '查看 06 号机电源':
@@ -826,8 +827,10 @@ export function nightShift(
     if (dispatched) return
     if (pickup < 0) pickup = t
     const a = t - pickup
+    // A tap can be the key that starts the player. Give it time to be
+    // released before treating it as a request to put the form away.
     const canceled =
-      moving ||
+      (moving && a > 0.238) ||
       walker.zoomLevel() > 1.061 ||
       Math.abs(around(p.yaw + 0.192)) > 0.589 ||
       Math.abs(p.pitch + 0.129) > 0.403 ||
@@ -1119,13 +1122,13 @@ export function nightShift(
                 : point(26.041, 0.862, -53.102, 25.489, 0.112, -52.761, 28)
     const final =
       d === 'strip'
-        ? point(42.661, 5.768, 20.864, ...stripCenter, 34)
+        ? point(42.661, 5.768, 20.864, ...stripCenter, 37.4)
         : d === 'service'
           ? point(40.413, 1.424, 18.489, 39.782, 1.375, 18.504, 23.76)
           : d === 'cassette'
             ? point(24.495, 1.294, -54.611, 24.396, 1.179, -54.865, 22)
             : d === 'phone'
-              ? point(23.776, 1.669, 34.35, 23.54, 1.13, 34.369, 27)
+              ? point(23.776, 1.669, 34.35, 23.54, 1.13, 34.369, 29.23)
               : d === 'receipt'
                 ? point(23.634, 1.782, 36.38, 23.48, 1.213, 36.41, 33)
                 : point(26.045, 0.643, -52.811, 25.649, 0.39, -52.753, 17.2)
@@ -1146,6 +1149,9 @@ export function nightShift(
       q[4] += 0.0124 * Math.exp(-7.8 * max(0, a - 5.592)) * sin(39 * max(0, a - 5.592))
       q[0] += 0.0048 * Math.exp(-10.4 * max(0, age - 2.496)) * sin(47 * max(0, age - 2.496))
     }
+    // Leave a strip of desk below the last handwritten line in the frame.
+    if (d === 'strip' || d === 'phone' || d === 'receipt' || d === 'service' || d === 'tag')
+      q[4] -= 0.074 * Math.tan((q[5] * Math.PI) / 360) * drift
     const fov = (2 * Math.atan(Math.tan((q[5] * Math.PI) / 360) * max(1, 4 / 3 / aspect)) * 180) / Math.PI
     if (d === 'cassette' && a < 0.85) {
       v = {
@@ -1385,8 +1391,29 @@ export function nightShift(
     if (s === 6) return [26.463, -53.543, 2.308, -0.578]
     if (s === 7) return file.returned ? [24.776, 36.278, 1.706, -0.26] : [31.19, -43.32, -Math.PI / 2, -0.067]
   }
+  function translation(voiceOnly = false): string | null {
+    // Keep this on exactly the same clocks as the photographed inserts,
+    // not the elapsed recording counter or the browser's audio context.
+    if (looking && lens) return subtitle(lens, t - (lens === 'crt' ? roll : watch), voiceOnly)
+    if (voiceOnly) return ''
+    if (lifting > 0) return lowered < 0 ? subtitle('dispatch', t - pickup) : ''
+    if (detail) {
+      if (releasing >= 0) return ''
+      return subtitle(detail === 'receipt' && redo ? 'reread' : detail, detailAge())
+    }
+    if (insert) {
+      if (cut >= 0 && t >= cut) return ''
+      if (insert === 'book') return subtitle('book', t - leaf)
+      const labelStart = peek - (inspectKey ? 0 : 1.271)
+      if (file.stage >= 2) return takenFromLocker(removed - labelStart, t - removed)
+      return subtitle('locker', t - labelStart)
+    }
+    if (focus > 0.001 || hold > t || estate.inTransit()) return ''
+    return null
+  }
   resume()
   return {
+    translation,
     approach,
     tick,
     expose,

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { videoLight } from './fieldlight'
 import { indoorProbes } from './reflections'
 import { scenery } from './scenery'
 import { historian } from './rewind'
@@ -238,6 +239,7 @@ export async function createRenderer(
   lm.minFilter = lm.magFilter = T.LinearFilter
   if (plan.faces.length !== atlas.rects.length) throw Error('Rebuild static lighting with npm run bake')
   const depthSize = Math.min(renderer.capabilities.maxTextureSize, mobile ? 2048 : 4096)
+  const mounted = videoLight(renderer, scene, mobile)
   const u: Uniforms = {
     slipstream: val(new T.Vector4()),
     contacts: val(Array.from({ length: 10 }, () => new T.Vector4(0, 0, 0, 0))),
@@ -273,8 +275,7 @@ export async function createRenderer(
     mirrorVP: val(new T.Matrix4()),
     tMirror: val(null),
     flash: val(0),
-    beamOrigin: val(new T.Vector3()),
-    beamDir: val(new T.Vector3()),
+    ...mounted.uniforms,
     flicker: val(1),
     quality: val(mobile ? 1 : 2),
     eye: val(camera.position),
@@ -604,8 +605,6 @@ export async function createRenderer(
     const focusRamp = T.MathUtils.smoothstep(proj[5], 1.66, 2.14)
     film.uniforms.lensFactor.value = 0.00025 * height * proj[5] * proj[5] * focusRamp
     u.cam.value.setFromMatrix4(camera.matrixWorld)
-    u.beamOrigin.value.copy(camera.position)
-    camera.getWorldDirection(u.beamDir.value)
     frustum.setFromProjectionMatrix(currentVP)
     const x = camera.position.x,
       z = camera.position.z
@@ -629,6 +628,7 @@ export async function createRenderer(
     objects.tick(now, camera.position)
     marks.tick(now)
     shadowBody.draw(renderer, camera, u.quality.value > 0.5 ? body : undefined)
+    mounted.draw(camera, light, u.quality.value)
     monitor.update(now, camera, body)
     review.update(now, camera)
     water.tick(now, dt, camera, reflecting)

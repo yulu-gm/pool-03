@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { tenancy } from './tenancy'
 import { gallery } from './gallery'
 import { wetProps, plumbing } from './plumbing'
 import { locker, outlet, airGrille } from './utility'
@@ -13,22 +14,28 @@ import { playback } from './playback'
 import { GATE, READER, SILL, TRANSFER } from './archive'
 import { makeCast } from './cast'
 import { horizon } from './horizon'
-import { behindWall } from './batches'
+import { behindWall, visibleThroughDeck } from './batches'
 import { mistJet } from './steam'
 import { type Plan } from './plan'
 import { atelier, type Uniforms } from './workshop'
 import { services } from './services'
-import { valveWheel, instruments, faceY, needleZ, needle } from './machinery'
+import { valveWheel, instruments, faceY, needleZ, needle, takeoff } from './machinery'
 import { atrium } from './atrium'
 import { decorate } from './party'
 import { liftLeaf } from './lift'
 import { patrimony, items } from './deposition'
 import { shore } from './baths'
 import { hotel } from './hotel'
-import { LOBBY, MOON, VALVE, CONTROL, COUNTER } from './annex'
+import { LOBBY, MOON, VALVE, CONTROL, COUNTER, PUMP } from './annex'
 
 export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.Group) {
   const batches = new Map<string, Plan['sets']>()
+  // Use the installed room, never the centre of a merged bounding box.
+  // The office skirting and the south NATATORIUM plaque share an 8 m cell.
+  function wing(o: Plan['sets'][number]) {
+    const [x, , z] = o.p
+    return z < -30.5 && x > 21 && o.kind !== 'cove' ? (x < 36.48 ? 2 : 1) : 0
+  }
   for (const o of [
     ...plan.sets,
     ...plan.prop.filter((o) =>
@@ -38,7 +45,7 @@ export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.G
     const [x, , z] = o.p
     // The moon pool and the archive share an 8 m grid cell across a solid wall.
     // A whole batch may only be culled if all its members share the same wing.
-    const key = [Math.floor(x / 8), Math.floor(z / 8), z < -30.5 ? (x < 36.48 ? 2 : 1) : 0].join(',')
+    const key = [Math.floor(x / 8), Math.floor(z / 8), wing(o)].join(',')
     if (!batches.has(key)) batches.set(key, [])
     batches.get(key)!.push(o)
   }
@@ -71,6 +78,7 @@ export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.G
           officeDoor(k)
           return
         }
+        tenancy(k, item)
         services(k, item)
         hotel(k, item)
         shore(k, item)
@@ -81,6 +89,7 @@ export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.G
     const section = k.finish()
     if (!section.geometry.index?.count) continue
     section.geometry.computeBoundingBox()
+    section.userData.moonPool = wing(objects[0]) === 2
     sections.push(section)
     group.add(section)
   }
@@ -161,6 +170,13 @@ export function scenery(plan: Plan, u: Uniforms) {
     group.add(mesh)
     return mesh
   })
+  const gaugeKit = studio.kit()
+  needle(gaugeKit, 0.08)
+  const localHand = gaugeKit.finish()
+  localHand.rotation.order = 'YXZ'
+  localHand.rotation.y = Math.PI / 2
+  localHand.position.set(PUMP[0] + takeoff[2] + 0.004, PUMP[1] + takeoff[1], PUMP[2] - takeoff[0])
+  group.add(localHand)
   const leaves = [LOBBY, MOON].flatMap((z) =>
     [-1, 1].map((sign) => {
       const k = studio.kit()
@@ -215,9 +231,10 @@ export function scenery(plan: Plan, u: Uniforms) {
     occlusion.update(eye)
     for (const obj of sections) {
       const b = obj.geometry.boundingBox!
-      const midnight = b.max.z < -30.5 && b.max.x < 36.48
+      const midnight = obj.userData.moonPool
       obj.visible =
         midnight === moon &&
+        visibleThroughDeck(b, eye) &&
         b.distanceToPoint(eye) < 76 &&
         ((eye.y > 3.49 && b.max.z > -29 && b.max.x > 9 && b.distanceToPoint(eye) < 30) ||
           (!occlusion.hidden(b) && !behindWall(plan, b, eye)))
@@ -225,10 +242,14 @@ export function scenery(plan: Plan, u: Uniforms) {
     vapor.visible =
       eye.y < 3.46 && u.steam.value > 0.001 && eye.x > 32 && eye.x < 56.7 && eye.z < 26.16 && eye.z > 5.16
     wheel.visible = eye.y < 3.46 && eye.x > 26 && eye.z > 1 && eye.z < 30
+    localHand.visible = wheel.visible
     for (const hand of hands) hand.visible = wheel.visible
     if (wheel.visible) {
       const line = u.steam.value,
         vibration = line * 0.015 * Math.sin(now * 18.3)
+      // The check valve holds 30 psi of static head after the pump
+      // coasts down from 50 psi. This gauge measures water, not steam.
+      localHand.rotation.z = 1.936 - ((30 + 20 * line) * 4.208) / 160 + 0.0053 * line * Math.sin(23.21 * now)
       hands[0].rotation.z = 1.936 - line * 2.63 + vibration
       hands[1].rotation.z = 1.749 - line * 1.518 + vibration * 0.736
       hands[2].rotation.z = -1.074 + 0.009 * Math.sin(now * 21.34)
@@ -276,7 +297,7 @@ export function scenery(plan: Plan, u: Uniforms) {
     chime,
     evidence,
     casework,
-    parts: { tape, keycap, cap, lever, key, hands, plumes: smoke.plumes },
+    parts: { tape, keycap, cap, lever, key, hands, localHand, plumes: smoke.plumes },
     sections: [...sections, ...upstairs.sections],
     relay: upstairs.relay,
     contact,

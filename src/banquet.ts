@@ -163,9 +163,40 @@ function silverware(k: Kit) {
   }
 }
 
-export function place(k: Kit, x: number, z: number, c: number, rand: () => number) {
+// A plate removed from one place. Stale syrup follows the foot ring
+// in two broken arcs. Keep the crumbs on the cloth, not above it.
+function cleared(k: Kit, c: number, rand: () => number) {
+  k.shade([0.016, 0.00046, 0], 0.184, 0.164, 0.041, 0.234, up, 0.983)
+  for (let j = 0; j < 2; j++) {
+    const t = j ? 3.231 : 0.432
+    const points: Array<[number, number, number]> = []
+    for (let i = 0; i <= 12; i++) {
+      const a = t + i * (j ? 0.098 : 0.174)
+      points.push([0.102 * Math.sin(a), 0.00019, 0.102 * Math.cos(a)])
+    }
+    k.pipe(points, 0.0014, 0xc8a77c, 8, 18, 4)
+  }
+  for (let i = 0; i < 12; i++) {
+    const w = 0.001 + rand() * 0.0036
+    k.ball(
+      [rand() * 0.17 - 0.087, 0.0012, rand() * 0.091 - 0.014],
+      [w, w * 0.73, w * 0.925],
+      i % 4 ? 0x985127 : 0xd2ae76,
+      22,
+      X,
+      4
+    )
+  }
+  k.at([-0.112, 0.039, 0.165], [pi * 0.5 - 0.09, 0.69, 0], () => cup(k, c, true, 0))
+  k.at([0.018, 0.00062, -0.191], -0.438, () => silverware(k))
+}
+export function place(k: Kit, x: number, z: number, c: number, rand: () => number, used = false) {
   const side = Math.sign(x)
-  k.at([x, 0.785, z], (side < 0 ? pi : 0) + rand() * 0.121 - 0.058, () => {
+  k.at([x, 0.785, z], (side < 0 ? pi : 0) + rand() * 0.269 - 0.137, () => {
+    if (used) {
+      cleared(k, c, rand)
+      return
+    }
     k.shade([0, 0.00042, 0], 0.245, 0.245, 0.036, 0.42, up, 0.998)
     k.lathe(
       X,

@@ -59,7 +59,7 @@ export function route(r: number, ...points: Node[]) {
 }
 export type Route = ReturnType<typeof route>
 
-export function stacksRoute(z: number, side: number) {
+export function stacksRoute(z: number, side: number, crossing = false) {
   const north = z > 0.69,
     d = north ? 1 : -1
   const gap = north ? (z > 8 ? -5.106 : -9.426) : z < -7 ? 7.855 : 12.175
@@ -69,6 +69,14 @@ export function stacksRoute(z: number, side: number) {
   // round the corner and the eventual weight transfer into a side aisle.
   const start = cx + side * (side > 0 ? 3.751 : 3.987),
     exit = cx - side * (side > 0 ? 4.017 : 3.754)
+  if (crossing)
+    return route(
+      0.794,
+      [start, gap - 1.846 * d],
+      [start, gap - 0.306 * d],
+      [exit, gap + 0.318 * d],
+      [exit, gap - 3.824 * d]
+    )
   return route(
     0.817,
     [start, gap - 1.804 * d],
@@ -78,6 +86,30 @@ export function stacksRoute(z: number, side: number) {
     [exit, next],
     [exit, next - 3.827 * d]
   )
+}
+// Sample the curve on each side, including its bends. A straight-line
+// estimate alone would send the figure toward the operator as it rounds
+// the next column. A moving observer changes its choice of exit.
+export function aisleEscape(track: Route, travel: number, x: number, z: number, vx: number, vz: number) {
+  const current = track.at(travel)
+  const along = Math.sin(current.yaw) * (x - current.x) + Math.cos(current.yaw) * (z - current.z)
+  const clearance = (dir: number) => {
+    let closest = Infinity,
+      last = 0
+    for (const s of [0.32, 0.72, 1.14, 1.69]) {
+      const p = track.at(travel + dir * s * 2.87)
+      const t = Math.min(s, 1.3)
+      last = Math.hypot(p.x - x - vx * t, p.z - z - vz * t)
+      closest = Math.min(closest, last)
+    }
+    return closest + 0.24 * last
+  }
+  const back = clearance(-1),
+    forward = clearance(1)
+  // Carry the crossing through the opposite doorway at a safe distance.
+  // Marginally more space behind is no reason to pivot back into view.
+  const direction = forward < 4.23 && back > forward + 0.413 ? -1 : 1
+  return { along, back, forward, direction }
 }
 export function alarmRoute(z: number) {
   const start = z < 20 ? 8.088 : 42.625

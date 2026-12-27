@@ -38,7 +38,6 @@ export function archive({ flat, roof, side, block, arch, fixture, walls }: Draug
     [59.9, 2.106, 2.314],
   ]
   arch('x', middle, l, r, 0, h, 0.34, lining, gaps)
-  for (const [x, w] of gaps) flat(x - w * 0.5, x + w * 0.5, middle - 0.17, middle + 0.17, 0, lining)
   for (const z of [-31.99, -35.498]) {
     fixture('wire-run', [(l + r) * 0.5, 2.61, z], 0, r - l)
     for (const x of [39.12, 43.19, 47.16, 51.32, 55.38, 59.78]) {
@@ -60,7 +59,7 @@ export function archive({ flat, roof, side, block, arch, fixture, walls }: Draug
     const x = s < 0 ? l : r,
       ori = s < 0 ? pi / 2 : -pi / 2
     for (const z of [-31.94, -35.399]) {
-      fixture('guide-lamp', [x, 0.443, z], ori, 0.55, z < -34 ? '→' : '←')
+      fixture('guide-lamp', [x, 0.443, z], ori, 0.55, z < -34 === s < 0 ? '←' : '→')
     }
     for (const [z, d] of [
       [b, -1],
@@ -110,8 +109,12 @@ export function archive({ flat, roof, side, block, arch, fixture, walls }: Draug
         x === 47.16 && z === -52.334
           ? [9.34, 15.81, 18.61]
           : x === 47.16
-            ? [13.62, 12.34, 8.49]
-            : [9.48, 10.891, 8.13]
+            ? z === -43.353
+              ? [5.24, 5.12, 3.94]
+              : [11.62, 10.54, 7.32]
+            : x === 57.41 || x === 39.74
+              ? [5.422, 6.8, 5.987]
+              : [8.48, 9.391, 7.13]
       block('z', x, z - 0.813, z + 0.813, H - 0.097, H, 0.419, M.steel, false, false, false)
       flat(x - 0.181, x + 0.181, z - 0.779, z + 0.779, H - 0.102, M.lamp, -1, cool)
       fixture('light-pan', [x, H - 0.107, z])
@@ -152,8 +155,20 @@ export function archive({ flat, roof, side, block, arch, fixture, walls }: Draug
     [56.543, -54.891, 0],
     [57.15, -38.582, pi],
   ]) {
-    block('x', z, x - 1.427, x + 1.427, 0, 0.838, 0.93, stock)
+    const sign = rot === 0 ? 1 : -1
+    // Keep the knee space, including its shadows. The console is a
+    // laminate slab carried on end drawers and a shallow cable chase.
+    block('x', z, x - 1.426, x + 1.426, 0.722, 0.75, 1.078, stock, false)
+    block('x', z - 0.442 * sign, x - 1.03, x + 1.03, 0.31, 0.717, 0.053, stock, false)
+    for (const s of [-1, 1]) {
+      const dx = x + 1.238 * s
+      block('x', z, dx - 0.199, dx + 0.199, 0.06, 0.718, 0.859, stock, false)
+    }
     fixture('editing', [x, 0, z], rot)
+    walls.push([x - 1.471, x + 1.471, z - 0.551, z + 0.551])
+    const dx = x + (x < 45 ? -0.621 : 0.573) * sign
+    const dz = z + (x < 45 ? 1.04 : 0.92) * sign
+    walls.push([dx - 0.288, dx + 0.288, dz - 0.289, dz + 0.289])
   }
   for (const x of [37.94, 59.711]) {
     fixture('greenExit', [x, 2.841, n], 0, 1, 'EXIT')

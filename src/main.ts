@@ -2,6 +2,7 @@ import { jetX, jetZ, seep } from './seep'
 import { encounters } from './encounters'
 import { nightShift } from './handoff'
 import { guide } from './guide'
+import { signsInView } from './legends'
 import { afterHours } from './afterhours'
 import { buildPlan } from './plan'
 import { levelNames, lower as stairLanding } from './towers'
@@ -46,8 +47,30 @@ async function boot() {
   let previousHandheld = steady.value === '1' ? '2' : steady.value
   const plan = buildPlan()
   const sound = soundStage(plan.walls)
+  const boards = signsInView(plan)
+  const subtitleMode = select('subtitles')
+  const subtitleBox = $('subtitle'),
+    subtitleLine = subtitleBox.querySelector('span')!
+  const subtitleKey = 'pool03.subtitles'
+  try {
+    const saved = localStorage.getItem(subtitleKey)
+    if (saved === 'speech' || saved === 'off' || saved === 'all') subtitleMode.value = saved
+  } catch {}
+  function screenText(words: string) {
+    if (words === subtitleLine.textContent) return
+    subtitleLine.textContent = words
+    subtitleBox.hidden = !words
+  }
+  subtitleMode.onchange = () => {
+    boards.clear()
+    screenText('')
+    try {
+      localStorage.setItem(subtitleKey, subtitleMode.value)
+    } catch {}
+  }
   const setMode = (m: typeof mode) => {
     body.dataset.mode = mode = m
+    if (m !== 'live') screenText('')
   }
   function text(note: string) {
     $('status').textContent = note
@@ -301,6 +324,8 @@ async function boot() {
     walker.moveTo(t[0], t[1], t[2], t[3], t[4] || 0)
     estate.reset()
     residents.reset()
+    boards.clear()
+    screenText('')
     handoff.interrupt()
     introTime = 0
     wet = walker.position().wet
@@ -509,6 +534,11 @@ async function boot() {
     }
     if (c === 'KeyP') photo()
     if (c === 'KeyR') void recording()
+    if (c === 'KeyT') {
+      subtitleMode.selectedIndex = (subtitleMode.selectedIndex + 1) % subtitleMode.options.length
+      subtitleMode.dispatchEvent(new Event('change'))
+      text('中文字幕　' + subtitleMode.selectedOptions[0].textContent)
+    }
     if (c === 'KeyV') {
       steady.value = steady.value === '1' ? previousHandheld : '1'
       settings()
@@ -652,6 +682,11 @@ async function boot() {
     }
     engine.draw(time, dt, room, Math.max(led, handoff.fill()), walker.operator())
     if (mode === 'live' && !override) handoff.expose(dt)
+    if (mode === 'live' && subtitleMode.value !== 'off') {
+      const cue = handoff.translation(subtitleMode.value === 'speech')
+      if (cue !== null) boards.clear()
+      screenText(cue ?? boards.read(camera, walker.position().deck, dt))
+    } else screenText('')
     if (mode === 'live' && !override) {
       const subject = residents.subject(camera)
       notebook.record(subject, duration, dt, walker.zoomLevel(), estate.events.night)

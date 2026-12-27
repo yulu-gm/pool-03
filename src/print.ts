@@ -12,7 +12,7 @@ export function graphic(key: string, w: number, h: number, draw: Mark['draw']): 
 export function printShop() {
   const sheet = document.createElement('canvas')
   sheet.width = 2048
-  sheet.height = 3584
+  sheet.height = 4096
   const ctx = sheet.getContext('2d', { alpha: true })!
   const printed = new Map<string, number[]>()
   type R = { x: number; y: number; w: number; h: number }
@@ -185,7 +185,8 @@ export function serviceLabel(code: string, model: string, year: string) {
     border(g, ink, 3, 3, w - 6, h - 6, 2)
     type(g, model, 96, 17, 22, ink, 169)
     fill(g, ink, 9, 29, 174, 2)
-    barcode(g, 11, 36, 101, 24, code.charCodeAt(0))
+    const serial = Array.from(code).reduce((n, c) => Math.imul(n, 31) + c.charCodeAt(0), 7)
+    barcode(g, 11, 36, 101, 24, serial)
     type(g, year, 149, 47, 19, burgundy, 61, 'bold monospace')
     type(g, 'S/N   ' + code, 96, 72, 17, ink, 160, 'bold monospace')
     stain(g, w, h, 0.18)

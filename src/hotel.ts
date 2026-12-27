@@ -1,9 +1,10 @@
+import { settee, breakfast } from './foyer'
 import { buttons } from './lift'
 import { foyerPot } from './garden'
 import { roomLock, suitcase, pigeonholes } from './grand'
 import { frontDesk, serviceBell } from './reservations'
 import { sconce, tableLamp } from './lamps'
-import { type Kit, pi, steel, gold, ink, wood, dirX, dirZ, X } from './workshop'
+import { type Kit, pi, steel, gold, ink, wood, dirX, dirZ, X, up, black } from './workshop'
 import type { Plan, V } from './plan'
 import { LOBBY } from './annex'
 
@@ -52,7 +53,8 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
     }
     case 'ceilingLamp': {
       cyl([0, -0.044, 0], 0.357, 0.083, walnut, 2, X, 0.389, 24)
-      cyl([0, -0.13, 0], 0.31, 0.113, [0.854, 0.532, 0.288], 5, X, 0.322, 24)
+      cyl([0, -0.13, 0], 0.31, 0.113, [0.893 * s, 0.591 * s, 0.325 * s], 5, X, 0.322, 32)
+      cyl([0, -0.187, 0], 0.299, 0.037, [4.267 * s, 2.938 * s, 1.672 * s], 5, X, 0.285, 36)
       for (let y of [-0.207, -0.107]) ring([0, y, 0], 0.305, 0.019, bronze, 14, dirZ, 24)
       cyl([0, -0.237, 0], 0.04, 0.071, gold, 14)
       for (let a of [-1, 1]) box([0, -0.222, 0], [0.598, 0.011, 0.015], gold, 14, [0, a * pi * 0.25, 0])
@@ -94,16 +96,22 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
       break
     }
     case 'deskLamp': {
-      box([0, 0.125, 0], [1.264, 0.196, 1.407], walnut, 2)
-      box([0, 0.287, 0], [1.289, 0.129, 1.445], teak, 2)
-      box([0, 0.377, 0], [1.299, 0.057, 1.477], bronze, 14)
-      for (let x of [-0.474, 0.474]) {
-        box([x, 0.677, -0.62], [0.081, 0.862, 0.141], walnut, 2)
-        rod([x, 0.981, -0.594], [x, 0.396, 0.402], 0.025, bronze, 14)
+      // Opal panes seated inside the brass retaining lip. Each back
+      // plate bolts directly to the wall at x = 21.12.
+      bevel([0, 0.072, 0], [0.632, 0.129, 0.739], 0x583c27, 14, 0.019)
+      bevel([0, 0.153, 0], [0.538, 0.049, 0.662], bronze, 14, 0.012)
+      for (const a of [-1, 1]) {
+        box([0.29 * a, 0.009, 0], [0.022, 0.045, 0.682], bronze, 14)
+        box([0, 0.008, 0.333 * a], [0.564, 0.043, 0.025], bronze, 14)
+        for (const z of [-0.204, 0.204]) box([0.303 * a, 0.061, z], [0.037, 0.117, 0.034], gold, 14)
+        rod([a * 0.127, 0.173, -0.112], [a * 0.127, 0.288, -0.112], 0.013, bronze, 14)
       }
-      for (let i = 0; i < 7; i++) box([-0.525 + i * 0.175, 0.135, 0.713], [0.076, 0.218, 0.043], bronze, 14)
-      box([0, -0.025, 0.52], [1.223, 0.118, 0.159], bronze, 14)
-      for (let a of [-1, 1]) box([a * 0.541, -0.012, 0], [0.077, 0.119, 1.12], teak, 2)
+      box([0, 0.041, 0.366], [0.616, 0.023, 0.017], gold, 14)
+      bevel([0, 0.355, -0.886], [0.217, 0.562, 0.074], walnut, 33, 0.015)
+      box([0, 0.282, -0.48], [0.046, 0.047, 0.756], bronze, 14)
+      box([0, 0.282, -0.114], [0.287, 0.048, 0.048], bronze, 14)
+      rod([0, 0.598, -0.867], [0, 0.291, -0.219], 0.018, bronze, 14)
+      cyl([0, 0.557, -0.842], 0.042, 0.045, bronze, 14, dirZ)
       break
     }
     case 'chandelier': {
@@ -227,6 +235,89 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
     case 'pot':
       foyerPot(k, item.p[2])
       break
+    case 'waiting':
+      settee(k)
+      break
+    case 'room-tray':
+      breakfast(k)
+      break
+    case 'staff-leaf': {
+      // Lift-up writing leaf with a separate half-height staff gate.
+      bevel([0.006, 1.084, 0], [0.868, 0.058, 0.462], teak, 2, 0.008)
+      box([0, 1.054, 0.219], [0.855, 0.02, 0.022], bronze, 14)
+      for (const s of [-1, 1]) {
+        bevel([s * 0.403, 0.528, 0], [0.058, 1.056, 0.467], walnut, 33, 0.007)
+        box([s * 0.402, 1.023, 0], [0.087, 0.041, 0.474], teak, 2)
+        box([s * 0.402, 0.092, 0], [0.066, 0.092, 0.474], teak, 2)
+        for (const q of [-1, 1]) cyl([s * 0.402, 0.49 + q * 0.321, 0.242], 0.007, 0.012, bronze, 14, dirZ)
+        at([0.435, 1.115, s * 0.143], 0, () => {
+          box([0, 0, 0], [0.123, 0.004, 0.062], bronze, 14)
+          cyl([0, 0.004, 0], 0.009, 0.072, gold, 14, dirZ)
+          for (const a of [-1, 1])
+            for (const b of [-1, 1]) cyl([a * 0.043, 0.003, b * 0.017], 0.004, 0.004, gold, 14)
+        })
+      }
+      at([0, 0.547, 0.159], 0, () => {
+        bevel(X, [0.72, 0.833, 0.047], walnut, 33, 0.009)
+        frame([0, 0, 0.03], 0.644, 0.757, 0.041, 0.022, teak)
+        frame([0, 0, 0.04], 0.578, 0.686, 0.009, 0.01, bronze, 14)
+        for (const s of [-1, 1]) {
+          box([0.37, 0.29 * s, 0.054], [0.117, 0.073, 0.007], bronze, 14)
+          cyl([0.367, 0.29 * s, 0.061], 0.011, 0.091, gold, 14)
+        }
+        box([-0.334, 0.326, 0.067], [0.174, 0.047, 0.019], bronze, 14)
+        cyl([-0.33, 0.326, 0.081], 0.009, 0.176, gold, 14, dirX)
+        cyl([-0.291, 0.326, 0.103], 0.011, 0.035, gold, 14, dirZ)
+      })
+      break
+    }
+    case 'porter-cart': {
+      // Brass hotel luggage dolly. The two cases are seated on felt and
+      // aligned with the dolly, with clearance to both side hoops.
+      k.receive([0, 0.00063, 0], 1.735, 1.192, up, 96, 0.886, 0.537, 0.134)
+      k.shade([0, 0.0019, 0], 1.04, 0.528, 0.16, 0.407, up, 0.142)
+      bevel([0, 0.186, 0], [1.124, 0.062, 0.638], black, 6, 0.026)
+      bevel([0, 0.205, 0], [1.097, 0.04, 0.624], bronze, 14, 0.017)
+      bevel([0, 0.224, 0], [1.068, 0.013, 0.602], 0x4c4335, 8, 0.006)
+      for (const a of [-1, 1]) {
+        const x = 0.481 * a
+        for (const s of [-1, 1]) {
+          const z = s * 0.236
+          at([a * 0.434, 0.056, z], a < 0 ? 0.138 * s : 0, () => {
+            cyl(X, 0.056, 0.046, black, 6, dirZ, 0.056, 17)
+            cyl(X, 0.03, 0.052, steel, 1, dirZ, 0.029, 13)
+            for (const b of [-1, 1]) box([0, 0.042, b * 0.03], [0.029, 0.087, 0.008], bronze, 14)
+            cyl([0, 0.093, 0], 0.041, 0.024, steel, 1)
+          })
+          cyl([x, 0.281, z], 0.031, 0.106, bronze, 14)
+          cyl([x, 0.777, z], 0.019, 0.956, 0xb68946, 14)
+          cyl([x, 1.23, z], 0.026, 0.069, bronze, 14)
+          pipe(
+            [
+              [x, 1.256, z],
+              [x, 1.392, z],
+              [a * 0.441, 1.471, z],
+              [a * 0.352, 1.519, z],
+              [a * 0.282, 1.519, z],
+            ],
+            0.019,
+            0xb98a43,
+            14,
+            12,
+            8
+          )
+          ball([x, 0.311, z], [0.037, 0.026, 0.037], gold, 14)
+        }
+        for (const y of [0.384, 1.182, 1.359]) cyl([x, y, 0], 0.016, 0.471, bronze, 14, dirZ)
+        cyl([0, 1.519, 0.236 * a], 0.019, 0.576, bronze, 14, dirX)
+        cyl([0.258 * a, 1.519, 0], 0.015, 0.47, bronze, 14, dirZ)
+      }
+      cyl([0, 1.517, 0], 0.022, 0.487, bronze, 14, dirZ)
+      ball([0, 1.559, 0], [0.033, 0.046, 0.033], gold, 14)
+      at([-0.067, 0.2305, 0.131], 0.027, () => suitcase(k, 0))
+      at([0.106, 0.2305, -0.121], -0.029, () => suitcase(k, 1))
+      break
+    }
     case 'case':
       suitcase(k, item.p[2] > 35 ? 2 : item.p[0] < 30.7 ? 1 : 0)
       break

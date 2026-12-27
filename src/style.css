@@ -1882,3 +1882,183 @@ body.coarse.reading:not([data-hints='full']) #use {
     gap: 7px;
   }
 }
+
+/* The translation is a playback layer. It never changes a texel on tape. */
+#subtitle {
+  pointer-events: none;
+  user-select: none;
+  position: absolute;
+  z-index: 5;
+  bottom: 1.72%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 88%;
+  padding: 0.24em 0.94em 0.27em;
+  color: #fffef6;
+  font:
+    500 clamp(15px, min(2.08vw, 2.75dvh), 31px)/1.43 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    'Noto Sans CJK SC',
+    'Microsoft YaHei',
+    sans-serif;
+  text-shadow:
+    0 1px 2px #000,
+    0 0 3px #080803,
+    0 2px 7px #000e;
+  text-align: center;
+  white-space: pre-line;
+  text-wrap: balance;
+  letter-spacing: 0.024em;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #06090982 0.82em calc(100% - 0.82em), transparent);
+}
+body:not([data-mode='live']) #subtitle,
+body.tail-out #subtitle,
+#subtitle:not([hidden]) ~ #memo {
+  display: none;
+}
+#still-zh {
+  margin: 0 auto 15px;
+  max-width: 42em;
+  padding: 13px 0 0;
+  border-top: 1px solid #71818058;
+  white-space: pre-line;
+  line-height: 1.7;
+  font-size: 15px;
+  letter-spacing: 0.01em;
+  color: #e9efea;
+  text-align: left;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#journal #handbill #order-copy {
+  padding: 10px 0 4px;
+  background: none;
+  border: 0;
+  color: #34535c;
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#journal #handbill #order-copy:hover {
+  color: #8d3426;
+}
+@media (max-height: 552px) {
+  #subtitle {
+    font-size: clamp(12px, 3.47dvh, 17px);
+  }
+}
+@media (max-aspect-ratio: 4/5) and (min-height: 500px) {
+  body[data-picture='tape'] #subtitle {
+    position: fixed;
+    width: 97vw;
+    max-width: none;
+    top: calc(50dvh + 37.5vw + 9px);
+    bottom: auto;
+    padding: 0;
+    font-size: clamp(14px, 4vw, 21px);
+    background: none;
+  }
+  body.coarse[data-picture='tape'] #subtitle {
+    top: min(calc(50dvh + 37.5vw + 67px), calc(100dvh - 3.15em - env(safe-area-inset-bottom)));
+  }
+}
+@media (max-aspect-ratio: 4/5) and (min-height: 500px) and (max-height: 675px) {
+  body.coarse[data-picture='tape'] #subtitle {
+    top: auto;
+    bottom: calc(50dvh + 37.5vw + 8px);
+    font-size: clamp(13px, 3.35vw, 16px);
+    width: 74vw;
+  }
+  body:not(.coarse)[data-picture='tape'] #subtitle:not([hidden]) ~ #use,
+  body:not([data-picture='tape']) #subtitle:not([hidden]) ~ #use {
+    bottom: auto;
+    top: 14%;
+  }
+}
+#panel label kbd {
+  font: 500 12px var(--mono);
+  color: #afc3c0;
+  margin-left: 0.35em;
+}
+/* Keep a photograph and its transcription together on a short screen.
+   A long statement can still scroll inside the journal. */
+@media (min-width: 500px) and (max-height: 695px) {
+  #journal:has(#print:not([hidden]) #still-zh:not([hidden])) {
+    padding-bottom: 14px;
+  }
+  #print:not([hidden]):has(#still-zh:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(min-content, 1fr) auto;
+    column-gap: clamp(16px, 2.78vw, 28px);
+    align-items: start;
+  }
+  #print:has(#still-zh:not([hidden])) img {
+    grid-area: 1 / 1 / 4 / 2;
+    width: 100%;
+    max-height: calc(100dvh - 139px);
+    object-fit: contain;
+    background: transparent;
+    align-self: center;
+  }
+  #print:has(#still-zh:not([hidden])) div {
+    margin: 1px 0 10px;
+    flex-wrap: wrap;
+    gap: 3px 9px;
+  }
+  #print strong {
+    font-size: 14px;
+  }
+  #still-zh {
+    margin: 0;
+    width: 100%;
+    padding: 10px 0 12px;
+    font-size: 14px;
+    line-height: 1.62;
+  }
+  #back-list {
+    justify-self: start;
+    min-height: 33px;
+  }
+}
+@media (min-width: 500px) and (max-height: 430px) {
+  #journal:has(#print:not([hidden]) #still-zh:not([hidden])) header {
+    margin-bottom: 12px;
+  }
+  #journal:has(#print:not([hidden]) #still-zh:not([hidden])) header button {
+    padding: 14px 0;
+  }
+  #print:has(#still-zh:not([hidden])) img {
+    max-height: calc(100dvh - 116px);
+  }
+}
+@media (min-width: 500px) and (max-height: 359px) {
+  #journal:has(#print:not([hidden]) #still-zh:not([hidden])) {
+    max-height: calc(100dvh - 16px);
+    padding-bottom: 7px;
+  }
+  #journal:has(#print:not([hidden]) #still-zh:not([hidden])) header {
+    margin-bottom: 8px;
+  }
+  #journal:has(#print:not([hidden]) #still-zh:not([hidden])) header button {
+    padding: 10px 0;
+  }
+  #print:not([hidden]):has(#still-zh:not([hidden])) {
+    grid-template-columns: minmax(0, 0.93fr) minmax(0, 1.07fr);
+  }
+  #print:has(#still-zh:not([hidden])) div {
+    margin-bottom: 7px;
+  }
+  #print strong,
+  #still-zh {
+    font-size: 13px;
+  }
+  #still-zh {
+    padding: 7px 0 4px;
+    line-height: 1.47;
+  }
+}

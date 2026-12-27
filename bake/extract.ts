@@ -28,7 +28,7 @@ if (!process.argv.includes('--layout')) {
   const out = openSync('bake/tmp/shell.f32', 'w')
   let total = 0
   const parts = [...sections, ...upstairs.sections, makeFittings(plan, {})]
-  const cutouts = new Set([3, 4, 5, 10, 11, 13, 18, 24, 25, 30, 31, 32, 40, 49, 58, 59, 60])
+  const cutouts = new Set([3, 4, 5, 10, 11, 13, 18, 24, 25, 30, 31, 32, 40, 49, 58, 59, 60, 74])
   for (const { geometry: g } of parts) {
     const a = g.getAttribute('position'),
       k = g.getAttribute('coating')

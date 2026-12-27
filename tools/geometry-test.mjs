@@ -2,9 +2,75 @@ import { buildPlan, ground, M } from '../src/plan.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { slabs, flight, ramp, flightHeight, rampHeight, well, inBounds, walls } from '../src/levels.ts'
+import { Box3, Vector3, BufferGeometry, Float32BufferAttribute, Mesh } from 'three'
+import { visibleThroughDeck, spatialBatches } from '../src/batches.ts'
 import { STOREY } from '../src/towers.ts'
 import { surroundings, floorAt } from '../src/transfer.ts'
 const plan = buildPlan()
+// A west-facing panel at a stairwell once shared its plane with the
+// bridge fascia. Compare co-oriented rectangles over the entire building,
+// including the strip below the waterline, before packing any vertices.
+const planes = new Map()
+for (const [i, f] of plan.faces.entries()) {
+  if (f.bakeOnly || f.bend) continue
+  const axis = f.n.findIndex((n) => Math.abs(n) > 0.999999)
+  if (axis < 0) continue
+  const key = [axis, Math.round(f.p[axis] * 1e5), Math.sign(f.n[axis])].join('/')
+  const span = []
+  for (let k = 0; k < 3; k++) {
+    if (k === axis) continue
+    const a = f.p[k],
+      b = a + f.u[k] + f.v[k]
+    span.push(Math.min(a, b), Math.max(a, b))
+  }
+  const list = planes.get(key) ?? []
+  for (const { id, rect } of list) {
+    const dx = Math.min(span[1], rect[1]) - Math.max(span[0], rect[0])
+    const dy = Math.min(span[3], rect[3]) - Math.max(span[2], rect[2])
+    assert.ok(dx < 0.0001 || dy < 0.0001, 'Coplanar geometry ' + id + ', ' + i + ' on ' + key)
+  }
+  list.push({ id: i, rect: span })
+  planes.set(key, list)
+}
+console.log('Checked', planes.size, 'oriented planes for coplanar rectangles')
+// Stair B's rear wall starts below the datum. A ground-floor wall in
+// front of its foot may hide the floor, never both of the upper landings.
+const target = new BufferGeometry()
+target.setAttribute(
+  'position',
+  new Float32BufferAttribute(
+    [
+      37.02, -0.88, 32.514, 38.3, -0.88, 32.514, 38.3, 10.1, 32.514, 37.02, 10.1, 32.514, 37.02, -0.88,
+      32.514, 38.3, -0.88, 32.514, 38.3, -0.88, 32.79,
+    ],
+    3
+  )
+)
+target.setIndex([0, 1, 2, 2, 3, 0, 4, 5, 6])
+const behind = spatialBatches(new Mesh(target), { screens: [['x', 30.51, 35, 39]] }, true)
+for (const level of [1, 2]) {
+  const eye = new Vector3(37.68, level * STOREY + 1.59, 28.56)
+  behind.tick(eye)
+  assert.equal(
+    behind.root.children.reduce((n, o) => n + (o.visible ? o.geometry.index.count : 0), 0),
+    6
+  )
+}
+const visible = (a, b, p) =>
+  visibleThroughDeck(new Box3(new Vector3(...a), new Vector3(...b)), new Vector3(...p))
+assert.ok(visible([54, 0.1, -23.2], [56, 3.1, -19.8], [55.83, 5.68, -7.17]), 'Lower ramp')
+assert.ok(visible([52, 0.1, -26], [56, 3.81, -23.9], [51, 5.68, 5.15]), 'Well from 06')
+assert.ok(visible([10.9, 0.1, 32.3], [11.8, 9, 39.9], [11.37, 9.75, 28.27]), '188 light well')
+assert.ok(visible([36.6, 0.1, 33.3], [37.8, 10, 34.9], [37.74, 5.68, 24.68]), 'Stair B')
+assert.ok(!visible([-5, 0, -28], [8, 3, -11], [37.53, 5.68, 21.04]), 'Occluded pool fittings')
+// Arches shared between shader families must still have the proper
+// wainscoting and lane paint on the annex side.
+for (const [i, f] of plan.faces.entries()) {
+  if ([M.brocade, M.candy, M.cement, M.masonry, M.tarmac, M.velvet].includes(f.m))
+    assert.ok(i >= plan.annexStart, 'Missing finish on shared wall ' + i)
+  if ([M.compositionTile, M.paper, M.carpet].includes(f.m))
+    assert.ok(i < plan.annexStart, 'Office finish assigned to annex ' + i)
+}
 const floors = [],
   roofs = []
 assert.equal(JSON.parse(readFileSync('assets/atlas.json', 'utf8')).rects.length, plan.faces.length)

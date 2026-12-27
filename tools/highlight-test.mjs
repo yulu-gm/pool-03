@@ -24,15 +24,15 @@ const path = process.env.HTML || 'dist/POOL-03.html'
 const errors = []
 try {
   const p = await browser.newPage({ viewport: { width: 1280, height: 960 }, offline: true })
-  p.on('pageerror', e => errors.push(e.message))
-  p.on('console', m => {
+  p.on('pageerror', (e) => errors.push(e.message))
+  p.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text().slice(0, 650))
   })
   await p.goto(pathToFileURL(resolve(path)).href + '?qa')
   await p.waitForFunction(() => window.info?.().count > 3, null, { timeout: 23000 })
   const results = []
   for (const mode of ['dv', 'tape', 'clean']) {
-    const { stats, images } = await p.evaluate(mode => {
+    const { stats, images } = await p.evaluate((mode) => {
       const { engine, shotFrame, walker } = window
       const scene = engine.renderer.domElement
       engine.setVideoMode(mode)
@@ -84,6 +84,25 @@ try {
           }
         stats.tests.push({ name, samples: count, excess: sum / count, positive: pos / count })
       }
+      if (mode === 'dv') {
+        // Approach BAY 06 at DV resolution. The curled lips of the shutter
+        // previously broke into dotted white arcs as they crossed scanlines.
+        // Sample the unlettered lower half separately from the painted 06.
+        const spread = []
+        engine.objects.archive(0, 0)
+        for (const [i, offset] of [-0.17, 0, 0.19].entries()) {
+          const bay = [46.8931 + offset * 0.1, 1.5727, -22.9992 + offset, -0.0829, 0.1619, 0, 66, 0, 0]
+          walker.moveTo(bay[0], bay[2], bay[3], bay[4])
+          const raw = read(bay, 18 + i, 0.81, 'curtain' + i)
+          const light = []
+          for (let y = 687; y < 758; y++) for (let x = 478; x < 719; x++) light.push(raw[4 * (y * w + x) + 1])
+          light.sort((a, b) => a - b)
+          const median = light[Math.floor(light.length * 0.5)]
+          spread.push([median, light[Math.floor(light.length * 0.995)] - median])
+        }
+        stats.curtain = spread
+        engine.objects.archive(1, 1)
+      }
       return { stats, images }
     }, mode)
     for (const [n, img] of Object.entries(images))
@@ -93,6 +112,10 @@ try {
   }
   assert.deepEqual(errors, [])
   for (const r of results) {
+    for (const [median, spread] of r.curtain ?? []) {
+      assert.ok(median > 25 && median < 115, 'Shutter out of frame or unlit')
+      assert.ok(spread < 50, 'Specular aliasing on shutter slats')
+    }
     assert.ok(r.peak > 215, 'Light source should remain lit')
     assert.ok(r.distant < 4.5, 'A second light should not appear above the panel')
     for (const q of r.tests) {

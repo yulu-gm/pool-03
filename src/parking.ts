@@ -1,3 +1,5 @@
+import { bearer, dropRod, sleeve } from './serviceMounts'
+import { well } from './levels'
 import { type Kit, ink, pi, X, up, black, dirZ, steel } from './workshop'
 import { bolt, screw, hazardSign } from './hardware'
 import { plate, cream, ink as dark } from './print'
@@ -138,20 +140,49 @@ export function roller(k: Kit) {
   }
   text('B1', [0, 1.451, 0.189], 1.266, 0.738, 0xe4d7b5, 24)
 }
-export function ductwork(k: Kit, length: number) {
-  const { box, cyl, rod } = k
-  box([0, 0, 0], [0.884, 0.259, length], 0x73766d, 1)
-  for (let z = -length / 2 + 0.26; z < length / 2; z += 2.05) {
-    box([0, 0.01, z], [0.906, 0.304, 0.061], 0x494944, 1)
-    for (const a of [-1, 1]) {
-      box([a * 0.48, 0.238, z], [0.021, 0.79, 0.039], 0x6b7068, 1)
-      box([a * 0.48, 0.624, z], [0.132, 0.028, 0.081], 0x524c3e, 7)
-      cyl([a * 0.48, -0.189, z], 0.026, 0.027, steel, 7, X, 0.026, 6)
-      if (z + 2.034 < length * 0.5)
-        rod([a * 0.407, -0.13, z + 0.069], [-a * 0.407, -0.13, z + 1.973], 0.006, 0x646a61, 1, 0.006, 5)
-    }
-    box([0, -0.163, z], [1.031, 0.026, 0.049], 0x343331, 1)
-    for (const a of [0.653, 0.836]) cyl([a, 0.03, z], 0.069, 0.049, 0x644e38, 7, dirZ, 0.069, 12)
+export function ductwork(k: Kit, length: number, axis = 34.76) {
+  const { box, cyl } = k
+  const end = length / 2,
+    channels = [0.653, 0.836],
+    seat = -0.1635
+  // Folded underside, lock seams along both edges, split slip joints.
+  box(X, [0.884, 0.252, length - 0.024], 0x73766d, 1)
+  for (const s of [-1, 1]) {
+    box([s * 0.221, -0.126, 0], [0.442, 0.007, length - 0.024], 0x74776e, 1, [0, 0, 0.009 * s])
+    box([s * 0.439, -0.123, 0], [0.014, 0.018, length - 0.02], 0x595c52, 1)
+    const z = s * end
+    // Continuous angle frame over the firestop, backed by the wall.
+    box([0, 0, z - s * 0.008], [1.015, 0.386, 0.017], tar, 6)
+    box([0, 0, z - s * 0.023], [0.996, 0.368, 0.018], 0x696b62, 7)
+    box([0, 0, z - s * 0.052], [0.918, 0.292, 0.046], 0x494b42, 1)
+    for (const y of [-0.154, 0.154])
+      for (const x of [-0.469, 0, 0.469]) cyl([x, y, z - s * 0.037], 0.012, 0.014, steel, 1, dirZ, 0.012, 6)
+    for (const x of channels) sleeve(k, [x, 0.03, z], s < 0 ? 0 : pi, 0.055, 0.031)
   }
-  for (const a of [0.653, 0.836]) cyl([a, 0.03, 0], 0.055, length, a > 0.75 ? 0x923126 : 0x51524d, 7, dirZ)
+  for (const x of channels)
+    cyl([x, 0.03, 0], 0.055, length - 0.024, x > 0.75 ? 0x8a4435 : 0x51524d, 72, dirZ, 0.055, 12)
+  // Four hangers per 7.08 m bay, staggered between beams and battens.
+  const pitch = 7.08 / 4
+  for (let world = -26.7 - pitch * 1.5; world < end - 12.75; world += pitch) {
+    const z = world + 12.5
+    box([0, 0, z + 0.11], [0.914, 0.29, 0.039], 0x474943, 1)
+    for (const s of [-1, 1]) box([0, 0, z + 0.11 + s * 0.017], [0.929, 0.306, 0.013], 0x696d63, 1)
+    box([0, -0.134, z], [0.889, 0.012, 0.061], tar, 6)
+    bearer(k, 0.219, seat, z, 1.552)
+    for (const x of [-0.504, 0.942]) {
+      // The west hanger of the east run is under the open loading well.
+      // Two fixings anchor its outrigger to the solid part of the slab.
+      const open = axis + x > well[0] && axis + x < well[1] && world > well[2] && world < well[3]
+      if (open) {
+        box([-0.106, 0.73, z], [0.905, 0.057, 0.086], 0x616057, 1)
+        for (const a of [-0.137, 0.263]) cyl([a, 0.694, z], 0.024, 0.019, steel, 1, X, 0.024, 6)
+      }
+      dropRod(k, x, z, seat, open ? 0.702 : 0.758)
+    }
+    for (const x of channels) {
+      box([x, -0.085, z], [0.032, 0.112, 0.041], 0x554d41, 7)
+      box([x, -0.13, z], [0.079, 0.021, 0.061], 0x766551, 7)
+      cyl([x, 0.03, z], 0.066, 0.05, 0x705d49, 7, dirZ, 0.066, 10)
+    }
+  }
 }

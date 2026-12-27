@@ -1,6 +1,6 @@
 import { panicDoor } from './doors'
-import { terminal } from './workstation'
-import { cassette, cartons, securityCamera, endTitle } from './records'
+import { editSuite, chute } from './dubbing'
+import { cassette, cartons, securityCamera, fixedCamera, endTitle } from './records'
 import { tableLamp } from './lamps'
 import { shelving } from './bindery'
 import { receiver } from './analogue'
@@ -46,19 +46,30 @@ export function storage(k: Kit, item: Plan['sets'][number]) {
         const z = -1.234 + i * 0.189,
           y = i % 2 ? -0.13 : 0
         cyl([0, y, z], i === 2 ? 0.067 : 0.051, s, i === 2 ? 0x672912 : 0x2b3334, 7, dirX)
-        for (let x = -a + 0.143; x < a; x += 2.39) cyl([x, y, z], 0.082, 0.081, 0x675f49, 7, dirX)
+        for (let x = -a + 0.1; x < a; x += 2.39) {
+          cyl([x, y, z], 0.075, 0.063, 0x655643, 7, dirX)
+          if (y === 0) box([x, -0.132, z], [0.052, 0.128, 0.077], 0x4b4539, 7)
+        }
+        for (const d of [-1, 1]) {
+          cyl([d * (a - 0.011), y, z], 0.089, 0.024, 0x423e35, 7, dirX, 0.089, 16)
+          cyl([d * (a - 0.034), y, z], 0.074, 0.029, 0x756a58, 7, dirX, 0.074, 16)
+        }
       }
       for (let x = -a + 0.1; x < a; x += 2.39) {
         box([x, -0.224, -0.97], [0.073, 0.058, 0.895], black, 1)
-        rod([x, -0.21, -0.557], [x, 0.31, -0.557], 0.014, steel)
+        for (const t of [-1.378, -0.557]) {
+          rod([x, -0.284, t], [x, 0.31, t], 0.011, steel, 1)
+          cyl([x, -0.263, t], 0.021, 0.022, 0x695f4a, 1, [0, 0, 0], 0.021, 6)
+          cyl([x, 0.289, t], 0.035, 0.041, 0x4c4b44, 7, [0, 0, 0], 0.038, 10)
+        }
         if (x < 9 && x > -9 && (p[2] > -34 || x < -6.792 || x > -0.224))
           pipe(
             [
-              [x, 0, -1.21],
-              [x + 0.05, -0.295, -0.961],
+              [x + 0.073, -0.043, -1.224],
+              [x + 0.161, -0.295, -0.961],
               [x + 0.955, -0.413, -0.85],
               [x + 1.943, -0.274, -0.88],
-              [x + 2.376, 0, -1.066],
+              [x + 2.293, -0.153, -1.056],
             ],
             0.022,
             ink,
@@ -98,8 +109,11 @@ export function storage(k: Kit, item: Plan['sets'][number]) {
     case 'stack':
       shelving(k, s, tag)
       break
+    case 'fixed-camera':
+      fixedCamera(k, tag)
+      break
     case 'cam':
-      securityCamera(k, p[2] < -50 ? item.r : item.r - pi)
+      securityCamera(k, p[2] < -50 ? item.r : item.r - pi, p[2] < -50 ? '07' : '08')
       break
     case 'return-air': {
       box([0, 0, 0], [1.046, 0.034, 0.583], 0x3a3a36)
@@ -130,26 +144,25 @@ export function storage(k: Kit, item: Plan['sets'][number]) {
       box([0, 0.846, 0.632], [5.026, 0.061, 0.041], walnut, 2)
       for (let i = -15; i <= 15; i++) box([i * 0.159, 0.421, 0.633], [0.116, 0.791, 0.064], oak, 2)
       box([0, 0.573, 0.696], [1.787, 0.368, 0.071], coal, 1)
+      chute(k)
       text('RETURNS', [0, 0.573, 0.735], 1.507, 0.197, ivory, 3, 'serif')
       for (const a of [-1, 1]) {
-        const n = a > 0 ? 4 : 6
+        const n = a > 0 ? 2 : 6
         for (let j = 0; j < n; j++)
-          at([a * (0.889 + j * 0.004), 0.981 + j * 0.025, 0.248], a * 0.067 * j, () =>
-            cassette(k, 3 + j + (a > 0 ? 0 : 4), j === n - 1)
+          at(
+            [a * ((a > 0 ? 1.476 : 0.883) + j * 0.004), 0.981 + j * 0.0245, a > 0 ? -0.081 : 0.263],
+            a * 0.067 * j,
+            () => cassette(k, 3 + j + (a > 0 ? 0 : 4), j === n - 1)
           )
-        at([a * 1.289, 0.981, 0.378], a * -0.417, () => cassette(k, a > 0 ? 6 : 0, true))
+        at([a * (a > 0 ? 0.747 : 1.276), 0.981, a > 0 ? 0.212 : 0.379], a * -0.417, () =>
+          cassette(k, a > 0 ? 6 : 0, true)
+        )
         at([a * 1.933, 0.9685, 0], 0, () => tableLamp(k))
       }
       break
     }
     case 'editing': {
-      k.receive([0, 0.88482, 0], 2.951, 1.118, undefined, 151, 0.91, 0.477)
-      box([0, 0.855, 0], [2.953, 0.059, 1.12], edge, 2)
-      for (const a of [-1, 1]) {
-        at([a * 0.733, 0.8845, 0], -0.099 * a, () => {
-          terminal(k, a === 1 && p[2] < -40)
-        })
-      }
+      editSuite(k, p[0], p[2])
       break
     }
     case 'deadEnd':

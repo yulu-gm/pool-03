@@ -5,6 +5,7 @@ import type { V } from './plan'
 
 const graphite = 0x474a49,
   aluminium = 0x94918a
+import { lightBox } from './wayfinding'
 export function vision(k: Kit, p: V, w: number, h: number, finish = steel) {
   k.at(p, 0, () => {
     k.shade([0, -0.005, 0.00043], w + 0.055, h + 0.061, 0.024, 0.471)
@@ -48,8 +49,9 @@ function alarm(k: Kit) {
     k.print(pull, [0, 0.021, 0.072], 0.129, 0.148)
     k.box([0, -0.063, 0.092], [0.102, 0.024, 0.049], ivory, 26)
     for (const s of [-1, 1]) screw(k, [s * 0.058, -0.088, 0.071], 0.005)
-    k.cyl([0, 0.664, 0], 0.011, 1.097, 0x796d64, 1)
-    for (const y of [0.145, 0.484, 0.934]) {
+    k.cyl([0, 0.964, 0], 0.011, 1.697, 0x796d64, 1)
+    k.cyl([0, 1.781, 0], 0.027, 0.048, black, 6)
+    for (const y of [0.145, 0.484, 0.934, 1.667]) {
       k.box([0, y, -0.011], [0.048, 0.022, 0.036], 0x605753, 7)
       k.cyl([0, y, 0], 0.015, 0.023, steel, 1)
     }
@@ -117,7 +119,7 @@ export function panicDoor(k: Kit, count: number, id: string, archive = false) {
     })
   }
   if (count === 1) alarm(k)
-  else if (!archive) k.text('EXIT', [0, 2.579, 0.043], 0.771, 0.25, [1.73, 0.947, 0.683], 4)
+  else if (!archive) k.at([0, 2.579, 0.079], 0, () => lightBox(k, true, true))
 }
 export function officeDoor(k: Kit) {
   vision(k, [0, 1.53, 0.065], 0.598, 0.291, 0x958571)

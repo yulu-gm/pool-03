@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { feeds } from './fixtures'
 import type { Uniforms } from './workshop'
 import type { scenery } from './scenery'
 import type { Operator, createOperator } from './operator'
@@ -163,17 +164,17 @@ export function historian(
     const dr = 0.0019 * sin(time * 6.287) + 0.0021 * cos(time * 3.317)
     const grip = 0.00132 * cos(time * 4.673) + 0.00187 * sin(time * 9.12)
     if (time < cutToB1) {
-      // Fixed domed security camera, aimed down the empty counter.
-      film.position.set(25.41, 2.46, 32.673)
-      anchor.set(23.49, 1.234, 34.202)
+      // Fixed security camera, aimed down the empty counter.
+      film.position.set(...feeds.desk.lens)
+      anchor.set(...feeds.desk.target)
       film.lookAt(anchor)
-      film.rotateZ(0.026)
+      film.rotateZ(feeds.desk.roll)
       film.fov = 25.1
     } else if (time < cutToDesk) {
-      film.position.set(46.041, 2.686, -10.438)
-      anchor.set(44.32, 1.177, -5.193)
+      film.position.set(...feeds.bay.lens)
+      anchor.set(...feeds.bay.target)
       film.lookAt(anchor)
-      film.rotateZ(-0.021)
+      film.rotateZ(feeds.bay.roll)
       film.fov = 34.984
     } else if (time < cutToPool) {
       const dt = time - cutToDesk,
@@ -300,8 +301,8 @@ export function historian(
     }
     grip.amount = touch
     operator.grip = grip
-    film.position.set(3.421, 2.613, 15.423)
-    film.rotation.set(-0.429, 0.982, 0.017, 'YXZ')
+    film.position.set(...feeds.bank.lens)
+    film.rotation.set(feeds.bank.pitch, feeds.bank.yaw, feeds.bank.roll, 'YXZ')
     film.fov = 31.69
     film.updateProjectionMatrix()
     film.updateMatrixWorld()

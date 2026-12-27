@@ -6,7 +6,7 @@ import type { scenery } from './scenery'
 import type { Moments } from './afterhours'
 import { crossing } from './lasttake'
 import { poolRoute } from './shoal'
-import { route, alarmRoute, stacksRoute, craneRoute, around, type Route } from './blocking'
+import { route, alarmRoute, aisleEscape, stacksRoute, craneRoute, around, type Route } from './blocking'
 import { obscured } from './visibility'
 import * as T from 'three'
 
@@ -136,7 +136,10 @@ export function encounters(
   function aisle(room: string) {
     sign = room === 'paper' ? (pz > 0.69 ? 1 : -1) : pz < 20 ? 1 : -1
     const h = (take % 2 === 0 ? 1 : -1) * (px < 26.4 ? 1 : -1)
-    path = room === 'paper' ? stacksRoute(pz, h) : alarmRoute(pz)
+    // A passing silhouette is usually glimpsed across the aisle. Vary
+    // the side on return visits without staging a second approach on cue.
+    const across = take % 3 !== 2 || Math.abs(px - 27.146) < 1.25
+    path = room === 'paper' ? stacksRoute(pz, h, across) : alarmRoute(pz)
     const entry = path.at(0)
     ax = entry.x
     az = entry.z
@@ -144,7 +147,7 @@ export function encounters(
     front = az * sign
     delay = mode === 2 ? 0.19 : 0.49 + random(6) * 0.721
     if (room === 'paper' && aim(ax, az) > 0.63 && sees(ax, az)) {
-      path = stacksRoute(pz, -h)
+      path = stacksRoute(pz, -h, across)
       const other = path.at(0)
       ax = other.x
       az = other.z
@@ -296,7 +299,11 @@ export function encounters(
         if (!arrival) {
           if (red && ((pz - az) * sign < (active ? 3.57 : 4.837) || age < 0.59)) break
           if (age < delay) break
-          if (aim(ax, az) > 0.47 && sees(ax, az) && distance(ax, az) < 14.83) break
+          if (
+            distance(ax, az) < 3.72 ||
+            (aim(ax, az) > 0.47 && sees(ax, az) && (!red || distance(ax, az) < 14.83))
+          )
+            break
           arrival = hour
           effect(red ? 'pull' : 'drag', ax, az, 0.553, red ? 0.781 : 0.714)
         }
@@ -306,33 +313,46 @@ export function encounters(
         const dist = distance(ax, az)
         if (watching) aimTime += dt
         const passed = red ? (pz - az) * sign < 0.38 : false
-        const stare = !red && watching && travel > 5.292 && travel < path.length - 4.71
+        const stare = !red && watching && attention > 0.28 && aimTime < 1.16 && dist > 7.35
+        const leaveNow = red ? passed || aimTime > 5.273 + random(8) : aimTime > 0.723 + random(8) * 0.637
         if (
           !cooling &&
-          ((lit && attention > 0.279) || dist < 4.794 || passed || aimTime > 5.273 + random(8) || u > 15.9)
+          ((lit && attention > 0.279) || dist < (red ? 4.794 : 6.328) || leaveNow || u > 15.9)
         ) {
           cooling = t
-          if (dist < 4.82 || passed) side = -1
-          else side = 1
+          side = red && (dist < 4.82 || passed) ? -1 : 1
+          if (!red) {
+            const { vx, vz } = walker.operator()
+            side = aisleEscape(path, travel, px, pz, vx, vz).direction
+          }
           if (sees(ax, az)) effect('pull', ax, az, 0.331, 1.123, 0.19, 1.993)
         }
+        if (cooling && dist < 6.38) {
+          const { vx, vz } = walker.operator()
+          const { along, back, forward, direction } = aisleEscape(path, travel, px, pz, vx, vz)
+          const wrong = side * along > 0.476 || Math.min(back, forward) < 2.354
+          if (direction !== side && wrong && Math.abs(back - forward) > 0.744) {
+            side = direction
+            cooling = t
+          }
+        }
         const flight = cooling ? t - cooling : 0
-        const turn = side === -1 ? ease(0.02, 0.977, flight) : 0
+        const urgent = dist < 4.47
+        const turn = side === -1 ? ease(0.008, urgent ? 0.568 : 0.819, flight) : 0
+        const exitPace = urgent ? 3.587 : red ? 2.661 : 2.683
         const speed =
           side === -1
-            ? -(dist < 3.62 ? 3.267 : 2.56) * ease(0.494, 0.951, flight)
+            ? -exitPace * ease(urgent ? 0.037 : 0.253, urgent ? 0.411 : 0.781, flight)
             : side === 1
-              ? 2.139
+              ? exitPace
               : red
                 ? active
                   ? 2.79
                   : 2.057
                 : stare
-                  ? attention > 1.872 || dist < 7.54
-                    ? 0.0
-                    : 0.911
-                  : 1.686 + 0.167 * sin(1.613 * u)
-        pace = smooth(pace, speed, side === -1 ? 11.72 : 5.93, dt)
+                  ? 1.063
+                  : 1.792 + 0.151 * sin(1.73 * u)
+        pace = smooth(pace, speed, urgent ? 14.4 : side === -1 ? 11.72 : 5.93, dt)
         const old = travel
         travel = clamp(travel + pace * dt, 0, path.length)
         const motion = path.at(travel)
@@ -343,7 +363,15 @@ export function encounters(
         facing += clamp(around(target - facing), -dt * 5.2, dt * 5.2)
         const rate = clamp(abs(pace) * 0.561, 0, 1)
         const gaze = clamp(around(face(ax, az) - facing), -1.028, 1.028)
-        bias = smooth(bias, gaze * (red ? 0.431 : 0.79), 7.84, dt)
+        bias = smooth(
+          bias,
+          gaze *
+            (red
+              ? 0.431
+              : (0.187 + 0.467 * ease(0.046, 0.541, attention)) * (1 - 0.892 * ease(0.121, 0.917, flight))),
+          6.74,
+          dt
+        )
         if (watching && dist < 11.47 && u > 2.453)
           sound('breath', 8.573, () => effect('breath', ax, az, 0.627, 0.631))
         if (red) {
@@ -368,7 +396,7 @@ export function encounters(
           1.396,
           phase,
           away ? 0 : rate,
-          red ? 0.619 : ease(0.624, 3.36, attention) * 0.78,
+          red ? 0.619 : ease(0.189, 1.29, attention) * (0.73 - 0.383 * ease(0.11, 0.835, flight)),
           bias
         )
         if (!red && events.shift === 2 && rate > 0.53 && distance(ax, az) < 10.83 && sees(ax, az))

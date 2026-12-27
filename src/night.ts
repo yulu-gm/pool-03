@@ -1,5 +1,7 @@
 import * as T from 'three'
+import { stalls, bayCentre, bayWidth } from './fixtures'
 import { behindGlass } from './pane'
+import { diffusers } from './diffusers'
 import { lightCommon } from './surfaces'
 import { waterTransfer } from './tracks'
 
@@ -85,6 +87,46 @@ uniform float emergency, blackout;
 uniform vec4 warden;
 uniform float corridor;
 uniform float candle;
+// Project the same incident direction used in the pool through the roof
+// and its steel bars. This light reaches the far wall, not the floor below
+// the concrete lip. A broad penumbra comes from the ribbed glass.
+vec3 lightThroughOpenings(vec3 p,vec3 normal){
+ if(p.y>8.152&&p.y<11.29&&p.x>32.82&&p.x<40.452&&p.z>12.12&&p.z<26.284){
+    float dist=(11.35-p.y)/max(.1,toSun.y);
+    vec2 q=p.xz+dist*toSun.xz-vec2(32.84,16.2);
+    vec2 frame=min(q,vec2(5.31,10.08)-q);
+    float soft=.044+.015*dist;
+    float portal=smoothstep(-soft,soft,min(frame.x,frame.y));
+    // Where the wall continues into the break room, the finite jamb
+    // casts its own diagonal shadow across the uninterrupted plaster.
+    vec2 crossZ=p.z+(vec2(38.15,38.56)-p.x)*toSun.z/toSun.x;
+    float cut=smoothstep(16.0,16.2,crossZ.x)*(1.-smoothstep(16.2,16.4,crossZ.y));
+    portal*=1.-cut*smoothstep(38.15,38.51,p.x);
+    vec2 pitch=vec2(1.3275,1.44);
+    vec2 bars=abs(fract(q/pitch+.5)-.5)*pitch;
+    float lintel=1.-smoothstep(soft,soft*1.8,bars.y);
+    float bar=1.-smoothstep(.0,soft*1.28,bars.x);
+    float grid=max(lintel*.684,bar*.542);
+    float pane=.68+.178*noise2(q*.555)+.183*hash21(floor(q/pitch));
+    vec2 b=abs(bars-pitch*.5);
+    pane*=.849+.151*smoothstep(.0,soft,min(b.x,b.y));
+    float rail=abs(p.y+(38.11-p.x)*toSun.y/toSun.x-10.035);
+    float brace=.616+.384*smoothstep(.0,.136,rail);
+    return max(.0,dot(normal,toSun))*vec3(.619,.661,.685)*portal*(1.-grid)*pane*brace;
+ }
+ if(p.x>11.55&&p.x<21.51&&p.y<2.473&&p.z>26.31&&p.z<44.36){
+    float side=p.z<35.?1.:-1.;
+    float t=(side>0.?29.72-p.z:p.z-40.92);
+    float x=side>0.?15.38:19.06;
+    float width=abs(p.x-x-.168*t);
+    float spread=.063+.22*max(.0,t);
+    float light=(1.-smoothstep(.838-spread,.84+spread,width))*smoothstep(-.29,.161,t);
+    light*=1.-smoothstep(.61,3.727,t);
+    vec3 ray=normalize(vec3(x-p.x,2.085-p.y,side*max(.0,t)));
+    return vec3(.077,.144,.218)*light*max(.0,dot(normal,ray));
+ }
+ return vec3(.0);
+}
 float failingTube(vec3 p){
  float dist=length(p.xz-vec2(47.32,-8.96));
  float t=fract(.164*time);
@@ -112,10 +154,31 @@ vec3 airOf(vec3 color,vec3 p){
 }
 `
 
+// Compile each lane's *actual* stop positions into a few interval tests.
+// The end of one aisle may be clear while the other bank is full.
+const stallLimits = stalls
+  .map(([back, stop, places], i) => {
+    const tests = places
+      .map((j) => 'abs(pos.x-' + bayCentre(j).toFixed(3) + ')')
+      .reduce((a, b) => 'min(' + a + ',' + b + ')')
+    const z = back + Math.sign(stop - back) * 2.297
+    return (
+      (i ? 'else ' : '') +
+      'if(abs(pos.y-(' +
+      z.toFixed(4) +
+      '))<2.35){side=' +
+      tests +
+      ';run=abs(pos.y-(' +
+      z.toFixed(4) +
+      '));}'
+    )
+  })
+  .join('\n')
 export const nightFrag =
   lightCommon +
   waterTransfer +
   wingLight +
+  diffusers +
   /* glsl */ `
 uniform sampler2D tLight,tCeramic,tDamage,tSheen,tPaint,tPile,tFloral,tMirror;
 uniform mat4 mirrorVP;
@@ -148,13 +211,13 @@ vec3 reflection(vec3 base,vec2 micro,float amount,float rough,float fresnel){
     vec3 wax=textureLod(tMirror,coord,lod).rgb;
     return mix(base,min(wax,vec3(.81)),amount*(.101+.743*fresnel)*fade*floorMirror);
  }
- vec3 incoming=texture2D(tMirror,coord).rgb;
- vec2 spread=vec2(.0014,.0042)*(1.+rough*4.);
- if(quality>.5){
-   incoming=(incoming*2.+texture2D(tMirror,coord-spread).rgb+texture2D(tMirror,coord+spread).rgb+
-      texture2D(tMirror,coord-spread*vec2(1.,-1.)).rgb+texture2D(tMirror,coord+spread*vec2(1.,-1.)).rgb)/6.;
- }
- return mix(base,min(incoming,vec3(2.4)/(1.+rough*4.8)),amount*(.052+.83*fresnel)*fade*floorMirror);
+ // A continuous optical footprint. Several widely spaced samples made
+ // a single strip light look like a row of disconnected duplicate lights.
+ float lod=.533+3.049*rough+.534*(1.-smoothstep(.06,.871,fresnel));
+ if(abs(props.x-32.)<.25)lod=2.246+2.04*rough;
+ vec3 incoming=textureLod(tMirror,coord,lod).rgb;
+ float fres=.044+.771*fresnel;
+ return mix(base,min(incoming,vec3(2.056)/(1.+rough*4.31)),amount*fres*fade*floorMirror);
 }
 void main(){
  if(mirror>.5 && P.y<-.116)discard;
@@ -167,7 +230,21 @@ void main(){
  float px=max(dd.x,dd.y);
  float up=n.y;
  float pulse=failingTube(P)*(.993+.007*flicker);
- if(abs(m-45.)<.2){gl_FragColor=vec4(col*(.854+.21*noise2(q*.129)),1.);return;}
+ if(abs(m-45.)<.2){
+   bool staff=P.y>9.25&&P.y<11.19&&abs(P.z-12.142)<.012;
+   bool atrium=P.z>29.2;
+   if(!staff&&!atrium)
+      gl_FragColor=vec4(castGlass(face,vec2(8.,14.),col*.655,view.xz,1.),1.);
+   else if(staff)
+      gl_FragColor=vec4(castGlass(face,vec2(9.,6.),col*.347,view.xy,0.),1.);
+   else gl_FragColor=vec4(col*(.854+.21*noise2(q*.129)),1.);
+   return;
+ }
+ if(abs(m-9.)<.2 && (P.z>26.&&P.x<9.8||P.z< -37.17&&P.x>36.5)){
+   bool archive=P.z<0.;
+   gl_FragColor=vec4(troffer(archive?face.yx:face,q,col,max(.0,dot(view,n)))*pulse,1.);
+   return;
+ }
  if(abs(m-36.)<.2){gl_FragColor=vec4(midnight(-view),1.);return;}
  if(abs(m-37.)<.2||abs(m-9.)<.2){
    vec3 colMask=vec3(1.);
@@ -219,7 +296,8 @@ void main(){
     bool high=P.y>8.15;
     bool shaft=P.x>32.82&&P.x<38.15&&P.z>16.197&&P.z<26.279;
     float h=P.y-((high&&!shaft)?8.16:4.08);
-    if(shaft&&P.x<35.53)h-=4.08*clamp((P.z-16.2)/10.08,.0,1.);
+    // The outer stringer sits above a vertical wall, not below its own steps.
+    if(shaft&&P.x<33.)h-=4.08*clamp((P.z-16.2)/10.08,.0,1.);
     float heel=exp(-4.1*max(.0,h));
     vec2 lines=vec2(q.x*.629,q.y*.087);
     float drip=texture2D(tField,lines).x;
@@ -314,7 +392,7 @@ void main(){
    }else if(m<48.5){
      vec3 carpet=texture2D(tPile,q*.771).rgb;
      float crosshatch=seam((q.x+q.y)*2.3,.021,px*2.4)*seam((q.x-q.y)*2.3,.169,px*2.4);
-     float border=abs(abs(P.x-47.16)-1.413);
+     float border=abs(max(abs(P.x-47.16)-1.413,-51.351-P.z));
      float stripe=edge(abs(border-.086)-.021,px);
      a*=.547+.77*carpet.g+.367*grain.r+.16*medium.y+.181*crosshatch-.24*rot;
      a=mix(a,vec3(.31,.216,.083),stripe*.91);
@@ -423,27 +501,54 @@ void main(){
        a*=.842+.246*hash21(floor(block))-.51*brick;
        a=mix(a,a*vec3(.274,.593,.514),smoothstep(.01,.03,1.285-P.y)*(.91-.36*dirt));
        a*=1.-.59*exp(-abs(P.y-1.391)*58.);
+       // Penetrations through the east block wall are only 134 mm from
+       // the jamb. Old leaks follow gravity and collect in the bed joints.
+       if(abs(P.x-56.58)<.012&&P.z>9.12&&P.z<21.06){
+         float bore=P.z<15.?9.334:20.866;
+         float toe=P.z-bore+.011*(grain.x-.5)+.022*(medium.r-.5);
+         float run=min(abs(toe-.032),.018+abs(toe+.067));
+         float waterCourse=texture2D(tField,vec2(P.z*2.372,P.y*.128)).r;
+         float stain=smoothstep(.08,.921,P.y+.414*medium.x)*(1.-smoothstep(1.15,1.272,P.y));
+         float leak=exp(-17.7*run)*stain*(.49+.731*waterCourse+.52*brick+.198*grain.r);
+         float fine=exp(-143.*abs(toe-.037))*stain*(.84+.31*grain.r);
+         a=mix(a,vec3(.161,.054,.017),sat(.717*leak+.431*fine));
+         a*=1.-.34*exp(-21.*abs(length(vec2(toe,P.y-1.255))-.176));
+       }
      }
    }
    if(abs(m-23.)<.2&&up>.99){
      vec2 pos=P.xz;
-     float park=step(pos.y,5.12);
-     float lane=abs(mod(pos.y+26.7+3.54,7.08)-3.54);
-     float div=seam((pos.x-36.64)/3.52,.0135,dd.x/3.52);
-     float mark=max(div*(1.-smoothstep(2.5,2.58,lane)),edge(abs(lane-2.57)-.045,dd.y));
+     float side=100.,run=100.;
+     ${stallLimits}
+     float stall=${(bayWidth * 0.5).toFixed(4)};
+     float div=edge(abs(side-stall)-.046,dd.x)*edge(run-2.293,dd.y);
+     float head=edge(abs(run-2.263)-.048,dd.y)*edge(side-stall,dd.x);
+     float mark=max(div,head);
      float wear=smoothstep(.26,.79,grain.r*.56+medium.g*.27+.56*rot+.16*dirt);
-     float skid=seam((pos.x+.75*sin(pos.y*.249))/7.04,.177,dd.x/7.04);
-     float tyre=texture2D(tField,pos*vec2(.93,.073)).r;
-     a*=.813+.258*chipped.g+.31*grain.r-.27*skid*smoothstep(.362,.719,tyre);
-     a=mix(a,vec3(.702,.656,.472)*damage,mark*park*(.89-.81*wear));
+     // Two wheel paths in the drive aisle. Turn-in scuffs are arcs rather
+     // than a periodic sine wave stamped everywhere, even through walls.
+     float lane=abs(mod(pos.y+26.7+7.08,14.16)-7.08);
+     float tread=abs(lane+.194*sin(.387*pos.x)-.772);
+     float bend=abs(length(pos-vec2(42.51,-15.48))-4.714);
+     float turn=abs(bend-.789);
+     float arc=(1.-smoothstep(39.17,42.51,pos.x))*smoothstep(-21.67,-19.74,pos.y)*(1.-smoothstep(-15.22,-13.24,pos.y));
+     float tyre=texture2D(tField,pos*vec2(.127,.912)).r;
+     float skid=max(.64*(1.-smoothstep(.078,.411,tread)),arc*(1.-smoothstep(.077,.269,turn)));
+     skid=max(skid,.59*(1.-smoothstep(.06,.337,abs(side-.758)))*smoothstep(.43,.728,medium.x));
+     a*=.811+.261*chipped.g+.32*grain.r-.385*skid*smoothstep(.286,.732,tyre);
+     a=mix(a,vec3(.702,.656,.472)*damage,mark*(.89-.81*wear));
+     vec2 arrow=pos.yx-vec2(-5.46,46.991);
+     float stem=edge(abs(arrow.x+.288)-.744,dd.x)*edge(abs(arrow.y)-.111,dd.y);
+     float tip=edge(abs(arrow.x-.667)-.472,dd.x)*edge(abs(arrow.y)+.647*arrow.x-.73,dd.y);
+     a=mix(a,vec3(.623,.432,.162)*damage,max(stem,tip)*(.839-.738*wear));
      vec2 cuts=pos/vec2(3.52,3.54)+.031;
      a*=1.-.57*max(seam(cuts.x,.0015,dd.x/3.52),seam(cuts.y,.0015,dd.y/3.54));
      float wetness=dust.x*.37+medium.r*.477+polish*.16+grain.g*.04;
-     float tide=smoothstep(.434,.468,wetness);
+     float tide=smoothstep(.491,.524,wetness-.054*skid);
      gloss=.116+.88*tide;
-     rough=.64-.568*tide;
+     rough=.64-.546*tide;
      a*=1.-.332*tide;
-     a+=.054*edge(abs(wetness-.457)-.006,.013);
+     a+=.027*edge(abs(wetness-.505)-.006,.013);
      smear*=.983-.84*tide;
    }
  }
@@ -460,7 +565,14 @@ void main(){
      float joint=max(seam(grid.x,.0041,dd.x/.49),seam(grid.y,.0041,dd.y/.49));
      a*=.593+.12*grain.x+.22*chipped.r+.31*mod(floor(grid.x)+floor(grid.y),2.);
      a*=1.+pit*.63-.28*dirt-.39*joint;
-     gloss=.57-.34*dirt;rough=.233;
+     // Wax survives by the skirting and under the door stops. Shoes
+     // abrade a soft lane, turning into each of the two cross corridors.
+     float route=P.x>56.8?abs(P.x-58.62+.106*sin(.847*P.z)) : min(abs(P.z-28.),abs(P.z-42.6));
+     float lane=1.-smoothstep(.354,1.42,route+.239*medium.g-.161*grain.b);
+     float dull=clamp(lane*(.582+.536*chipped.g)+.25*dirt,0.,1.);
+     a*=1.-.153*dull;
+     gloss=(.578-.414*dull)*(1.-.74*joint-.263*dirt);
+     rough=.194+.494*dull+.051*grain.r;
      a*=1.-.47*edge(abs(abs(P.x-58.62)-1.287)-.052,dd.x);
    }
  }else if(abs(m-29.)<.23){
@@ -498,7 +610,12 @@ void main(){
      a+=vec3(.422,.256,.115)*(edge(abs(path-1.21)-.008,dd.y)+edge(abs(path-1.36)-.019,dd.y)+edge(abs(path-1.13)-.019,dd.y));
      a+=vec3(.54,.298,.131)*petal.g*step(path,1.32);
    }
-   a*=.31+.831*fibre/.246+.22*nap-.26*dirt;
+   // Twin paths polished by luggage wheels; the runner remains darker
+   // and more saturated where the pile is protected by the skirting.
+   float worn=exp(-sq((abs(P.z-(P.z<35.?28.08:42.53)+.081*sin(.844*P.x)+.071*medium.g)-.244)*7.23));
+   float corridorNap=1.-smoothstep(.0,1.136,path);
+   a=mix(a,vec3(dot(a,vec3(.38,.49,.13))),.248*corridorNap+.103*worn);
+   a*=.31+.831*fibre/.246+.22*nap-.26*dirt+.074*worn;
    a*=.812+.218*grain.g+.17*dust.r-.21*smoothstep(1.452,1.688,path);
    a+=vec3(.017,.011,.007)*fresnel;
  }else if(abs(m-32.)<.22){
@@ -519,7 +636,12 @@ void main(){
    }
    float grout=max(seam(pos.x,.0028,dd.x/.782),seam(pos.y,.0028,dd.y/.782));
    a*=.813+.16*medium.x+.14*grain.y-.21*edge(vein-.132,.121)-.31*grout-.143*dirt;
-   gloss=.63-.16*polish;rough=.322;smear*=.36;
+   vec2 rel=P.xz-vec2(28.011,32.163);
+   float track=abs(abs(length(rel)-2.797)-.229);
+   float arc=(1.-smoothstep(.044,.117,track))*(1.-smoothstep(.27,1.418,rel.y))*smoothstep(-1.,1.59,rel.x);
+   float worn=smoothstep(.317,.722,.392*dust.g+.324*grain.b+.263*polish+.174*medium.x);
+   a*=1.-.31*arc*grain.r-.085*worn-.114*rot;
+   gloss=.712-.173*polish-.246*worn;rough=.21+.194*worn+.029*arc;smear*=.435;
  }else if(abs(m-33.)<.22){
    vec2 repeatUV=q/vec2(.51,.48);
    float stripe=seam(repeatUV.x,.206,dd.x/.51);
@@ -529,7 +651,9 @@ void main(){
    if(P.y<1.07)a=mix(vec3(.203,.445,.47),vec3(.071,.233,.246),edge(P.y-.163,dd.y));
    if(abs(P.y-1.07)<.052||abs(P.y-3.72)<.213)a=vec3(.619,.129,.108);
    if(abs(P.y-1.206)<.046)a=vec3(.738,.451,.123);
-   a*=damage+pit-rot*.51-.22*dirt-.29*foot;
+   float chairMarks=smoothstep(.43,.773,grain.b*.532+medium.x*.173+.46*rot)*exp(-sq((P.y-.711)*7.1));
+   float dryWall=seam(q.x/.535,.00191,dd.x/.535);
+   a*=damage+pit-rot*.51-.22*dirt-.29*foot-.24*chairMarks-.17*dryWall;
  }else if(abs(m-34.)<.22){
    vec2 grid=(q+.034)/.612;
    float id=hash21(floor(grid));
@@ -538,7 +662,13 @@ void main(){
    vec3 tile=id<.277?vec3(.512,.132,.104):id<.52?vec3(.081,.292,.422):id<.72?vec3(.684,.449,.118):vec3(.083,.313,.26);
    a=mix(tile,vec3(.593,.543,.448),bright);
    a*=.872+.288*chipped.x+.187*grain.x-.324*joint-.422*dirt-.23*rot;
-   gloss=.321-.19*dirt;rough=.46;
+   float path=min(abs(P.x-1.685),abs(P.x+2.576));
+   float traffic=(1.-smoothstep(.136,1.02,path))*smoothstep(.328,.789,.341*medium.x+.37*polish+.337*grain.r);
+   float chips=(1.-smoothstep(.023,.248,min(abs(fract(grid.x)-.5),abs(fract(grid.y)-.5))))*step(.927,id);
+   float fade=.112*chipped.g+.261*traffic+.161*dirt+.195*chips;
+   a=mix(a,vec3(.416,.347,.218),min(.64,fade));
+   a*=1.-.112*traffic-.121*chips;
+   gloss=.371-.19*dirt-.132*traffic;rough=.39+traffic*.193;
  }else if(abs(m-35.)<.2||abs(m-2.)<.2||abs(m-1.)<.2){
    // Granite facing above a green mosaic liner. Wet stones share a
    // dark waterline, while salt blooms remain above the splash zone.
@@ -637,7 +767,12 @@ void main(){
    a*=1.-.54*transfer;
    gloss+=.36*transfer;
  }
- vec3 shade=lamp*pulse+torch(P,normalize(n+vec3(smear.x,0.,smear.y)*.082))+.0031;
+ vec3 shade=lamp*pulse+lightThroughOpenings(P,n)+torch(P,normalize(n+vec3(smear.x,0.,smear.y)*.082))+.0031;
+ if(abs(m-27.)<.25&&P.x>60.33){
+   // Recessed alarm lamp behind the wire guard on the latch side.
+   vec2 lampOffset=vec2(P.y-2.078,mod(P.z-8.111+1.955,3.91)-1.955);
+   shade+=vec3(1.071,.138,.039)*(.016/(.019+dot(lampOffset,lampOffset)));
+ }
  vec3 rgb=shade*a+spec;
  if(n.y>.95&&P.y<.02)rgb*=occlusion(P);
  if(gloss>.0)rgb=reflection(rgb,smear,min(.99,gloss),rough,fresnel);

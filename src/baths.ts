@@ -236,7 +236,7 @@ function board(k: Kit, tag: string) {
   const office = tag === 'b1' || tag === 'park',
     change = tag === 'change'
   const right = change || tag === 'park'
-  const label = office ? 'PARKING' : change ? 'LOCKER' : 'LOCKERS'
+  const label = office ? 'PARKING' : 'LOCKERS'
   const number = office ? 'B1' : change ? '04' : '11–18'
   const legend = office ? 'LOWER LEVEL' : change ? 'CHANGING ROOM' : 'KEYS AT DESK 05'
   const scale = office ? 0.842 : 1,
@@ -288,7 +288,7 @@ function board(k: Kit, tag: string) {
   k.shade([0.001, -0.012, -0.002], w + 0.065, h + 0.048, 0.06, 0.732)
   k.bevel([0, 0, 0.006], [w, h, 0.021], office ? 0x232724 : 0x586459, 7, 0.008)
   k.bevel([0, 0, 0.016], [w - 0.008, h - 0.008, 0.008], 0x959681, 26, 0.003)
-  k.print(face, [0, 0, 0.0206], w - 0.013, h - 0.012)
+  k.print(face, [0, 0, 0.0206], w - 0.013, h - 0.012, X, 0xffffff, 74)
   for (const x of [-1, 1])
     for (const y of [-1, 1]) {
       k.ball(

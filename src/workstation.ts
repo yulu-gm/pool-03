@@ -130,6 +130,8 @@ export function terminal(k: Kit, lit: boolean) {
   for (let i = 0; i < 12; i++) rect([-0.188 + i * 0.009, 0.055, 0.13], 0.004, 0.034, shadow, 27)
   cyl([0, 0.105, -0.053], 0.139, 0.021, 0x6c6a5f, 27, X, 0.143, 27)
   cyl([0, 0.121, -0.053], 0.122, 0.021, dark, 27, X, 0.137, 27)
+  cyl([0, 0.136, -0.053], 0.094, 0.029, 0x32352f, 6, X, 0.087, 21)
+  shade([0, 0.132, -0.053], 0.197, 0.184, 0.036, 0.701, up, 0.895)
   // A curved tube inside a two-piece, ecru injection-moulded cabinet.
   at([0, 0.306, -0.045], [-0.061, 0, 0], () => {
     shell(

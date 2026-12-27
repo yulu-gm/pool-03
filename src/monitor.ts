@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { feeds } from './fixtures'
 import { route } from './blocking'
 import type { scenery } from './scenery'
 import type { Operator, createOperator } from './operator'
@@ -15,8 +16,8 @@ export function securityMonitor(
   u: Uniforms
 ) {
   const camera = new T.PerspectiveCamera(32.81, 4 / 3, 0.093, 24)
-  camera.position.set(51.147, 2.903, -55.293)
-  camera.lookAt(47.069, 1.226, -49.94)
+  camera.position.set(...feeds.library.lens)
+  camera.lookAt(...feeds.library.target)
   camera.updateMatrixWorld()
   const { reader, cast } = objects
   const track = route(

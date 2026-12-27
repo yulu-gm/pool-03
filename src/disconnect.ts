@@ -122,7 +122,7 @@ export function disconnect(k: Kit) {
           [0.241, 0.751, 0.029],
           [0.214, 0.957, 0.04],
           [0.199, 1.227, 0.031],
-          [0.19, 1.617, 0.04],
+          [0.206, 1.617, 0.04],
         ],
         r,
         ink,
@@ -147,6 +147,18 @@ export function disconnect(k: Kit) {
       for (const d of [-1, 1]) bolt(k, [x + d * 0.047, y, 0.023], 0.007)
     }
   }
+  // Leave the sealant and the flats of each locknut visible from below.
+  box([0.012, 1.602, 0.055], [0.534, 0.019, 0.157], 0x646359, 7)
+  for (const [x, r, z] of [
+    [-0.156, 0.043, 0.055],
+    [0.142, 0.04, 0.055],
+    [0.206, 0.02, 0.04],
+  ]) {
+    cyl([x, 1.584, z], r, 0.018, 0x34332d, 6, X, r, 16)
+    cyl([x, 1.567, z], r * 0.927, 0.019, 0x6a705e, 1, X, r * 0.91, 6)
+  }
+  for (const x of [-0.228, 0.249])
+    for (const z of [0.003, 0.11]) bolt(k, [x, 1.592, z], 0.008, steel, dirZ, true)
   // A backlit engraved escutcheon, two jewelled pilot lamps and a plate.
   shade([-0.086, 0.235, 0.2383], 0.292, 0.104, 0.024, 0.52)
   bevel([-0.086, 0.239, 0.248], [0.304, 0.112, 0.02], black, 27, 0.006)
@@ -234,13 +246,10 @@ export function slats(k: Kit) {
   k.box([0, 1.269, 0], [2.906, 2.51, 0.057], 0x302f2b, 7)
   for (const side of [-1, 1])
     k.at(X, side > 0 ? 0 : pi, () => {
-      for (let i = 0; i < 30; i++) {
-        const y = 0.143 + i * 0.081
-        k.box([0, y, 0.035], [2.904, 0.074, 0.012], i % 5 === 0 ? 0x747974 : 0x82857f, 26, [-0.102, 0, 0])
-        k.rod([-1.447, y + 0.036, 0.039], [1.447, y + 0.036, 0.039], 0.0068, 0x55554e, 7, 0.0068, 8)
-        k.rect([0, y - 0.027, 0.045], 2.901, 0.007, 0x474c48, 7)
-      }
-      k.text('06', [0, 1.327, 0.047], 0.886, 0.647, 0xe2ce9d, 24, 'sans-serif')
+      // Integrate the curled edges over a pixel in the material. At the
+      // far end of the aisle a single hinge is less than half a scanline.
+      k.rect([0, 1.3175, 0.041], 2.904, 2.43, 0x82857f, 77)
+      k.text('06', [0, 1.327, 0.042], 0.886, 0.647, 0xe2ce9d, 78, 'sans-serif')
       k.box([0, 0.069, 0.044], [2.911, 0.072, 0.043], 0x67665c, 7)
       for (let i = -5; i <= 5; i++) bolt(k, [i * 0.264, 0.069, 0.066], 0.009, 0x9a8e71, X, true)
     })

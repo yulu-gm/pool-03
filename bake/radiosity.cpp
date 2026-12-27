@@ -209,7 +209,18 @@ V water(V p, V dir, float length) {
   if (h <= 0 && k <= 0)
     return white;
   float a = min(length, (h > 0 && k > 0) ? length : max(h, k) / (abs(dir.y) + 1e-4f));
+  // Evaluate only the submerged part of the ray. Its midpoint is the same
+  // for a ray from a light or for a reverse path from an underwater floor.
+  V middle = p + dir * (h > 0 ? .5f * a : length - .5f * a);
   a *= dir.len();
+  if (middle.z < -30.54f && middle.z > -48.46f && middle.x > 4.97f && middle.x < 20.55f) {
+    // The same shallow sheet crosses three thresholds. Suspended fines
+    // in the flooded wing attenuate all channels, including the blue.
+    float f = saturate((middle.x - 4.97f) / 3.68f);
+    f = f * f * (3.f - 2.f * f);
+    return V{expf((-1.16f + .488f * f) * a), expf((-.24f - .215f * f) * a),
+             expf((-.13f - .299f * f) * a)};
+  }
   return V{expf(-1.16f * a), expf(-.24f * a), expf(-.13f * a)};
 }
 V direct(const Surface &f, V p, unsigned seed, int ns, bool bounce) {

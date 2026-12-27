@@ -1,3 +1,4 @@
+import { boardSites } from './fixtures.ts'
 import { upperWorks } from './architecture.ts'
 import { buildAnnex } from './annex.ts'
 // Architectural drawing. The baker, render mesh and collision model share one set of dimensions.
@@ -76,6 +77,7 @@ export const M = {
   linoleum: 53,
   ramp: 54,
   bridge: 55,
+  compositionTile: 56,
 } as const
 export const albedo: V[] = [
   [0.665, 0.69, 0.649],
@@ -134,6 +136,7 @@ export const albedo: V[] = [
   [0.335, 0.323, 0.273],
   [0.25, 0.25, 0.22],
   [0.143, 0.157, 0.144],
+  [0.342, 0.346, 0.326],
 ]
 const len = (a: V) => Math.hypot(...a)
 const skyColor: V = [2.35, 3.23, 4.45]
@@ -338,14 +341,19 @@ export function buildPlan() {
     for (let i = 1; i <= frame; i++)
       block('x', z0 + ((z1 - z0) * i) / (frame + 1), x0, x1, h + well - 0.16, h + well, 0.078, M.steel, false)
   }
-  function basin(x0: number, x1: number, z0: number, z1: number, depth = 0.83) {
+  function basin(x0: number, x1: number, z0: number, z1: number, depth = 0.83, officeStart?: number) {
     water.push([x0, x1, z0, z1])
     steps.push([x0, x1, z0, z1, -depth])
-    flat(x0, x1, z0, z1, -depth, M.ceramic)
+    // The back hall and office share one hydraulic domain. The concrete
+    // side walls there are already built all the way down to the slab.
+    flat(x0, officeStart ?? x1, z0, z1, -depth, M.ceramic)
+    if (officeStart !== undefined) flat(officeStart, x1, z0, z1, -depth, M.compositionTile)
     side('x', z0, x0, x1, -depth, 0, 1, M.ceramic)
     side('x', z1, x0, x1, -depth, 0, -1, M.ceramic)
-    side('z', x0, z0, z1, -depth, 0, 1, M.ceramic)
-    side('z', x1, z0, z1, -depth, 0, -1, M.ceramic)
+    if (officeStart === undefined) {
+      side('z', x0, z0, z1, -depth, 0, 1, M.ceramic)
+      side('z', x1, z0, z1, -depth, 0, -1, M.ceramic)
+    }
   }
   function stairs(
     x0: number,
@@ -593,13 +601,13 @@ export function buildPlan() {
   paper('x', -12.6, 11.7, 19.2)
   paper('x', -16.45, 6.47, 9.19)
   paper('x', -19.0, 3.7, 6.54)
-  paper('x', -21.3, 8.85, 15.37)
+  paper('x', -21.3, 8.85, 15.11)
   paper('z', 15.27, -21.46, -15.05)
   paper('z', 12.05, -30, -23.42)
   paper('x', -24.27, 3.7, 8.86)
   paper('x', -26.54, 14.67, 20.77)
   paper('z', 18.7, -23.7, -18.12)
-  paper('x', -16.45, 17.3, 21.2)
+  paper('x', -16.45, 17.3, 21.075)
   paper('z', 21.38, -16.61, -10.08, 0.61)
   paper('z', 25.38, -30, -20.9)
   paper('z', 28.7, -25.7, -15.11)
@@ -620,7 +628,7 @@ export function buildPlan() {
   paper('z', 21.52, 5.51, 15.46)
   paper('x', 12.44, 10.5, 18.57)
   paper('z', 13.66, 15.08, 19.21)
-  paper('z', 17.83, 14.26, 21.41)
+  paper('z', 17.83, 14.26, 21.09)
   paper('x', 21.25, 17.6, 22.85)
   paper('x', 23.46, 12.98, 15.79)
   paper('z', 25.36, 13.41, 19.74)
@@ -653,12 +661,27 @@ export function buildPlan() {
         thing('vent', [a, oh - 0.004, b])
         continue
       }
-      const brightness = (x <= 11 ? 1.28 : 0.77) + rnd() * 0.51
+      // One switched circuit survives along the central aisle. Every other
+      // ballast on the return is tired. Keep these in the indirect solution
+      // so their colour bleeds around the corner too.
+      const half =
+        (i === 6 && [3, 6, 10].includes(j)) || (i === 3 && [4, 9, 11].includes(j)) || (i === 1 && j === 2)
+      const shade =
+        (i === 6 && j === 7) ||
+        (i === 5 && [7, 10].includes(j)) ||
+        (i === 2 && [1, 5, 8].includes(j)) ||
+        (i === 4 && j === 12)
+      const brightness = ((x <= 11 ? 1.12 : 0.73) + rnd() * 0.51) * (half ? 0.182 : shade ? 0.468 : 1)
+      const replacement = (i === 5 && j === 8) || (i === 3 && j === 7) || (i === 6 && j === 5)
       light(
         a,
         b,
         oh,
-        [17.9 * brightness, (15.3 + rnd() * 1.55) * brightness, (8.05 + rnd() * 3.6) * brightness],
+        [
+          (replacement ? 13.1 : 17.9) * brightness,
+          (15.3 + rnd() * 1.55) * brightness,
+          ((replacement ? 12.73 : 8.05) + rnd() * 3.6) * brightness,
+        ],
         1.14,
         0.54
       )
@@ -710,7 +733,7 @@ export function buildPlan() {
   const height = 10.7,
     balcony = 2.7,
     bottom = -0.54
-  basin(west, east, lip, edge, 0.54)
+  basin(west, east, lip, edge, 0.54, divide)
   stairs(-5.2, -1.8, edge, -1, 3, 0.43, 0.18)
   stairs(14.735, 17.665, edge, -1, 3, 0.43, 0.18)
   flat(west, east, north, lip, balcony, M.deck)
@@ -800,6 +823,7 @@ export function buildPlan() {
   roof(5.98, east, north, -39.52, eastCeil, M.ceiling)
   roof(5.98, east, -39.52, edge, lowCeil, M.ceiling)
   side('x', -39.52, 5.98, east, lowCeil, eastCeil, -1, M.paper)
+  flat(5.98, east, -39.84, -39.52, lowCeil, M.trim)
   arch('x', -39.68, 5.98, east, bottom, lowCeil, 0.32, M.paper, [
     [10.7, 3.64, 2.42],
     [18.6, 2.61, 2.19],
@@ -811,29 +835,75 @@ export function buildPlan() {
     [10.8, -44.7],
     [18.6, -42.9],
   ])
-    light(x, z, eastCeil, [11.76, 9.43, 5.98])
+    light(x, z, eastCeil, [11.43, 9.91, 7.06])
   for (const [x, z] of [
     [7.8, -35.1],
     [10.8, -37.5],
     [13.2, -32.1],
     [16.2, -35.7],
-    [18.6, -37.5],
+    [19.2, -37.5],
   ])
-    light(x, z, lowCeil, [12.6, 11.45, 6.48])
+    light(
+      x,
+      z,
+      lowCeil,
+      x === 13.2 ? [3.86, 4.47, 3.11] : x === 7.8 ? [7.18, 8.303, 6.16] : [11.82, 10.6, 7.96]
+    )
   for (const z of [-37.7, -33.45])
     for (const x of [9.47, 13.28, 17.66]) block('x', z, x - 0.523, x + 0.523, bottom, lowCeil, 1.12, M.paper)
   block('z', 14.48, -46.65, -41.72, bottom, eastCeil, 0.43, M.paper)
   block('x', -45.98, 17.12, east, bottom, eastCeil, 0.34, M.paper)
   thing('exit', [16.2, 2.12, -30.73], pi)
+  thing('threshold', [16.2, 0, edge + 0.022])
   // The old enamel boards are part of the building, even before the
   // tape is found. Arrows read from the visitor's side of the wall.
   thing('wayplate', [-2.475, 1.709, 11.995], pi, 1, 'change')
   thing('wayplate', [-4.21, 1.763, 15.696], pi, 1, 'bank')
   thing('wayplate', [21.355, 1.721, 8.223], -pi / 2, 1, 'b1')
   thing('wayplate', [20.219, 1.718, -0.594], 0, 1, 'park')
-  const annexStart = faces.length
+  // Frosted service window, behind partly dropped aluminium blinds. One
+  // opening in a run of blank partitions. The light is visible on this side only.
+  side('x', 4.363, 14.872, 17.808, 1.088, 2.232, 1, M.opal, 0, [0.468, 0.657, 0.731])
+  // An arch can straddle both shader families. Its finish, not the
+  // room that happened to commission it, selects the atlas and program.
+  // Keep the service hatch (opal) and flooded composition tile on the
+  // office shader. Group only the reverse walls and annex thresholds.
+  const reverse = new Set<number>([M.candy, M.brocade, M.velvet, M.cement, M.masonry, M.tarmac])
+  const adjoining: Surface[] = []
+  let annexStart = 0
+  for (const f of faces) {
+    if (reverse.has(f.m)) adjoining.push(f)
+    else faces[annexStart++] = f
+  }
+  faces.length = annexStart
+  faces.push(...adjoining)
   const sets: typeof prop = []
   const fixture: typeof thing = (kind, p, r = 0, size = 1, tag = '') => sets.push({ kind, p, r, size, tag })
+  fixture('nightHatch', [16.34, 0, 4.34])
+  walls.push([14.761, 17.919, 4.34, 4.506])
+  // A second file pedestal, matching the one on the dry side, is trapped
+  // against a pier. Its top drawer is just clear of the high water line.
+  fixture('ledgerChest', [13.938, -0.54, -36.813], 0.194, 1, 'wet')
+  walls.push([13.599, 14.267, -37.195, -36.362])
+  fixture('ledgerChest', [13.179, 0, -12.073], -0.072, 1, 'dry')
+  fixture('ledgerChest', [12.617, 0, -12.082], 0.021)
+  walls.push([12.361, 13.462, -12.405, -11.688])
+  for (const [x, z, width, height, turn] of [
+    [31.96, -22.08, 2.6, 2.45, pi / 2],
+    [31.96, -0.77, 2.28, 2.38, pi / 2],
+    [31.96, 13.34, 1.96, 2.34, pi / 2],
+    [27.1, 26.16, 2.06, 2.45, 0],
+    [9.62, 28, 2.12, 2.44, -pi / 2],
+    [9.62, 42.6, 2.12, 2.44, -pi / 2],
+  ])
+    fixture('reveal', [x, 0, z], turn, width, String(height))
+  for (const [x, z, r, w] of boardSites)
+    fixture('scar', [x + 0.002 * Math.sin(r), 0, z + 0.002 * Math.cos(r)], r, w)
+  for (const f of faces) {
+    if (f.m !== M.paper || f.p[1] !== 0 || Math.abs(f.n[1]) > 0.001 || len(f.u) < 0.163) continue
+    const [x, , z] = f.p
+    fixture('cove', [x + f.u[0] * 0.5, 0, z + f.u[2] * 0.5], Math.atan2(f.n[0], f.n[2]), len(f.u))
+  }
   buildAnnex({ flat, roof, side, block, arch, light, basin, stairs, fixture, steps, walls })
   const upperStart = faces.length
   upperWorks({ flat, roof, side, block }, faces, add)

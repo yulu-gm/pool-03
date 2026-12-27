@@ -159,6 +159,15 @@ vec2 bathUV(vec2 p){
   int index=p.y< -29.5?(p.x>21.?4:3):(p.y< -12.?1:(p.y>13.?2:0));
   return (p+chartOffset[index])*(1./41.4);
 }
+// The office is separated from the pool by a row of arches. Blend over
+// several metres of shared water, independently of the camera and its grade.
+float officeWater(vec2 p){
+  if(p.y>=-30.54||p.y<=-48.46||p.x>=20.55)return 0.;
+  // Exchange is through two openings. Behind the solid returns the tint
+  // changes inside the wall instead of tracing a cyan band along its foot.
+  float jamb=smoothstep(1.211,2.497,min(abs(p.y+35.58),abs(p.y+44.33)));
+  return smoothstep(mix(4.97,5.36,jamb),mix(8.65,6.038,jamb),p.x);
+}
 vec4 readSurface(vec2 p,float lod){
  vec2 coords=bathUV(p);
  vec4 terrain=textureLod(tBasin,coords,0.);
@@ -169,7 +178,8 @@ vec4 readSurface(vec2 p,float lod){
  vec3 b=textureLod(tSurface,vec2(-q.y,q.x)*.69+vec2(.34,.82),max(lod-.5,0.)).rgb-.5;
  vec2 wave=(a.xy+.45*vec2(b.y,-b.x))/2.8;
  float height=(a.z+.635*b.z)/16.;
- float strength=(p.y < -30.5&&p.x>5.75?.49:(p.y>16.?.63:1.))*(.55+.45*smoothstep(.0,.29,terrain.r));
+ float strength=(p.y< -30.5&&p.x>21.?.49:(p.y>16.?.63:1.))*(.55+.45*smoothstep(.0,.29,terrain.r));
+ strength*=1.-.294*officeWater(p);
  vec2 normal=wave*strength+shock.ba;
  float bank=terrain.g*.42;
  float border=exp(-bank*48.);
@@ -299,6 +309,7 @@ function makeBands() {
   return { x, z, amp, speed, phase }
 }
 export function createWater(renderer: T.WebGLRenderer, plan: Plan, u: Params, mobile: boolean, hdr: boolean) {
+  const viewAxis = new T.Vector3()
   const n = mobile ? 832 : 1280
   const unit = extent / n,
     cellRate = mobile ? 53 : 74
@@ -487,7 +498,7 @@ export function createWater(renderer: T.WebGLRenderer, plan: Plan, u: Params, mo
       if (activity && now - lastHit > 5.75 && !queue.length) clear()
     }
     const p = eye.position,
-      f = u.beamDir.value
+      f = eye.getWorldDirection(viewAxis)
     const canLight =
       p.x < 21 &&
       hdr &&

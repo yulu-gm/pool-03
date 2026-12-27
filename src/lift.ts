@@ -10,7 +10,7 @@ const capacity = graphic('capacity', 246, 128, (g, w, h) => {
   type(g, 'GRAND   •   Nº 2', 123, 26, 21, carbon, w - 26, 'bold serif')
   line(g, carbon, 2, 17, 46, 229, 46)
   type(g, '10 PERSONS', 123, 65, 23, carbon, 213)
-  type(g, '680 KG', 123, 96, 29, carbon, 215)
+  type(g, '1,500 LB  /  680 KG', 123, 96, 21, carbon, 215)
   stain(g, w, h, 0.164)
 })
 const arrow = (up: boolean) =>

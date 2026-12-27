@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { feeds } from './fixtures'
+import type { V } from './plan'
 import { type Kit, pi, up, X, dirZ, ink, black, steel, ivory, seeded } from './workshop'
 import {
   graphic,
@@ -136,7 +138,7 @@ export function cartons(k: Kit, seed: number) {
       }
     })
 }
-export function securityCamera(k: Kit, yaw: number) {
+export function securityCamera(k: Kit, yaw: number, id: string) {
   const { at, box, bevel, cyl, rod, ring, pipe, print, rect } = k
   at(X, -yaw, () => {
     bevel([0, 0, 0.019], [0.197, 0.218, 0.042], 0x838271, 26, 0.009)
@@ -167,7 +169,12 @@ export function securityCamera(k: Kit, yaw: number) {
       box([s * 0.113, 0.062, 0.043], [0.009, 0.067, 0.477], 0x747267, 26)
       at([s * 0.105, -0.025, 0.0], s * pi * 0.5, () => {
         for (let i = 0; i < 9; i++) rect([0.033 + i * 0.013, 0, 0.001], 0.006, 0.063, black, 6)
-        print(serviceLabel('CC07-150', 'CCD  •  07', '1994'), [-0.074, 0, 0.001], 0.119, 0.06)
+        print(
+          serviceLabel('CC' + id + (id === '07' ? '-150' : '-156'), 'CCD  •  ' + id, '1994'),
+          [-0.074, 0, 0.001],
+          0.119,
+          0.06
+        )
         for (const a of [-1, 1]) screw(k, [0.158 * a, 0, 0.001], 0.005, steel, X, true)
       })
     }
@@ -250,5 +257,92 @@ export function endTitle(k: Kit) {
         else k.box([0, 0, 0.043], [0.122, 0.723, 0.073], 0x5c261a, 26, [0, 0, 0.51])
       }
     })
+  }
+}
+
+// A short 1990s monochrome box camera. The reference point is just
+// ahead of the glass, so nothing on the body enters its own field.
+export function fixedCamera(k: Kit, key: string) {
+  const { at, box, cyl, bevel, rect, rod, ring, pipe } = k
+  const feed = key === 'bank' ? feeds.bank : key === 'bay' ? feeds.bay : feeds.desk
+  const frame =
+    'target' in feed
+      ? new T.Matrix4()
+          .lookAt(new T.Vector3(...feed.lens), new T.Vector3(...feed.target), new T.Vector3(0, 1, 0))
+          .multiply(new T.Matrix4().makeRotationZ(feed.roll))
+      : new T.Matrix4().makeRotationFromEuler(new T.Euler(feed.pitch, feed.yaw, feed.roll, 'YXZ'))
+  const a = new T.Euler().setFromRotationMatrix(frame),
+    tone = key === 'bay' ? 0x918f7f : 0xb3afa0
+  const pt = (x: number, y: number, z: number): V => new T.Vector3(x, y, z).applyMatrix4(frame).toArray()
+  const axis = pt(0, 0.067, 0.151),
+    lead = pt(-0.033, 0.016, 0.234)
+  at(X, [a.x, a.y, a.z], () => {
+    bevel([0, 0, 0.154], [0.121, 0.096, 0.131], tone, 26, 0.008)
+    bevel([0, 0, 0.093], [0.117, 0.093, 0.018], 0x343638, 27, 0.006)
+    box([0, 0, 0.218], [0.112, 0.09, 0.008], 0x454644, 27)
+    cyl([0, 0, 0.077], 0.041, 0.022, 0x51514c, 1, dirZ, 0.046, 20)
+    cyl([0, 0, 0.052], 0.039, 0.042, 0x282b29, 27, dirZ, 0.037, 26)
+    for (let i = 0; i < 4; i++) ring([0, 0, 0.037 + i * 0.007], 0.039, 0.0017, black, 6, X, 18, 4)
+    cyl([0, 0, 0.025], 0.034, 0.021, 0x151512, 6, dirZ, 0.038, 20)
+    cyl([0, 0, 0.014], 0.027, 0.002, 0x233131, 28, dirZ, 0.027, 24)
+    k.ball([0.004, 0.005, 0.013], [0.023, 0.023, 0.005], 0x1f313f, 28, X, 14)
+    k.ball([0.014, 0.014, 0.008], [0.004, 0.0016, 0.0017], [0.58, 0.71, 0.68], 5, X, 8)
+    for (const x of [-0.033, 0.033]) cyl([x, 0.016, 0.228], 0.008, 0.019, steel, 1, dirZ, 0.008, 8)
+    for (const d of [-1, 1]) {
+      at([d * 0.0606, 0, 0.158], (d * pi) / 2, () => {
+        for (let i = 0; i < 7; i++) rect([-0.045 + i * 0.015, 0.027, 0.0002], 0.009, 0.006, 0x302e29, 6)
+        rect([0.001, -0.006, 0.0003], 0.072, 0.026, 0x45433a, 6)
+        k.text('CH ' + feed.id, [0.001, -0.006, 0.0009], 0.059, 0.019, ivory, 3, 'monospace')
+        for (const x of [-0.046, 0.046]) screw(k, [x, -0.027, 0.0004], 0.0038, steel)
+      })
+    }
+    cyl([0, 0.052, 0.151], 0.024, 0.018, black, 7)
+    k.ball([0, 0.067, 0.151], [0.024, 0.023, 0.024], 0x676553, 1, X, 10)
+  })
+  const [x, y, z] = axis
+  const mount = key === 'bank' ? feed.mount - feed.lens[2] : feed.mount - feed.lens[1]
+  let junction: V
+  if (key === 'bank') {
+    junction = [x, y + 0.097, mount - 0.027]
+    bevel(junction, [0.124, 0.161, 0.057], tone, 26, 0.007)
+    for (const d of [-1, 1]) screw(k, [x + d * 0.046, y + 0.056, mount - 0.056], 0.006, steel)
+    rod(axis, [x, y + 0.097, z], 0.013, steel, 1)
+    rod([x, y + 0.097, z], junction, 0.014, steel, 1)
+    rod([x, y + 0.155, mount - 0.021], [x, 4.18 - feed.lens[1], mount - 0.021], 0.009, 0x7a766d, 1)
+    for (const t of [0.472, 1.23, 1.546]) box([x, t, mount - 0.017], [0.057, 0.017, 0.034], 0x626053, 7)
+  } else {
+    const rise = mount - y
+    junction = [x, y + 0.218, z]
+    cyl([x, mount - 0.014, z], 0.114, 0.034, 0x484741, 7, X, 0.102, 16)
+    cyl([x, mount - 0.059, z], 0.073, 0.062, tone, 1, X, 0.052, 18)
+    cyl([x, y + rise * 0.5, z], 0.023, rise, tone, 26)
+    bevel(junction, [0.116, 0.115, 0.105], 0x706f66, 26, 0.005)
+    for (const t of [0.104, 0.306, rise - 0.154]) cyl([x, y + t, z], 0.032, 0.049, 0x484942, 7)
+    if (key === 'desk') {
+      const tube = rise * 0.493
+      cyl([x, y + tube * 0.5, z], 0.029, tube, tone, 26)
+      cyl([x, y + tube, z], 0.034, 0.076, 0x655d4b, 14)
+      for (const d of [-1, 1]) {
+        rod([x, y + rise * 0.75, z], [x + 0.546 * d, mount, z + 0.318], 0.012, steel, 1)
+        cyl([x + 0.546 * d, mount - 0.009, z + 0.318], 0.047, 0.027, 0x7e7d6f, 1)
+      }
+    }
+  }
+  for (const d of [-1, 1]) {
+    const start = d === -1 ? lead : pt(0.033, 0.016, 0.234)
+    pipe(
+      [
+        start,
+        pt(d * 0.037, 0.021, 0.248),
+        [x + d * 0.076, y + 0.042, z + 0.075],
+        [junction[0] + d * 0.086, junction[1] - 0.023, junction[2]],
+        [junction[0] + d * 0.035, junction[1], junction[2]],
+      ],
+      d < 0 ? 0.0057 : 0.0041,
+      d < 0 ? ink : 0x494735,
+      6,
+      15,
+      6
+    )
   }
 }
