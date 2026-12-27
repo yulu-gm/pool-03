@@ -4,7 +4,7 @@
 
 市政安全调查员丹尼尔·默瑟次日晚进馆核查，一夜未归。18 日清晨六点四十，搜救组去了海堤。你是录像组的接班人 C. Hsu。门卫从窗口递来一张派工单，右上角别着一把钥匙。
 
-[**在线漫游**](https://pool-03.wuchenglin-yulu.chatgpt.site) · [下载单文件离线版](https://github.com/yulu-gm/pool-03/releases/latest/download/POOL-03.html) · [52 秒实机走拍](https://github.com/yulu-gm/pool-03/releases/download/v3.3.1/POOL-03-Maintenance.mp4) · [16 组实机对照](https://pool-03.wuchenglin-yulu.chatgpt.site/compare/) · [场馆地图](docs/plan.svg)
+[**在线漫游**](https://pool-03.roomtone482.chatgpt.site) · [下载单文件离线版](https://github.com/yulu-gm/pool-03/releases/latest/download/POOL-03.html) · [52 秒实机走拍](https://github.com/yulu-gm/pool-03/releases/download/v3.3.1/POOL-03-Maintenance.mp4) · [16 组实机对照](https://pool-03.roomtone482.chatgpt.site/compare/) · [场馆地图](docs/plan.svg)
 
 ![03 号池，阳光穿过长拱廊落在浅水和瓷砖上](docs/pool.jpg)
 
@@ -18,7 +18,7 @@
 
 ## 光与材质 · 3.3.1
 
-从 B1 的黄色扶手旁往下看。红管前的吊杆上挂着几根丝。按 **F** 打开补光，横移一步，积了灰的蛛丝会一截一截地亮起来。[拖动中线看补光试拍](https://pool-03.wuchenglin-yulu.chatgpt.site/compare/#03b)，能看出这些细丝是怎么系在横梁和吊杆上的。
+从 B1 的黄色扶手旁往下看。红管前的吊杆上挂着几根丝。按 **F** 打开补光，横移一步，积了灰的蛛丝会一截一截地亮起来。[拖动中线看补光试拍](https://pool-03.roomtone482.chatgpt.site/compare/#03b)，能看出这些细丝是怎么系在横梁和吊杆上的。
 
 回到 B3 柱边，让光扫过绿色护墙漆。旧水痕沿着模板接缝和堵孔往下走，墙根有一片起皮的白碱。
 
@@ -34,7 +34,7 @@
 
 柜门上的漆从折边鼓起，几块碎屑落到了地上。再往上走一层，踏步中间的黄漆已磨薄。跟着走廊里的两道轮印，能找到靠墙停放的行李车。浸水办公室的文件柜、淋浴间的皂盘和泵房的阀门也各自留下了水迹。
 
-[在线查看 16 组对照](https://pool-03.wuchenglin-yulu.chatgpt.site/compare/) 或[下载本次实机对照](https://github.com/yulu-gm/pool-03/releases/download/v3.3.1/POOL-03-Maintenance.html)。打开后拖动中线，或按 **A** 看更新前、**B** 看更新后、**D** 恢复对照。每组有两个机位，两版使用相同的镜头参数和补光设置。
+[在线查看 16 组对照](https://pool-03.roomtone482.chatgpt.site/compare/) 或[下载本次实机对照](https://github.com/yulu-gm/pool-03/releases/download/v3.3.1/POOL-03-Maintenance.html)。打开后拖动中线，或按 **A** 看更新前、**B** 看更新后、**D** 恢复对照。每组有两个机位，两版使用相同的镜头参数和补光设置。
 
 ## 机房夜巡 · 3.3
 
