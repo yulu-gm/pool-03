@@ -102,7 +102,19 @@ const poses = [
     [19.22, 9.746, 35.44, 2.406, 0.216, 61, 2],
   ],
 ]
-const frames = poses.map(([key, scene, title, text, pose]) => ({ key, scene, title, text, pose }))
+// Carry the label and link destination together in both exports. A
+// missing location should fail the build before it can ship an empty label.
+const places = {
+  hotel: ['05 / GUEST ROOMS', '酒店连廊'],
+  sconce: ['05 / ROOM 501', '501 门旁壁灯'],
+  188: ['05 / COURT 188', '188 中庭'],
+  bridge: ['07 / FOOTBRIDGE', '七层连桥'],
+}
+const frames = poses.map(([key, scene, title, text, pose]) => {
+  const [area, destination] = places[scene] ?? []
+  assert.ok(area && destination, 'Missing gallery destination ' + scene)
+  return { key, scene, title, text, pose, area, destination }
+})
 const width = 1440,
   height = 1080
 const browser = await chromium.launch({

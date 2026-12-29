@@ -885,7 +885,6 @@
     <script>
       const plates = /*PLATES*/ []
       const $ = (id) => document.getElementById(id)
-      const poses = { hotel: '05 / GUEST ROOMS', 188: '05 / COURT 188', bridge: '07 / FOOTBRIDGE' }
       const labels = { past: 'V3.4.1', model: '白模', now: 'V4.0' }
       const number = (i) => String(i).padStart(2, '0')
       const buttons = [...document.querySelectorAll('[data-pair]')]
@@ -960,11 +959,11 @@
         const row = plates[at]
         const caption = row.title
         $('index').textContent = number(at + 1)
-        $('area').textContent = poses[row.scene]
+        $('area').textContent = row.area
         $('title').textContent = caption
         $('caption').textContent = row.text
         $('visit').href = main + '?scene=' + row.scene
-        $('visit').title = '进入' + { hotel: '酒店连廊', 188: '188 中庭', bridge: '七层连桥' }[row.scene]
+        $('visit').title = '进入' + row.destination
         $('details').innerHTML =
           pair === 'past'
             ? '两版相机的位置、方向和标称视角相同。V3.4.1 的清晰模式仍有轻微镜头裁切，画面边缘会有偏移。'
