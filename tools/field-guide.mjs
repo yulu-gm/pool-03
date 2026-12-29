@@ -1,27 +1,33 @@
 // Builds a separate, optional public screening room. The game never fetches it.
+import { chapters as currentChapters } from './reel/route.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, mkdirSync, writeFileSync, unlinkSync } from 'node:fs'
 
 const source = process.argv[2]
-assert(source, 'Provide the V4.2 one-minute H.264/AAC fragmented MP4 as the first argument')
+const current = process.argv.includes('--v5')
+const folder = current ? 'dist/v5' : 'dist/v42'
+const edition = current ? 'V5.0' : 'V4.2'
+assert(source, 'Provide the one-minute H.264/AAC fragmented MP4 as the first argument')
 const ffmpeg = (...args) =>
   execFileSync(process.env.FFMPEG || 'ffmpeg', ['-v', 'error', '-nostdin', '-i', source, ...args, 'pipe:1'], {
     maxBuffer: 8 << 20,
   })
 
 const film = readFileSync(source)
-const chapters = [
-  [0, '188 中庭入口', 'threshold'],
-  [6.5, '办公区通风口', 'vents'],
-  [13.5, '501 门旁壁灯', 'sconce'],
-  [20, '七层连桥', 'bridge'],
-  [27.5, '509 号房', '509'],
-  [36, '南楼梯间', 'stairs'],
-  [42, '泵房回水管', 'risers'],
-  [50.5, '03 号池', ''],
-]
+const chapters = current
+  ? currentChapters()
+  : [
+      [0, '188 中庭入口', 'threshold'],
+      [6.5, '办公区通风口', 'vents'],
+      [13.5, '501 门旁壁灯', 'sconce'],
+      [20, '七层连桥', 'bridge'],
+      [27.5, '509 号房', '509'],
+      [36, '南楼梯间', 'stairs'],
+      [42, '泵房回水管', 'risers'],
+      [50.5, '03 号池', ''],
+    ]
 
 // This export has video first, tfdt v1 and offsets relative to each
 // moof. Do not cut into mdat or rebase either track's decode clock.
@@ -54,7 +60,7 @@ assert(config > 0 && init.includes('mvex') && init.includes('mp4a'))
 const profile = init.toString('hex', config + 5, config + 8)
 const poster = ffmpeg(
   '-ss',
-  '3.4',
+  current ? '1.23' : '3.4',
   '-an',
   '-frames:v',
   '1',
@@ -84,10 +90,17 @@ const path = levels
   })
   .join('')
 
-mkdirSync('dist/v42', { recursive: true })
+mkdirSync(folder, { recursive: true })
+// A re-export can generate new hashes. Only retire unmodified media from
+// this player's previous manifest, once the new one is in place.
+const index = folder + '/index.html'
+const retired = new Set(
+  existsSync(index) ? readFileSync(index, 'utf8').match(/\b[a-f0-9]{16}\.(?:mp4|webp)\b/g) : []
+)
 function save(data, suffix) {
   const name = createHash('sha256').update(data).digest('hex').slice(0, 16) + suffix
-  writeFileSync('dist/v42/' + name, data)
+  writeFileSync(folder + '/' + name, data)
+  retired.delete(name)
   return name
 }
 // A chapter can begin inside a GOP. Start at its preceding sync frame
@@ -100,6 +113,16 @@ const segments = cuts.map(({ time, offset }, i) => {
 })
 assert.equal(init.length + segments.reduce((n, s) => n + s.size, 0), film.length)
 const doc = readFileSync('tools/field-guide.html', 'utf8')
+  .replaceAll('__TITLE__', current ? '停泵之后' : '夜班走拍')
+  .replace(
+    '__DESCRIPTION__',
+    current
+      ? '走进 03 号池，听一把椅子从身后移开。停掉回流泵，沿着水管往前走。八段游戏实录，每一段都能进入现场。'
+      : '戴上耳机，听脚步从客房的地毯走上中庭的水磨石。03 号池的八段实机走拍，可从每一段进入现场。'
+  )
+  .replace('__MOVIE__', current ? 'v5.0.0/POOL-03-V5.mp4' : 'v4.2.0/POOL-03-V42.mp4')
+  .replace('__DIMENSIONS__', current ? '1920 × 1440 MP4' : '1440 × 1080 MP4，约 102 MiB')
+  .replace('__FORMAT__', current ? 'V5.0　/　DV 4:3　/　STEREO' : 'DV 4:3　/　STEREO')
   .replace('__CHAPTERS__', JSON.stringify(chapters))
   .replace('__SEGMENTS__', JSON.stringify(segments))
   .replace('__INIT__', init.toString('base64'))
@@ -108,9 +131,17 @@ const doc = readFileSync('tools/field-guide.html', 'utf8')
   .replace('__AVC__', profile)
   .replace('__WAVE__', path)
 assert(!/__[A-Z]+__/.test(doc))
-writeFileSync('dist/v42/index.html', doc)
+writeFileSync(index, doc)
+for (const name of retired) {
+  const path = folder + '/' + name
+  if (
+    existsSync(path) &&
+    createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 16) === name.slice(0, 16)
+  )
+    unlinkSync(path)
+}
 console.log(
-  'V4.2 walk (%d parts), poster, index (bytes)',
+  edition + ' walk (%d parts), poster, index (bytes)',
   segments.length,
   film.length,
   poster.length,
