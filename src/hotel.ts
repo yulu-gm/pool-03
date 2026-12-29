@@ -24,40 +24,95 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
   }
   switch (kind) {
     case 'guestDoor': {
-      box([0, 1.217, 0.041], [1.347, 2.434, 0.082], walnut, 2)
+      // The door face is fixed at 125 mm. Its contact map, lock, hinges
+      // and hanging card all register to that plane.
+      const serial = Number(tag)
+      const leaf = [0x79533e, 0x775039, 0x81583e, 0x76513c, 0x7d5239][serial % 5]
+      const casing = 0x65432d
+      const axis = item.p[2] < 35 ? 27.97 : 42.67
+      const wallDepth = 1.65 - Math.abs(item.p[2] - axis)
+      k.shade([0, 1.229, 0.0008 - wallDepth], 1.341, 2.461, 0.145, 0.48, X, 0.04)
+      k.shade([0, 0.0007, 0.069], 1.361, 0.172, 0.159, 0.61, up)
+      box([0, 1.217, 0.03], [1.347, 2.434, 0.104], casing, 33)
       box([0, 1.171, 0.087], [1.138, 2.342, 0.048], ink)
-      box([0, 1.161, 0.111], [1.089, 2.301, 0.028], teak, 33)
+      box([0, 1.161, 0.111], [1.089, 2.301, 0.028], leaf, 33)
+      // Rebated panels. The ogee is continuous round the mitred corners.
+      // The surrounding rails are cross-grained and the stiles run vertically.
       for (const [y, h] of [
-        [0.513, 0.681],
+        [0.553, 0.668],
         [1.623, 1.051],
       ]) {
-        frame([0, y, 0.137], 0.792, h, 0.047, 0.029, walnut)
-        frame([0, y, 0.154], 0.821, h + 0.017, 0.013, 0.016, teak)
-        rect([0, y, 0.127], 0.737, h - 0.151, 0x814026, 2)
+        k.shell(
+          [0, y, 0.124],
+          [
+            [0.816, h, 0.005, 0],
+            [0.81, h - 0.006, 0.005, 0.01],
+            [0.796, h - 0.02, 0.005, 0.011],
+            [0.785, h - 0.031, 0.005, 0.02],
+            [0.768, h - 0.048, 0.005, 0.021],
+            [0.752, h - 0.064, 0.005, 0.01],
+            [0.721, h - 0.095, 0.005, 0.006],
+            [0.715, h - 0.101, 0.005, 0],
+          ],
+          0x68432f,
+          2,
+          X,
+          1,
+          false
+        )
+        rect([0, y, 0.126], 0.72, h - 0.096, 0x694633, 33)
       }
-      for (let j of [-1, 1]) {
-        box([0.638 * j, 1.22, 0.094], [0.054, 2.442, 0.056], teak, 2)
-        box([0.578 * j, 1.135, 0.112], [0.024, 2.27, 0.036], bronze, 14)
-        box([0.661 * j, 0.146, 0.084], [0.142, 0.292, 0.116], walnut, 2)
+      rect([0, 0.989, 0.126], 0.803, 0.195, leaf, 2)
+      rect([0, 2.229, 0.126], 0.803, 0.151, leaf, 2)
+      // The stud lining is behind the leaf, with a narrow dark reveal.
+      // The outside bead and foot blocks stand about 50 mm proud of it.
+      for (const a of [-1, 1]) {
+        box([0.609 * a, 1.211, 0.111], [0.109, 2.422, 0.082], casing, 33)
+        box([0.574 * a, 1.162, 0.153], [0.022, 2.324, 0.017], leaf, 33)
+        box([0.646 * a, 1.211, 0.149], [0.045, 2.422, 0.046], 0x563929, 33)
+        box([0.629 * a, 1.211, 0.172], [0.009, 2.422, 0.008], 0x835c3e, 33)
+        box([0.623 * a, 0.137, 0.116], [0.137, 0.274, 0.131], 0x513120, 33)
+        box([0.623 * a, 0.278, 0.131], [0.142, 0.014, 0.105], 0x785035, 2)
       }
+      box([0, 2.362, 0.11], [1.108, 0.087, 0.085], casing, 2)
+      box([0, 2.33, 0.154], [1.127, 0.022, 0.018], leaf, 2)
       for (let i = 0; i < 3; i++)
         box(
-          [0, 2.427 + 0.039 * i, 0.092],
-          [1.397 + i * 0.048, 0.04, 0.11 + 0.037 * i],
-          i === 1 ? teak : walnut,
+          [0, 2.427 + 0.039 * i, 0.106],
+          [1.359 + i * 0.048, 0.04, 0.142 + 0.029 * i],
+          i === 1 ? leaf : casing,
           2
         )
-      box([0, 0.114, 0.137], [1.017, 0.17, 0.023], bronze, 14)
+      const plate = serial % 6 === 1 ? 0x9d8059 : 0x85633e
+      box([0, 0.114, 0.137], [1.017, 0.17, 0.023], plate, 14)
+      box([0, 0.017, 0.117], [1.076, 0.024, 0.038], 0x342f26, 6)
+      box([0, 0.027, 0.137], [1.073, 0.008, 0.006], 0x987047, 14)
+      // Luggage and housekeeping carts scrape the lower brass face.
+      for (let i = 0; i < serial % 4 + 2; i++) {
+        const x = Math.sin(serial * 7.37 + i) * 0.31
+        const y = 0.089 + 0.033 * Math.cos(serial + i * 2.69)
+        rect([x, y, 0.149], 0.109 + 0.051 * Math.sin(serial + i), 0.003, 0x5a4128, 7, [0, 0, -0.161 + 0.07 * i])
+      }
       roomLock(k, tag)
       break
     }
     case 'ceilingLamp': {
-      cyl([0, -0.044, 0], 0.357, 0.083, walnut, 2, X, 0.389, 24)
-      cyl([0, -0.13, 0], 0.31, 0.113, [0.893 * s, 0.591 * s, 0.325 * s], 5, X, 0.322, 32)
-      cyl([0, -0.187, 0], 0.299, 0.037, [4.267 * s, 2.938 * s, 1.672 * s], 5, X, 0.285, 36)
-      for (let y of [-0.207, -0.107]) ring([0, y, 0], 0.305, 0.019, bronze, 14, dirZ, 24)
-      cyl([0, -0.237, 0], 0.04, 0.071, gold, 14)
-      for (let a of [-1, 1]) box([0, -0.222, 0], [0.598, 0.011, 0.015], gold, 14, [0, a * pi * 0.25, 0])
+      // Cast escutcheon, pressed retaining band and three spring clips.
+      // The glass and its lower lip follow the existing lamp circuit.
+      k.shade([0, -0.0008, 0], 0.719, 0.719, 0.225, 0.53, dirZ, 1)
+      cyl([0, -0.044, 0], 0.357, 0.083, 0x513a2c, 2, X, 0.389, 28)
+      cyl([0, -0.079, 0], 0.366, 0.016, 0x795a36, 14, X, 0.35, 28)
+      cyl([0, -0.13, 0], 0.31, 0.113, [0.663 * s, 0.481 * s, 0.292 * s], 5, X, 0.322, 32)
+      cyl([0, -0.187, 0], 0.299, 0.037, [1.782 * s, 1.185 * s, 0.612 * s], 5, X, 0.285, 36)
+      for (const y of [-0.207, -0.107]) ring([0, y, 0], 0.305, 0.015, bronze, 14, dirZ, 32, 6)
+      for (let i = 0; i < 3; i++)
+        at(X, (i * 2 * pi) / 3, () => {
+          box([0, -0.143, 0.319], [0.028, 0.136, 0.014], 0x745033, 14)
+          cyl([0, -0.157, 0.327], 0.0085, 0.006, 0xad864e, 14, dirZ, 0.01, 8)
+        })
+      cyl([0, -0.227, 0], 0.061, 0.022, 0x574331, 14, X, 0.039)
+      cyl([0, -0.248, 0], 0.032, 0.024, 0xac864f, 14, X, 0.017)
+      for (const a of [-1, 1]) box([0, -0.218, 0], [0.594, 0.011, 0.013], 0x765c39, 14, [0, a * pi * 0.25, 0])
       break
     }
     case 'sconce':

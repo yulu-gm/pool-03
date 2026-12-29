@@ -21,6 +21,7 @@ import { type Plan } from './plan'
 import { atelier, type Uniforms } from './workshop'
 import { services } from './services'
 import { valveWheel, instruments, faceY, needleZ, needle, takeoff } from './machinery'
+import { millwork, passageFinish } from './millwork'
 import { atrium } from './atrium'
 import { decorate } from './party'
 import { liftLeaf } from './lift'
@@ -39,6 +40,7 @@ export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.G
   }
   for (const o of [
     ...plan.sets,
+    ...passageFinish(plan),
     ...plan.prop.filter((o) =>
       ['serviceDoor', 'vent', 'locker', 'socket', 'wayplate', ...wetProps].includes(o.kind)
     ),
@@ -85,6 +87,7 @@ export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.G
         shore(k, item)
         decorate(k, item)
         atrium(k, item)
+        millwork(k, item)
         storage(k, item)
       })
     const section = k.finish()

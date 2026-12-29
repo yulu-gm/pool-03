@@ -31,11 +31,15 @@ const silence = graphic('quiet', 104, 172, (g, w, h) => {
 export function roomLock(k: Kit, tag: string) {
   const { cyl, ring, bevel, lathe, rect, shell, shade, print } = k
   const lock = 0.466
+  const rubbed = Number(tag) % 5 === 2 ? 0xb39a6c : 0xb28a54
   k.receive([0, 1.14, 0.12548], 1.073, 2.224, X, 58, 0.634, 0.172)
   for (const y of [0.23, 1.151, 2.139]) hinge(k, [-0.548, y, 0.126], 0.119, bronze, 0.009)
   for (const y of [0.052, 0.181]) for (const x of [-0.48, 0, 0.48]) screw(k, [x, y, 0.149], 0.0048, brass)
   k.at([lock, 1.014, 0.1257], 0, () => {
-    shade([0, -0.006, 0.0004], 0.083, 0.247, 0.033, 0.53)
+    shade([0, -0.006, 0.0006], 0.089, 0.253, 0.043, 0.58)
+    // The lacquer survives under the rose. The exposed brass on the
+    // knob is paler where it has been handled over the years.
+    shade([0.003, 0.013, 0.021], 0.065, 0.069, 0.038, 0.63, X, 1)
     shell(
       X,
       [
@@ -63,7 +67,7 @@ export function roomLock(k: Kit, tag: string) {
         [0.06, 0.23, 0.014, 0],
         [0.057, 0.225, 0.013, 0.002],
       ],
-      0xd5ad65,
+      0x97784b,
       14,
       X,
       3
@@ -99,12 +103,12 @@ export function roomLock(k: Kit, tag: string) {
         [0.013, 0.055],
         [0, 0.056],
       ],
-      0xe3b25f,
+      rubbed,
       46,
       dirZ,
-      28
+      22
     )
-    ring([0, 0.035, 0.092], 0.043, 0.0017, bronze, 14, X, 24, 5)
+    ring([0, 0.035, 0.092], 0.043, 0.0017, 0x4a3121, 14, X, 24, 5)
     cyl([0, -0.046, 0.023], 0.022, 0.009, 0x774e23, 14, dirZ, 0.024, 20)
     cyl([0, -0.046, 0.029], 0.017, 0.005, 0xb9a467, 1, dirZ, 0.018, 18)
     cyl([0, -0.043, 0.032], 0.005, 0.003, 0x20160e, 6, dirZ, 0.005, 10)
@@ -118,31 +122,33 @@ export function roomLock(k: Kit, tag: string) {
     }
   })
   // The viewer glass sits in a concentric, polished escutcheon.
+  shade([0, 1.5, 0.1266], 0.052, 0.052, 0.022, 0.58, X, 1)
   cyl([0, 1.504, 0.132], 0.026, 0.014, bronze, 14, dirZ, 0.029, 23)
   cyl([0, 1.504, 0.143], 0.019, 0.011, brass, 14, dirZ, 0.024, 23)
   cyl([0, 1.504, 0.15], 0.013, 0.006, ink, 6, dirZ, 0.012, 18)
   k.ball([0, 1.504, 0.153], [0.011, 0.011, 0.003], 0x120f0e, 28, X, 12)
+  shade([0.002, 1.854, 0.12665], 0.38, 0.187, 0.037, 0.68, X, 0.42)
   shell(
-    [0, 1.861, 0.127],
+    [0, 1.861, 0.1264],
     [
       [0.391, 0.192, 0.035, 0],
       [0.391, 0.192, 0.035, 0.011],
       [0.379, 0.18, 0.032, 0.018],
     ],
-    brass,
+    0xae8851,
     14
   )
   shell(
-    [0, 1.861, 0.145],
+    [0, 1.861, 0.144],
     [
       [0.364, 0.163, 0.031, 0],
       [0.36, 0.157, 0.029, 0.005],
     ],
-    0x2a150d,
+    0x221e19,
     27
   )
-  k.text(tag, [0, 1.861, 0.152], 0.254, 0.123, 0xffda8b, 3, 'serif')
-  for (const s of [-1, 1]) screw(k, [0.156 * s, 1.861, 0.151], 0.007, brass)
+  k.text(tag, [0, 1.861, 0.15], 0.247, 0.118, 0xecd3a2, 3, 'serif')
+  for (const s of [-1, 1]) screw(k, [0.156 * s, 1.861, 0.149], 0.007, rubbed, X, false, (+tag * s) % pi)
 }
 const tag = graphic('luggage', 122, 174, (g, w, h) => {
   fill(g, '#ded2ab', 0, 0, w, h)

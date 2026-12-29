@@ -142,8 +142,10 @@ export function sconce(k: Kit) {
   const { ball, pipe, lathe, at, cyl, ring } = k
   k.shade([0, -0.022, 0.004], 0.17, 0.393, 0.103, 0.52, X, 1)
   k.receive([0, 0, 0.002], 0.938, 1.245, X, 90, 0.662, 0.508, 0.126)
-  ball([0, 0, 0.03], [0.104, 0.203, 0.036], bronze, 14, X, 19)
-  ball([0, 0, 0.045], [0.086, 0.179, 0.034], 0x7b4826, 14, X, 22)
+  // The pressed rim stands clear of the oxidised backing plate.
+  ball([0, 0, 0.023], [0.108, 0.204, 0.036], 0x4a3625, 14, X, 16)
+  ball([0, 0, 0.032], [0.1, 0.193, 0.033], 0xa87d43, 14, X, 16)
+  ball([0, 0, 0.045], [0.086, 0.179, 0.034], 0x68482e, 14, X, 17)
   for (const a of [-1, 1]) screw(k, [0, a * 0.142, 0.067], 0.008, gold)
   pipe(
     [
@@ -154,7 +156,7 @@ export function sconce(k: Kit) {
       [0, 0.038, 0.251],
     ],
     0.015,
-    gold,
+    0x926b41,
     14,
     19,
     10
@@ -176,7 +178,10 @@ export function sconce(k: Kit) {
     bronze,
     14
   )
-  at([0, 0.091, 0.251], 0, () => shade(k, 0.153, 0.233, [1.469, 0.781, 0.298]))
+  // The cloth must keep some headroom for the folds beside a lit bulb.
+  at([0, 0.091, 0.251], 0, () => shade(k, 0.153, 0.233, [0.779, 0.465, 0.219]))
+  cyl([0, -0.026, 0.251], 0.029, 0.024, 0x352918, 14, X, 0.033)
+  cyl([0, -0.019, 0.251], 0.034, 0.006, 0xaf874f, 14)
   cyl([0, 0.217, 0.251], 0.013, 0.021, gold, 14)
   ring([0, -0.041, 0.251], 0.045, 0.004, gold, 14, dirZ)
   ball([0, -0.192, 0.228], [0.022, 0.035, 0.022], bronze, 14)

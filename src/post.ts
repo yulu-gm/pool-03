@@ -1,3 +1,4 @@
+import { roofGlass } from './roofGlass'
 import { saltLight } from './coast'
 import { liquid } from './water'
 import { lightCommon } from './surfaces'
@@ -12,6 +13,7 @@ void main(){
 // Half-resolution view-space ambient occlusion and single scattering. Depth separates foreground edges.
 export const airFrag =
   lightCommon +
+  roofGlass +
   /* glsl */ `
 varying vec2 st;
 uniform sampler2D tDepth;
@@ -79,6 +81,17 @@ void main(){
     fog*=L*length(ray)*wet*mist*(1.-smoothstep(18.8,22.1,eye.x))/float(steps);
     float forward=.54+1.92*pow(sat(dot(normalize(ray),toSun)),4.);
     scatter=fog*forward*.052;
+  }
+  if(eye.z>25.9&&eye.z<44.61&&eye.x>9.52&&eye.x<23.32&&quality>.4){
+    vec3 sight=cam*vec3((st*2.-1.)*lens,-1.);
+    float span=min(25.,-P.z);
+    float dust=.0;
+    for(int i=0;i<9;i++){
+      vec3 pt=eye+sight*(span*(float(i)+jitter)/9.);
+      if(pt.z>29.94&&pt.z<40.7&&pt.x>10.16&&pt.x<20.74)
+        dust+=roofBand(pt);
+    }
+    scatter+=dust*(.0059+.0094*max(.0,sight.y))*length(sight)*span/9.;
   }
   gl_FragColor=vec4(ao,scatter,clamp(-P.z/64.,.0,1.),1.);
 }

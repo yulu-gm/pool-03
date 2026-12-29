@@ -1,7 +1,8 @@
+import { roofGlass } from './roofGlass'
 import * as T from 'three'
 
 // Small suspended particles are anchored in world space. Only the shell outside the visible radius wraps.
-const dustVertex = /* glsl */ `
+const dustVertex = roofGlass + /* glsl */ `
 attribute vec4 seed;
 uniform float time,flash,wet,quality;
 uniform mat4 sunMatrix;
@@ -21,6 +22,8 @@ void main(){
  float d=length(local);
  vec3 l=(sunMatrix*vec4(w,1.)).xyz*.5+.5;
  float sun=texture(tSun,l)*wet;
+ if(w.x>10.16&&w.x<20.74&&w.z>29.94&&w.z<40.7)
+   sun+=roofBand(w)*.636;
  float flashLit=flash*pow(max(.0,dot(normalize(local),beamDir)),44.);
  float alpha=(.013+.294*sun+.195*flashLit)*(.25+.76*seed.z);
  alpha*=smoothstep(.22,.73,d)*(1.-smoothstep(4.,9.,d));

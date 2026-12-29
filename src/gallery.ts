@@ -139,7 +139,7 @@ function banister(k: Kit, e: Edge, y: number, uphill = 0, rust = false, first = 
           run(uphill && b === tail ? join : b, level),
           r,
           tint,
-          hand && rampSide ? 82 : material,
+          hand && rust ? 82 : material,
           r,
           hand && rampSide ? 16 : 10
         )

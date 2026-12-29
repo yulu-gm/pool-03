@@ -4,9 +4,27 @@ import { readFileSync } from 'node:fs'
 import { slabs, flight, ramp, flightHeight, rampHeight, well, inBounds, walls } from '../src/levels.ts'
 import { Box3, Vector3, BufferGeometry, Float32BufferAttribute, Mesh } from 'three'
 import { visibleThroughDeck, spatialBatches } from '../src/batches.ts'
+import { rooms } from '../src/hotelWindows.ts'
 import { STOREY } from '../src/towers.ts'
 import { surroundings, floorAt } from '../src/transfer.ts'
 const plan = buildPlan()
+// The baked emitters, window frames and glass shader must describe one
+// building. Preserve the baked light atlas when regenerating the room table.
+const windows = plan.sets.filter((s) => s.kind === 'motel')
+assert.equal(new Set(windows.map((s) => s.tag)).size, 118)
+const masks = rooms.map((row) => row.reduce((v, r, i) => v | (Number(r > 0) << i), 0))
+assert.deepEqual(masks, [45072, 33031, 52048, 37574, 10512, 29281, 164, 12900])
+const emitters = plan.faces.filter((f) => f.m === M.opal)
+for (const pane of windows) {
+  const [row, side, slot] = pane.tag.split('-').map(Number)
+  const light = rooms[row][side * 4 + slot]
+  if (['2-2-1', '3-2-1'].includes(pane.tag)) assert.ok(light, 'Backlight ' + pane.tag)
+  const source = emitters.find((f) =>
+    f.p.every((p, i) => Math.abs(p + (f.u[i] + f.v[i]) / 2 - pane.p[i]) < 0.042)
+  )
+  assert.equal(pane.size, Number(light > 0), pane.tag)
+  assert.equal(source ? (source.emit[0] > source.emit[2] ? 1 : 2) : 0, light, pane.tag)
+}
 // A west-facing panel at a stairwell once shared its plane with the
 // bridge fascia. Compare co-oriented rectangles over the entire building,
 // including the strip below the waterline, before packing any vertices.

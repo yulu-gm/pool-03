@@ -1,0 +1,127 @@
+import type { Plan } from './plan'
+import { M } from './plan'
+import { type Kit, X, up, dirZ, pi } from './workshop'
+import { airGrille } from './utility'
+
+// Trim is cut from the wall runs after the masonry openings have been
+// removed. Door leaves are surface mounted so they need a second cut.
+export function passageFinish(plan: Plan) {
+  const out: Plan['sets'] = []
+  const doors = plan.sets.filter((s) => s.kind === 'guestDoor')
+  for (const { p, u, n, m } of plan.faces) {
+    if (m !== M.brocade || p[1] !== 0 || !n[2] || u[0] < 1 || p[2] < 26.3 || p[2] > 44.34) continue
+    const [x, , z] = p
+    const stop = x + u[0]
+    const place = (a: number, b: number, tag: string) => {
+      if (b - a < 0.043) return
+      out.push({ kind: 'moulding', p: [(a + b) / 2, 0, z], r: n[2] < 0 ? pi : 0, size: b - a, tag })
+    }
+    let start = x
+    for (const {
+      p: [centre, , wall],
+    } of doors) {
+      if (Math.abs(wall - z) > 0.03 || centre < x || centre > stop) continue
+      place(start, centre - 0.673, 'chair')
+      start = centre + 0.673
+    }
+    place(start, stop, 'chair')
+    place(x, stop, 'cornice')
+  }
+  // Pressed fire-rated steel at the opening into the pipe chase.
+  out.push({ kind: 'steelReturn', p: [42.62, 0, 26.32], r: 0, size: 2.15, tag: '' })
+  // The lintel reaches over the open doors too.
+  for (const [x, z, r, w] of [
+    [15.38, 29.62, pi, 1.772],
+    [37.46, 29.62, pi, 1.772],
+    [19.06, 41.02, 0, 1.766],
+    [27.1, 26.32, 0, 2.06],
+    [42.62, 26.32, 0, 2.15],
+  ])
+    out.push({ kind: 'moulding', p: [x, 0, z], r, size: w, tag: 'cornice' })
+  out.push({ kind: 'corner', p: [9.89, 0, 26.32], r: 0, size: 0.22, tag: '' })
+  for (const [x, z] of [
+    [14.07, 27.42],
+    [28.31, 28.65],
+    [36.764, 27.19],
+    [17.56, 42.125],
+    [31.16, 43.312],
+    [46.116, 41.986],
+  ])
+    out.push({ kind: 'ceilingReturn', p: [x, 3.159, z], r: 0, size: 1, tag: '' })
+  for (const [x, z] of [
+    [12.95, 28.21],
+    [18.4, 27.94],
+    [34.87, 28.181],
+    [41.54, 28.107],
+    [15.1, 42.28],
+    [36.16, 42.56],
+  ])
+    out.push({ kind: 'detector', p: [x, 3.16, z], r: 0, size: 1, tag: '' })
+  return out
+}
+export function millwork(k: Kit, o: Plan['sets'][number]) {
+  const { box, cyl } = k
+  const length = o.size
+  if (o.kind === 'corner') {
+    // The partition beyond the party room ends 220 mm short of the
+    // guest wing. Cover the return, including the stripe on its back.
+    box([0, 1.579, -0.038], [0.224, 3.162, 0.088], 0x503326, 33)
+    box([0.124, 1.579, 0.014], [0.062, 3.162, 0.054], 0x6f4231, 33)
+    box([0, 0.27, 0.007], [0.218, 0.54, 0.022], 0x483122, 2)
+  } else if (o.kind === 'moulding') {
+    if (o.tag === 'chair') {
+      box([0, 0.085, 0.009], [length, 0.168, 0.036], 0x41291e, 2)
+      box([0, 0.173, 0.018], [length, 0.024, 0.029], 0x6a4634, 2)
+      box([0, 0.934, 0.014], [length, 0.082, 0.047], 0x563224, 2)
+      box([0, 0.941, 0.041], [length, 0.011, 0.012], 0xb0925b, 14)
+      box([0, 0.978, 0.021], [length, 0.017, 0.062], 0x7b5138, 2)
+    } else {
+      box([0, 3.091, 0.018], [length, 0.11, 0.048], 0x573a28, 2)
+      box([0, 3.118, 0.052], [length, 0.049, 0.069], 0x734833, 2, [0.44, 0, 0])
+      box([0, 3.143, 0.084], [length, 0.031, 0.046], 0x443226, 2)
+    }
+  } else if (o.kind === 'steelReturn') {
+    box([0, 2.393, 0.026], [2.304, 0.099, 0.093], 0x56594d, 26)
+    box([0, 2.352, -0.14], [2.143, 0.041, 0.311], 0x626151, 26)
+    for (const a of [-1, 1]) {
+      box([1.108 * a, 1.171, 0.027], [0.083, 2.342, 0.084], 0x575a50, 26)
+      box([1.067 * a, 1.168, -0.161], [0.028, 2.336, 0.322], 0x646357, 26)
+      box([1.045 * a, 1.172, -0.069], [0.023, 2.344, 0.039], 0x44473b, 1)
+      box([1.109 * a, 0.226, 0.069], [0.079, 0.451, 0.009], 0x867659, 7)
+    }
+    box([0, 0.006, 0.026], [2.12, 0.013, 0.057], 0x978363, 1)
+  } else if (o.kind === 'ceilingReturn') {
+    k.shade([0, 0.0001, 0], 1.169, 0.553, 0.145, 0.46, dirZ, 0.022)
+    airGrille(k)
+  } else if (o.kind === 'detector') {
+    cyl([0, -0.014, 0], 0.093, 0.025, 0xadab92, 26, X, 0.091, 16)
+    cyl([0, -0.036, 0], 0.074, 0.026, 0x393a32, 6, X, 0.074, 16)
+    cyl([0, -0.055, 0], 0.071, 0.022, 0xb4b3a1, 26, X, 0.059, 16)
+    for (let j = 0; j < 10; j++)
+      k.at(X, pi * 0.2 * j, () => box([0, -0.036, 0.072], [0.009, 0.023, 0.009], 0xbab4a2, 26))
+    cyl([0.048, -0.068, 0], 0.004, 0.007, [0.141, 0.006, 0.002], 5, X, 0.004, 6)
+  }
+}
+
+export function threshold(k: Kit) {
+  const { box, cyl } = k
+  // Door stop, worn cladding of the head and the opposite architrave.
+  box([0, 2.421, -0.16], [1.769, 0.042, 0.357], 0x564432, 2)
+  box([0, 2.39, -0.043], [1.724, 0.024, 0.037], 0x986e48, 14)
+  box([0, 2.475, -0.351], [1.957, 0.132, 0.078], 0x47443b, 26)
+  box([0, 2.409, -0.379], [1.761, 0.011, 0.043], 0x947955, 14)
+  box([0, 2.544, 0.062], [2.138, 0.026, 0.126], 0x8c583c, 2)
+  for (const a of [-1, 1]) {
+    box([a * 0.925, 1.2, -0.351], [0.119, 2.406, 0.078], 0x50514a, 26)
+    box([a * 0.85, 1.19, -0.043], [0.026, 2.38, 0.039], 0x83603f, 14)
+    box([a * 0.931, 0.186, 0.054], [0.114, 0.372, 0.079], 0x795f41, 14)
+    for (const y of [0.731, 1.284, 1.866]) box([a * 0.866, y, -0.169], [0.043, 0.004, 0.318], 0x786148, 14)
+  }
+  box([0, 0.006, -0.164], [1.73, 0.014, 0.344], 0x635746, 7)
+  for (const z of [-0.324, -0.024]) {
+    box([0, 0.014, z], [1.736, 0.009, 0.057], 0xad9669, 14)
+    for (const a of [-1, 1]) box([0, 0.019, z + a * 0.013], [1.733, 0.002, 0.003], 0x4b4131, 1)
+    for (let i = -3; i <= 3; i++) cyl([i * 0.256, 0.019, z], 0.005, 0.003, 0x684e30, 7, X, 0.006, 7)
+  }
+  k.shade([0, 0.0007, 0.031], 1.871, 0.062, 0.081, 0.46, up)
+}

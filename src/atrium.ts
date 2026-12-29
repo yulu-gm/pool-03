@@ -1,4 +1,5 @@
 import { railHardware, landingLight } from './landings'
+import { threshold } from './millwork'
 import { screw } from './hardware'
 
 import { gardenBed, bench } from './garden'
@@ -15,6 +16,7 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
   const rand = seeded(Math.floor(o.p[0] * 247 + o.p[1] * 18364 + o.p[2] * 481))
   switch (kind) {
     case 'passDoor': {
+      if (tag === '188') threshold(k)
       for (const a of [-1, 1]) {
         box([0.932 * a, 1.267, 0.021], [0.099, 2.535, 0.096], wood, 2)
         box([0.909 * a, 1.212, -0.159], [0.082, 2.424, 0.371], brass, 14)
@@ -29,24 +31,30 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
       const low = floor < 2
       const color = rand() < 0.81 ? 0x353f44 : 0x777d75
       box([0, -0.883, 0.118], [1.948, 0.096, 0.227], cap, 26)
+      if (floor < 4) {
+        box([0, -0.791, 0.156], [1.731, 0.022, 0.04], 0x252d2a, 6)
+        box([0, -0.773, 0.164], [1.709, 0.014, 0.016], 0x7f8882, 1)
+        for (const a of [-1, 1]) {
+          box([a * 0.832, 0, 0.115], [0.014, 1.635, 0.025], 0x2d3432, 6)
+          box([a * 0.539, -0.849, 0.161], [0.096, 0.019, 0.027], 0x34342e, 6)
+        }
+      }
       if (low) box([0, -0.852, 0.224], [1.899, 0.016, 0.027], 0x8a948d, 26)
       for (const a of [-1, 1]) {
         box([a * 0.878, 0, 0.073], [0.079, 1.76, 0.145], color, 1)
         box([0, a * 0.841, 0.078], [1.73, 0.064, 0.143], frame, 1)
       }
       if (!s) {
-        rect([0, 0, 0.046], 1.72, 1.67, rand() < 0.54 ? 0x15202b : 0x314554, 1)
-        if (rand() < 0.43) {
-          const dark = rand() > 0.74 ? 0x727b78 : 0x495151
-          box([-0.44, 0.036, 0.059], [0.78, 1.449, 0.019], dark, 19)
-        }
+        rect([0, 0, 0.046], 1.72, 1.67, 0x263639, 85)
       } else {
         // Thin timber blinds, some drawn, some left open.
         const open = tag === '3-2-1' || tag === '2-2-1' ? 0.065 : rand()
+        // Only the low windows need projecting blades. The distant
+        // ones are integrated in the pane shader at the sensor scale.
         const n = 2 + Math.floor(open * 11)
-        for (let i = 0; i < n; i++)
-          box([0, 0.772 - i * 0.121, 0.083], [1.678, 0.046, 0.047], frame, 1, [-0.69, 0, 0])
         if (low) {
+          for (let i = 0; i < n; i++)
+            box([0, 0.772 - i * 0.121, 0.083], [1.684, 0.028, 0.035], 0x736e62, 1, [-0.52, 0, 0])
           for (const x of [-0.586, 0.586])
             k.rod([x, 0.81, 0.104], [x, 0.787 - n * 0.121, 0.104], 0.0051, ivory, 8, 0.0051, 5)
           box([0, 0.791 - n * 0.121, 0.086], [1.686, 0.023, 0.058], color, 1)
@@ -65,9 +73,15 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
           )
           k.cyl([0.699, -0.341, 0.115], 0.016, 0.049, 0xbab3aa, 27, X, 0.023, 9)
         }
-        if (open < 0.3 || tag === '3-2-1') {
-          rect([-0.603, 0, 0.063], 0.443, 1.611, 0x847467, 8)
-          rect([0.626, 0, 0.063], 0.392, 1.611, 0x847467, 8)
+        if (tag === '3-2-1' || tag === '2-2-1') {
+          const lower = floor === 2
+          for (const a of [-1, 1]) {
+            const width = 0.381 + (lower ? 0.052 : -0.046) * a
+            const x = a * (0.862 - width * 0.5)
+            rect([x, 0, 0.061], width, 1.663, lower ? 0x917c60 : 0x78796f, 8)
+            for (let i = 1; i < 6; i++)
+              box([x + (i - 3) * width * 0.167, 0, 0.067], [0.038, 1.643, 0.023], 0x837969, 8, [0, 0.56, 0])
+          }
         }
       }
       box([0, 0.0, 0.105], [0.055, 1.655, 0.087], frame, 1)
@@ -113,13 +127,31 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
       for (let x of [-s * 0.45, s * 0.45]) {
         cyl([x, 1.605, 0.131], 0.064, 3.21, 0x483f34, 7, X, 0.064, 10)
         cyl([x, 0.795, 0.131], 0.082, 0.083, steel, 1, X, 0.082, 10)
+        if (o.p[1] < 14) {
+          const band = 2.31 + 0.46 * rand()
+          box([x, band, 0.061], [0.176, 0.163, 0.112], 0x454437, 7)
+          cyl([x, band, 0.131], 0.072, 0.042, 0x777561, 1, X, 0.072, 10)
+          for (const d of [-0.108, 0.108]) box([x + d, band, 0.018], [0.051, 0.089, 0.041], 0x504d41, 7)
+        }
       }
       break
     }
     case 'hotel-seal': {
+      if (o.p[0] === 12.7) {
+        // Left behind when one of the enamel plates was removed.
+        for (const dx of [-0.627, 0.627])
+          for (const dy of [-0.283, 0.283]) cyl([dx, dy, 0.007], 0.011, 0.022, black, 7, dirZ, 0.013, 8)
+        break
+      }
+      k.shade([0, -0.046, 0.003], 1.39, 0.752, 0.169, 0.61, X, 0.019)
+      box([0, 0, 0.028], [1.426, 0.78, 0.044], 0x776243, 14)
       box([0, 0, 0.061], [1.386, 0.742, 0.112], 0x282d2c, 1)
       for (const a of [-1, 1]) box([0, 0.326 * a, 0.119], [1.32, 0.021, 0.024], brass, 14)
-      text('188', [0, 0.036, 0.128], 1.177, 0.552, 0xf4e5ba, 3, 'serif')
+      for (const a of [-1, 1]) {
+        box([0.655 * a, 0, 0.12], [0.011, 0.634, 0.009], brass, 14)
+        for (const y of [-0.276, 0.276]) screw(k, [0.598 * a, y, 0.121], 0.013, brass)
+      }
+      text('188', [0, 0.016, 0.128], 0.944, 0.477, 0xf4e5ba, 3, 'serif')
       break
     }
     case 'atrium': {
@@ -154,13 +186,13 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
           for (let s of [-1, 1]) k.cyl([x + s * 0.092, 0.116, z], 0.012, 0.019, steel, 1, X, 0.012, 6)
           k.shade([x, 0.0009, z], 0.213, 0.213, 0.12, 0.766, [-pi / 2, 0, 0], 1)
           cyl([x, 0.057, z], 0.116, 0.114, black, 1)
-          ball([x, 1.496, z], [0.155, 0.154, 0.155], [1.54, 1.226, 0.773], 5)
-          ring([x, 1.502, z], 0.156, 0.007, frame, 1, dirZ)
+          ball([x, 1.496, z], [0.155, 0.154, 0.155], [0.81, 0.554, 0.286], 5)
+          ring([x, 1.502, z], 0.156, 0.009, frame, 1, dirZ)
         }
       for (const z of [-4.282, 4.282]) {
         box([0, 0.005, z], [8.613, 0.011, 0.159], 0x3e423e, 20)
-        for (const x of [-4.271, 4.271]) box([x, 0.005, 0], [0.18, 0.01, 8.633], 0x464640, 20)
       }
+      for (const x of [-4.271, 4.271]) box([x, 0.005, 0], [0.18, 0.011, 8.404], 0x464640, 20)
       break
     }
     case 'green':

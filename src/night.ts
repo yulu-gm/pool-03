@@ -1,5 +1,8 @@
 import * as T from 'three'
 import { stalls, bayCentre, bayWidth } from './fixtures'
+import { hotelWindows } from './hotelWindows'
+import { courtWeather, wellPaving } from './courtFinish'
+import { hotelLight } from './hotelLight'
 import { behindGlass } from './pane'
 import { diffusers } from './diffusers'
 import { wearFunctions, vinylWear, stairWear, riserWear, cartWear } from './traffic'
@@ -85,6 +88,8 @@ export function floral() {
 import { beyond, saltLight } from './coast'
 export const wingLight =
   saltLight +
+  hotelWindows +
+  hotelLight +
   /* glsl */ `
 uniform float emergency, blackout;
 uniform vec4 warden;
@@ -117,17 +122,8 @@ vec3 lightThroughOpenings(vec3 p,vec3 normal){
     float brace=.616+.384*smoothstep(.0,.136,rail);
     return max(.0,dot(normal,toSun))*vec3(.619,.661,.685)*portal*(1.-grid)*pane*brace;
  }
- if(p.x>11.55&&p.x<21.51&&p.y<2.473&&p.z>26.31&&p.z<44.36){
-    float side=p.z<35.?1.:-1.;
-    float t=(side>0.?29.72-p.z:p.z-40.92);
-    float x=side>0.?15.38:19.06;
-    float width=abs(p.x-x-.168*t);
-    float spread=.063+.22*max(.0,t);
-    float light=(1.-smoothstep(.838-spread,.84+spread,width))*smoothstep(-.29,.161,t);
-    light*=1.-smoothstep(.61,3.727,t);
-    vec3 ray=normalize(vec3(x-p.x,2.085-p.y,side*max(.0,t)));
-    return vec3(.077,.144,.218)*light*max(.0,dot(normal,ray));
- }
+ if(court(p))return wellSky(p,normal);
+ if(inPassage(p))return passageLight(p,normal);
  return vec3(.0);
 }
 float failingTube(vec3 p){
@@ -153,6 +149,13 @@ vec3 airOf(vec3 color,vec3 p){
  float d=distance(p,cameraPosition);
  vec3 dust=p.x>36.45&&p.z< -30.1?(p.z< -37.?vec3(.078,.061,.032):vec3(.009,.017,.014)):p.z< -30.?vec3(.027,.041,.049):p.z>26.16&&p.x<50.?vec3(.127,.088,.055):p.x>56.8&&p.z>5.16?vec3(.247,.014,.009):vec3(.072,.094,.104);
  float k=1.-exp(-d*d*(p.z< -30.?(p.x>21.&&p.x<36.4?.00053:.00123):p.z>5.&&p.z<26.&&p.x>32.?.00119:.000562));
+ if(p.z>26.16&&cameraPosition.z>26.16&&cameraPosition.x<50.1&&p.x>50.1){
+    float run=max(.001,p.x-cameraPosition.x);
+    float warm=sat((50.1-cameraPosition.x)/run);
+    float red=sat((p.x-56.8)/run);
+    dust=mix(vec3(.054,.073,.078),vec3(.089,.063,.042),warm)+red*vec3(.193,-.059,-.069);
+ }
+ if(court(p))dust=vec3(.072,.098,.126);
  return mix(color,dust,k*.71);
 }
 `
@@ -255,7 +258,15 @@ void main(){
       gl_FragColor=vec4(castGlass(face,vec2(8.,14.),col*.655,view.xz,1.),1.);
    else if(staff)
       gl_FragColor=vec4(castGlass(face,vec2(9.,6.),col*.347,view.xy,0.),1.);
-   else gl_FragColor=vec4(col*(.854+.21*noise2(q*.129)),1.);
+   else {
+     vec2 cell=(P.xz-vec2(15.45,35.32))/vec2(1.213,1.211);
+     vec2 ends=abs(fract(cell+.5)-.5);
+     float rebate=smoothstep(.0,.14,min(ends.x,ends.y));
+     float wire=seam(cell.y*4.,.018,4.*fwidth(cell.y));
+     float grit=noise2(q*.327);
+     vec3 glazing=col*(.41+.29*grit+.17*hash21(floor(cell)))*(.57+.43*rebate-.13*wire);
+     gl_FragColor=vec4(glazing,1.);
+   }
    return;
  }
  if(abs(m-9.)<.2 && (P.z>26.&&P.x<9.8||P.z< -37.17&&P.x>36.5)){
@@ -298,6 +309,10 @@ void main(){
      if(up<-.97 && P.y<4. && P.z>26.&&P.x>9.6 && (P.z<29.6||P.z>41.)){
         if(length(face-.5)>.483)discard;
      }
+   }
+   if(m>36.5&&court(P)){
+     gl_FragColor=vec4(airOf(sash(P,view,n,col)*colMask,P),1.);
+     return;
    }
    float bevel=.52+.48*smoothstep(.0,.072,min(rim.x,rim.y));
    gl_FragColor=vec4(colMask*col*pulse*led*bevel,1.);return;
@@ -507,26 +522,10 @@ void main(){
         }
      }
    }else if(m<42.5){
-     vec2 tile=q/vec2(.464,.258);
-     tile.x+=.5*floor(tile.y);
-     float grout=max(seam(tile.x,.006,dd.x/.464),seam(tile.y,.012,dd.y/.258));
-     float weather=texture2D(tField,q*vec2(.623,.044)).r;
-     float drain=smoothstep(.66,.93,.634*weather+.294*medium.x+.24*rot+.162*grain.g);
-     float belt=seam((P.y-.18)/3.21,.018,dd.y/3.21);
-     a*=.722+.14*hash21(floor(tile))+.16*grain.g+.161*medium.z;
-     a*=1.-.256*grout-.219*belt-.242*rot+pit*1.24-.297*drain-.22*foot;
-     a*=1.-.31*exp(-abs(mod(P.y,3.21)-.18)*6.);
+     ${courtWeather}
      ${sweatingSill}
-     if(P.y<1.078)a*=vec3(.473,.567,.572);
    }else{
-     float line=max(seam(q.x/.823,.005,dd.x/.823),seam(q.y/.823,.005,dd.y/.823));
-     a*=.743+.36*grain.r+.18*medium.y-.38*dirt+pit-.287*rot-.43*line;
-     if(up>.8){
-        float pool=smoothstep(.379,.569,medium.r*.524+dust.x*.367+.178*polish);
-        gloss=.197+.719*pool;
-        rough=.568-.455*pool;
-        a*=1.-.371*pool;
-     }
+     ${wellPaving}
    }
  }else if(wall&&m>=21.5&&m<24.5){
    a=garageWall(col,q,dd,n,m>23.5);
@@ -658,6 +657,19 @@ void main(){
    a=vec3(.29,.183,.116)*(.85+flower.r*.87)+vec3(.159,.172,.14);
    a*=1.-.092*thread-.283*pinned;
    a*=.823+.141*medium.x+.174*grain.x+pit-.352*rot-.23*dirt;
+   if(inPassage(P)){
+      // Butt seam, old adhesive and a tide of nicotine where wallpaper
+      // meets the chair rail and the edge of the coving.
+      vec2 hung=vec2((P.x+.366*P.z)/.539,P.y);
+      float join=abs(fract(hung.x)-.5);
+      float tip=hash21(vec2(floor(hung.x),floor(P.z)));
+      float damp=smoothstep(.34,.74,.39*dust.r+.511*medium.g+.14*rot);
+      float tide=exp(-abs(P.y-2.987+.196*(dust.x-.5)+.047*grain.x)*6.8);
+      float glue=edge(join-.006,dd.x/.539)*(.328+.47*tip);
+      float wick=exp(-abs(P.y-.91)*4.962);
+      a*=vec3(.93,.946,.935)*(.941+.086*tip-.179*glue);
+      a*=1.-vec3(.14,.22,.29)*tide*damp-.202*damp*wick;
+   }
    float wainscot=step(P.y,.971);
    if(wainscot>.0){
      vec2 panel=vec2(q.x/.74,(P.y-.14)/.748);
@@ -672,6 +684,14 @@ void main(){
    a=mix(a,vec3(.119,.054,.021)*damage,trim);
    a+=vec3(.414,.258,.095)*max(edge(abs(P.y-.941)-.007,px),edge(abs(P.y-3.06)-.009,px));
    a*=1.-.33*foot-.23*exp(-abs(P.y-.977)*35.);
+   if(inPassage(P)){
+     a*=1.-.41*exp(-abs(P.y-.892)*26.)-.395*exp(-abs(P.y-3.041)*17.);
+     if(wainscot>.0) {
+       float d=abs(P.y-.672+.025*sin(P.x*3.582)+.018*grain.g);
+       float scrape=smoothstep(.493,.714,.52*medium.r+.51*grain.r+.15*rot);
+       a+=vec3(.116,.071,.037)*edge(d-.014,dd.y)*scrape;
+     }
+   }
  }else if(abs(m-30.)<.21){
    vec2 weave=(q-vec2(1.54,.183))/.758;
    vec3 petal=texture2D(tFloral,weave).rgb;
@@ -693,6 +713,18 @@ void main(){
    a*=.31+.831*fibre/.246+.22*nap-.26*dirt+.074*worn;
    a*=.812+.218*grain.g+.17*dust.r-.21*smoothstep(1.452,1.688,path);
    ${oldRunner}
+   float doorX=P.z<35.?15.38:19.06;
+   float walkIn=abs((P.x-doorX)-(P.z<35.?1.:-1.)*.42*sq(1.54-path)+.071*(grain.r-.5));
+   float turnIn=(1.-smoothstep(.24,.867,walkIn))*smoothstep(.19,1.34,path);
+   float fibres=varied(tPile,q*.429).r;
+   float swerve=smoothstep(.276,1.436,path);
+   float yarn=texture2D(tField,mat2(.63,2.51,-.26,8.4)*q).r;
+   float crossing=(.721+.53*yarn)*exp(-4.2*sq(path-.426-.179*(dust.x-.48)));
+   float runner=smoothstep(.063,.873,path);
+   a*=.902+.146*runner+.19*crossing-.124*swerve*rot;
+   float skid=turnIn*smoothstep(.21,.64,2.21*fibres+.24*medium.r-.31*rot);
+   a=mix(a,vec3(dot(a,vec3(.39,.47,.14))),.169+.27*skid);
+   a*=vec3(.751,.791,.922)*(.86+.163*medium.b+.087*grain.r-.16*skid);
    a+=vec3(.017,.011,.007)*fresnel;
  }else if(abs(m-32.)<.22){
    // Polished marble, brass inlay, rosette and black/ivory border.
@@ -838,13 +870,19 @@ void main(){
       a*=1.-.198*seam(g.x+.5,.004,dd.x/1.21);
    }
    a*=1.+pit*.61;
+   if(inPassage(P)){
+      float band=min(abs(P.z-28.),abs(P.z-42.6));
+      float ring=abs(length(P.xz-nearestDome(P.x,P.z<35.).xy)-.367);
+      float smoke=smoothstep(.417,.72,.391*medium.x+.407*dust.g+.16*grain.x+.18*rot);
+      a*=1.-.237*smoke-.39*exp(-ring*15.)-.317*smoothstep(1.238,1.611,band);
+   }
  }else a*=damage-rot*.31;
  if(hasTracks>.5&&up>.9&&P.y>=-.002){
    float transfer=P.y<.04?prints(P,px,grain):0.;
    a*=1.-.54*transfer;
    gloss+=.36*transfer;
  }
- vec3 shade=lamp*pulse+lightThroughOpenings(P,n)+torch(P,normalize(n+vec3(smear.x,0.,smear.y)*.082))+.0031;
+ vec3 shade=hotelBounce(P,lamp)*pulse+lightThroughOpenings(P,n)+torch(P,normalize(n+vec3(smear.x,0.,smear.y)*.082))+.0031;
  if(abs(m-27.)<.25&&P.x>60.33){
    // Recessed alarm lamp behind the wire guard on the latch side.
    vec2 lampOffset=vec2(P.y-2.078,mod(P.z-8.111+1.955,3.91)-1.955);

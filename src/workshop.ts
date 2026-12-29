@@ -198,6 +198,11 @@ void main(){
  // The side of a prismatic diffuser is illuminated through more acrylic
  // than the bottom. At grazing angles the lip used to hide all but a
  // subpixel strip of light. This lens is also visible to the mirror.
+ if(abs(m-85.)<.22){
+    vec3 pane=sash(P,v,n,vec3(0.));
+    gl_FragColor=vec4(airOf(pane+torch(P,n)*.039,P),1.);
+    return;
+ }
  if(abs(m-84.)<.22){
    float lower=step(.91,-n.y);
    float u=min(tc.x,1.-tc.x);
@@ -310,6 +315,7 @@ void main(){
    if(abs(m-4.)<.23)emit=c*.76;
  }else if(abs(m-5.)<.23){
    emit=c*(.83+.22*wear.g+.14*noise.x);
+   if(court(P)&&P.y>1.32&&P.y<1.66)emit*=.314+.62*smoothstep(-.86,.64,n.y);
  }else if(abs(m-62.)<.24){
    vec2 rock=vec2(P.x+P.z,P.y+abs(n.y)*P.z);
    float salt=texture2D(tPaint,rock*.439).g;
@@ -593,6 +599,7 @@ void main(){
    probes=max(probes,.739*room+.165*probes+.009);
  }
  if(m>56.5&&m<58.5)probes=max(probes,.84*diffuseAt(P+n*.461+vec3(.0,.336,.0),vec3(.0,.879,.476))+.027);
+ probes=hotelBounce(P,probes);
  vec3 lum=probes+lightThroughOpenings(P,n)+.0019+.048*max(.0,n.y)*sqrt(probes);
  bool plant=P.x>32.119&&P.x<56.581&&P.y<3.041&&P.z>5.319&&P.z<26.001;
  vec3 beam=torch(P,n);
@@ -684,6 +691,19 @@ void main(){
      color+=tint*shine*patinated*(glint*(.56+.83*shine+.87*grazing)*pulse+
            (.42*band+.063+.274*grazing)*spec+.028*grazing*sqrt(probes)*pulse);
    }else color+=shine*tint*((.93*spot+.37*soft+1.81*band+.099+.32*grazing)*spec+.035*grazing*sqrt(probes)*pulse);
+   if(inPassage(P)){
+      bool trim=abs(m-14.)<.22||abs(m-46.)<.22||abs(m-1.)<.22;
+      if(trim||abs(m-2.)<.22||abs(m-33.)<.22){
+        vec3 bounceLight=hardwareImage(P,r,shine);
+        if(trim){
+           float sheen=abs(m-46.)<.22?.924:.526;
+           color*=.642+.224*wear.r;
+           color+=tint*bounceLight*shine*sheen+vec3(.032,.017,.006)*shine*grazing;
+        }else{
+           color+=bounceLight*(.012+.107*grazing)*(.24+wear.g);
+        }
+      }
+   }
    float highlight=luminaires(r,shine);
    color+=tint*shine*highlight*vec3(.792,.911,.88)*(.22+.9*shine+1.17*grazing)*pulse;
    float reflectivity=m>45.5&&m<47.5?(m<46.5?.583:.163):abs(m-28.)<.2?.533:abs(m-14.)<.2?.294:abs(m-1.)<.2?.144:abs(m-42.)<.22?.231:abs(m-9.)<.22?.134:.0;

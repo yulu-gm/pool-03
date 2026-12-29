@@ -1,3 +1,4 @@
+import { rooms } from './hotelWindows.ts'
 import { M, type V } from './plan.ts'
 import type { Draught } from './annex.ts'
 
@@ -33,11 +34,6 @@ export function towers({ flat, roof, side, block, arch, fixture, walls, steps }:
   side('x', south, a, b, 3.16, height, -1, M.facade)
   flat(a, b, north, south, height, M.skylit, -1, [2.81, 4.46, 6.13])
   const cast: V = [1.81, 1.198, 0.506]
-  let seed = 10227
-  const noise = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    return seed / 4294967296
-  }
   for (let i = 0; i < 8; i++) {
     const floor = 3.21 * i
     for (let j = 0; j < 4; j++) {
@@ -50,11 +46,11 @@ export function towers({ flat, roof, side, block, arch, fixture, walls, steps }:
       for (let l = 0; l < 4; l++) {
         if (i === 0 && d === 'x') continue
         const c = other + span * (0.125 + 0.25 * l)
-        const lit = noise() < 0.292 || (i === 3 && j === 2 && l === 1)
+        const lit = rooms[i][j * 4 + l]
         const y = floor + 1.684,
           plane = t + 0.041 * sign
         const p: V = d === 'x' ? [c, y, t] : [t, y, c]
-        const cool = noise() > 0.59
+        const cool = lit === 2
         if (i === 2 && j === 0 && (l === 0 || l === 3)) continue
         if (lit)
           side(
