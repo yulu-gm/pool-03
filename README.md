@@ -4,7 +4,7 @@
 
 市政安全调查员丹尼尔·默瑟次日晚进馆核查，一夜未归。18 日清晨六点四十，搜救组去了海堤。你是录像组的接班人 C. Hsu。门卫从窗口递来一张派工单，右上角别着一把钥匙。
 
-[**在线漫游**](https://pool-03.roomtone482.chatgpt.site) · [下载单文件离线版](https://github.com/yulu-gm/pool-03/releases/latest/download/POOL-03.html) · [V4.0 一分钟走拍](https://pool-03.roomtone482.chatgpt.site/v4/?watch) · [新旧画面与白模](https://pool-03.roomtone482.chatgpt.site/v4/) · [场馆地图](docs/plan.svg)
+[**在线漫游**](https://pool-03.roomtone482.chatgpt.site) · [下载单文件离线版](https://github.com/yulu-gm/pool-03/releases/latest/download/POOL-03.html) · [一分钟实机走拍](https://pool-03.roomtone482.chatgpt.site/v42/) · [新旧画面与白模](https://pool-03.roomtone482.chatgpt.site/v4/) · [场馆地图](docs/plan.svg)
 
 ![03 号池，阳光穿过长拱廊落在浅水和瓷砖上](docs/pool.jpg)
 
@@ -16,6 +16,22 @@
 
 如果想离线游玩，从 [Releases](https://github.com/yulu-gm/pool-03/releases/latest) 下载 **POOL-03.html**，用开启硬件加速、支持 WebGL 2 的浏览器打开。文件内含引擎、物理模块、贴图和声音。如果手机文件管理器禁止执行本地脚本，可以直接打开在线版。
 
+## 走出连廊 · 4.1 与 4.2
+
+[**从暗处走进 188**](https://pool-03.roomtone482.chatgpt.site/?scene=threshold) · [听 509 号房](https://pool-03.roomtone482.chatgpt.site/?scene=509) · [南楼梯间](https://pool-03.roomtone482.chatgpt.site/?scene=stairs) · [泵房水管](https://pool-03.roomtone482.chatgpt.site/?scene=risers) · [办公室风口](https://pool-03.roomtone482.chatgpt.site/?scene=vents)
+
+戴上耳机，从中庭入口出发。点击画面，按住 **W**，先别转头。穿过门框时，天光会短暂吞掉一部分窗沿。站定后，窗台的影子重新浮出来。刚才在地毯上几乎听不到的脚步，现在会从挑空处传回来。
+
+| 门内 · 05 层客房连廊 | 约 2.8 秒后 · 188 中庭 |
+|:---:|:---:|
+| [![从连廊透过门框看见中庭的长椅](docs/walk0-v42.webp)](https://pool-03.roomtone482.chatgpt.site/?scene=threshold) | [![走到浅色石地，日光下的窗沿和长椅逐渐清晰](docs/walk83-v42.webp)](https://pool-03.roomtone482.chatgpt.site/?scene=188&view=tape) |
+
+- **4.1 摄像机**　把 [501 的壁灯](https://pool-03.roomtone482.chatgpt.site/?scene=sconce&view=tape) 拉近，再转向走廊深处。焦点会迟疑一下，画角轻微变化。向暗处走，增益和暗部彩噪会慢一点跟上。走近泵房阀门，蒸汽会在镜片边缘凝成薄雾。
+- **4.2 建筑声场**　从南楼梯间往下走，听低频震动和从门洞传来的机声怎样分开。回到客房层，在 509 附近安静待一会儿。门后的铃声很短，和总台的呼救线互不影响。
+- **细微动作**　风机启动时，风口附近的灰尘随气流偏转。[从连桥看对面的窗户](https://pool-03.roomtone482.chatgpt.site/?scene=bridge&view=tape)，有几片薄帘会随风摆动。泵房管底的水珠会聚拢、下坠，落地时才发出声音。
+
+[看一分钟实机走拍](https://pool-03.roomtone482.chatgpt.site/v42/) · [下载 1440 × 1080 MP4](https://github.com/yulu-gm/pool-03/releases/download/v4.2.0/POOL-03-V42.mp4) · [镜头与声音的实现、对照帧和验证办法](docs/field.md)
+
 ## 酒店连廊与 188 中庭 · 4.0
 
 [直达酒店连廊](https://pool-03.roomtone482.chatgpt.site/?scene=hotel) · [501 门旁壁灯](https://pool-03.roomtone482.chatgpt.site/?scene=sconce) · [走进 188 中庭](https://pool-03.roomtone482.chatgpt.site/?scene=188) · [登上七层连桥](https://pool-03.roomtone482.chatgpt.site/?scene=bridge) · [12 个机位的滑动对照](https://pool-03.roomtone482.chatgpt.site/v4/)
@@ -24,11 +40,11 @@
 |:---:|:---:|
 | [![黄铜壁灯下的客房、手推车和羊毛地毯](docs/entry-v4.webp)](https://pool-03.roomtone482.chatgpt.site/?scene=hotel) | [![天窗的影子越过窗台和花池，落在水磨石上](docs/court-v4.webp)](https://pool-03.roomtone482.chatgpt.site/?scene=188) |
 
-四个直达入口都关掉了 DV 滤镜和取景器叠字。站在 501 门边，横移一步，能看到灯罩的倒影扫过黄铜底座。抬头看壁灯上方，顶棚亮度向走廊中央逐渐减弱。
+上面四个 4.0 入口都关掉了 DV 滤镜和取景器叠字。站在 501 门边，横移一步，能看到灯罩的倒影扫过黄铜底座。抬头看壁灯上方，顶棚亮度向走廊中央逐渐减弱。
 
 沿着红地毯往里走，505 门边有一壶冷茶。再往前，清扫表还夹在布草车上。把镜头停在字条上，能读到中文字幕。回到门楣标着 188 的地方，穿过门洞，沿右侧的长椅走近亮着台灯的窗户，横移几步看看窗帘和玻璃上的倒影。
 
-按 **B** 切换酒店白模和无滤镜实景，手机上可在暂停菜单的「成像」里切换。白模保留了构件和场景光照，便于检查毛巾折边、瓷壶把手和窗洞的深度。主线入口仍从 03 号池开始，默认 **4∶3 老 DV、轻微手持**。场景直达不会替你完成调查。
+按 **B** 在酒店白模和上一次选择的成像模式之间切换，手机上可在暂停菜单的「成像」里切换。白模保留了构件和场景光照，便于检查毛巾折边、瓷壶把手和窗洞的深度。主线入口仍从 03 号池开始，默认 **4∶3 老 DV、轻微手持**。场景直达不会替你完成调查。
 
 [一分钟走拍](https://pool-03.roomtone482.chatgpt.site/v4/?watch) · [下载 1440 × 1080 高清版](https://github.com/yulu-gm/pool-03/releases/download/v4.0.0/POOL-03-V4.mp4) · [离线对照页](https://github.com/yulu-gm/pool-03/releases/download/v4.0.0/POOL-03-V4-Compare.html) · [程序化建模和烘焙说明](docs/guest-wing.md)
 
@@ -145,7 +161,7 @@ DV 会留下最多 17 张现场附照。点照片可以放大和单独保存，�
 
 在线版会核对 WebP 数据长度，并在下载或解码失败后重新请求。木纹、地毯等表面材质连续两次读取失败时，会先用内置的小图进入场馆，再在后台尝试换回原图。五张照明和阴影图需要完整数据，若重试后仍然无法读取，可用右上角「重新加载」。缺少某一种声音时，其余声音和拍摄功能仍可使用。
 
-4.0 离线 HTML 约 **26.81 MiB**。在线版的 13 张场景贴图、9 份声音、页面、样式与引擎原始大小合计约 **20.85 MiB**。短片、对照页与源码独立下载。对照页先读取一组大图和缩略图，点击「实机走拍」后才加载视频。
+4.2 离线 HTML 约 **26.84 MiB**。在线版的 13 张场景贴图、9 份声音、页面、样式与引擎原始大小合计约 **20.88 MiB**。短片、对照页与源码独立下载。对照页先读取一组大图和缩略图，点击「实机走拍」后才加载视频。
 
 [观看 47 秒实机短片《17 号带》](https://github.com/yulu-gm/pool-03/releases/download/v3.1.0/POOL-03-Tape-17.mp4) · 3.1 版，保留早期人物设定。
 
@@ -224,9 +240,9 @@ B1 车库北墙多了一道 **06** 号卷帘门。走近按 **X** 升起，进�
 | 轻微手持 | 默认档，保留手持节奏，将位移和角度变化缩小至 45% |
 | 稳定 | 关闭手持扰动，保留行走、台阶高差和变焦 |
 | 老 DV · 适应窗口 | 铺满窗口。模拟传感器高光溢出、自动白平衡、相邻场的运动残留、有限色彩分辨率和暗部增益噪声 |
-| 老 DV · 4∶3 | 默认档，使用经典画幅，模拟 576 线的采样特征，窗口外侧留黑。照片和录像按 4∶3 导出，黑边不入画 |
+| 老 DV · 4∶3 | 默认档，模拟美国制式 DV 的 480 行采样与隔行扫描。取景框外的黑边不导出 |
 | 清晰画面 · 无滤镜 | 使用场景测光与色调映射。关闭模拟磁带、颗粒、镜头畸变、旧式色彩处理和暗角 |
-| 酒店白模 · B | 在四个直达入口提供。酒店区域显示中性材质，视野内其他区域转为灰阶 |
+| 酒店白模 · B | 酒店、中庭及连桥的直达入口提供。酒店区域显示中性材质，视野内其他区域转为灰阶 |
 
 ## 操作
 
@@ -248,7 +264,7 @@ B1 车库北墙多了一道 **06** 号卷帘门。走近按 **X** 升起，进�
 
 触屏使用左侧虚拟摇杆移动，推得更远可快走。右侧拖动转向。右下角可以切换变焦和补光，右上角可以暂停。在 4∶3 模式下，画幅外的黑边也能接收移动和转向手势。横屏时若想铺满屏幕，可在暂停菜单中选择「老 DV · 适应窗口」。
 
-变焦时，取景器顶部的 W 到 T 刻度会短暂显示当前焦段。画面左上角的 REC 模拟老式摄像机。真正录制时会显示「正在录制片段」。再按 R 或暂停即可结束录制并下载。照片为 PNG，录像根据浏览器能力导出 MP4 或 WebM。导出只包含三维画面和场景声音，取景信息与按钮不入画。程序不访问摄像头或麦克风，也不会上传录制内容。长时间录像会占用浏览器内存，建议分段保存。
+变焦时，取景器顶部的 W 到 T 刻度会短暂显示当前焦段。画面左上角的 REC 模拟老式摄像机。真正录制时会显示「正在录制片段」。再按 R 或暂停即可结束录制并下载。照片为 PNG，录像根据浏览器能力导出 MP4 或 WebM。每段录像沿用开始录制时的输出尺寸，旋转屏幕或切换画幅时会按比例放入原画框。导出只包含三维画面和场景声音，取景信息与按钮不入画。程序不访问摄像头或麦克风，也不会上传录制内容。长时间录像会占用浏览器内存，建议分段保存。
 
 ## 从源码运行
 
@@ -306,11 +322,14 @@ npm run build
 | `src/simulation.ts`、`src/handheld.ts` | 胶囊碰撞、台阶高度、步频、腕部惯性、呼吸、左右脚冲击和变焦马达 |
 | `src/water.ts` | 五处水域的水深与障碍物、波谱、传播和反射、透射与反射焦散、水下视深 |
 | `src/operator.ts`、`src/tracks.ts` | 持机者的投影、肘膝关节解算、水下影子位置和干地湿脚印 |
-| `src/dv.ts` | 相邻场采样、亮度边缘增强、色度分辨率、噪声与量化 |
+| `src/camcorder.ts`、`src/dv.ts`、`src/transport.ts` | 光圈、增益、自动对焦、CCD 高光、相邻场采样、色度、磁带缺损与镜头凝露 |
 | `src/render.ts`、`src/post.ts` | 水平镜面反射、深度折射、接触阴影、体积散射、自动曝光、长焦对焦、快门与颗粒 |
 | `src/micro.ts`、`src/surfaces.ts` | 瓷砖接缝、釉面高光、水垢、潮湿反射、墙纸纹样、地毯和流动焦散 |
 | `src/particles.ts` | 阳光中的尘粒、落下的水滴和跟随脚步的飞溅 |
-| `src/audio.ts`、`src/capture.ts` | 环境混音、卷积混响、材质脚步与本地导出 |
+| `src/audio.ts`、`src/capture.ts` | 环境混音、变焦马达与本地导出 |
+| `src/acoustics.ts`、`src/roomTone.ts`、`src/soundPath.ts` | 材质脚步、早期反射、卷积混响与跨楼层传声 |
+| `src/buildingSound.ts`、`src/airCycle.ts`、`src/particles.ts`、`src/hotelWindows.ts` | 设备运作、风机、浮尘与窗帘 |
+| `src/beads.ts`、`src/condensation.ts` | 管道水珠、坠落轨迹和溅水 |
 | `src/main.ts`、`src/style.css` | 输入、手势、暂停与设置、自适应分辨率和取景器 |
 | `src/innCharts.ts`、`bake/hotel.ts`、`bake/hotel.mm`、`bake/hotel.metal` | 酒店的光照坐标、三角形导出、天窗与灯具的直接光、漫反射 |
 | `bake/craft.mjs`、`bake/textiles.mjs`、`src/marquetry.ts` | 羊毛地毯、木皮、壁纸与水磨石的图案和表面细节 |
@@ -365,6 +384,8 @@ npm run build
 `npm run test:hotel` 将浏览器中的光照坐标与烘焙记录比对，读取测光前的场景缓冲，检查切换白模、改变分辨率和从连桥回到中庭时的画面。安装 WebKit 后也可运行 `node tools/guest-test.mjs --webkit`。
 
 `npm run test:aisle` 检查办公室相遇时的间距、转向和可见时间。`npm run test:subtitles` 按 15、24、60 帧检查标牌可见性和移动时的短暂误识别，并校验物证与对白的时间码。
+
+`npm run test:optics` 检查走入中庭时的曝光、增益、近远切焦、无浮点缓冲的后备路径及镜头水汽。`npm run test:rooms` 和 `npm run test:ambience` 分别测试几何声场与成品混音。`npm run test:recording` 录制一段中途改变画幅与窗口大小的视频并回读解码。[复测步骤](docs/field.md)也包含 WebKit 和 FFmpeg 选项。
 
 `npm run test:highlights` 针对干燥办公室和浸水办公室，分别在三种成像模式下对比急转前后的灯光。测试还会在固定机位检查灯具亮度和天花板上方是否出现偏移的光斑。三个卷门机位还会检查帘片下半部的异常高光。
 
