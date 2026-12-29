@@ -141,6 +141,7 @@ uniform mat4 modelMatrix;
 uniform float steam;
 uniform vec2 transport;
 uniform vec3 liftSignal;
+uniform vec4 handShade;
 // Project the moving rubber grip onto its own backplate. An area
 // source has a wider penumbra the farther the grip swings from it.
 float handleShadow(vec3 p,vec3 light,vec2 grip,vec2 span){
@@ -826,7 +827,7 @@ void main(){
     lum*=1.-.648*handleShadow(pivot,vec3(.0,1.255,1.289),grip,vec2(.71,.133));
     if(flash>.001&&hasBeam<.5)beam*=1.-.92*handleShadow(pivot,beamOrigin-P+pivot,grip,vec2(.032));
  }
- vec3 lit=lum*pulse+beam+sunColor*sunAt(P,n)*max(.0,dot(n,toSun));
+ vec3 lit=lum*pulse+beam+standbyLux(P,n)+sunColor*sunAt(P,n)*max(.0,dot(n,toSun));
  if(wing.z>-1.5){
     probes=wing.z<-.5?hotelLux(wing.xy):wing;
     lit=probes*pulse+beam+.001;
@@ -873,6 +874,13 @@ void main(){
  float indicator=(P.x>36.5&&P.z< -30.25&&P.z> -37.2&&m>3.5&&m<5.5)?1.:pulse;
  if(abs(m-30.5)<.75||abs(m-32.)<.22)indicator=1.;
  vec3 color=c*lit+emit*indicator;
+ if(abs(m-185.)<.22){
+   // Fine flutes, not a glowing solid cylinder. The lamp is above a
+   // service lane, so it must work even with the breaker open.
+   float relief=.89+.1*cos(dot(P,vec3(681.,231.,419.)))/(1.+length(fwidth(P))*215.);
+   float face=max(.0,dot(n,v));
+   color=lit*c*.61+vec3(1.,.674,.312)*relief*plantState.y*(1.53+4.95*face);
+ }
  if(m>163.5&&m<165.5){
    color=bracket(P,n,v,tc,col,lit,m>164.5);
  }else if(wing.z>-1.5&&inPassage(P)&&shine>.002){
@@ -999,6 +1007,12 @@ void main(){
      else if(builtIn)color+=shine*pow(facing,48.+103.*shine)*beam*(m>78.5?.154:.345);
      else color+=shine*pow(facing,95.)*beam*.629;
    }
+ }
+ if(handShade.w>.001 && (m<62.5||m>71.5)){
+   vec3 q=P-handShade.xyz;
+   float press=1.-smoothstep(.011,.056,length(q));
+   float palm=1.-smoothstep(.02,.163,length(q+vec3(.013,.043,-.009)));
+   color*=1.-handShade.w*(.48*press+.34*palm);
  }
  if(P.z>26.||P.x>31.8||P.x>21.&&P.z< -30.)color=airOf(color,P);
  else color=haze(color,P);

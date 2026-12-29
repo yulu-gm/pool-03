@@ -11,6 +11,9 @@ const base = 'http://localhost:4302'
 const hash = (b) => createHash('sha256').update(b).digest('hex')
 const sea = hash(readFileSync('assets/sea.mp3'))
 const transient = hash(readFileSync('assets/servo.mp3'))
+const early = ['pool', 'steps', 'droplets', 'servo'].map((name) =>
+  hash(readFileSync('assets/' + name + '.mp3'))
+)
 const light = readFileSync('assets/guest-light.webp')
 const data = new Map()
 const surfaces = [
@@ -61,6 +64,7 @@ const gate = new Promise((r) => {
   })
 try {
   const p = await b.newPage({ viewport: { width: 960, height: 720 }, acceptDownloads: true })
+  const audioRequests = []
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message.slice(0, 137)))
   let waiting = false,
@@ -95,6 +99,7 @@ try {
       }
       return route.fulfill({ status: 200, contentType: 'image/webp', body: files.get(k) })
     }
+    if (data.has(k)) audioRequests.push(k)
     if (k === transient && ++transport === 1) return route.fulfill({ status: 503 })
     if (!data.has(k)) return route.fulfill({ status: 404 })
     if (k === sea && oneMissing) return route.fulfill({ status: 404 })
@@ -127,6 +132,7 @@ try {
   power()
   await p.waitForFunction(() => window.info?.().count > 2)
   assert.equal(attempt, 2)
+  assert.deepEqual(audioRequests.toSorted(), early.toSorted())
   assert.deepEqual(await p.evaluate(() => engine.materialStatus()), { pending: surfaces.length, restored: 0 })
   await key('w')
   await p.waitForFunction(() => info().mode === 'live' && info().sound.state === 'running')
@@ -159,6 +165,8 @@ try {
   console.log('Recovered all', surfaces.length, 'damaged HTTP 200 textures during uninterrupted recording')
   assert.deepEqual(await p.evaluate(() => [info().sound.loaded, info().sound.unavailable]), [9, 0])
   assert.equal(transport, 2)
+  assert.deepEqual(audioRequests.toSorted(), [...data.keys(), transient].sort())
+  console.log('Each MP3 requested once, with one retry for the failed servo sample')
   await p.keyboard.down('w')
   await p.waitForTimeout(1590)
   await p.keyboard.up('w')

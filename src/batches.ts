@@ -10,6 +10,9 @@ export function visibleThroughDeck(b: T.Box3, eye: T.Vector3) {
   if (eye.y < STOREY + 0.12) return true
   const { x, z } = eye,
     { min, max } = b
+  // The gallery over the flooded file room is reached from the light well.
+  // At eye height 4.3 m this is still a single, open volume, not the hotel.
+  if (z < -30 && x < 20.84 && min.x < 20.84 && max.x > -10.4 && min.z < -30 && max.z > -54) return true
   if (z > passage[2] - 0.28 && x > 35.79) return true // inside the open stair tower
   if (z < 7.6 && x > 48.28 && max.x > 31.75 && min.z < 12.06) {
     // Project the ends of an AABB through the rim at y = STOREY.
@@ -113,7 +116,7 @@ export function spatialBatches(source: T.Mesh, plan: Plan, architecture = false)
     if (!root.visible) return
     for (const obj of subsets) obj.visible = !behindWall(plan, obj.geometry.boundingBox!, eye)
   }
-  return { root, tick }
+  return { root, tick, subsets }
 }
 
 // A ray into the light well must pass both faces of one of its doors.

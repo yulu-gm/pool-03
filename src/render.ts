@@ -1,3 +1,6 @@
+import { lowerBody } from './lensBody'
+import { shiftShadows } from './shiftShadows'
+import { silver } from './silver'
 import * as T from 'three'
 import { videoLight } from './fieldlight'
 import { indoorProbes } from './reflections'
@@ -255,6 +258,7 @@ export async function createRenderer(
   const depthSize = Math.min(renderer.capabilities.maxTextureSize, mobile ? 2048 : 4096)
   const mounted = videoLight(renderer, scene, mobile)
   const u: Uniforms = {
+    plantState: val(new T.Vector4(1, 0, 1, 1)),
     slipstream: val(new T.Vector4()),
     contacts: val(Array.from({ length: 10 }, () => new T.Vector4(0, 0, 0, 0))),
     tLight: val(lm),
@@ -309,8 +313,9 @@ export async function createRenderer(
     ripples: val(Array.from({ length: 8 }, () => new T.Vector4(0, 0, -20, 0))),
   }
   const shadowBody = createOperator(plan, u.toSun.value, mobile)
-  const marks = tracks(plan)
-  Object.assign(u, shadowBody.uniforms, marks.uniforms)
+  const marks = tracks(plan),
+    underfoot = shiftShadows(plan)
+  Object.assign(u, shadowBody.uniforms, marks.uniforms, underfoot.uniforms)
   const water = createWater(renderer, plan, u, mobile, hdr)
   const lights = stairLights(plan)
   Object.assign(u, lights)
@@ -372,6 +377,8 @@ export async function createRenderer(
     furniture.tick(p)
   }
   const review = historian(renderer, scene, objects, shadowBody, u, showRoom)
+  const boots = lowerBody(u, shadowBody, scene)
+  const caseGlass = silver(renderer, scene, plan, u, review, shadowBody, mobile, type, drawRoom)
   const base = target(2, 2, true, type),
     mirror = target(2, 2, true, type),
     combined = target(2, 2, false, type)
@@ -573,18 +580,28 @@ export async function createRenderer(
   // left the direct view, so restore visibility between the two passes.
   const reflectedVolume = new T.Frustum()
   const hidden: T.Mesh[] = []
+  // The same static chunks can be visible through three different lenses.
+  // Count the maximum refracted height: a submerged plank may project
+  // almost onto the surface at grazing incidence. Leave room for leaves,
+  // loose labels and cloth that move in the vertex shader.
+  const limits = [...objects.sections, ...dry.subsets, ...annex.subsets, ...furniture.subsets].map((obj) => {
+    const box = obj.geometry.boundingBox!.clone().expandByScalar(0.084)
+    if (box.min.y < SEA) box.max.y = Math.max(box.max.y, 0.09)
+    return { obj, box }
+  })
   function drawRoom(lens: T.Camera, volume: T.Frustum) {
-    for (const obj of objects.sections) {
-      if (!obj.visible) continue
-      const bounds = obj.geometry.boundingBox
-      if (bounds && bounds.min.z > 24 && bounds.min.x > 8 && !volume.intersectsBox(bounds)) {
+    for (const { obj, box } of limits) {
+      if (obj.visible && !volume.intersectsBox(box)) {
         obj.visible = false
         hidden.push(obj)
       }
     }
-    renderer.render(scene, lens)
-    for (const obj of hidden) obj.visible = true
-    hidden.length = 0
+    try {
+      renderer.render(scene, lens)
+    } finally {
+      for (const obj of hidden) obj.visible = true
+      hidden.length = 0
+    }
   }
   function prepareMirror(plane: number) {
     const e = camera.position
@@ -726,6 +743,8 @@ export async function createRenderer(
     u.mirrorHeight.value = slab.floor
     // The dividing walls belong to the first atlas on both sides. They can
     // still be seen from the ends of the two new wings.
+    underfoot.hide()
+    caseGlass.hide()
     prepareElevation(x > 6.5 && x < 53.3 && z > 22)
     showRoom(camera.position)
     selectReflection(camera.position)
@@ -738,10 +757,14 @@ export async function createRenderer(
     mounted.draw(camera, light, u.quality.value)
     monitor.update(now, camera, body)
     review.update(now, camera)
+    underfoot.tick(body, camera, u.contacts.value[0])
     water.tick(now, dt, camera, reflecting)
     if (reflecting || reflectedFloor) prepareMirror(reflectedFloor ? slab.floor : SEA)
+    caseGlass.update(camera, frustum, body)
     renderer.setRenderTarget(base)
+    boots.show(camera, body)
     drawRoom(camera, frustum)
+    boots.hide()
     pass(fog, air)
     pass(mix, combined)
     let last = combined
@@ -814,6 +837,7 @@ export async function createRenderer(
     objects,
     monitor,
     review,
+    caseGlass,
     draw,
     resize,
     ripple,

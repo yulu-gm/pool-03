@@ -1,5 +1,5 @@
 import type { Ear, EmitterPosition } from './acoustics.ts'
-import type { Plan } from './plan.ts'
+import { SEA, type Plan } from './plan.ts'
 import type { soundPaths } from './soundPath.ts'
 import { airCycle } from './airCycle.ts'
 import { upperLights } from './architecture.ts'
@@ -7,16 +7,18 @@ import { PUMP } from './annex.ts'
 import { ductHangers } from './levels.ts'
 import { inService } from './archive.ts'
 import { fade } from './transfer.ts'
+import { contactNoise } from './contactNoise.ts'
+import { wallHeights } from './beads.ts'
 
 const { sin, PI, min, sqrt, abs, exp } = Math
-type Plant = 'blower' | 'circulator' | 'ballast' | 'riser'
+type Plant = 'blower' | 'circulator' | 'ballast' | 'riser' | 'return'
 
 // The original room recordings already carry most of the 60/120 Hz
 // mains. Add the nearby *moving parts*, including the blade-pass ripple,
 // flex of the covers and air turbulence, rather than a second room bed.
 function texture(ac: BaseAudioContext, part: Plant) {
   const hz = 16000
-  const n = { blower: 61920, circulator: 70400, ballast: 40000, riser: 52000 }[part]
+  const n = { blower: 61920, circulator: 70400, ballast: 40000, riser: 52000, return: 77824 }[part]
   const clip = ac.createBuffer(1, n, hz)
   const signal = clip.getChannelData(0)
   let seed = n,
@@ -54,6 +56,10 @@ function texture(ac: BaseAudioContext, part: Plant) {
         0.116 * sin(shaft * 2) +
         0.65 * bass +
         (0.913 + 0.28 * sin(vane) + 0.143 * sin(shaft)) * (rumble + 0.153 * hiss)
+    } else if (part === 'return') {
+      // A low, aerated rush with irregular pockets of air breaking at the grates.
+      const pocket = Math.max(0, 0.54 * sin(5 * u) + 0.33 * sin(13 * u) + 0.18 * sin(23 * u))
+      sample = (1 + 0.236 * sin(2 * u) + 0.627 * pocket) * rumble + (0.377 + 0.861 * pocket * pocket) * hiss
     } else if (part === 'riser') {
       const shaft = 95 * u + 0.31 * flex
       sample = 0.14 * sin(shaft * 2) + 0.18 * sin(shaft * 5 + 0.89) + 0.082 * sin(shaft * 9) + 1.76 * bass
@@ -154,20 +160,59 @@ export function buildingSound(
   }
   const blower = voice('blower'),
     pump = voice('circulator'),
+    wash = voice('return'),
     riser = voice('riser'),
     hum = voice('ballast')
-  const click = damper(ac)
+  const click = damper(ac),
+    seat = contactNoise(ac, 'check')
+  function strike(
+    clip: AudioBuffer,
+    power: number,
+    bearing: number,
+    rate: number,
+    delay = 0,
+    cutoff = 11000
+  ) {
+    if (power < 0.002) return
+    const source = ac.createBufferSource(),
+      level = ac.createGain(),
+      pan = ac.createStereoPanner(),
+      low = ac.createBiquadFilter()
+    source.buffer = clip
+    source.playbackRate.value = rate
+    pan.pan.value = bearing
+    low.frequency.value = cutoff
+    low.Q.value = 0.47
+    level.gain.value = power
+    source.connect(low).connect(level).connect(pan)
+    pan.connect(bus)
+    pan.connect(wet)
+    source.start(ac.currentTime + delay)
+    source.onended = () => {
+      source.disconnect()
+      low.disconnect()
+      level.disconnect()
+      pan.disconnect()
+    }
+  }
   let damperOpen: boolean | undefined
   // A clear point at the lip of the pump housing on the service side.
   const origin = { x: PUMP[0] + 0.83, z: PUMP[2] - 0.004, y: 0.86, deck: 0 }
   const vents: Fixture[] = [],
-    lights: Fixture[] = []
+    lights: Fixture[] = [],
+    bends: Fixture[] = [],
+    returns: Fixture[] = []
   function fixture(x: number, y: number, z: number, weight: number, deck = 0, transmission = 1) {
     // The walker reports slab level, so convert overhead equipment
     // heights to a difference relative to the camera microphone.
     return { x, y: y - 1.566, z, deck, weight, transmission, switched: inService(x, z) }
   }
-  for (const { kind, p } of [...plan.prop, ...plan.sets]) {
+  for (const { kind, p, tag } of [...plan.prop, ...plan.sets]) {
+    if (kind === 'drain') returns.push(fixture(...p, 1))
+    if (kind === 'elbows') {
+      const [sx, sz] = tag.split(',').map(Number)
+      bends.push(fixture(p[0] + sx * 0.53, wallHeights[1], p[2] + sz * 0.53, 1))
+    }
     if (kind === 'vent' || kind === 'return-air') vents.push(fixture(...p, kind === 'vent' ? 1 : 0.81))
     // Folded duct skin radiates at the hangers, with much less treble than an open grille.
     if (kind === 'duct')
@@ -176,6 +221,8 @@ export function buildingSound(
       }
     if (kind === 'batten' || kind === 'light-pan') lights.push(fixture(...p, 0.783))
   }
+  // Water passes through the two low arches between 01 and its flooded offices.
+  for (const z of [-44.33, -35.58]) returns.push(fixture(5.66, SEA, z, 0.79))
   for (const { p, c, sz } of plan.lamps) {
     if (c[0] > 1.47 * c[1] || sz[1] > 1.6 || (sz[0] > 1.4 && sz[1] > 1)) continue
     const tired = fade(12, 2, c[1])
@@ -214,9 +261,16 @@ export function buildingSound(
     structure = 0,
     vent = 0,
     lamp = 0,
-    pressure = 0
+    pressure = 0,
+    rpm = 1,
+    pipe = 1,
+    flow = 1,
+    last = -1,
+    running = false,
+    strokes = 0,
+    washLevel = 0
   let machine: ReturnType<typeof paths.trace> | undefined
-  function at(ear: Ear, now: number, steam = 1, power = 0, lift = 0, quiet = false) {
+  function at(ear: Ear, now: number, speed = 1, power = 0, lift = 0, quiet = false) {
     const cycle = airCycle(now)
     air = cycle.air
     ballast = cycle.ballast
@@ -226,23 +280,12 @@ export function buildingSound(
       vent = 0.139 * trim * draft.level * air
       blower(vent, draft.pan, 463 + 3160 * draft.clarity * air, 0.392 + 0.617 * sqrt(air))
       if (damperOpen !== undefined && cycle.open !== damperOpen && draft.level > 0.068) {
-        const stop = ac.createBufferSource(),
-          level = ac.createGain(),
-          pan = ac.createStereoPanner()
-        stop.buffer = click
-        stop.playbackRate.value = cycle.open ? 0.934 : 0.728
-        pan.pan.value = draft.pan
-        level.gain.value = trim * draft.level * draft.clarity * (cycle.open ? 0.101 : 0.064)
-        stop.connect(level)
-        level.connect(pan)
-        pan.connect(bus)
-        pan.connect(wet)
-        stop.start(ac.currentTime)
-        stop.onended = () => {
-          stop.disconnect()
-          level.disconnect()
-          pan.disconnect()
-        }
+        strike(
+          click,
+          trim * draft.level * draft.clarity * (cycle.open ? 0.101 : 0.064),
+          draft.pan,
+          cycle.open ? 0.934 : 0.728
+        )
       }
       damperOpen = cycle.open
     }
@@ -256,8 +299,42 @@ export function buildingSound(
 
     machine = paths.trace(ear, origin)
     const { d, open, path, pan, ahead } = machine
-    const load = trim * (0.731 + 0.269 * steam) * (0.935 + 0.05 * sin(0.84 * now) + 0.026 * sin(2.39 * now))
-    const rate = 0.985 + 0.013 * steam + 0.0037 * sin(0.914 * now)
+    // The shaft follows P-02, not the nearby steam shutoff. A two-stage
+    // hydraulic lag lets the far returns run on after the motor coasts down.
+    rpm = Math.max(0, min(1, speed))
+    const dt = last < 0 ? -1 : now - last
+    last = now
+    if (dt < 0 || dt > 2.5) {
+      pipe = flow = rpm
+      running = rpm > 0.5
+    } else {
+      pipe += (rpm - pipe) * (1 - exp(-2.54 * dt))
+      flow += (pipe - flow) * (1 - exp(-0.923 * dt))
+      // Hysteresis avoids repeated knocks at a marginal operating point.
+      if (running ? rpm < 0.39 : rpm > 0.63) {
+        running = !running
+        strokes++
+        const line = field(ear, bends, 17, 1, now)
+        const force = trim * (running ? 0.417 : 0.526)
+        const direct = (open * fade(22, 7, path)) / (1 + 0.147 * path)
+        strike(seat, force * direct, pan, running ? 1.12 : 0.918, path / 343, 341 + 3610 * open * open)
+        // The return line takes up the impulse after the check disc moves.
+        // It radiates through the local bend, even out of sight of the pump.
+        strike(
+          seat,
+          force * min(0.81, line.level * 1.136),
+          line.pan,
+          running ? 0.857 : 0.711,
+          running ? 0.27 : 0.187,
+          278 + 613 * line.clarity
+        )
+      }
+    }
+    const drain = field(ear, returns, 12, 1, now)
+    washLevel = 0.174 * trim * flow * drain.level
+    wash(washLevel, drain.pan, 393 + 2870 * drain.clarity, 0.648 + 0.339 * flow)
+    const load = trim * rpm * (0.935 + 0.05 * sin(0.84 * now) + 0.026 * sin(2.39 * now))
+    const rate = 0.128 + rpm * (0.87 + 0.0037 * sin(0.914 * now))
     structure = (0.133 * load * fade(26, 6, d)) / (1 + 0.071 * d)
     riser(structure, 0.083 * pan, 253 - 4 * min(23, d), rate)
     // The last bend is the audible source. The floor slab carries
@@ -271,6 +348,10 @@ export function buildingSound(
       186 + (4420 * open * open * (0.884 + 0.116 * ahead)) / (1 + 0.083 * path),
       rate
     )
+    return flow
   }
-  return { at, status: () => ({ air, ballast, vent, lamp, machine, pressure, structure }) }
+  return {
+    at,
+    status: () => ({ air, ballast, vent, lamp, machine, pressure, structure, rpm, flow, washLevel, strokes }),
+  }
 }

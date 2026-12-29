@@ -33,6 +33,11 @@ async function boot() {
   // Location links work with the single-file build as well. They do not
   // advance the case or change the default view at the main entrance.
   const feature = [
+    { name: 'checks', caption: '办公区　访客铜牌柜', pose: [18.71, 6.437, -1.66, -0.032, 0] },
+    { name: 'offices', caption: '办公区　配电风道', pose: [27.22, 11.71, 0.044, -0.062, 0] },
+    { name: 'backwater', caption: '01 号池　旧档案柜', pose: [15.313, -34.61, 0.662, -0.191, 0] },
+    { name: 'starter', caption: '02 层　回流泵控制柜', pose: [41.076, 19.872, 1.464, -0.521, 0] },
+    { name: 'shutter', caption: '06 号库位　卷帘门', pose: [47.16, -28.268, 0.006, -0.071, 0] },
     { name: 'threshold', caption: '05 层　中庭入口', pose: [13.88, 27.14, -2.837, 0.118, 0] },
     { name: 'pbx', caption: '06 层　电话交换机房', pose: [52.17, 7.35, 2.222, -0.175, 1] },
     { name: '704', caption: '07 层　704 设备间', pose: [33.111, 27.613, 2.388, -0.106, 2] },
@@ -62,8 +67,11 @@ async function boot() {
   // Apply the chosen aspect before WebGL measures the viewfinder for the first time.
   const picture = select('picture')
   const steady = select('steady')
-  const hotelStudy = feature && !['risers', 'stairs', 'vents', '704', 'service', 'eaststeps'].includes(feature.name)
+  const hotelStudy =
+    feature && ['threshold', '509', 'hotel', 'sconce', '188', 'bridge'].includes(feature.name)
   if (feature) {
+    body.dataset.cue = 'locate'
+    $('load-text').textContent = '正在定位　' + feature.caption
     if (hotelStudy) picture.add(new Option('酒店白模 · B', 'clay'))
     const view =
       params.get('view') || (['hotel', 'sconce', '188', 'bridge'].includes(feature.name) ? 'clean' : 'tape')
@@ -192,6 +200,8 @@ async function boot() {
     '查看 06 号机电源': '电源',
     '回放 17 号带': '播放',
     '重播 17 号带': '重播',
+    启动回流泵: '启动泵',
+    停止回流泵: '停泵',
     关闭蒸汽阀: '阀门',
     打开蒸汽阀: '阀门',
     呼叫电梯: '电梯',
@@ -337,6 +347,7 @@ async function boot() {
     resetInput()
     record.stop()
     sound.pause()
+    handoff.checkpoint()
     pausedAt = performance.now()
     setMode('paused')
     // The exit notification can arrive after a fast menu selection.
@@ -480,6 +491,9 @@ async function boot() {
   window.addEventListener('blur', () => {
     resetInput()
     if (mode === 'live') pause()
+  })
+  window.addEventListener('pagehide', () => {
+    if (mode === 'live') handoff.checkpoint()
   })
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause()
@@ -756,7 +770,10 @@ async function boot() {
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
+    const working = mode === 'live' && !override
+    if (working) handoff.secondLook.before(dt, duration, !handoff.framing() && !estate.inTransit())
     engine.draw(time, dt, room, Math.max(led, handoff.fill()), walker.operator())
+    if (working) handoff.secondLook.expose(dt)
     if (mode === 'live' && !override) handoff.expose(dt)
     if (mode === 'live' && subtitleMode.value !== 'off') {
       const cue = handoff.translation(subtitleMode.value === 'speech')

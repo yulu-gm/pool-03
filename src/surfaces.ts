@@ -1,3 +1,5 @@
+import { floodWear } from './floodplain'
+import { registration, officeNap } from './drop'
 import { flowToDrain, floodedStock, wickedPaper, brokenFacing, turnedPile } from './moisture'
 import { stairSources } from './stairRail'
 import { lampVisibility } from './fieldlight'
@@ -5,6 +7,7 @@ import { boardSites } from './fixtures'
 import { diffusers } from './diffusers'
 import { liquid, apparentPosition } from './water'
 import { waterTransfer } from './tracks'
+import { foreShadow } from './shiftShadows'
 import { operatorLight } from './operator'
 export const lightCommon =
   operatorLight +
@@ -67,6 +70,7 @@ vec3 torch(vec3 pos,vec3 n){
   return vec3(1.05,1.,.825)*pat*max(0.,dot(n,l))*flash*lampShade(pos,n,l,d)/(1.+.35*d*d);
 }
 uniform vec4 contacts[10];
+${foreShadow}
 float occlusion(vec3 p){
  float blocked=0.;
  for(int i=0;i<10;i++){
@@ -77,7 +81,7 @@ float occlusion(vec3 p){
      if(k<16.)blocked+=i>1?.61*exp(-k*1.93)+.143*exp(-k*.381):.29*exp(-k*1.42)+.127*exp(-k*.35);
    }
  }
- return 1.-clamp(blocked,0.,.83);
+ return (1.-clamp(blocked,0.,.83))*occupant(p);
 }
 float surge(vec2 p){
   vec2 f=p*.216;
@@ -172,15 +176,21 @@ float leaves(vec2 p,vec2 deriv){
   vec2 r=p/vec2(.204,.358);
   float row=floor(r.x);
   vec2 a=fract(r+vec2(0.,row*.5))-.5;
+  a.x+=.049*sin(5.2*a.y)*cos(6.283185*a.x);
+  a.x*=1.09;
+  a.y+=.039*sin(5.7*a.x);
   float x=abs(a.x);
   float y=a.y+.17-.46*x+.32*x*x;
   float q=abs(fract(y*5.5+.5)-.5);
   float cut=(1.-smoothstep(.41,.47,x))*(1.-smoothstep(.26,.36,abs(a.y)));
-  float detail=(1.-smoothstep(.075,.16,q))*cut*smoothstep(.027,.071,x);
+  float detail=(1.-smoothstep(.048,.157,q))*cut*smoothstep(.016,.081,x);
+  detail*=.68+.32*(1.-smoothstep(.184,.428,x));
+  detail+=.415*(1.-smoothstep(.013,.079,abs(q-.22)))*cut*smoothstep(.085,.22,x);
   float stem=(1.-smoothstep(.014,.03,x))*cut;
   float iris=1.-smoothstep(.042,.068,length(vec2(x,a.y*.73-.214)));
-  float arch=1.-smoothstep(.02,.035,abs(length(vec2(x*.91,(a.y+.02)*1.14))-.436));
-  return mix(.19,detail+.72*stem+iris*.75+arch*.64,1.-smoothstep(.008,.055,max(deriv.x,deriv.y)));
+  float ringD=length(vec2(x*.926,(a.y+.02)*1.14));
+  float arch=(1.-smoothstep(.007,.024,abs(ringD-.429)))+.41*(1.-smoothstep(.003,.017,abs(ringD-.397)));
+  return mix(.147,detail+.85*stem+iris*.81+arch*.71,1.-smoothstep(.008,.055,max(deriv.x,deriv.y)));
 }
 void main(){
   if(mirror>.5 && P.y<-.116)discard;
@@ -485,9 +495,9 @@ void main(){
     float seam=stripe((q.x+.09)/.612,.0025,du.x/.612);
     float torn=stripe((q.x+.084+wrinkled)/.612,.007,du.x/.612);
     float edgeWear=smoothstep(.45,.75,warp*.71+patina*.41+s.r*.26);
-    float pat=leaves(q,du);
+    ${registration}
     float scuff=pow(1.-sat(P.y*.73),4.)*(.046+.46*sq(1.-broad.r));
-    a*=vec3(.994,1.,.954)*(1.-.169*pat-.047*weave-.19*seam-scuff);
+    a*=vec3(.994,1.,.954)*(1.-.186*pat-.065*weave-.154*seam-scuff);
     a*=.888+.133*s.r+.138*grain.g+.097*(broad.r-.5);
     a*=1.-.081*smoothstep(.69,.86,grain.b);
     a*=1.+torn*edgeWear*.16-seam*edgeWear*.41;
@@ -546,9 +556,10 @@ void main(){
       a*=1.+hem*(join<.5?.277:-.538);
       ${brokenFacing}
     }
-    float ceilingY=P.z< -39.51?5.45:2.76;
+    float ceilingY=P.z< -39.51?5.45:(P.z< -30.56?2.72:2.76);
     a*=1.-.37*exp(-abs(ceilingY-P.y)*73.);
     a*=vec3(.97,1.015,1.04);
+    ${floodWear}
     l*=flicker;
   }else if(mat>4.5&&mat<5.5){
     if(hasTracks>.5)a*=1.-prints(P,footprint,grain.rgb)*.43;
@@ -586,6 +597,7 @@ void main(){
     a*=1.-footpath*vec3(.218,.206,.147)*(.441+.695*rub);
     a+=footpath*vec3(.012,.009,.004)*smoothstep(.026,.51,-view.z);
     ${turnedPile}
+    ${officeNap}
     vec2 cabinet=pos-vec2(16.262,4.784);
     if(abs(cabinet.y)<.81&&abs(cabinet.x)<1.998){
       vec2 d=abs(cabinet)-vec2(1.461,.432);
@@ -626,28 +638,53 @@ void main(){
     }
     l*=flicker;
   }else if(mat>5.5&&mat<6.5){
-    vec2 g=q/vec2(.6,.6);
-    vec2 aa=du/.6;
-    float line=max(stripe(g.x,.015,aa.x),stripe(g.y,.015,aa.y));
-    float rim=max(stripe(g.x,.023,aa.x),stripe(g.y,.023,aa.y));
-    float brown=smoothstep(.55,.8,.74*s.r+.26*broad.g);
-    a*=.9+.08*hash21(floor(g))+.109*s.g+.029*grain.w-.18*brown;
-    a*=1.-.45*smoothstep(.686,.809,grain.g);
-    a*=1.+1.22*pitted-.51*patina-.07*oxide;
-    float wetMark=smoothstep(.54,.75,broad.x*.47+s.r*.33+patina*.32);
-    a*=1.-wetMark*vec3(.17,.24,.41);
-    a*=vec3(.924,1.,1.23);
-    a*=1.-.61*rim;
-    a=mix(a,vec3(.456,.41,.317),line);
-    vec2 panel=fract(g)-.5;
-    float mineral=smoothstep(.578,.71,grain.x*.69+texture2D(tField,q*vec2(4.81,9.07)).g*.396);
-    a*=1.-.192*mineral*(1.-rim)*(1.-smoothstep(.015,.068,footprint));
-    vec2 da=abs(q-vec2(16.23,6.19));
-    float flood=length(da*vec2(.91,1.781))+.226*patina+.048*grain.r;
-    float wetEdge=exp(-sq((flood-.516)*33.))+.26*exp(-sq((flood-.681)*48.));
-    a*=1.-vec3(.113,.196,.311)*(wetEdge+.43*(1.-smoothstep(.38,.54,flood)));
-    float toe=exp(-abs(abs(panel.y)-.463)*79.)*step(.842,hash21(floor(g)));
-    a*=1.-.199*toe;
+    // Mineral fibre on exposed runners. The dry wing takes 1200 mm
+    // boards. The humid wing uses half-length stock to limit bowing.
+    if(serviceBay(P.xz)){
+      // Check the far edge of the rolled lip too. At a raking angle
+      // the 3 mm return hides the seam between the pan and the sheet.
+      vec2 through=P.xz-.003*view.xz/max(.002,-view.y);
+      if(serviceBay(through)) discard;
+      a*=vec3(.222,.204,.182);
+    }
+    bool basin=P.z< -30.;
+    vec2 stock=vec2(basin?.6:1.2,.6);
+    vec2 grid=P.xz/stock;
+    vec2 cell=floor(grid), panel=fract(grid)-.5;
+    float lot=hash21(cell+41.67);
+    float tint=hash21(cell.yx-7.51);
+    float replaced=smoothstep(.932,.981,lot);
+    vec2 board=(panel*stock)*vec2(step(.5,tint)*2.-1.,step(.51,lot)*2.-1.);
+    board+=vec2(lot,tint)*3.16;
+    float close=1.-smoothstep(.014,.091,footprint);
+    // Rotate and shift the cuts, keeping the flecks within each board.
+    vec3 fibres=texture2D(tField,board*vec2(1.411,3.784)).rgb;
+    vec3 binder=texture2D(tPaint,board*.419).rgb;
+    float pulp=clamp((.637-binder.g)*3.4,-.19,.81);
+    float pores=smoothstep(.571,.765,.57*fibres.r+.36*fibres.g+.086*grain.b);
+    float pits=smoothstep(.661,.813,grain.r*.38+fibres.b*.68);
+    float blank=.884+.093*tint+.155*replaced+.049*s.g+.068*fibres.g;
+    a*=blank*vec3(.957,1.,1.102+.089*replaced-.054*lot);
+    a*=1.-(.259*pores+.364*pits)*close-(.37-.23*replaced)*pulp;
+    vec2 margin=(.5-abs(panel))*stock;
+    vec2 edgeAA=max(du*.64,vec2(.0007));
+    vec2 shadow=(1.-smoothstep(vec2(.011)-edgeAA,vec2(.016)+edgeAA,margin))*min(vec2(1.),.017/edgeAA);
+    float joint=max(shadow.x,shadow.y);
+    float stain=exp(-min(margin.x,margin.y)*29.)*(.063+.12*tint);
+    a*=1.-.628*joint-stain;
+    float bow=lot*smoothstep(.71,1.,tint)+.16*float(basin);
+    normal=normalize(n+vec3(panel.x,.0,panel.y)*bow*.104);
+    a*=1.-.096*bow*(1.-smoothstep(.015,.067,margin.y));
+    // Old leaks spread from the open bay and the condensate line. A
+    // stain migrates through the pulp but stops at the metal lip.
+    vec2 leak=P.xz-(basin?vec2(13.54,-35.1):vec2(16.23,6.19));
+    float drain=length((P.xz-vec2(14.73,-36.83))*vec2(.81,1.36));
+    float pool=min(length(leak*vec2(.93,1.499)),drain);
+    float flood=pool+.144*patina+.126*pulp+.091*grain.r+.232*tint;
+    float rim=exp(-sq((flood-.841)*32.))+.44*exp(-sq((flood-1.001)*42.));
+    float wick=1.-smoothstep(.64,.85,flood);
+    float damp=basin?smoothstep(.547,.78,.56*broad.g+.337*s.x+.21*pulp):0.;
+    a*=1.-vec3(.223,.319,.484)*(.746*rim+.76*wick+.73*damp);
     l*=flicker;
   }else{
     a*=.882+.12*s.y+.085*grain.g+.037*broad.x;
@@ -737,7 +774,7 @@ void main(){
       color=mix(color,reflected,min(.71,moist*max(.122,fres*1.42)*f*wet));
     }
   }
-  if(n.y>.95&&P.y<.02)color*=occlusion(P);
+  if(n.y>.95)color*=footOcclusion(P)*(P.y<.02?occlusion(P):1.);
   gl_FragColor=vec4(haze(max(color,vec3(0.)),P),1.);
 }
 `

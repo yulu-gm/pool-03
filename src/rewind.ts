@@ -466,6 +466,13 @@ export function historian(
   }
   return {
     update,
+    passing(t: number) {
+      if(t<0) originalRoll?.hide()
+      else {
+        originalRoll??=original(scene, objects.studio)
+        return originalRoll.passing(t)
+      }
+    },
     startLedger,
     stop,
     state: () => ({ frames, locks, receipt, age: clipAge, started, projected, paused }),

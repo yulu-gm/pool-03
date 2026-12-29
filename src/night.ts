@@ -1,3 +1,4 @@
+import { reserveLight } from './backupLight'
 import { roofPitch } from './courtLayout'
 import { roomRays } from './roomProjection'
 import { finishes, paperAndPanels, runner } from './marquetry'
@@ -15,6 +16,7 @@ import { waterTransfer } from './tracks'
 
 import { beyond, saltLight } from './coast'
 export const wingLight =
+  reserveLight +
   saltLight +
   roomRays +
   hotelWindows +
@@ -789,8 +791,9 @@ void main(){
       spec=vec3(.0);
    }
  }
+ shade+=standbyLux(P,n);
  vec3 rgb=shade*a+spec;
- if(n.y>.95&&P.y<.02)rgb*=occlusion(P);
+ if(n.y>.95)rgb*=footOcclusion(P)*(P.y<.02?occlusion(P):1.);
  if(gloss>.0)rgb=reflection(rgb,smear,min(.99,gloss),rough,fresnel);
  gl_FragColor=vec4(airOf(max(rgb,vec3(.0)),P),1.);
 }`

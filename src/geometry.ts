@@ -1,14 +1,17 @@
+import { wearSpots, paperCut } from './paperCut'
 import * as T from 'three'
 import type { Plan, V } from './plan'
 import { albedo, M, SEA } from './plan'
 import { glassOrigin, masonry } from './reveals'
 import { guestCharts, innTexel } from './innCharts'
+import { wrappedCorners } from './drop'
 import atlas from '../assets/atlas.json'
 
 const poolFinish = { run: -1, cheek: -2, landing: -3, mount: -4 } as const
 
 // Every quad has metric surface coordinates and a second, independently packed lightmap.
 export function architecture(plan: Plan, glass: boolean, night = false) {
+  const edgeCode = wrappedCorners(plan.faces, M.paper)
   const charts = night ? guestCharts(plan).walls : undefined
   const position: number[] = [],
     normal: number[] = [],
@@ -27,7 +30,7 @@ export function architecture(plan: Plan, glass: boolean, night = false) {
     const p = glassOrigin(f)
     // The last channel selects the tile layout, independently of face
     // length. A curb return must never inherit the tread's nosing.
-    const finish = f.bend ? 1 : f.poolStep ? poolFinish[f.poolStep] : 0
+    const finish = f.bend ? 1 : f.poolStep ? poolFinish[f.poolStep] : f.m === M.paper ? edgeCode(f) : 0
     const U = mag(u),
       V = mag(v),
       c = mag(f.emit) > 0 ? f.emit : albedo[f.m]
@@ -58,6 +61,42 @@ export function architecture(plan: Plan, glass: boolean, night = false) {
     function quad(a: number, b: number, c: number, d: number) {
       if (flip) indices.push(a, c, b, c, a, d)
       else indices.push(a, b, c, c, d, a)
+    }
+    // A lifted paper edge keeps its original mill registration and the
+    // irradiance of the wall underneath it. Only its position and the
+    // small redistribution of light across the fold change as it curls.
+    if (f.m === M.paper && n[1] === 0 && !f.hole) {
+      for (const spot of wearSpots) {
+        const co = Math.cos(spot.r),
+          si = Math.sin(spot.r)
+        if (n[0] * si + n[2] * co < 0.998) continue
+        const off = spot.p.map((a, j) => a - p[j]) as V
+        const center = dot(off, u) / (U * U),
+          height = dot(off, v) / (V * V)
+        if (center < 0 || center > 1 || height < 0 || height > 1 || Math.abs(dot(off, n)) > 0.0012) continue
+        const { face, base } = paperCut(spot)
+        const flat = base.attributes.position,
+          rolled = face.attributes.position
+        const start = position.length / 3
+        const along = (co * u[0] - si * u[2]) / (U * U)
+        for (let j = 0; j < flat.count; j++) {
+          const k = point(center + along * flat.getX(j), height + flat.getY(j) / V)
+          const x = rolled.getX(j),
+            z = rolled.getZ(j)
+          position[3 * k] = spot.p[0] + x * co + z * si
+          position[3 * k + 1] = spot.p[1] + rolled.getY(j)
+          position[3 * k + 2] = spot.p[2] + z * co - x * si
+          info[4 * k] = M.paper + 0.25
+          info[4 * k + 3] = dot(p, n)
+          const fold = face.attributes.normal
+          const reflectance = 0.808 + 0.192 * fold.getZ(j) + 0.31 * fold.getY(j) + 0.108 * fold.getX(j)
+          for (let ch = 0; ch < 3; ch++) tint[k * 3 + ch] *= reflectance
+        }
+        const ix = face.index!
+        for (let j = 0; j < ix.count; j++) indices.push(start + ix.getX(j))
+        face.dispose()
+        base.dispose()
+      }
     }
     if (f.m === M.facade) {
       for (const [a, b, c, d] of masonry(plan, f)) quad(point(a, b), point(c, b), point(c, d), point(a, d))

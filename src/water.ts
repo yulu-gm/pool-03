@@ -16,7 +16,11 @@ const param = (value: any) => ({ value })
 const limit = (v: number) => Math.max(0, Math.min(1, v))
 
 // Red is water depth in metres. Green is a small signed-distance band at the
-// banks. BA point away from the coping. Obstacles include the submerged piers.
+// banks. BA point away from the coping. A one-cell apron of signed distance
+// inside the masonry lets bilinear taps resolve the wet edge to millimetres,
+// even on the mobile grid. Dry cells still have zero solver depth.
+const inset = 0.052
+const shore = 0.42
 export function bathymetry(plan: Plan, mobile: boolean) {
   const n = mobile ? 832 : 1280
   const pixels = new Uint8Array(n * n * 4)
@@ -24,7 +28,7 @@ export function bathymetry(plan: Plan, mobile: boolean) {
   for (const [id, rect] of plan.water.entries()) {
     const [a, b, c, d] = rect,
       [ox, oz] = islands[id]
-    if (ox + b - a > extent - 0.02 || oz + d - c > extent - 0.02) throw Error('Water chart overflow')
+    if (ox + b - a > extent - inset || oz + d - c > extent - inset) throw Error('Water chart overflow')
     const intersects = ([x0, x1, z0, z1]: number[]) =>
       x1 > a - 0.01 && x0 < b + 0.01 && z1 > c - 0.01 && z0 < d + 0.01
     const walls = plan.walls.filter(intersects)
@@ -39,17 +43,32 @@ export function bathymetry(plan: Plan, mobile: boolean) {
       walls[index] = [wall[0], wall[1], wall[2], wet[0][2]]
       steps.push(...wet)
     }
-    const lowZ = Math.floor(oz / unit),
-      endZ = Math.ceil((d - c + oz) / unit)
-    const lowX = Math.floor(ox / unit),
-      endX = Math.ceil((b - a + ox) / unit)
+    // A dry nose or end wall can also be the nearest bank.
+    for (const [l, r, lo, hi, y] of steps) if (y >= SEA) walls.push([l, r, lo, hi])
+    // The file cabinet is turned relative to the wall. Its conservative
+    // walking collider overhangs the side panels and open drawer.
+    const chest = plan.sets.find(
+      ({ kind, tag, p: [x, , z] }) =>
+        kind === 'ledgerChest' && tag === 'wet' && x > a && x < b && z > c && z < d
+    )
+    const box =
+      chest &&
+      walls.find(([l, r, u, v]) => l < chest.p[0] && r > chest.p[0] && u < chest.p[2] && v > chest.p[2])
+    if (box) walls.splice(walls.indexOf(box), 1)
+    const cs = Math.cos(chest?.r ?? 0),
+      sn = Math.sin(chest?.r ?? 0)
+    const lowZ = Math.floor((oz - inset) / unit),
+      endZ = Math.ceil((d - c + oz + inset) / unit)
+    const lowX = Math.floor((ox - inset) / unit),
+      endX = Math.ceil((b - a + ox + inset) / unit)
     for (let j = lowZ; j < endZ; j++) {
       const z = c + (j + 0.5) * unit - oz
+      const rowSteps = steps.filter((t) => z >= t[2] && z <= t[3])
+      const rowWalls = walls.filter((w) => z >= w[2] - shore && z <= w[3] + shore)
       for (let i = lowX; i < endX; i++) {
         const x = a + (i + 0.5) * unit - ox
         let y = 0
-        for (const t of steps) if (x >= t[0] && x <= t[1] && z >= t[2] && z <= t[3]) y = t[4]
-        if (y >= SEA) continue
+        for (const t of rowSteps) if (x >= t[0] && x <= t[1]) y = t[4]
         let away = x - a,
           nx = 1,
           nz = 0
@@ -67,25 +86,38 @@ export function bathymetry(plan: Plan, mobile: boolean) {
           nx = 0
           nz = -1
         }
-        for (const r of walls) {
-          if (x < r[0] - 0.43 || x > r[1] + 0.43 || z < r[2] - 0.43 || z > r[3] + 0.43) continue
-          const dx = x - Math.max(r[0], Math.min(r[1], x)),
-            dz = z - Math.max(r[2], Math.min(r[3], z))
-          const s = dx * dx + dz * dz
-          if (s < 0.00000001) {
-            away = -1
-            break
-          }
-          if (s < away * away) {
-            away = Math.sqrt(s)
-            nx = dx / away
-            nz = dz / away
+        for (const r of rowWalls) {
+          if (x < r[0] - shore || x > r[1] + shore) continue
+          const px = x - 0.5 * (r[0] + r[1]),
+            pz = z - 0.5 * (r[2] + r[3])
+          const dx = Math.abs(px) - 0.5 * (r[1] - r[0]),
+            dz = Math.abs(pz) - 0.5 * (r[3] - r[2])
+          const gap = dx > 0 && dz > 0 ? Math.sqrt(dx * dx + dz * dz) : Math.max(dx, dz)
+          if (gap < away) {
+            away = gap
+            if (away < -inset) break
+            nx = Math.sign(px) * (dx > 0 && dz > 0 ? dx / gap : +(dx > dz))
+            nz = Math.sign(pz) * (dx > 0 && dz > 0 ? dz / gap : +(dx <= dz))
           }
         }
-        if (away < 0) continue
+        if (chest && Math.abs(x - chest.p[0]) < 0.84 && Math.abs(z - chest.p[2]) < 1.06) {
+          const a = x - chest.p[0],
+            b = z - chest.p[2]
+          const u = cs * a - sn * b,
+            v = sn * a + cs * b
+          const dx = Math.abs(u) - 0.2445,
+            dz = Math.abs(v - 0.006) - 0.3045
+          const gap = Math.max(dx, dz)
+          if (gap < away) {
+            away = gap
+            nx = dx > dz ? cs * Math.sign(u) : sn * Math.sign(v)
+            nz = dx > dz ? -sn * Math.sign(u) : cs * Math.sign(v)
+          }
+        }
+        if (away < -inset) continue
         const base = (i + j * n) * 4
-        pixels[base] = Math.round(255 * limit(SEA - y))
-        pixels[base + 1] = Math.round(255 * limit(away / 0.42))
+        if (away >= 0.0001) pixels[base] = Math.round(255 * limit(SEA - y))
+        pixels[base + 1] = Math.round(255 * limit((away + inset) / (shore + inset)))
         pixels[base + 2] = Math.round(127.5 + 127.5 * nx)
         pixels[base + 3] = Math.round(127.5 + 127.5 * nz)
       }
@@ -166,7 +198,9 @@ export const liquid = /* glsl */ `
 uniform sampler2D tBasin,tActivity,tSurface,tFocusField;
 uniform vec2 chartOffset[5];
 uniform vec4 lightRect;
-uniform float fieldReady;
+uniform vec4 plantState;
+uniform float fieldReady,waterClock;
+float bankDistance(vec4 b){return max(0.,b.g*${shore + inset}-${inset});}
 vec2 bathUV(vec2 p){
   int index=p.y< -29.5?(p.x>21.?4:3):(p.y< -12.?1:(p.y>13.?2:0));
   return (p+chartOffset[index])*(1./41.4);
@@ -185,20 +219,40 @@ vec4 readSurface(vec2 p,float lod){
  vec4 terrain=textureLod(tBasin,coords,0.);
  vec4 shock=textureLod(tActivity,coords,0.);
  shock.w=abs(shock.w)>1.?0.:shock.w;
+ float office=officeWater(p);
  vec2 q=p/6.4;
  vec3 a=textureLod(tSurface,q,lod).rgb-.5;
  vec3 b=textureLod(tSurface,vec2(-q.y,q.x)*.69+vec2(.34,.82),max(lod-.5,0.)).rgb-.5;
  vec2 wave=(a.xy+.45*vec2(b.y,-b.x))/2.8;
  float height=(a.z+.635*b.z)/16.;
  float strength=(p.y< -30.5&&p.x>21.?.49:(p.y>16.?.63:1.))*(.55+.45*smoothstep(.0,.29,terrain.r));
- strength*=1.-.294*officeWater(p);
+ // Flow entering through the two archways shelters behind the square
+ // piers. A broad, slow cross-current breaks up the fast tiled spectrum.
+ // Its phase is continuous even as the pump runs down to a stop.
+ float bank=bankDistance(terrain);
+ if(office>.0){
+    float throat=min(abs(p.y+35.58),abs(p.y+44.33));
+    float jet=exp(-.031*(p.x-5.66)*(p.x-5.66)-.347*throat*throat);
+    float rate=clamp(plantState.x,.0,1.);
+    float lee=smoothstep(.0,.37,bank);
+    vec2 t=p-vec2(5.66,-35.58);
+    float pulse=dot(t,vec2(.489,1.742))-.793*waterClock;
+    float crest=dot(t,vec2(2.835,-.911))+.681*sin(pulse)-1.54*waterClock;
+    float shear=dot(t,vec2(-.789,4.627))+.567*sin(.91*t.x)+1.13*waterClock;
+    float drift=office*(.43+.57*lee)*(.134+.866*rate)*(.818+.481*jet);
+    height+=drift*(.0046*sin(crest)+.00251*sin(shear));
+    wave-=drift*(.0046*cos(crest)*(vec2(2.835,-.911)+.681*cos(pulse)*vec2(.489,1.742))
+                +.00251*cos(shear)*vec2(-.789+.516*cos(.91*t.x),4.627));
+    float wind=.338+(.454+.366*jet+.218*sin(pulse))*rate;
+    strength*=mix(1.,wind*(.712+.288*lee),office);
+ }
+ // Propagated footsteps and contact impulses are independent of plant power.
  vec2 normal=wave*strength+shock.ba;
- float bank=terrain.g*.42;
- float border=exp(-bank*48.);
+ float border=exp(-bank*83.);
  vec2 bankNormal=terrain.ba*2.-1.;
  normal-=bankNormal*dot(bankNormal,normal)*border;
- normal+=bankNormal*.17*border*min(1.,terrain.r*27.);
- height=height*strength+shock.r+.0022*border;
+ normal+=bankNormal*.168*border;
+ height=height*strength+shock.r+.002*border;
  return vec4(normal,height,terrain.r);
 }
 #ifndef SURFACE_VERTEX
@@ -349,6 +403,8 @@ export function createWater(renderer: T.WebGLRenderer, plan: Plan, u: Params, mo
     segments = mobile ? 216 : 432
   const lightRect = new T.Vector4(0, 0, 1 / area, area)
   const linked: Params = {
+    plantState: u.plantState ?? param(new T.Vector4(1, 1, 1, 1)),
+    waterClock: u.time,
     tBasin: param(depth),
     tActivity: param(updates[0].texture),
     tSurface: param(sheet.texture),
@@ -549,4 +605,59 @@ vec3 throughSurface(vec3 p){
  }
  return vec3(p.x,-.115-ap,p.z);
 }
+`
+
+// Insert in the optical pass after the refracted ray and reflected room
+// have been resolved. Use the floor illumination for local backscatter,
+// a constant blue fog would turn a shadow into a light source.
+export const floodOptics = /* glsl */ `
+ vec4 shoreMap=textureLod(tBasin,bathUV(p.xz),0.);
+ float shoreGap=bankDistance(shoreMap);
+ if(office>.0001){
+   vec2 driftUv=p.xz*.119+(.009+.019*plantState.x)*vec2(cos(.226*time+p.z),sin(.287*time+p.x));
+   vec3 soil=textureLod(tField,driftUv,1.4+lod*.43).rgb;
+   float quiet=exp(-7.3*shoreGap);
+   float fines=.914+.491*(soil.r-.39)+.212*(soil.g-.39)+.47*quiet+.52*air;
+   float veil=path*fines;
+   // The deep return loses reds first. Silt thrown up by a step settles
+   // before the long wake dies. Sheltered margins retain more ochre fines.
+   vec3 trans=exp(-vec3(2.974,2.21,2.034)*veil);
+   float incident=max(.0,dot(bottom,vec3(.248,.656,.096)));
+   vec3 tint=mix(vec3(.122,.19,.173),vec3(.196,.211,.161),quiet+.16*(soil.b-.5));
+   vec3 ret=incident*tint*(1.-exp(-1.43*veil));
+   absorption=mix(absorption,trans,office);
+   scatter=mix(scatter,ret,office);
+   // The wet side of a low pier reflects part of the opposite wall.
+   // Preserve the virtual image at the waterline instead of allowing a
+   // bright panel on the other side of the pier to leak through it.
+   float bank=1.-smoothstep(.008,.135,shoreGap);
+   reflected=mix(reflected,texture2D(tMirror,suv).rgb,office*bank*(1.-smoothstep(.0,.16,thickness))*.66);
+   // The thin grime film left against the walls wrinkles under shear.
+   // Resolve some of the grazing microfacets lost in the normal average.
+   float film=clamp(.182+.152*soil.g+.431*quiet-.119*air,.0,.65);
+   F=mix(F,sqrt(F),office*film);
+   if(quality>.5){
+     vec2 disk=vec2(.89,-1.32)*(.93+.45*lod)/size;
+     vec3 pair=texture2D(tMirror,refUV+disk).rgb+texture2D(tMirror,refUV-disk).rgb;
+     reflected=mix(reflected,.5*pair,office*.356);
+   }
+ }
+`
+
+export const edgeOptics = /* glsl */ `
+ // Angular width of the bent strip in the direction of the closest wall.
+ // The same footprint keeps the line continuous in oblique views of piers.
+ vec2 bankNormal=shoreMap.ba*2.-1.;
+ float along=abs(dot(I.xz,bankNormal));
+ float pixel=max(.0004,longest*max(along,-I.y));
+ float capillary=1.-smoothstep(.0,.014+pixel,shoreGap);
+ float edgeSharp=.012/max(.012,pixel);
+ float film=capillary*edgeSharp;
+ float rim=1.-smoothstep(.0,.009+pixel,thickness);
+ // Reflections curve toward the light above the waterline. Track the
+ // undistorted wall, not a second bright point behind the reflected object.
+ vec3 rimLight=min(.065*reflected+.06*bottom,vec3(.021));
+ vec3 wetLine=mix(min(reflected*.093,vec3(.018,.028,.033)),rimLight,office);
+ color*=1.-.114*film;
+ color+=(midnight?.119:1.)*wetLine*(.291*film+rim*edgeSharp*.341);
 `

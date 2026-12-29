@@ -1,3 +1,5 @@
+import { circuit, readMeters, type Meters, type Circuit } from './returnRoute'
+import { originalPlant, type Plant } from './officeState'
 import { GATE, READER, SILL, TRANSFER } from './archive'
 import { LOBBY, MOON, VALVE, BIRTHDAY, COUNTER } from './annex'
 import type { Walker } from './simulation'
@@ -10,6 +12,8 @@ const ease = (t: number) => {
   return t * t * (3 - 2 * t)
 }
 export type Moments = {
+  round: Circuit
+  stopped: boolean
   reprise: number
   shift: number
   ring: number
@@ -43,8 +47,18 @@ export function afterHours(
     raised = 0,
     power = 0,
     on = false
+  let running = true,
+    speed = 1,
+    moved = false
+  let battery = 0,
+    charge = 0
+  let bladeAt = -1,
+    bladeRising = false
   let lastFeed = -1
+  let touch: { action: string; at: number; grasp: number; held: boolean } | undefined
   const events: Moments = {
+    round: circuit(),
+    stopped: false,
     reprise: -100,
     shift: 0,
     ring: -50,
@@ -58,6 +72,9 @@ export function afterHours(
   }
   const inTransit = () => phase === 'closing' || phase === 'travel' || phase === 'arrival'
   function reset() {
+    touch = undefined
+    bladeAt = -1
+    props.reach.clear()
     phase = 'closed'
     door = shift = shake = 0
     floor = walker.position().z < -30.43 && walker.position().x < 36.4 ? MOON : LOBBY
@@ -95,6 +112,20 @@ export function afterHours(
     )
       return '呼叫电梯'
     if (sees(COUNTER[0], COUNTER[2], 1.918) && x > 23.63) return '按响前台铃'
+    // A hit on the starter must be in front of the two actual buttons.
+    // Leave an envelope for the handheld viewfinder and touch aiming.
+    if (x > 40.364 && x < 42.226 && Math.abs(z - 19.91) < 1.63 && -sin(yaw) < -0.31) {
+      const forward = (x - 40.354) / sin(yaw)
+      const goal = z - Math.cos(yaw) * forward
+      const height = walker.pose(4 / 3).y + Math.tan(p.pitch) * forward
+      if (
+        Math.abs(goal - 19.909) < 0.308 &&
+        (running ? goal < 19.98 : goal > 19.839) &&
+        height > 0.739 &&
+        height < 1.447
+      )
+        return running ? '停止回流泵' : '启动回流泵'
+    }
     if (sees(VALVE[0], VALVE[2], 2.01) && x > 39.78) return hot ? '关闭蒸汽阀' : '打开蒸汽阀'
     if (sees(BIRTHDAY[0], BIRTHDAY[2], 1.846)) return fire ? '吹灭蜡烛' : '重新点燃'
     return ''
@@ -107,14 +138,43 @@ export function afterHours(
   }
   function act() {
     const action = nearby()
+    if (!action || touch) return 0
+    const key =
+      action === '启动回流泵'
+        ? 'green'
+        : action === '停止回流泵'
+          ? 'red'
+          : action === '按响前台铃'
+            ? 'bell'
+            : action === '接通照明' || action === '切断照明'
+              ? 'breaker'
+              : undefined
+    const lag = key ? props.reach.begin(key, seconds, walker.position(), walker.pose(4 / 3).y) : 0
+    if (key === 'breaker' && lag > 0) {
+      bladeAt = seconds + lag
+      bladeRising = !on
+    }
+    if (lag > 0) {
+      touch = {
+        action,
+        grasp: seconds + lag,
+        held: false,
+        at: seconds + lag + (key === 'breaker' ? (on ? 0.113 : 0.186) : 0),
+      }
+      cooling = touch.at + 0.731
+    } else operate(action)
+    return lag
+  }
+  function operate(action: string) {
     const p = walker.position()
-    if (!action) return
     cooling = seconds + 0.73
     if (action === '升起卷帘门') {
       opening = seconds
       audio.emit('roll', GATE, SILL, 0.74, 0.914)
     } else if (action === '接通照明' || action === '切断照明') {
+      if (touch) cooling = seconds + 1.021
       on = !on
+      charge = on ? 0 : 166
       audio.emit('switch', GATE, TRANSFER[2] + 0.428, 0.373, on ? 0.81 : 0.93)
     } else if (action === props.reader.label()) {
       const slot = props.reader.state().current
@@ -135,6 +195,11 @@ export function afterHours(
       events.ring = seconds
       props.chime(seconds)
       audio.emit('bell', COUNTER[0], COUNTER[2], 0.85, 1)
+    } else if (action.endsWith('回流泵')) {
+      running = !running
+      events.stopped = !running
+      cooling = seconds + 1.184
+      audio.emit('switch', 40.354, running ? 20.037 : 19.78, 0.281, running ? 1.053 : 0.834)
     } else if (action.includes('蒸汽')) {
       hot = !hot
       if (!hot) events.hiss = seconds
@@ -152,13 +217,41 @@ export function afterHours(
     seconds = now
     const t = now - started,
       p = walker.position()
+    if (touch && !touch.held) {
+      // A step back before reaching the hardware cancels the attempt.
+      // Once thrown, the spring completes the motion even if we turn.
+      if (!props.reach.within(p)) {
+        touch = undefined
+        cooling = seconds + 0.342
+        bladeAt = -1
+        props.reach.clear()
+      } else if (now >= touch.grasp) touch.held = true
+    }
+    if (touch && now >= touch.at) {
+      operate(touch.action)
+      touch = undefined
+    }
     if (opening >= 0 && raised < 1) {
       raised = ease((now - opening - 0.088) / 2.603)
       walker.hatch(raised)
       if (raised === 1) audio.emit('knock', GATE, SILL, 0.47, 0.829)
     }
     power = smooth(power, on ? 1 : 0, on ? 8 : 13, dt)
-    props.archive(raised, power, now - opening)
+    // The NiCd pack transfers only after the contacts have dropped.
+    // A dead hall at first entry has no charge until the line is tested.
+    if (charge > 0) charge = Math.max(0, charge - dt)
+    const reserve = charge > 0 && charge < 165.83 && !on
+    battery = smooth(battery, reserve ? Math.min(1, charge * 0.08) : 0, reserve ? 8.36 : 4.3, dt)
+    speed = smooth(speed, running ? 1 : 0, running ? 1.426 : 0.826, dt)
+    if (speed < 0.001) speed = 0
+    if (speed > 0.999) speed = 1
+    props.plant(speed, running, battery)
+    // A physical throw crosses the detent before the contacts change
+    // state. Lamp decay and the travel of the handle are independent.
+    const swing = bladeAt < 0 ? 1 : ease((now - bladeAt) / 0.304)
+    const blade = bladeAt < 0 ? power : bladeRising ? swing : 1 - swing
+    props.archive(raised, power, now - opening, blade)
+    if (bladeAt >= 0 && now > bladeAt + 1) bladeAt = -1
     if (p.x > 36.5 && p.z < -37.17) {
       const channel = props.reader.monitor()
       const t = now - channel.since
@@ -212,9 +305,36 @@ export function afterHours(
     events.night = walker.position().x > 21 && walker.position().x < 36.4 && walker.position().z < -30.48
     walker.car(floor, door)
     props.control(floor, door, steam, valve, candles, phase, now - started)
-    audio.at(walker.position(), steam, events.ride, now, power)
+    audio.at(walker.position(), steam, events.ride, now, power, speed)
   }
-  function recover(open: boolean, powered: boolean) {
+  function seat(progress: number, settle = 0) {
+    props.rollSeat(progress, settle)
+    walker.rollSeat(progress)
+    moved = progress > 0.48
+  }
+  function recover(
+    open: boolean,
+    powered: boolean,
+    settings: Plant = originalPlant(),
+    meters: Meters = readMeters()
+  ) {
+    touch = undefined
+    bladeAt = -1
+    props.reach.clear()
+    hot = settings.steam
+    fire = settings.flame
+    running = settings.pump
+    speed = Number(running)
+    steam = events.steam = Number(hot)
+    valve = 1 - steam
+    candles = events.candles = Number(fire)
+    seat(Number(settings.moved))
+    events.stopped = !running
+    events.round.restore(!running, meters)
+    charge = powered ? 0 : meters.charge
+    battery = charge < 165.83 ? Math.min(1, charge * 0.08) : 0
+    props.plant(speed, running, battery)
+    props.control(floor, door, steam, valve, candles)
     opening = open ? 0 : -1
     raised = open ? 1 : 0
     walker.hatch(raised)
@@ -241,10 +361,12 @@ export function afterHours(
     newShift,
     tick,
     nearby,
+    seat,
     act,
     inTransit,
     events,
     offset: () => shift + shake,
+    meters: () => events.round.save(charge),
     report: () => ({
       phase,
       floor,
@@ -255,6 +377,13 @@ export function afterHours(
       raised,
       power,
       on,
+      hot,
+      fire,
+      running,
+      speed,
+      moved,
+      battery,
+      charge,
       reader: props.reader.state(),
       action: nearby(),
     }),

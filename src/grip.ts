@@ -5,7 +5,7 @@ import { segment, shell } from './puppet'
 
 // One free hand, the DV remains in the right. All poses share the glove,
 // flexed around the handle, closed around the cord, or flat on the folder.
-export function workingHand(studio: Studio) {
+export function workingHand(studio: Studio, articulated = false) {
   const knit = 0x77776b,
     dirt = 0x47493e,
     weave = 0x5f6054,
@@ -56,14 +56,18 @@ export function workingHand(studio: Studio) {
           [0.158, 0.053, 0.046, -0.057],
           [0.162, 0.054, 0.048, -0.061],
           [0.169, 0.063, 0.054, -0.064],
-          [0.192, 0.06, 0.048, -0.069],
-          [0.209, 0.064, 0.055, -0.076],
-          [0.217, 0.06, 0.054, -0.079],
-          [0.247, 0.066, 0.059, -0.084],
-          [0.262, 0.07, 0.064, -0.087],
-          [0.277, 0.065, 0.055, -0.093],
-          [0.351, 0.069, 0.059, -0.119],
-          [0.541, 0.09, 0.081, -0.15],
+          ...((articulated
+            ? []
+            : [
+                [0.192, 0.06, 0.048, -0.069],
+                [0.209, 0.064, 0.055, -0.076],
+                [0.217, 0.06, 0.054, -0.079],
+                [0.247, 0.066, 0.059, -0.084],
+                [0.262, 0.07, 0.064, -0.087],
+                [0.277, 0.065, 0.055, -0.093],
+                [0.351, 0.069, 0.059, -0.119],
+                [0.541, 0.09, 0.081, -0.15],
+              ]) as [number, number, number, number][]),
         ],
         0x343c40,
         twill,
@@ -216,5 +220,30 @@ export function workingHand(studio: Studio) {
     })
     thumb.rotation.set(0.352 - 0.514 * curl, -0.604 + 0.938 * curl, 0.116 - 0.84 * curl)
   }
-  return { root, grip }
+  // A separate curl at the last two knuckles leaves the index finger
+  // free to press a switch. The target is the centre of the padded tip.
+  const pad = new T.Object3D()
+  pad.position.z = -(0.021 - 1.25 * 0.003)
+  fingers[3].d.add(pad)
+  function point(extension: number, push: number, tap = false) {
+    grip(0.43 + extension * 0.362, 0.23)
+    const { a, b, c, d } = fingers[3]
+    a.rotation.y = -0.031 - 0.063 * (1 - extension)
+    b.rotation.x = -0.335 + 0.298 * extension
+    c.rotation.x = -0.658 + 0.547 * extension - 0.069 * push
+    d.rotation.x = -0.625 + 0.491 * extension - 0.081 * push
+    thumb.rotation.y -= 0.29 * extension
+    thumb.rotation.z += 0.17 * extension
+    if (tap) {
+      for (let i = 0; i < 3; i++) {
+        const p = fingers[i]
+        const reach = extension * (0.73 + 0.122 * i)
+        p.b.rotation.x += 0.542 * reach
+        p.c.rotation.x += 0.933 * reach
+        p.d.rotation.x += 0.733 * reach
+        p.a.rotation.y += (1.5 - i) * 0.063 * extension
+      }
+    }
+  }
+  return { root, grip, point, pad }
 }

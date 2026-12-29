@@ -84,7 +84,12 @@ try {
     await check(condition)
     await p.keyboard.up(button)
   }
-  assert.deepEqual(await p.evaluate(() => estate.report().reader), { current: -1, count: 0, ready: true })
+  assert.deepEqual(await p.evaluate(() => estate.report().reader), {
+    current: -1,
+    count: 0,
+    ready: true,
+    camcorder: false,
+  })
   await move(47.16, -28.14, 0)
   await p.keyboard.down('w')
   await check(() => info().pos.z < -29.62)
@@ -171,8 +176,21 @@ try {
   if (mobile) await p.locator('#start').tap()
   else await key('w')
   await check(() => info().mode === 'live' && info().sound.ready)
-  assert.deepEqual(await p.evaluate(() => estate.report().reader), { current: -1, count: 1, ready: true })
+  assert.deepEqual(await p.evaluate(() => estate.report().reader), {
+    current: -1,
+    count: 1,
+    ready: true,
+    camcorder: false,
+  })
+  // A visitor who has not yet picked up the tape can still leave the
+  // shutter up. Reload now restores the plant independently of the story.
+  assert.equal(await p.evaluate(() => estate.report().raised), 1)
+  assert.equal(await p.evaluate(() => estate.report().on), true)
   await move(47.16, -31.56, Math.PI)
+  // Recreate the state of an old save made on the inside of a shut
+  // gate. Exercise its exit control as well as the normal approach.
+  await p.evaluate(() => estate.recover(false, true))
+  await check(() => estate.report().raised === 0)
   await use('升起卷帘门')
   await check(() => estate.report().raised === 1)
   await travel('w', () => info().pos.z > -29.46)

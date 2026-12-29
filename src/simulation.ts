@@ -1,3 +1,5 @@
+import { placeFoot, soleAt, type Sole } from './inStep'
+import { seatAt } from './officeState'
 import { atriumFloor, stairFloor, STOREY } from './towers'
 import {
   deckName,
@@ -154,6 +156,18 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
       addWall([36.38, 36.59, 29.79, 29.94], f)
     }
   })
+  const parked = seatAt(0)
+  const chair = world.createCollider(
+    RAPIER.ColliderDesc.cylinder(0.58, 0.315).setTranslation(parked.x, 0.45, parked.z)
+  )
+  let lastRoll = 0
+  function rollSeat(progress: number) {
+    if (progress === lastRoll) return
+    lastRoll = progress
+    const { x, z } = seatAt(progress)
+    chair.setTranslation({ x, y: 0.45, z })
+    world.step()
+  }
   const shutter = addWall([GATE - 1.46, GATE + 1.46, SILL - 0.119, SILL + 0.119])
   function hatch(raised: number) {
     const block = raised < 0.884
@@ -212,6 +226,8 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     targetYaw: number = yaw,
     targetPitch: number = pitch
   const rig = handheld()
+  const planted: (FootContact | undefined)[] = []
+  let feet: Sole[] = []
   const flights = plan.steps.filter((t) => t[3] - t[2] < 0.52 || t[1] - t[0] < 0.52)
   let vx = 0,
     vz = 0,
@@ -228,6 +244,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     run = 0,
     stairs = 0
   let sensitivity = 1,
+    distancePerStep = 0.765,
     stepSize = 1,
     stepTravel = -1,
     rng = 54321
@@ -266,6 +283,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     zoomDial = zoom = 1
     rack = 0
     rig.reset()
+    planted.length = feet.length = 0
     lastTread = ground(plan, x, z)
     floor = onRamp(x, z, deck)
       ? rampHeight(z)
@@ -393,8 +411,13 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     // Shorten the stride on a stair, settle on a tread and recover at the landing.
     const crossing = stairs * blend(0.15, 0.73, abs(eastbound ? dx : dz))
     const levelStep = 0.765 + 0.157 * blend(1.58, 3.16, pace) - 0.146 * water - 0.172 * low
-    const stride = max(0.32, levelStep * (1 - crossing) + runOfTread * crossing)
-    phase += delta / (stride * stepSize)
+    const lateral = blend(0.51, 0.975, abs(dx * cos(yaw) - dz * sin(yaw)) / max(0.001, pace))
+    const stride = max(
+      0.32,
+      (levelStep * (1 - lateral) + 0.344 * lateral) * (1 - crossing) + runOfTread * crossing
+    )
+    distancePerStep = stride * stepSize
+    phase += delta / distancePerStep
     const entering = groundY < SEA && before < 0.075 && water >= 0.075
     if (entering && delta > 0.00001 && travel - stepTravel > 0.196) phase = max(phase, 0.98)
     if (phase >= 1) {
@@ -404,13 +427,14 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
       const side = stepIndex % 2 === 0 ? 1 : -1
       const impulse = clamp((0.37 + 0.43 * pace + 0.17 * stairs) * (0.932 + 0.132 * random()), 0.46, 1.55)
       stepSize = 1 + (0.97 - stairs * 0.72) * (0.093 * (random() - 0.5) + 0.017 * side)
-      const offset = (0.1 + 0.021 * random()) * side
-      const footX = x + cos(yaw) * offset + dx * 0.108,
-        footZ = z - sin(yaw) * offset + dz * 0.108
+      const offset = 0.1045 + 0.011 * random()
+      const atFoot = placeFoot(plan, operator(), side, offset, dx, dz)
+      const footX = atFoot.x,
+        footZ = atFoot.z
       const office = air().office
-      const w = !tower && groundY < SEA ? max(0.42, water) : 0
-      onStep({
-        floor: groundY,
+      const w = !tower && atFoot.level < SEA ? max(0.42, water) : 0
+      const at = {
+        floor: atFoot.level,
         deck,
         x: footX,
         z: footZ,
@@ -423,7 +447,9 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
         velocityX: dx,
         velocityZ: dz,
         stair: stairs,
-      })
+      }
+      planted[side < 0 ? 0 : 1] = at
+      onStep(at)
       rig.plant(side, impulse, w, stairs, office)
     }
     walk = smooth(walk, blend(0.0, 0.94, pace), pace < 0.1 ? 7.81 : 12, dt)
@@ -487,13 +513,21 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     // Zero elapsed time must not feed the angular-velocity calculation.
     if (!(dt > 0) || !Number.isFinite(dt)) return
     const count = max(1, Math.ceil(dt * 100))
-    for (let i = 0; i < count; i++) tick(dt / count, input)
+    for (let i = 0; i < count; i++) {
+      tick(dt / count, input)
+      const p = operator()
+      feet = [soleAt(plan, p, -1, dt / count), soleAt(plan, p, 1, dt / count)]
+    }
   }
   function operator() {
     return {
       x,
       z,
       floor,
+      deck,
+      planted,
+      distancePerStep,
+      feet,
       angle: yaw,
       stride: walk,
       phase: (stepIndex + phase) * PI,
@@ -512,6 +546,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     settleLook,
     moveTo,
     locker,
+    rollSeat,
     hatch,
     car,
     ride,

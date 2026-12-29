@@ -63,7 +63,7 @@ try {
   assert.equal(report.video, 'tape')
   assert.equal(report.steady, '2')
   assert.ok(report.valid && report.contact && report.panels >= 350)
-  assert.ok(report.print.designs >= 270 && report.print.used < 1)
+  assert.ok(report.print.designs >= 459 && report.print.rows <= 4096 && report.print.rows > 0 && report.print.used < 1)
   console.log('Packed static geometry and contact map', report)
   // Step the real render loop at fixed instants. Player input and collision
   // tests cover the same transitions without frame stepping.
@@ -138,6 +138,9 @@ try {
     const pressure = () => ((1.936 - a.localHand.rotation.z) * 160) / 4.208
     evidence.head = [pressure()]
     o.control(35.32, 0, 0, 1, 1)
+    draw('steam-only','plant',14.25)
+    evidence.separate=[pressure(),Math.abs(a.hands[1].rotation.z-hands[1])]
+    o.plant(0,false)
     draw('idle-plant', 'plant', 15.4)
     evidence.head.push(pressure())
     evidence.needles = a.hands.map((m, i) => Math.abs(m.rotation.z - hands[i]))
@@ -190,6 +193,7 @@ try {
     Math.abs(e.head[0] - 50) < 0.3 && Math.abs(e.head[1] - 30) < 0.3,
     'Pump gauge should retain static pressure'
   )
+  assert.ok(Math.abs(e.separate[0]-50)<.3 && e.separate[1]<.03,'V-02 must not stop the independent return pump')
   assert.ok(e.needles[0] > 2 && e.needles[1] > 1.2 && e.needles[2] < 0.03)
   assert.ok(e.strike > 0.006 && Math.abs(e.bell) < 0.0001)
   assert.ok(e.smoke && e.clear)

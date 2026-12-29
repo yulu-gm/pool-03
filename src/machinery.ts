@@ -1,5 +1,7 @@
-import { type Kit, up, pi, dirX, dirZ, X, ivory, steel, red, ink, black } from './workshop'
+import { type Kit, up, pi, dirX, dirZ, X, ivory, steel, ink, black } from './workshop'
 import type { V } from './plan'
+import { buttonY, pilotY, instruments } from './starter'
+export { instruments, START_PUMP, STOP_PUMP, pumpStarter } from './starter'
 import {
   graphic,
   cream,
@@ -22,7 +24,6 @@ const green = 0x384e45,
   tar = 0x25241f,
   oil = 0x33291e,
   brass = 0x594731
-export const instruments = [-0.257, 0, 0.257]
 export const faceY = 1.629
 export const needleZ = 0.314
 export const takeoff: V = [-0.151, 1.243, 0.136]
@@ -199,14 +200,15 @@ export function cabinet(k: Kit) {
     graphic('mcc-selectors', 288, 26, (g, w, h) => {
       for (let i = 0; i < 3; i++) {
         const x = 48 + i * 96
-        g.fillStyle = '#323226'
-        g.fillRect(x - 38, 4, 76, 18)
-        type(g, ['HAND  AUTO', 'STOP', 'LOCAL  REMOTE'][i], x, 13, 10, cream, 72, 'bold monospace')
+        g.fillStyle = '#252824'
+        g.fillRect(x - 36, 3, 72, 20)
+        type(g, ['START', 'STOP', 'LOCAL  REM'][i], x, 13, i === 2 ? 11 : 14, cream, 64, 'bold sans-serif')
+        line(g, '#8c866b', 0.9, x - 35, 4, x + 35, 4)
       }
     }),
-    [0, 0.941, 0.227],
-    0.772,
-    0.055
+    [0, 0.945, 0.2327],
+    0.771,
+    0.054
   )
   const names = ['STEAM', 'MOTOR', 'SUPPLY']
   for (const [i, x] of instruments.entries()) {
@@ -215,59 +217,74 @@ export function cabinet(k: Kit) {
     print(plate('meter' + i, names[i], '', carbon, cream, 128, 34), [x, faceY - 0.15, 0.2604], 0.131, 0.03)
     // Compression rings, a dark gasket and the ridges on the pilot lens.
     shade([x, 1.268, 0.2268], 0.122, 0.119, 0.029, 0.44, X, 1)
-    cyl([x, 1.283, 0.243], 0.052, 0.036, 0x292925, 6, dirZ, 0.061, 28)
-    cyl([x, 1.283, 0.266], 0.049, 0.013, 0x706853, 52, dirZ, 0.052, 24)
-    cyl([x, 1.283, 0.276], 0.043, 0.013, 0x21211f, 27, dirZ, 0.046, 30)
-    k.ring([x, 1.283, 0.282], 0.038, 0.004, 0x817964, 1, X, 24, 6)
-    const color: V = i === 1 ? [0.964, 0.093, 0.012] : [0.021, 0.295, 0.098]
-    k.ball([x, 1.283, 0.279], [0.035, 0.035, 0.019], color, i === 2 ? 5 : i === 0 ? 43 : 44, X, 20)
-    for (const r of [0.017, 0.025, 0.032]) {
-      const z = 0.279 + 0.019 * Math.sqrt(1 - (r / 0.035) ** 2)
-      k.ring([x, 1.283, z], r, 0.00071, i === 1 ? 0x84210f : 0x174938, 27, X, 23, 4)
-    }
+    cyl([x, pilotY, 0.243], 0.052, 0.036, 0x292925, 6, dirZ, 0.061, 28)
+    cyl([x, pilotY, 0.266], 0.049, 0.013, 0x706853, 52, dirZ, 0.052, 24)
+    cyl([x, pilotY, 0.276], 0.043, 0.013, 0x21211f, 27, dirZ, 0.046, 30)
+    k.ring([x, pilotY, 0.282], 0.038, 0.004, 0x817964, 1, X, 24, 6)
     box([x, 1.189, 0.228], [0.117, 0.041, 0.005], tar, 6)
     print(
-      plate('pilot' + i, ['FLOW', 'IDLE', 'LINE'][i], '', carbon, cream, 110, 40),
+      plate('pilot' + i, ['RUN', 'IDLE', 'LINE'][i], '', carbon, cream, 110, 40),
       [x, 1.189, 0.231],
       0.113,
       0.037
     )
     shade([x, 1.063, 0.22665], 0.104, 0.104, 0.048, 0.57, X, 1)
-    cyl([x, 1.075, 0.234], 0.054, 0.018, 0x302e25, 7, dirZ, 0.055, 28)
-    cyl([x, 1.075, 0.247], 0.048, 0.012, 0x756e5f, 52, dirZ, 0.05, 32)
-    cyl([x, 1.075, 0.254], 0.042, 0.013, 0x23241e, 27, dirZ, 0.043, 24)
-    if (i !== 1)
-      for (const s of [-1, 1])
-        box([x + s * 0.039, 1.125, 0.228], [0.003, 0.015, 0.003], ink, 6, [0, 0, -0.653 * s])
-    if (i === 1) {
-      cyl([x, 1.075, 0.268], 0.031, 0.032, 0x62251a, 27, dirZ, 0.031, 20)
+    cyl([x, buttonY, 0.234], 0.054, 0.018, 0x302e25, 7, dirZ, 0.055, 28)
+    cyl([x, buttonY, 0.247], 0.048, 0.012, 0x756e5f, 52, dirZ, 0.05, 32)
+    cyl([x, buttonY, 0.254], 0.042, 0.013, 0x23241e, 27, dirZ, 0.043, 24)
+    for (const r of [0.017, 0.025, 0.032]) {
+      const height = 0.279 + 0.019 * Math.sqrt(1 - (r / 0.035) ** 2)
+      k.ring([x, pilotY, height], r, 0.00069, 0x8a4822, 27, X, 26, 4)
+    }
+    // Dirt accumulates below the guard. Two short scrapes expose the
+    // primer where the operator brushed the case with a key ring.
+    shade([x + 0.007, 1.031, 0.22682], 0.081, 0.027, 0.021, i === 2 ? 0.148 : 0.247, X, 0.8)
+    if (i !== 2) {
+      const off = i === 0 ? 0.052 : -0.059
+      for (const side of [-1, 1])
+        rect(
+          [x + off + 0.0085 * side, 1.026 + 0.003 * side, 0.22696],
+          side < 0 ? 0.018 : 0.008,
+          0.00125,
+          side < 0 ? 0x514b3e : 0x9e967c,
+          26,
+          [0, 0, -off * 6]
+        )
+    }
+    // Each legend has a stamped steel bed and a pair of drive pins.
+    bevel([x, 0.945, 0.229], [0.219, 0.046, 0.006], 0x5f5d50, 26, 0.002)
+    for (const side of [-1, 1]) screw(k, [x + side * 0.101, 0.945, 0.232], 0.0038, 0x897e64)
+    if (i === 0) {
+      // A shrouded green flush button. The red stop head next to it
+      // remains proud of the steel even at the bottom of its stroke.
       k.lathe(
-        [x, 1.075, 0.275],
+        [x, buttonY, 0.258],
         [
-          [0.021, 0],
-          [0.04, 0.002],
-          [0.045, 0.006],
-          [0.045, 0.019],
-          [0.04, 0.024],
-          [0.023, 0.026],
-          [0, 0.027],
+          [0.041, 0],
+          [0.041, 0.034],
+          [0.039, 0.038],
+          [0.036, 0.038],
+          [0.035, 0.034],
+          [0.035, 0],
         ],
-        red,
+        0x383932,
         27,
         dirZ,
-        28
+        30
       )
-      k.ring([x, 1.075, 0.3], 0.028, 0.0016, 0x712216, 27, X, 24, 5)
-    } else
-      at([x, 1.075, 0.261], [0, 0, i === 0 ? 0.653 : -0.653], () => {
+      k.ring([x, buttonY, 0.2956], 0.0375, 0.00134, 0x7a7466, 52, X, 30, 6)
+    } else if (i === 1) {
+      k.ring([x, buttonY, 0.261], 0.029, 0.0021, 0x504c40, 6, X, 24, 5)
+    } else {
+      for (const s of [-1, 1])
+        box([x + s * 0.039, 1.125, 0.228], [0.003, 0.015, 0.003], ink, 6, [0, 0, -0.653 * s])
+      at([x, buttonY, 0.261], [0, 0, 0.653], () => {
         cyl(X, 0.037, 0.037, 0x353632, 27, dirZ, 0.038, 22)
-        for (const a of [-1, 1]) {
-          box([a * 0.017, 0, 0.023], [0.01, 0.035, 0.017], tar, 27)
-        }
+        for (const a of [-1, 1]) box([a * 0.017, 0, 0.023], [0.01, 0.035, 0.017], tar, 27)
         bevel([0, 0, 0.033], [0.028, 0.072, 0.043], 0x252623, 27, 0.006)
         box([0, 0.021, 0.055], [0.006, 0.026, 0.003], 0xd5c8a9, 26)
       })
-
+    }
     cyl([x, 2.031, -0.016], 0.048, 0.079, steel, 7, X, 0.048, 8)
     pipe(
       [
@@ -285,10 +302,21 @@ export function cabinet(k: Kit) {
       9
     )
   }
+  bevel([0, 1.865, 0.229], [0.418, 0.096, 0.007], 0x534f42, 26, 0.002)
   print(
-    plate('panel', 'PUMP  CONTROL', 'PLANT   02  /  MCC', carbon, cream, 246, 74),
-    [0, 1.865, 0.227],
-    0.308,
+    graphic('platepanel', 246, 74, (g, w, h) => {
+      g.fillStyle = '#202725'
+      g.fillRect(0, 0, w, h)
+      g.strokeStyle = '#b9aa81'
+      g.lineWidth = 2
+      g.strokeRect(4, 4, w - 8, h - 8)
+      type(g, 'P-02   DRAIN RETURN', w / 2, 25, 28, cream, w - 20)
+      line(g, '#c1b99d', 1.5, 11, 43, w - 11, 43)
+      type(g, 'MOTOR STARTER   /   230 V   3 PH', w / 2, 55, 14, cream, w - 24, 'bold monospace')
+      stain(g, w, h, 0.169)
+    }),
+    [0, 1.865, 0.233],
+    0.366,
     0.089
   )
   print(hazardSign(), [-0.289, 0.831, 0.227], 0.149, 0.134, [0, 0, 0.013])
@@ -296,7 +324,7 @@ export function cabinet(k: Kit) {
   text('02', [0, 0.834, 0.23], 0.274, 0.145, 0x282b27, 24)
   print(serviceLabel('M02–4432', 'PLANT  02', '1991'), [0.304, 0.223, 0.227], 0.157, 0.074, [0, 0, -0.043])
   for (const s of [-1, 1]) {
-    screw(k, [s * 0.174, 1.868, 0.227], 0.006, steel)
+    screw(k, [s * 0.195, 1.868, 0.2325], 0.006, steel)
     for (const y of [0.349, 0.628]) screw(k, [s * 0.366, y, 0.257], 0.006, iron)
   }
   box([0, 0.486, 0.231], [0.721, 0.302, 0.012], 0x313931, 6)
@@ -313,7 +341,7 @@ export function cabinet(k: Kit) {
     [-0.426, 1.902, 0.034, 0.07],
     [0.426, 1.902, 0.029, 0.031],
     [-0.367, 0.627, 0.031, 0.043],
-    [0.171, 1.866, 0.028, 0.029],
+    [0.195, 1.821, 0.028, 0.017],
     [-0.426, 0.168, 0.021, 0.029],
   ])
     print(oxideRun, [x, y - 0.5 * len, 0.2267], w, len)

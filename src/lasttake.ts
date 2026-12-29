@@ -272,7 +272,7 @@ function salt(group: T.Group) {
     },
   }
 }
-// Only the original recording sees this coat. A real five-riser cycle
+// The same coat crosses the garage tape and the silvered cabinet. A five-riser cycle
 // plants the shoes on the same 415 mm treads used by the walking capsule.
 export function original(scene: T.Scene, studio: Studio) {
   const group = new T.Group()
@@ -634,8 +634,16 @@ export function original(scene: T.Scene, studio: Studio) {
   return {
     play,
     corridor,
+    // The forward pass never sees this visitor. Keep their stride,
+    // brief turn of the head and jacket consistent with the garage dub.
+    passing(t: number) {
+      const {x,z}=corridor(t + .361)
+      group.position.set(12.183 - 44.86,0,5.944+8.437 - .185*.661/.548)
+      return {x:x+group.position.x,z:z+group.position.z}
+    },
     reflect: surface.reflect,
     hide() {
+      group.position.set(0,0,0)
       group.visible = false
     },
   }

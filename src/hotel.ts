@@ -348,14 +348,23 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
 function guest(k: Kit, tag: string) {
   const { box } = k
   const serial = Number(tag)
-  const leaf = [0x79533e, 0x775039, 0x81583e, 0x76513c, 0x7d5239][serial % 5]
-  const casing = 0x65432d
+  // The rooms at the trolley turns received replacement locksets and
+  // lower panels. Keep the older, darker outer casings on these doors.
+  const repaired = serial === 513 || serial === 516 || serial === 534 || serial === 535
+  const leaf = [0x79533e, 0x684333, 0x855a3e, 0x714837, 0x7d5239][serial % 5]
+  const casing = serial < 525 ? 0x65432d : 0x5d3b2a
+  const veneer = [0x674333, 0x724834, 0x613f2f, 0x6b4734][serial % 4]
   box([0, 1.1605, 0.1015], [1.109, 2.317, 0.019], ink)
   // Each square millimetre belongs to one stile, rail or field. The
   // mouldings bed over the joints, with no veneer laid over a full leaf.
   for (const a of [-1, 1]) box([0.47625 * a, 1.161, 0.115], [0.1365, 2.301, 0.02], leaf, 33)
   const panel = (lo: number, hi: number, field = false) =>
-    box([0, (lo + hi) / 2, 0.115], [0.816, hi - lo, 0.02], field ? 0x694633 : leaf, field ? 33 : 2)
+    box(
+      [0, (lo + hi) / 2, 0.115],
+      [0.816, hi - lo, 0.02],
+      field ? (repaired && hi < 1 ? 0x865b3b : veneer) : leaf,
+      field ? 33 : 2
+    )
   panel(0.0105, 0.219)
   panel(0.887, 1.0975)
   panel(2.1485, 2.3115)
@@ -402,9 +411,9 @@ function guest(k: Kit, tag: string) {
       i === 1 ? leaf : casing,
       2
     )
-  const plate = serial % 6 === 1 ? 0x9d8059 : 0x85633e
+  const plate = repaired ? 0xb28f57 : serial % 6 === 1 ? 0x9d8059 : 0x806040
   box([0, 0.114, 0.127], [1.017, 0.17, 0.004], plate, 14)
   box([0, 0.017, 0.125], [1.076, 0.024, 0.014], 0x342f26, 6)
   box([0, 0.025, 0.134], [1.073, 0.008, 0.004], 0x987047, 14)
-  roomLock(k, tag)
+  roomLock(k, tag, repaired)
 }

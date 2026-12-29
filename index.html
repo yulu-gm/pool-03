@@ -10,6 +10,9 @@
  <link rel="stylesheet" href="./src/style.css">
 </head>
 <body data-mode="loading" data-picture="tape" data-hints="compact">
+ <script data-leader>
+   if (new URLSearchParams(location.search).has('scene')) document.body.dataset.cue = 'locate'
+ </script>
  <main id="frame">
    <canvas id="view" aria-label="第一人称漫游，点击进入，使用 WASD 移动，按 Esc 查看控制选项"></canvas>
    <div id="finder" aria-hidden="true">
@@ -98,6 +101,7 @@
        </div>
        <button type="button" id="order-copy">查看交班单原件</button>
        <details id="field-notes"><summary>随班记录</summary><dl id="notebook"></dl></details>
+       <button type="button" id="last-look" hidden>▶　7 月 18 日　随身机回看　／　访客登记处</button>
        <div id="sound-reel" hidden></div>
        <div id="attachments"></div>
        <div class="carbon tail"><span id="nameplate">接班人签字　____________</span><span id="file-count"></span></div>
@@ -139,6 +143,17 @@
        <p>在客房走廊找 188 中庭和楼梯间。前台对面的电梯还在运转，进轿厢后再按一次按钮。</p><h3>通往上层</h3><p>B1 东北角的装卸坡道上通 06 层电话交换机房。旅馆的南楼梯可到 06 层和 07 层。</p></div>
      </aside>
    </section>
+ </dialog>
+ <dialog id="check-deck" aria-labelledby="check-caption">
+    <header><span id="check-caption">访客登记处　／　随身机回看</span><button type="button" id="close-check" aria-label="返回交班单">返回　×</button></header>
+    <canvas id="check-window" width="576" height="432" aria-label="办公区现场录像，放大后可拖动"></canvas>
+    <div>
+      <button type="button" id="roll-check">播放</button>
+      <button type="button" id="prev-check" aria-label="上一帧">‹</button>
+      <input type="range" min="0" step="1" value="0" id="frame-check" aria-label="查看拍到的原始画面">
+      <button type="button" id="next-check" aria-label="下一帧">›</button>
+      <button type="button" id="check-detail" aria-pressed="false">局部放大</button>
+    </div>
  </dialog>
  <script type="module" src="./src/main.ts"></script>
 </body></html>

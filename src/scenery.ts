@@ -1,11 +1,20 @@
+import { wearSpots } from './paperCut'
+import { oldPaste } from './redecorating'
+import { backupPack, backups } from './backupLight'
+import { swivel } from './dubbing'
+import { seatAt } from './officeState'
 import * as T from 'three'
 import { cobwebs } from './silk'
+import { timeBoard } from './timeoffice'
+import { layIn, fitCeiling } from './layin'
+import { floodplain, fitFlood } from './floodplain'
 import { tenancy } from './tenancy'
 import { gallery } from './gallery'
 import { wetProps, plumbing } from './plumbing'
 import { locker, outlet, airGrille } from './utility'
 import { waxSmoke } from './bakery'
 import { exhibits } from './receiver'
+import { controls } from './reach'
 import { bellButton } from './reservations'
 import { officeDoor } from './doors'
 import { halfLoaded, playKey } from './analogue'
@@ -20,7 +29,7 @@ import { mistJet } from './steam'
 import { type Plan } from './plan'
 import { atelier, type Uniforms } from './workshop'
 import { services } from './services'
-import { valveWheel, instruments, faceY, needleZ, needle, takeoff } from './machinery'
+import { valveWheel, pumpStarter, instruments, faceY, needleZ, needle, takeoff } from './machinery'
 import { millwork, passageFinish } from './millwork'
 import { atrium } from './atrium'
 import { decorate } from './party'
@@ -43,6 +52,10 @@ export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.G
     ['motel', 'sill', 'green', 'bench', 'hotel-seal', 'atrium', 'court-base'].includes(o.kind)
   for (const o of [
     ...plan.sets,
+    ...wearSpots,
+    ...layIn(plan),
+    ...floodplain(plan),
+    ...backups(),
     { kind: 'court-base', p: [15.45, 0, 35.32] as [number, number, number], r: 0, tag: '', size: 0 },
     ...passageFinish(plan),
     ...plan.prop.filter((o) =>
@@ -54,13 +67,18 @@ export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.G
     // A whole batch may only be culled if all its members share the same wing.
     // Never batch an eight-storey elevation with a bedside lamp or palm.
     // This also keeps the expensive leaves out of the opposite passage.
-    const key = inWell(o)
-      ? o.kind === 'motel' || o.kind === 'sill'
-        ? 'well-' + Math.floor(o.p[1] / 6.42) + '-' + (o.kind === 'sill' ? 'ledges' : o.tag.split('-')[1])
-        : o.kind === 'atrium'
-          ? 'roof'
-          : 'planting-' + Math.floor(x / 5) + '-' + Math.floor(z / 4)
-      : [Math.floor(x / 8), Math.floor(z / 8), wing(o)].join(',')
+    // Perimeter trims reach the far side of a grid cell and can tie a
+    // hotel floor to a visible office. Keep the lay-in grid separate.
+    const key =
+      o.kind === 'layin'
+        ? ['grid', Math.floor(x / 9), Math.floor(z / 8)].join(',')
+        : inWell(o)
+          ? o.kind === 'motel' || o.kind === 'sill'
+            ? 'well-' + Math.floor(o.p[1] / 6.42) + '-' + (o.kind === 'sill' ? 'ledges' : o.tag.split('-')[1])
+            : o.kind === 'atrium'
+              ? 'roof'
+              : 'planting-' + Math.floor(x / 5) + '-' + Math.floor(z / 4)
+          : [Math.floor(x / 8), Math.floor(z / 8), wing(o)].join(',')
     if (!batches.has(key)) batches.set(key, [])
     batches.get(key)!.push(o)
   }
@@ -69,6 +87,26 @@ export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.G
     const k = studio.kit()
     for (const item of objects)
       k.at(item.p, item.r, () => {
+        if (item.kind === 'loss') {
+          oldPaste(k, item)
+          return
+        }
+        if (item.kind === 'ni-cd') {
+          backupPack(k)
+          return
+        }
+        if (item.kind === 'key-board') {
+          timeBoard(k)
+          return
+        }
+        if (item.kind === 'layin') {
+          fitCeiling(k, item)
+          return
+        }
+        if (item.kind === 'highwater') {
+          fitFlood(k, item)
+          return
+        }
         if (wetProps.includes(item.kind)) {
           plumbing(k, item)
           return
@@ -118,6 +156,8 @@ export function scenery(plan: Plan, u: Uniforms) {
   const liftSignal = (u.liftSignal = { value: new T.Vector3(5, 0, 0) })
   const transport = (u.transport = { value: new T.Vector2(-10, -1) })
   const occlusion = horizon(plan)
+  const handShade = (u.handShade = { value: new T.Vector4() })
+  handShade.value.w = 0
   const studio = atelier(u, plan)
   const smoke = waxSmoke(u)
   const vapor = mistJet(u)
@@ -125,6 +165,21 @@ export function scenery(plan: Plan, u: Uniforms) {
   group.add(vapor, smoke.plumes)
   const threads = cobwebs(u, group)
   const { sections, upstairs, contact } = dress(plan, studio, group)
+  const baseKit = studio.kit(),
+    cushionKit = studio.kit()
+  swivel(baseKit, 0x5b3e2c, 'spider')
+  swivel(cushionKit, 0x5b3e2c, 'seat')
+  const spider = baseKit.finish(),
+    cushion = cushionKit.finish()
+  group.add(spider, cushion)
+  function rollSeat(progress: number, settle = 0) {
+    const { x, z, turn } = seatAt(progress)
+    spider.position.set(x, 0, z)
+    spider.rotation.y = 0.392 + 0.086 * progress
+    cushion.position.copy(spider.position)
+    cushion.rotation.y = turn + settle
+  }
+  rollSeat(0)
   const reader = playback(u)
   const evidence = items(studio, group)
   const casework = exhibits(studio, group)
@@ -156,10 +211,13 @@ export function scenery(plan: Plan, u: Uniforms) {
   const lever = switchKit.finish()
   lever.position.set(GATE, TRANSFER[1] - 0.094, TRANSFER[2] + 0.348)
   group.add(shutter, key, lever, reader.screen)
-  function archive(raised: number, power: number, age = 1) {
+  function plant(speed: number, requested: boolean, battery = 0) {
+    u.plantState.value.set(speed, battery, requested ? 1 : 0, 1)
+  }
+  function archive(raised: number, power: number, age = 1, blade = power) {
     shutter.position.y = raised * 2.544
     key.position.z = SILL + 0.184 - (age >= 0 && age < 0.251 ? 0.022 * Math.sin((age / 0.251) * Math.PI) : 0)
-    lever.rotation.x = -power * 2.643
+    lever.rotation.x = -blade * 2.643
     u.blackout.value = 1 - power
   }
   archive(0, 0)
@@ -189,6 +247,13 @@ export function scenery(plan: Plan, u: Uniforms) {
     group.add(mesh)
     return mesh
   })
+  const starter = pumpStarter(studio, group)
+  const reach = controls(
+    studio,
+    group,
+    { green: starter.buttons[0], red: starter.buttons[1], bell: cap, breaker: lever },
+    handShade.value
+  )
   const gaugeKit = studio.kit()
   needle(gaugeKit, 0.08)
   const localHand = gaugeKit.finish()
@@ -221,6 +286,7 @@ export function scenery(plan: Plan, u: Uniforms) {
         : Math.sin(Math.min(1, elapsed / 0.168) * Math.PI) * 0.014 +
           0.005 * Math.sin(elapsed * 97) * Math.exp(-9 * elapsed)
     cap.position.y = COUNTER[1] - spring
+    spider.visible = cushion.visible = eye.y < 3.2 && eye.z > -12 && eye.z < 24 && eye.x < 32
     const moon = eye.x > 21 && eye.x < 36.4 && eye.z < -30.5
     reader.screen.visible = !moon && eye.x > 36 && eye.z < -30
     const frame = reader.state().current,
@@ -263,16 +329,20 @@ export function scenery(plan: Plan, u: Uniforms) {
     vapor.visible =
       eye.y < 3.46 && u.steam.value > 0.001 && eye.x > 32 && eye.x < 56.7 && eye.z < 26.16 && eye.z > 5.16
     wheel.visible = eye.y < 3.46 && eye.x > 26 && eye.z > 1 && eye.z < 30
+    starter.update(u.plantState.value.x, u.plantState.value.z > 0.5, now, eye)
+    reach.update(now, eye)
     localHand.visible = wheel.visible
     for (const hand of hands) hand.visible = wheel.visible
     if (wheel.visible) {
       const line = u.steam.value,
+        rate = u.plantState.value.x,
         vibration = line * 0.015 * Math.sin(now * 18.3)
       // The check valve holds 30 psi of static head after the pump
       // coasts down from 50 psi. This gauge measures water, not steam.
-      localHand.rotation.z = 1.936 - ((30 + 20 * line) * 4.208) / 160 + 0.0053 * line * Math.sin(23.21 * now)
+      localHand.rotation.z =
+        1.936 - ((30 + 20 * rate * rate) * 4.208) / 160 + 0.0053 * rate * Math.sin(23.21 * now)
       hands[0].rotation.z = 1.936 - line * 2.63 + vibration
-      hands[1].rotation.z = 1.749 - line * 1.518 + vibration * 0.736
+      hands[1].rotation.z = 1.749 - rate * 1.518 + 0.011 * rate * Math.sin(now * 17.82)
       hands[2].rotation.z = -1.074 + 0.009 * Math.sin(now * 21.34)
     }
   }
@@ -316,6 +386,7 @@ export function scenery(plan: Plan, u: Uniforms) {
     group,
     tick,
     chime,
+    reach,
     evidence,
     casework,
     parts: { tape, keycap, cap, lever, key, hands, localHand, plumes: smoke.plumes },
@@ -325,6 +396,8 @@ export function scenery(plan: Plan, u: Uniforms) {
     studio,
     wheel,
     leaves,
+    rollSeat,
+    plant,
     control,
     cast,
     emergency,

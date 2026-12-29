@@ -1,12 +1,19 @@
 import * as T from 'three'
 import { ground, type Plan } from './plan'
+import type { FootContact } from './simulation'
+import type { Sole } from './inStep'
+import { reflectedOperator } from './reflectedOperator'
 
 // A single articulated operator drives both the pool shadow and the low-light
-// security feed. Never add the body to the first-person scene.
+// security feed. The viewfinder draws just the downward-facing subset.
 export interface Operator {
   x: number
   z: number
   floor: number
+  distancePerStep?: number
+  deck?: number
+  planted?: (FootContact | undefined)[]
+  feet?: Sole[]
   angle: number
   stride: number
   phase: number
@@ -224,6 +231,8 @@ export function createOperator(plan: Plan, sun: T.Vector3, mobile: boolean) {
       )
       const level = T.MathUtils.clamp(ground(plan, ankle.x, ankle.z), p.floor - 0.21, p.floor + 0.22)
       ankle.y = level + 0.075 + p.stride * lift * (0.116 + 0.079 * p.step)
+      const foot = p.feet?.[sign < 0 ? 0 : 1]
+      if (foot) ankle.set(foot.x, foot.y, foot.z)
       const knee = bend(hip, ankle, local(new T.Vector3(), sign * 0.24, 0, 1), 0.416)
       line(knee, hip, 0.099)
       ell(knee, 0.081)
@@ -300,12 +309,21 @@ export function createOperator(plan: Plan, sun: T.Vector3, mobile: boolean) {
        gl_FragColor=vec4(vec3(shade*tint*(.085+.462*facing+.236*rim*rim)*(.89+fleck*.22)),1.);
      }`,
   })
+  let reflection: ReturnType<typeof reflectedOperator> | undefined
+  const wardrobe = () => (reflection ??= reflectedOperator(mobile))
   function monitor(
     renderer: T.WebGLRenderer,
     viewer: T.PerspectiveCamera,
     security: T.PerspectiveCamera,
-    p: Operator
+    p: Operator,
+    glass = false
   ) {
+    // The key cabinet is the only close, colour view of the operator.
+    // Keep the original shadow and monochrome archive poses independent.
+    if (glass) {
+      wardrobe().draw(renderer, viewer, security, p)
+      return
+    }
     pose(viewer, p)
     const clearing = renderer.autoClear
     scene.overrideMaterial = monitorMaterial
@@ -317,5 +335,5 @@ export function createOperator(plan: Plan, sun: T.Vector3, mobile: boolean) {
       scene.overrideMaterial = null
     }
   }
-  return { uniforms, draw, monitor }
+  return { uniforms, draw, monitor, wardrobe }
 }

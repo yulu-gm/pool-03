@@ -9,6 +9,7 @@ import { mkdirSync, statSync } from 'node:fs'
 const url = process.env.TARGET || pathToFileURL(resolve('dist/POOL-03.html')).href + '?qa'
 const mobile = process.argv.includes('--mobile'),
   quiet = mobile || process.argv.includes('--quiet')
+const checkVisit = !quiet && process.argv.includes('--reflection')
 const dir = process.env.BUCKET || 'checks/story' + (mobile ? '-mobile' : '')
 mkdirSync(dir, { recursive: true })
 const browser = await chromium.launch({
@@ -152,6 +153,12 @@ try {
   await leave()
   const n = await p.evaluate(() => handoff.report().track)
   assert.ok(n > 14, 'No movement recorded')
+  if (checkVisit) {
+    await move(18.71, 6.437, -1.66, -0.032)
+    await check(() => handoff.secondLook.status().persistent)
+    assert.ok((await p.evaluate(() => handoff.secondLook.status().frames)) >= 12)
+    console.log('Glass filmed. Moving on to the shutter')
+  }
   await move(47.16, -28.81, 0, -0.067)
   await use('升起卷帘门')
   await check(() => estate.report().raised > 0.999)
@@ -178,8 +185,17 @@ try {
   await shot('number')
   await stage(3)
   await shot('freeze')
+  if (checkVisit) {
+    await check(() => engine.objects.reader.state().camcorder)
+    await p.waitForTimeout(1610)
+    assert.match(await p.evaluate(() => handoff.translation()), /随身机输入/)
+    await shot('return')
+    assert.equal(await p.evaluate(() => handoff.report().stage), 3)
+    console.log('CRT shows July 18 camera return after July 17 STOP')
+  }
   assert.ok(await p.evaluate(() => engine.review.state().frames > 18))
   await use('离开电视')
+  if (checkVisit) await check(() => !engine.objects.reader.state().camcorder)
   await p.waitForTimeout(782)
   await move(25.07, 35.48, 1.512, -0.118)
   await use('按响前台铃')

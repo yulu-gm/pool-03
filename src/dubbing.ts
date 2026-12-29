@@ -13,14 +13,16 @@ const casework = 0x756c58,
 
 // A worn typist's chair. The thin black piping between the two upholstery
 // shells follows their rounded perimeter even when seen from behind.
-function swivel(k: Kit, colour: number) {
+export function swivel(k: Kit, colour: number, part: 'all' | 'spider' | 'seat' = 'all') {
   const { at, rod, cyl, box, shell, bevel } = k
+  if(part!=='seat'){
   k.shade([0, 0.0016, 0], 0.561, 0.501, 0.126, 0.622, up, 0.782)
   for (let i = 0; i < 5; i++)
     at(X, (i * 2 * pi) / 5, () => {
       box([0, 0.101, 0.157], [0.041, 0.034, 0.268], trim, 26, [0.155, 0, 0])
       box([0, 0.118, 0.157], [0.028, 0.006, 0.259], 0x827f73, 1, [0.155, 0, 0])
       cyl([0, 0.071, 0.279], 0.018, 0.047, black, 6, X, 0.021, 9)
+      if(part==='spider') k.shade([0,.0015,.284],.086,.111,.034,.79,up,.62)
       at([0, 0.028, 0.279], i * 0.781, () => {
         for (const s of [-1, 1]) cyl([0.012 * s, 0, 0.012], 0.028, 0.019, black, 6, dirX, 0.028, 10)
         box([0, 0.01, 0.006], [0.014, 0.034, 0.045], trim, 7)
@@ -29,6 +31,8 @@ function swivel(k: Kit, colour: number) {
   cyl([0, 0.14, 0], 0.049, 0.099, black, 6, X, 0.052, 14)
   cyl([0, 0.267, 0], 0.026, 0.166, steel, 1)
   for (const y of [0.183, 0.228, 0.272]) cyl([0, y, 0], 0.042, 0.049, trim, 6, X, 0.039, 12)
+  if(part==='spider')return
+  }
   bevel([0, 0.343, 0], [0.283, 0.051, 0.207], 0x252926, 7, 0.013)
   rod([0.073, 0.351, 0], [0.27, 0.307, -0.087], 0.008, steel, 1)
   rod([0.248, 0.31, -0.081], [0.303, 0.299, -0.099], 0.015, black, 6)

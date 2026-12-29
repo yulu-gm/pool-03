@@ -17,22 +17,42 @@ export function printShop() {
   const ctx = sheet.getContext('2d', { alpha: true })!
   const printed = new Map<string, number[]>()
   type R = { x: number; y: number; w: number; h: number }
+  const pad = 4
+  const bleed: R[] = []
   let available: R[] = [{ x: 0, y: 0, w: sheet.width, h: sheet.height }]
-  let height = 0,
+  let rows = 0,
     area = 0
   const map = new T.CanvasTexture(sheet)
   map.anisotropy = 4
-  function place({ key, w, h, draw }: Mark) {
+  function place({ key, w: width, h: height, draw }: Mark) {
     const found = printed.get(key)
     if (found) return found
-    const pad = 4
     // Split free rectangles at each occupied edge. Narrow spines and long
     // keyboard legends can then share the gaps around large paper forms.
-    const W = w + pad * 2,
-      H = h + pad * 2
-    const slot = available
-      .filter((b) => b.w >= W && b.h >= H)
-      .sort((a, b) => a.y - b.y || a.h * a.w - b.h * b.w)[0]
+    // The narrowest shelf often fits a vertical spine or a turned
+    // room number. Minimise the occupied bottom edge, then take the
+    // leftmost gap. Keep the native artwork resolution and four gutters.
+    let slot: R | undefined,
+      w = 0,
+      h = 0,
+      spin = 0,
+      best = Infinity
+    for (const gap of available) {
+      for (let quarter = 0; quarter < 2; quarter++) {
+        const a = quarter ? height : width,
+          b = quarter ? width : height
+        if (a + pad * 2 > gap.w || b + pad * 2 > gap.h) continue
+        const score = (gap.y + b) * sheet.width + gap.x
+        if (score >= best) continue
+        best = score
+        spin = quarter
+        slot = gap
+        w = a
+        h = b
+      }
+    }
+    const W = w + 2 * pad,
+      H = h + 2 * pad
     if (!slot) throw Error('Print sheet full at ' + key + ' (' + printed.size + ' pieces)')
     const x = slot.x + pad,
       y = slot.y + pad
@@ -66,12 +86,13 @@ export function printShop() {
         )
     )
     area += W * H
-    height = Math.max(height, bottom)
+    rows = Math.max(rows, bottom)
     const uv = [
       (x + 0.67) / sheet.width,
       1 - (y + h - 0.67) / sheet.height,
       (w - 1.34) / sheet.width,
       (h - 1.34) / sheet.height,
+      spin,
     ]
     printed.set(key, uv)
     ctx.save()
@@ -79,16 +100,13 @@ export function printShop() {
     ctx.beginPath()
     ctx.rect(0, 0, w, h)
     ctx.clip()
-    draw(ctx, w, h)
-    ctx.restore()
-    // Extend colour under the gutters without growing the labelled plane.
-    for (let i = 1; i <= pad; i++) {
-      ctx.drawImage(sheet, x, y, w, 1, x, y - i, w, 1)
-      ctx.drawImage(sheet, x, y + h - 1, w, 1, x, y + h - 1 + i, w, 1)
-      ctx.drawImage(sheet, x, y - pad, 1, h + pad * 2, x - i, y - pad, 1, h + pad * 2)
-      ctx.drawImage(sheet, x + w - 1, y - pad, 1, h + pad * 2, x + w - 1 + i, y - pad, 1, h + pad * 2)
+    if (spin) {
+      ctx.translate(w, 0)
+      ctx.rotate(Math.PI * 0.5)
     }
-    map.needsUpdate = true
+    draw(ctx, width, height)
+    ctx.restore()
+    bleed.push({ x, y, w, h })
     return uv
   }
   type LabelUV = T.BufferAttribute | T.InterleavedBufferAttribute
@@ -100,19 +118,55 @@ export function printShop() {
   function compose() {
     queue.sort((a, b) => b.art.h - a.art.h || b.art.w - a.art.w)
     for (const { art, uv, first, end } of queue) {
-      const [x, y, w, h] = place(art)
+      const [x, y, w, h, spin] = place(art)
       for (let i = first; i < end; i++) {
-        uv.setXY(i, x + w * uv.getX(i), y + h * uv.getY(i))
+        const u = uv.getX(i),
+          v = uv.getY(i)
+        uv.setXY(i, x + w * (spin ? v : u), y + h * (spin ? 1 - u : v))
       }
       uv.needsUpdate = true
     }
     queue.length = 0
+    if (!bleed.length) return
+    // Do not repeatedly read the draw target while painting into it.
+    // Stack the two outer rows of every label on a narrow scratch sheet,
+    // extend them, then sample the columns including the four corners.
+    // At no point do we need a second full-size atlas.
+    const edges = document.createElement('canvas')
+    const n = bleed.length * 2
+    edges.width = bleed.reduce((a, r) => Math.max(a, r.w), 0)
+    edges.height = n
+    const copy = edges.getContext('2d')!
+    ctx.save()
+    ctx.imageSmoothingEnabled = false
+    for (const [i, { x, y, w, h }] of bleed.entries()) {
+      copy.drawImage(sheet, x, y, w, 1, 0, i * 2, w, 1)
+      copy.drawImage(sheet, x, y + h - 1, w, 1, 0, i * 2 + 1, w, 1)
+    }
+    for (const [i, { x, y, w, h }] of bleed.entries()) {
+      ctx.drawImage(edges, 0, i * 2, w, 1, x, y - pad, w, pad)
+      ctx.drawImage(edges, 0, i * 2 + 1, w, 1, x, y + h, w, pad)
+    }
+    edges.width = n
+    edges.height = bleed.reduce((a, r) => Math.max(a, r.h), 0) + pad * 2
+    for (const [i, { x, y, w, h }] of bleed.entries()) {
+      copy.drawImage(sheet, x, y - pad, 1, h + pad * 2, i * 2, 0, 1, h + pad * 2)
+      copy.drawImage(sheet, x + w - 1, y - pad, 1, h + pad * 2, i * 2 + 1, 0, 1, h + pad * 2)
+    }
+    for (const [i, { x, y, w, h }] of bleed.entries()) {
+      ctx.drawImage(edges, i * 2, 0, 1, h + pad * 2, x - pad, y - pad, pad, h + pad * 2)
+      ctx.drawImage(edges, i * 2 + 1, 0, 1, h + pad * 2, x + w, y - pad, pad, h + pad * 2)
+    }
+    ctx.restore()
+    edges.width = edges.height = 0
+    bleed.length = 0
+    map.needsUpdate = true
   }
   return {
     map,
     register,
     compose,
-    report: () => ({ designs: printed.size, rows: height, used: area / sheet.width / sheet.height }),
+    report: () => ({ designs: printed.size, rows, used: area / sheet.width / sheet.height }),
   }
 }
 

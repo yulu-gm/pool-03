@@ -28,10 +28,11 @@ const silence = graphic('quiet', 104, 172, (g, w, h) => {
   type(g, '★ ★ ★ ★ ★', 52, 146, 12, cream, 78)
   stain(g, w, h)
 })
-export function roomLock(k: Kit, tag: string) {
+export function roomLock(k: Kit, tag: string, repaired = false) {
   const { cyl, ring, bevel, lathe, rect, shell, shade, print } = k
   const lock = 0.466
-  const rubbed = Number(tag) % 5 === 2 ? 0xb39a6c : 0xb28a54
+  const fit = seeded(Number(tag) * 173)
+  const rubbed = repaired ? 0xcba364 : Number(tag) % 5 === 2 ? 0xb39a6c : 0xa07a47
   k.receive([0, 1.14, 0.12548], 1.073, 2.224, X, 58, 0.634, 0.172)
   for (const y of [0.23, 1.151, 2.139]) hinge(k, [-0.548, y, 0.126], 0.119, bronze, 0.009)
   for (const y of [0.052, 0.181]) for (const x of [-0.48, 0, 0.48]) screw(k, [x, y, 0.129], 0.0048, brass)
@@ -73,7 +74,7 @@ export function roomLock(k: Kit, tag: string) {
         [0.06, 0.23, 0.014, 0],
         [0.057, 0.225, 0.013, 0.002],
       ],
-      0x97784b,
+      repaired ? 0xb98a4e : 0x97784b,
       14,
       X,
       3,
@@ -121,10 +122,10 @@ export function roomLock(k: Kit, tag: string) {
     cyl([0, -0.043, 0.032], 0.005, 0.003, 0x20160e, 6, dirZ, 0.005, 10)
     rect([0, -0.053, 0.0329], 0.005, 0.012, ink, 6)
     if (+tag % 7 === 3) {
-      k.at([0, 0.032, 0.048], [0, 0.042, -0.144], () => {
+      k.at([0, 0.032, 0.048], [0, 0.042, 0.34 * (fit() - 0.5)], () => {
         ring([0, -0.012, 0], 0.032, 0.006, 0x862527, 29, X, 22, 6)
         bevel([0, -0.112, 0], [0.094, 0.159, 0.004], 0x80201d, 29, 0.003)
-        print(silence, [0, -0.112, 0.0026], 0.092, 0.157)
+        print(silence, [0, -0.112, 0.0026], 0.092, 0.157, X, repaired ? 0xffffff : 0xe9dbbb)
       })
     }
   })
@@ -134,28 +135,32 @@ export function roomLock(k: Kit, tag: string) {
   cyl([0, 1.504, 0.143], 0.019, 0.011, brass, 14, dirZ, 0.024, 23)
   cyl([0, 1.504, 0.15], 0.013, 0.006, ink, 6, dirZ, 0.012, 18)
   k.ball([0, 1.504, 0.153], [0.011, 0.011, 0.003], 0x120f0e, 28, X, 12)
-  shade([0.002, 1.854, 0.12665], 0.38, 0.187, 0.037, 0.68, X, 0.42)
-  shell(
-    [0, 1.861, 0.1264],
-    [
-      [0.391, 0.192, 0.035, 0],
-      [0.391, 0.192, 0.035, 0.011],
-      [0.379, 0.18, 0.032, 0.018],
-    ],
-    0xae8851,
-    14
-  )
-  shell(
-    [0, 1.861, 0.144],
-    [
-      [0.364, 0.163, 0.031, 0],
-      [0.36, 0.157, 0.029, 0.005],
-    ],
-    0x221e19,
-    27
-  )
-  k.text(tag, [0, 1.861, 0.15], 0.247, 0.118, 0xecd3a2, 3, 'serif')
-  for (const s of [-1, 1]) screw(k, [0.156 * s, 1.861, 0.149], 0.007, rubbed, X, false, (+tag * s) % pi)
+  // Keep the enamel, escutcheon, lettering and fixings in the same
+  // slightly hand-levelled frame. The new runs use green enamel.
+  k.at([0, 1.861, 0], [0, 0, (fit() - 0.5) * (repaired ? 0.006 : 0.022)], () => {
+    shade([0.002, -0.007, 0.12665], 0.38, 0.187, 0.037, 0.68, X, 0.42)
+    shell(
+      [0, 0, 0.1264],
+      [
+        [0.391, 0.192, 0.035, 0],
+        [0.391, 0.192, 0.035, 0.011],
+        [0.379, 0.18, 0.032, 0.018],
+      ],
+      0xae8851,
+      14
+    )
+    shell(
+      [0, 0, 0.144],
+      [
+        [0.364, 0.163, 0.031, 0],
+        [0.36, 0.157, 0.029, 0.005],
+      ],
+      repaired ? 0x204038 : 0x221e19,
+      27
+    )
+    k.text(tag, [0, 0, 0.15], 0.247, 0.118, repaired ? 0xffebc2 : 0xecd3a2, 3, 'serif')
+    for (const s of [-1, 1]) screw(k, [0.156 * s, 0, 0.149], 0.007, rubbed, X, false, (+tag * s) % pi)
+  })
 }
 const tag = graphic('luggage', 122, 174, (g, w, h) => {
   fill(g, '#ded2ab', 0, 0, w, h)

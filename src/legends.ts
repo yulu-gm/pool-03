@@ -43,7 +43,16 @@ function posted(plan: Plan) {
   // are recessed behind their own hand wheels and door handles.
   for (const item of plan.sets) {
     const { kind, p, r, tag } = item
-    if (kind === 'moonSeal') {
+    if (kind === 'key-board') {
+      plate(
+        0,
+        [p[0] - 0.111, 1.647, p[2] - 0.621],
+        r,
+        0.334,
+        '访客铜牌领用簿　7 月 17 日　041　丹尼尔·默瑟　归还栏空白'
+      )
+      plate(0, [p[0] - 0.111, 1.965, p[2] + 0.188], r, 0.684, '访客铜牌　离馆前请交还 05 总台')
+    } else if (kind === 'moonSeal') {
       plate(0, [p[0], p[1] + 0.06, p[2] + Math.cos(r) * 0.071], r, 1.509, '00 号游泳馆')
     } else if (kind === 'guestDoor' && Number(tag) % 7 === 3) {
       const s = Math.cos(r)
@@ -97,6 +106,7 @@ function posted(plan: Plan) {
     0.35,
     '00 紧急呼救　自动拾音，直通 05 总台。'
   )
+  plate(0, [40.368, 1.106, 19.904], east, 0.453, 'P-02 回流泵　绿键启动，红键停止')
   plate(0, [GATE, 2.781, -29.668], front, 1.476, '06 号库位　录像资料室')
   plate(0, [TRANSFER[0], 1.42, TRANSFER[2] + 0.432], front, 0.399, '06 号库位　照明配电箱')
   for (const { level, pos, heading, width, zh } of directions)

@@ -307,10 +307,17 @@ export function playback(u: Uniforms) {
     eject,
     clear,
     osd,
+    // The VCR remains loaded. LINE 2 on the monitor is the live
+    // camcorder return, with its own date and elapsed timecode.
+    checkFrame(draw: (g: CanvasRenderingContext2D, t: number) => boolean, t: number) {
+      if (current !== 8 || !visitors || !draw(g, t)) return
+      watch.value = 0
+      tape.needsUpdate = true
+    },
     allowVisitors: (enabled: boolean) => {
       visitors = enabled
     },
     monitor: () => ({ roll: current === 8, live: current === 7, since: splice.value, visitors }),
-    state: () => ({ current, count: count(), ready }),
+    state: () => ({ current, count: count(), ready, camcorder: current === 8 && watch.value === 0 }),
   }
 }

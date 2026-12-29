@@ -138,6 +138,11 @@ body[data-mode='intro'] #view {
   object-fit: cover;
   filter: brightness(0.75) saturate(0.74);
 }
+/* A position link starts on black. The pool leader belongs only to
+   the original tape, and would briefly superimpose a different room. */
+body[data-cue='locate'] #boot > img {
+  display: none;
+}
 #boot:after {
   content: '';
   position: absolute;
@@ -1794,6 +1799,64 @@ body.coarse.reading:not([data-hints='full']) #use {
 }
 #requests #case-place {
   margin-top: 0;
+}
+#journal #last-look {
+  color: var(--pen);
+  text-align:left;
+  font-size:14px;
+  line-height:1.6;
+  width:100%;
+  border-bottom:1px solid #45645064;
+  padding:12px 1px;
+}
+#journal #last-look:hover { background:#45645021 }
+#check-deck {
+  --clip-width:min(732px,calc(100vw - 34px),calc((100dvh - 117px) * 1.33333));
+  width:calc(var(--clip-width) + 22px);
+  max-width:calc(100vw - 8px);
+  max-height:calc(100dvh - 8px);
+  padding:0 10px;
+  border:1px solid #546062;
+  color:var(--paper);
+  background:#0e1719;
+  border-radius:4px;
+  overflow:hidden;
+  font-size:14px;
+}
+#check-deck::backdrop {background:#030605e8}
+#check-deck header, #check-deck > div {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:6px;
+  height:45px;
+}
+#check-deck header {
+  font-size:13px;
+  padding-left:6px;
+}
+#check-deck #check-window {
+  display:block;
+  width:100%;
+  cursor:pointer;
+  background:#0a0e0c;
+}
+#check-window.loupe { cursor:grab; touch-action:none }
+#check-window.loupe:active { cursor:grabbing }
+#check-deck button {
+  flex:none;
+  padding:4px 7px;
+  font-size:13px;
+  min-height:34px;
+}
+#check-deck button:is(:focus-visible,:hover) { background:#ffffff18; color:#ffdfaa }
+#check-deck :is(#prev-check,#next-check) { width:32px; padding:0; font:23px/1 monospace }
+#check-detail[aria-pressed="true"] {color:#f0cc97}
+#check-deck #frame-check {
+  flex:1;
+  accent-color:#edd098;
+  min-width:0;
+  touch-action:none;
 }
 #field-notes {
   border-bottom: 1px solid #45645064;

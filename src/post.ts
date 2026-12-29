@@ -1,6 +1,6 @@
 import { roofGlass } from './roofGlass'
 import { saltLight } from './coast'
-import { liquid } from './water'
+import { liquid, floodOptics, edgeOptics } from './water'
 import { lightCommon } from './surfaces'
 import type { Plan } from './plan'
 export const screenVert = /* glsl */ `
@@ -268,17 +268,7 @@ vec3 water(vec3 opaque,vec3 ray,float t,vec3 hit){
  vec3 scatter=vec3(.014,.163,.198)*(.66+.67*s)*(1.-exp(-.94*path));
  // Shallow floodwater is lit by whatever reaches this particular patch of
  // floor. Fixed cyan in-scattering made the shadows brighter than the lamps.
- if(office>.0001){
-    float incident=max(.0,dot(bottom,vec3(.248,.656,.096)));
-    vec3 turbidity=textureLod(tField,p.xz*.193+vec2(.173,.227),2.).rgb;
-    float fines=.88+.23*turbidity.x+.165*air;
-    float travelLength=path*fines;
-    vec3 transmission=exp(-vec3(.902,.612,.534)*travelLength);
-    vec3 ambient=mix(vec3(incident),bottom,.29);
-    vec3 returnLight=ambient*vec3(.421,.489,.463)*(1.-exp(-.716*travelLength));
-    absorption=mix(absorption,transmission,office);
-    scatter=mix(scatter,returnLight,office);
- }
+ ${floodOptics}
  bool midnight=eye.x>21.&&eye.z< -30.;
  if(midnight){
     float key=moonShade(p);
@@ -327,11 +317,7 @@ vec3 water(vec3 opaque,vec3 ray,float t,vec3 hit){
     color=mix(color,beadLight+(.36+1.04*s)*(.23*band+light),mask*(midnight?.29:.64));
     color+=mix(vec3(.032,.053,.057),vec3(.029,.028,.021),office)*min(1.,air*air)*(.16+1.47*pockets)*(midnight?.097:.81);
  }
- float fillet=1.-smoothstep(.001,midnight?.012:.032,thickness);
- // A meniscus turns up into the reflecting surface. Its tint and
- // brightness depend on the reflected light at that particular point.
- vec3 wetLine=min(reflected*.068,vec3(.018,.028,.033));
- color+=fillet*(midnight?wetLine*.118:wetLine+vec3(.003,.007,.008));
+ ${edgeOptics}
  return max(vec3(0.),color);
 }
 float interleave(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}

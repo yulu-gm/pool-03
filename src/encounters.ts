@@ -245,6 +245,27 @@ export function encounters(
       return watching
     }
     const nearLight = (x: number, z: number) => torch > 0.37 && aim(x, z) > 0.897 && distance(x, z) < 12
+    // A pump stop opens a continuous route through the pressure doors.
+    // Do not run a second copy of the V-02 encounter in the same shot.
+    // The low, dry scraping is audible from the other side of a wall.
+    const round = events.round
+    let patrolling = false
+    if (round && (events.stopped || round.active())) {
+      const a = round.spot()
+      const nearby = distance(a.x, a.z) < 23.8 && !p.deck
+      const exposed = nearby && (aim(a.x, a.z) > 0.067 || distance(a.x, a.z) < 1.73) && sees(a.x, a.z)
+      const walking = region === 'plant' && arrival > 0
+      const q = round.tick(dt, events.stopped, px, pz, exposed && nearLight(a.x, a.z), exposed || walking)
+      if (q && !walking) {
+        if (q.rustle && nearby)
+          effect('legs', q.x, q.z, exposed ? 0.315 : 0.16, 1.11 + 0.12 * cos(q.phase), 0, 1.261)
+        patrolling = true
+        if (nearby && (region === 'plant' || region === 'garage')) {
+          const angle = clamp(around(face(q.x, q.z) - q.yaw), -0.664, 0.664)
+          perform(2, q.x, 0, q.z, q.yaw, 0.352, q.phase, min(1, q.speed * 0.311), q.crouch, angle)
+        }
+      }
+    }
     switch (region) {
       case 'court': {
         // A visitor at eye level may glimpse a cuff at the window. The
@@ -410,6 +431,7 @@ export function encounters(
         break
       }
       case 'garage': {
+        if (patrolling && px > 37 && pz > -0.15 && arrival === 0 && lean === 0) break
         if (retire) {
           if (hour > retire && (!sees(ax, az) || aim(ax, az) < 0.4)) {
             take++
@@ -468,6 +490,7 @@ export function encounters(
         break
       }
       case 'plant': {
+        if (patrolling) break
         const wake = t - events.hiss,
           woken = wake >= 0 && wake < 1.204
         if ((woken && arrival < events.hiss) || (active && !arrival && age > 1.748 && retire < hour)) {

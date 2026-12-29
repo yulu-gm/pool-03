@@ -86,9 +86,9 @@ export const albedo: V[] = [
   [0.61, 0.621, 0.562],
   [0.46, 0.706, 0.698],
   [0.67, 0.673, 0.64],
-  [0.644, 0.539, 0.273],
-  [0.275, 0.22, 0.116],
-  [0.64, 0.61, 0.49],
+  [0.591, 0.493, 0.256],
+  [0.239, 0.196, 0.124],
+  [0.664, 0.653, 0.594],
   [0.25, 0.185, 0.102],
   [0.45, 0.47, 0.46],
   [0.75, 0.74, 0.71],
@@ -627,9 +627,26 @@ export function buildPlan() {
   paper('z', 13.16, 1.15, 6.73)
   paper('x', 4.18, 13.16, 19.18)
   paper('x', -1.53, 17.7, 21.48, 1.86)
-  for (const z of [-7.27, -2.95, 1.37, 5.69, 10.01]) {
-    paper('x', z, 24.34, 25.77, 1.4)
-    paper('x', z, 28.54, 29.97, 1.4)
+  // The centre aisle came first. Two old duct chases are deeper than
+  // the columns, and the last pair was boxed out for the return air.
+  // Keep the east–west gaps clear for a second line of sight to B1.
+  for (const [z, left, leftDepth, right, rightDepth] of [
+    [-7.27, 24.34, 1.4, 29.97, 1.4],
+    [-2.95, 24.63, 1.15, 30.082, 1.746],
+    [1.37, 24.11, 1.421, 29.97, 1.4],
+    [5.69, 24.34, 1.4, 29.68, 1.4],
+    [10.01, 24.47, 1.725, 29.786, 1.482],
+  ]) {
+    paper('x', z, left, 25.77, leftDepth)
+    paper('x', z, 28.54, right, rightDepth)
+  }
+  // Two lowered headers over the aisle. Only the exposed surfaces are
+  // drawn. A second end face against the pilaster would share its plane.
+  for (const [z, section, head] of [[5.69, 0.568, 2.384],[-7.646, 0.466, 2.481]]) {
+    const a = z - section / 2, b = z + section / 2
+    side('x', a, 25.77, 28.54, head, oh, -1, M.plaster)
+    side('x', b, 25.77, 28.54, head, oh, 1, M.plaster)
+    roof(25.77, 28.54, a, b, head)
   }
   paper('x', 9.14, 16.2, 21.69)
   paper('z', 21.52, 5.51, 15.46)
@@ -678,16 +695,19 @@ export function buildPlan() {
         (i === 5 && [7, 10].includes(j)) ||
         (i === 2 && [1, 5, 8].includes(j)) ||
         (i === 4 && j === 12)
-      const brightness = ((x <= 11 ? 1.12 : 0.73) + rnd() * 0.51) * (half ? 0.182 : shade ? 0.468 : 1)
+      const outer = x <= 11
+      const returnRun = (i === 5 && (j === 6 || j === 9)) || (i === 3 && j === 10)
+      const brightness = ((outer ? 1.01 : 0.68) + rnd() * 0.55) *
+        (half ? 0.136 : shade ? 0.396 : returnRun ? 0.65 : 1)
       const replacement = (i === 5 && j === 8) || (i === 3 && j === 7) || (i === 6 && j === 5)
       light(
         a,
         b,
         oh,
         [
-          (replacement ? 13.1 : 17.9) * brightness,
-          (15.3 + rnd() * 1.55) * brightness,
-          ((replacement ? 12.73 : 8.05) + rnd() * 3.6) * brightness,
+          (replacement ? 12.05 : returnRun ? 15.28 : 17.05) * brightness,
+          (15.19 + rnd() * 1.86) * brightness,
+          ((replacement ? 15.17 : returnRun ? 11.43 : outer ? 10.76 : 9.71) + rnd() * 3.18) * brightness,
         ],
         1.14,
         0.54
@@ -707,7 +727,7 @@ export function buildPlan() {
     [28.8, 14.1],
   ]) {
     if (lamps.every((l) => Math.abs(x - l.p[0]) > 1.35 || Math.abs(z - l.p[2]) > 0.65))
-      light(x, z, oh, [18.2, 16.9, 9.42])
+      light(x, z, oh, z === 3.3 || z === -9.9 ? [14.14, 15.18, 14.56] : [17.51, 16.9, 11.62])
   }
   for (const f of faces.filter((f) => f.m === M.paper && f.p[1] === 0)) {
     if (len(f.u) < 1.1 || rnd() > 0.41) continue
@@ -898,6 +918,8 @@ export function buildPlan() {
   faces.push(...adjoining)
   const sets: typeof prop = []
   const fixture: typeof thing = (kind, p, r = 0, size = 1, tag = '') => sets.push({ kind, p, r, size, tag })
+  fixture('key-board', [21.36, 0, 6.718], -pi / 2)
+  walls.push([21.22, 21.36, 5.802, 7.634])
   fixture('nightHatch', [16.34, 0, 4.34])
   walls.push([14.761, 17.919, 4.34, 4.506])
   // A second file pedestal, matching the one on the dry side, is trapped

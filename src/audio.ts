@@ -9,6 +9,7 @@ import { soundPaths } from './soundPath'
 import { contactSound, roomTone } from './roomTone'
 import { beadSites, impact } from './beads'
 import { buildingSound } from './buildingSound'
+import { contactNoise } from './contactNoise'
 import { freshAsset } from './retry'
 import type { Plan } from './plan'
 import ambience from '../assets/pool.mp3?inline'
@@ -27,9 +28,9 @@ function unit() {
   }
 }
 const rand = unit()
-function bytes(url: string) {
+function bytes(url: string, priority: RequestPriority = 'auto') {
   if (!url.startsWith('data:'))
-    return fetch(url).then((r) => {
+    return fetch(url, { priority }).then((r) => {
       if (!r.ok) throw Error('Sound unavailable')
       return r.arrayBuffer()
     })
@@ -79,6 +80,17 @@ type Emitter = {
   unit?: 'tv' | 'lcd' | 'ear' | 'bell' | 'guest'
 }
 export function soundStage(plan: Plan) {
+  // A link preload and a later fetch can transfer the same MP3 twice
+  // in WebKit. Hand off the pending request itself. Inline builds do no
+  // extra work, and the audio graph is still created on a user gesture.
+  const queued = new Map<string, Promise<ArrayBuffer | null>>()
+  for (const url of [ambience, steps, drips, servo]) {
+    if (!url.startsWith('data:'))
+      queued.set(
+        url,
+        bytes(url, 'low').catch(() => null)
+      )
+  }
   const rooms = measureRooms(plan)
   const leaks = beadSites(plan)
   let hits = 0
@@ -101,12 +113,14 @@ export function soundStage(plan: Plan) {
     outdoor: GainNode,
     bus: GainNode,
     wetSend: GainNode,
-    record: MediaStreamAudioDestinationNode
+    record: MediaStreamAudioDestinationNode | undefined
   let stepsBank: AudioBuffer | undefined,
+    castor: AudioBuffer | undefined,
     drops: AudioBuffer | undefined,
     enabled = true,
     volume = 0.83,
     wet = 1,
+    returnFlow = 1,
     water = 0,
     moving = false
   let heardDry = -1,
@@ -148,7 +162,7 @@ export function soundStage(plan: Plan) {
     )
   }
   function emit(
-    clip: Cue,
+    clip: Cue | 'scuff',
     x: number,
     z: number,
     gain = 0.5,
@@ -160,8 +174,10 @@ export function soundStage(plan: Plan) {
     const loop = source === true,
       unit = typeof source === 'string' ? source : undefined
     const isStep = clip === 'step' || clip === 'splash'
-    const bank = isStep ? stepsBank : calls
-    if (!ctx || !bank || (!moving && !loop)) return
+    if (!ctx || (!moving && !loop)) return
+    const wheel = clip === 'scuff'
+    const bank = wheel ? castor : isStep ? stepsBank : calls
+    if (!bank) return
     const src = ctx.createBufferSource(),
       level = ctx.createGain(),
       pan = ctx.createStereoPanner(),
@@ -181,7 +197,7 @@ export function soundStage(plan: Plan) {
     const e = {
       x,
       z,
-      y: loop || unit === 'guest' ? 0 : listener.y || 0,
+      y: loop || unit === 'guest' ? 0 : (listener.y || 0) - (wheel ? 1.523 : 0),
       deck: loop || unit === 'guest' ? 0 : listener.deck || 0,
       src,
       pan,
@@ -200,7 +216,9 @@ export function soundStage(plan: Plan) {
     if (unit !== 'ear') pan.connect(wetSend)
     const [start, duration] = isStep
       ? [(clip === 'step' ? Math.floor(rand() * 6) : 6 + Math.floor(rand() * 10)) * 0.75 + 0.01, 0.67]
-      : times[clip]
+      : wheel
+        ? [0, bank.duration]
+        : times[clip]
     const at = start + offset,
       count = length || Math.max(0.01, duration - offset)
     locate(e, true)
@@ -234,6 +252,12 @@ export function soundStage(plan: Plan) {
     }
     return e
   }
+  function scuff(x: number, z: number) {
+    if (ctx?.state !== 'running' || !moving || !enabled || closed || offHook) return
+    // The investigation may keep incidental sounds down while a phone
+    // call is pending, even when the chair is still free to move.
+    emit('scuff', x, z, quiet ? 0.416 : 0.699)
+  }
   function incidental(dt: number) {
     if (!room509 || !moving || !enabled || quiet || closed || offHook || !calls || listener.deck) return
     const [x, , z] = room509
@@ -248,7 +272,14 @@ export function soundStage(plan: Plan) {
     nextCall = occupied + 91 + rand() * 74
     rang++
   }
-  function at(pos: Ear & { water?: number }, steam: number, lift: number, now: number, power: number) {
+  function at(
+    pos: Ear & { water?: number },
+    steam: number,
+    lift: number,
+    now: number,
+    power: number,
+    pump = 1
+  ) {
     listener = pos
     if (!ctx || !building) return
     const t = ctx.currentTime
@@ -274,7 +305,11 @@ export function soundStage(plan: Plan) {
         }
         locate(e)
       }
-      building.at(pos, now, steam, power, lift, quiet || offHook)
+      const flow = building.at(pos, now, pump, power, lift, quiet || offHook)
+      if (Math.abs(flow - returnFlow) > 0.002) {
+        returnFlow = flow
+        if (wet > 0) mixPool()
+      }
     }
     if (t - lastZone < 0.086) return
     lastZone = t
@@ -313,15 +348,21 @@ export function soundStage(plan: Plan) {
     shuttle: AudioBuffer | undefined,
     motorSpeed = 0
   const reach = (p: AudioParam, v: number, t = 0.11) => p.setTargetAtTime(v, ctx!.currentTime, t)
+  function mixPool() {
+    // Residual drips, footfalls and the remote saltwater basin do not
+    // stop with the circulation pump. Only lose the constant wash.
+    const wash = 1 - 0.328 * wet * (1 - ocean) * (1 - ride) * (1 - returnFlow)
+    reach(
+      outdoor.gain,
+      ((0.704 + 0.166 * water) * Math.sqrt(wet) + 0.014) * (1 - 0.742 * ocean) * (1 - 0.77 * ride) * wash
+    )
+  }
   function update() {
     if (!ctx || !bus) return
     reach(bus.gain, enabled && moving && !closed ? volume : 0, 0.048)
     const other = Math.max(industrial, hotel, ocean)
     reach(indoor.gain, (0.312 * Math.sqrt(Math.max(0, 1 - wet)) + 0.014) * (1 - 0.92 * other))
-    reach(
-      outdoor.gain,
-      ((0.704 + 0.166 * water) * Math.sqrt(wet) + 0.014) * (1 - 0.742 * ocean) * (1 - 0.77 * ride)
-    )
+    mixPool()
     if (fan) {
       reach(fan.gain, 0.415 * industrial + 0.636 * ride, 0.241)
       reach(hall.gain, (offHook ? 0.045 : 0.298) * hotel, 0.18)
@@ -339,8 +380,13 @@ export function soundStage(plan: Plan) {
     limiter.release.value = 0.21
     bus.connect(limiter)
     limiter.connect(ac.destination)
-    record = ac.createMediaStreamDestination()
-    limiter.connect(record)
+    // Playback may be available on a device that disallows capture.
+    try {
+      record = ac.createMediaStreamDestination()
+      limiter.connect(record)
+    } catch {
+      record = undefined
+    }
     indoor = ac.createGain()
     outdoor = ac.createGain()
     indoor.gain.value = outdoor.gain.value = 0
@@ -350,6 +396,8 @@ export function soundStage(plan: Plan) {
     reflections = roomTone(ac, bus)
     wetSend = reflections.input
     building = buildingSound(ac, bus, wetSend, plan, paths)
+    // Keep synthesis out of the frame that starts the in-camera encounter.
+    castor = contactNoise(ac, 'castor')
     fan = ac.createGain()
     hall = ac.createGain()
     sea = ac.createGain()
@@ -373,7 +421,13 @@ export function soundStage(plan: Plan) {
       src.start()
     }
     const connect = async (url: string, install: (clip: AudioBuffer) => void) => {
-      const decode = async (path: string) => ac.decodeAudioData(await bytes(path))
+      const decode = async (path: string) => {
+        const pending = queued.get(path)
+        queued.delete(path)
+        const data = await (pending || bytes(path))
+        if (!data) throw Error('Sound unavailable')
+        return ac.decodeAudioData(data)
+      }
       let clip: AudioBuffer
       try {
         clip = await decode(url)
@@ -421,10 +475,26 @@ export function soundStage(plan: Plan) {
   async function activate() {
     moving = true
     if (!ctx) {
-      ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: 48000 })
+      try {
+        ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: 48000 })
+      } catch {
+        moving = false
+        unavailable = 9
+        return
+      }
+      unavailable = 0
       boot = load(ctx)
     }
-    if (ctx.state !== 'running') await ctx.resume()
+    if (ctx.state !== 'running') {
+      try {
+        await ctx.resume()
+      } catch {
+        moving = false
+        update()
+        await boot?.catch(() => {})
+        return
+      }
+    }
     await boot
     update()
   }
@@ -517,6 +587,7 @@ export function soundStage(plan: Plan) {
     pause,
     mix,
     step,
+    scuff,
     drip,
     motor,
     at,
@@ -537,7 +608,7 @@ export function soundStage(plan: Plan) {
       update()
     },
     sample: () => ({ bank: calls, level: enabled ? volume : 0 }),
-    recordingTrack: () => record?.stream.getAudioTracks()[0],
+    recordingTrack: () => record?.stream?.getAudioTracks()[0],
     status: () => ({
       state: ctx?.state,
       ready,

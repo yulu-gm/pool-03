@@ -163,7 +163,7 @@ export function guide(
     lastMessage = seconds
     counter.textContent =
       count === entries.length ? 'END SEARCH  06/06' : 'INDEX  0' + (subject + 1) + '   ' + two(count) + '/06'
-    counter.hidden = false
+    counter.hidden = document.body.dataset.hints !== 'full'
   }
   const folder = get('file-view')
   const close = () => {

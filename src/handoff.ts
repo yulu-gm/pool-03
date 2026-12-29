@@ -1,3 +1,6 @@
+import { readMeters, type Meters } from './returnRoute'
+import { retrace } from './retrace'
+import { originalPlant, restorePlant, type Plant } from './officeState'
 import * as T from 'three'
 import type { createRenderer } from './render'
 import type { afterHours } from './afterhours'
@@ -37,7 +40,7 @@ import {
 } from './incident'
 export { evidenceLabels, type CaseFile, type Capture, type Stage } from './incident'
 type Destination = { name: string; stop: number; x: number; z: number; route: string }
-type State = CaseFile & { trail: Negative[]; version: number }
+type State = CaseFile & { trail: Negative[]; version: number; plant: Plant; meters: Meters; checkIn: string }
 const store = 'pool03.nightshift.2',
   previousStore = 'pool03.nightshift.1'
 const { abs, min, max, sin, cos, hypot } = Math
@@ -50,6 +53,9 @@ const code = (s: number) =>
   digits(Math.floor(s / 3600)) + ':' + digits(Math.floor(s / 60) % 60) + ':' + digits(Math.floor(s % 60))
 const blank = (): State => ({
   version: 2,
+  plant: originalPlant(),
+  meters: readMeters(),
+  checkIn: '',
   line: 0,
   returned: false,
   masterTaken: false,
@@ -217,6 +223,10 @@ export function nightShift(
         trail,
         open: !!data.open,
         power: !!data.power,
+        plant: restorePlant(data.plant),
+        meters: readMeters(data.meters),
+        checkIn:
+          typeof data.checkIn === 'string' && /^[0-9a-z]{6,28}$/.test(data.checkIn) ? data.checkIn : '',
         arrived: !!data.arrived,
         stills: data.stills
           .slice(0, 18)
@@ -238,6 +248,17 @@ export function nightShift(
     saved = false
   }
   const { objects, review } = engine
+  const secondLook = retrace(
+    engine,
+    estate,
+    audio,
+    scan,
+    { key: file.checkIn, moved: file.plant.moved },
+    (id) => {
+      file.checkIn = id
+      persist()
+    }
+  )
   const memoir = document.getElementById('memo')!,
     caption = document.getElementById('intro-clue')!
   let t = 0,
@@ -320,6 +341,7 @@ export function nightShift(
           : note(file)
   }
   function persist() {
+    file.meters = estate.meters()
     try {
       localStorage.setItem(store, JSON.stringify(file))
       saved = true
@@ -498,7 +520,7 @@ export function nightShift(
     walker.locker(file.stage ? 1 : 0)
     objects.evidence.locker(file.stage ? 1 : 0, file.stage >= 2 ? 1 : 0)
     objects.evidence.tally(file.stage === 5 || (file.stage === 6 && !file.masterTaken))
-    if (file.stage >= 2) estate.recover(file.open, file.power)
+    estate.recover(file.open, file.power, file.plant, file.meters)
     exhibit()
     title()
   }
@@ -654,9 +676,6 @@ export function nightShift(
     }
     estate.act()
     if (name === '关闭蒸汽阀' && file.stage >= 3 && file.stage < 8) keyed = t
-    if (name === '按响前台铃' && file.stage === 3 && answered < 0) {
-      answered = t
-    }
   }
   function add(p: ReturnType<Walker['position']>, force = false) {
     if (!force && t - latest < 0.071) return
@@ -688,6 +707,7 @@ export function nightShift(
     while (records.length > 102 || (records.length > 1 && records[0][0] < t - 7.55)) records.shift()
   }
   function interrupt() {
+    secondLook.interrupt()
     detach(true)
     dispatched = true
     lifting = 0
@@ -717,6 +737,7 @@ export function nightShift(
   }
   function reset() {
     // Relocate before restoring the door and every other physical prop.
+    secondLook.reset()
     returnToStart()
     estate.newShift()
     file = blank()
@@ -778,10 +799,18 @@ export function nightShift(
     }
     const p = walker.position(),
       u = estate.report()
-    if (u.raised > 0.998 !== file.open || u.on !== file.power) {
+    if (
+      u.raised > 0.998 !== file.open ||
+      u.on !== file.power ||
+      u.hot !== file.plant.steam ||
+      u.fire !== file.plant.flame ||
+      u.running !== file.plant.pump ||
+      u.moved !== file.plant.moved
+    ) {
+      file.plant = { steam: u.hot, flame: u.fire, pump: u.running, moved: u.moved }
       file.open = u.raised > 0.998
       file.power = u.on
-      if (file.stage >= 2) persist()
+      persist()
     }
     if (file.stage === 7 && !file.returned && !p.deck && p.z > 26.16 && p.x < 36.42) {
       file.returned = true
@@ -910,7 +939,14 @@ export function nightShift(
       cue(15, tapes.rescue.at, 'rescue', 0.945)
     }
     if (age > (tv ? end17 : end07) + 0.35 && cutaway < 0) cutaway = t
-    if (cutaway >= 0 && t - cutaway > (tv ? 3.138 : 3.652)) detach()
+    const length = tv ? secondLook.length() : 0
+    if (length && age > end17 + 0.61) {
+      const a = age - end17 - 0.61
+      objects.reader.checkFrame(secondLook.screen, a)
+      cue(26, end17 + 0.52, 'switch', 0.17, 1.286)
+      cue(27, end17 + 0.963, 'legs', 0.135, 0.754, 0, 0.513)
+    }
+    if (cutaway >= 0 && t - cutaway > (tv ? (length ? length + 1.036 : 3.138) : 3.652)) detach()
   }
   function witness(i: number) {
     if (i < 0 || file.seen & (1 << i) || looking || detail) return
@@ -944,6 +980,10 @@ export function nightShift(
       effect('switch', recorder[0], recorder[2], 0.166, 1.18, 0.053, 0.287)
       effect('brass', recorder[0], recorder[2], 0.187, 1, 0, 0, 'tv')
     }
+    // The desk answers only after the actual strike. Walking away
+    // midway through a reach should never ring the phone later.
+    if (file.stage === 3 && answered < 0 && estate.events.ring >= 0 && t - estate.events.ring < 0.29)
+      answered = estate.events.ring
     if (file.stage === 3 && answered >= 0 && t - answered > 5.154 && !file.line) {
       file.line = 1
       persist()
@@ -1396,6 +1436,8 @@ export function nightShift(
   function translation(voiceOnly = false): string | null {
     // Keep this on exactly the same clocks as the photographed inserts,
     // not the elapsed recording counter or the browser's audio context.
+    if (looking && lens === 'crt' && secondLook.length() && t - roll > end17 + 0.61)
+      return voiceOnly ? '' : '7 月 18 日　随身机输入　访客登记处'
     if (looking && lens) return subtitle(lens, t - (lens === 'crt' ? roll : watch), voiceOnly)
     if (voiceOnly) return ''
     if (lifting > 0) return lowered < 0 ? subtitle('dispatch', t - pickup) : ''
@@ -1415,6 +1457,12 @@ export function nightShift(
   }
   resume()
   return {
+    secondLook,
+    // Save changes to the running clocks only at a real suspension.
+    // The archive already contains stills and must not be written per frame.
+    checkpoint: () => {
+      if (file.meters.charge > 0 || !file.plant.pump) persist()
+    },
     translation,
     approach,
     tick,
