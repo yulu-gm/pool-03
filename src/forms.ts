@@ -5,7 +5,7 @@ import { apparentPosition } from './water'
 // Width, height, bend radius, station along Z. An open shell also makes
 // recessed glass gaskets and rounded inset panels without covering the face.
 export type Section = [number, number, number, number]
-export function mould(profiles: Section[], steps: number, caps: boolean) {
+export function mould(profiles: Section[], steps: number, caps: boolean | 'front') {
   const pos: number[] = [],
     uv: number[] = [],
     ix: number[] = []
@@ -30,7 +30,7 @@ export function mould(profiles: Section[], steps: number, caps: boolean) {
   if (caps) {
     const front = stride * (profiles.length - 1)
     // Separate cap vertices so the parting line stays sharp.
-    for (const start of [0, front]) {
+    for (const start of caps === 'front' ? [front] : [0, front]) {
       const base = pos.length / 3
       for (let i = 0; i < stride; i++) {
         const k = start + i

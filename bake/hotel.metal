@@ -172,6 +172,18 @@ float3 skylight(Surface s, Job work, uint seed, primitive_acceleration_structure
   }
   return sum * ((10.58f * 10.76f / M_PI_F) / float(n));
 }
+// Each two-sided sheet is one surface in the acceleration structure.
+// Read the two independently lit sides in a fixed order.
+float3 sheet(texture2d<float> field, float2 pairUV, bool front) {
+  uint2 id = uint2(abs(pairUV)) - 1u;
+  uint2 xy = id % field.get_width(), row = id / field.get_width();
+  float3 a = field.read(uint2(xy.x, row.x)).rgb;
+  float3 b = field.read(uint2(xy.y, row.y)).rgb;
+  if (pairUV.x < 0.f)
+    return front ? a : b;
+  float3 through = float3(.25f, .38f, .137f);
+  return front ? a + through * b : b + through * a;
+}
 float3 gather(Surface s, Job work, uint seed, primitive_acceleration_structure world,
               device const Tri *materials, texture2d<float> field) {
   constexpr sampler filter(coord::pixel, address::clamp_to_edge, filter::linear);
@@ -181,6 +193,7 @@ float3 gather(Surface s, Job work, uint seed, primitive_acceleration_structure w
   float2 offset = shift(seed + work.pass * 28387u);
   intersector<triangle_data> tester;
   tester.assume_geometry_type(geometry_type::triangle);
+  tester.set_triangle_front_facing_winding(winding::counterclockwise);
   const bool first = work.pass == 1;
   for (uint i = 0; i < work.samples; i++) {
     float2 r = pair(i, work.samples, offset);
@@ -205,7 +218,12 @@ float3 gather(Surface s, Job work, uint seed, primitive_acceleration_structure w
       // Each vertex of round metalwork has a separate entry. Three
       // independent reads avoid crossing islands along a curved bevel.
       float3 incoming;
-      if (m.a.x < 0.f)
+      if (m.a.y < 0.f) {
+        bool front = hit.triangle_front_facing;
+        incoming = sheet(field, float2(m.a), front) * (1.f - st.x - st.y) +
+                   sheet(field, float2(m.b), front) * st.x +
+                   sheet(field, float2(m.c), front) * st.y;
+      } else if (m.a.x < 0.f)
         incoming = field.sample(filter, abs(float2(m.a))).rgb * (1.f - st.x - st.y) +
                    field.sample(filter, abs(float2(m.b))).rgb * st.x +
                    field.sample(filter, abs(float2(m.c))).rgb * st.y;

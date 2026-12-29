@@ -14,6 +14,11 @@ export function inInn(x: number, y: number, z: number) {
 type Panel = { x: number; y: number; w: number; h: number; turn: boolean }
 type Strip = { x: number; y: number; h: number; end: number }
 const prepared = new WeakMap<T.BufferGeometry, number[]>()
+// The offline solver needs each original vertex range to pair the two
+// sides of thin cloth and foliage after the render batches have merged.
+export function guestParts(g: T.BufferGeometry): readonly number[] {
+  return prepared.get(g) ?? []
+}
 export function saveParts(g: T.BufferGeometry, parts: number[]) {
   if (parts.length) prepared.set(g, parts)
 }

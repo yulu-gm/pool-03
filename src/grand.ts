@@ -40,6 +40,8 @@ export function roomLock(k: Kit, tag: string) {
     // The lacquer survives under the rose. The exposed brass on the
     // knob is paler where it has been handled over the years.
     shade([0.003, 0.013, 0.021], 0.065, 0.069, 0.038, 0.63, X, 1)
+    // Each tier seats flush against the face below it. Omit the three
+    // hidden rear caps so a reflected ray only sees one face per joint.
     shell(
       X,
       [
@@ -48,7 +50,10 @@ export function roomLock(k: Kit, tag: string) {
         [0.078, 0.253, 0.02, 0.016],
       ],
       brass,
-      14
+      14,
+      X,
+      4,
+      'front'
     )
     shell(
       [0, 0, 0.016],
@@ -59,7 +64,8 @@ export function roomLock(k: Kit, tag: string) {
       bronze,
       14,
       X,
-      3
+      3,
+      'front'
     )
     shell(
       [0, 0, 0.018],
@@ -70,7 +76,8 @@ export function roomLock(k: Kit, tag: string) {
       0x97784b,
       14,
       X,
-      3
+      3,
+      'front'
     )
     for (const s of [-1, 1]) screw(k, [0, s * 0.105, 0.02], 0.0046, bronze)
     lathe(

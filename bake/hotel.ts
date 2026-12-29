@@ -8,7 +8,7 @@ import { suite } from '../src/suite.ts'
 import { court } from '../src/courtLayout.ts'
 import { atelier } from '../src/workshop.ts'
 import { glassOrigin, masonry } from '../src/reveals.ts'
-import { guestCharts, innTexel, inInn, sheetWidth } from '../src/innCharts.ts'
+import { guestCharts, guestParts, innTexel, inInn, sheetWidth } from '../src/innCharts.ts'
 import { albedo, M, type V } from '../src/plan.ts'
 
 // The baker needs triangles but no pixels from the labels. Run the same
@@ -18,7 +18,10 @@ const ctx: any = new Proxy(
   { measureText: () => ({ width: 1 }) },
   { get: (o: any, p: string) => o[p] ?? dummy }
 )
-Object.assign(globalThis, { Path2D: class {}, document: { createElement: () => ({ getContext: dummy }) } })
+Object.assign(globalThis, {
+  Path2D: class {},
+  document: { createElement: () => ({ getContext: dummy }) },
+})
 const plan = buildPlan(),
   group = new Group()
 const { sections, upstairs, guest: layout } = dress(plan, atelier({}, plan), group)
@@ -75,7 +78,16 @@ const triangles = stream('triangles'),
 let count = 0,
   patches = 0,
   texels = 0
+// Use the same float32 coordinates as the ray tracer. Canonicalise
+// winding and signed zero, but never merge points at a tolerance.
+const faces = check ? new Set<string>() : null
+const pointKey = (p: V) => p.map(Math.fround).join(',')
 function tri(a: V, b: V, c: V, tint: V, s: UV, t: UV, u: UV) {
+  if (faces) {
+    const key = [pointKey(a), pointKey(b), pointKey(c)].sort().join(' ')
+    if (faces.has(key)) throw Error('Coincident transport triangles at ' + key)
+    faces.add(key)
+  }
   triangles.write(...a, ...b, ...c, ...tint, ...s, ...t, ...u)
   count++
 }
@@ -246,15 +258,44 @@ for (const { geometry: g } of meshes) {
       i += 3
     }
   }
-  for (let i = 0; i < point.count; i++) {
-    const side = coating.getX(i)
-    if (side !== 140 && side !== 154) continue
-    const begin = i
-    while (i < point.count && coating.getX(i) === side) i++
-    const n = i - begin
-    const slot = (j: number) => sheetWidth * (attr.getY(j) - 1) - attr.getX(j) - 1
-    if (coating.getX(i) !== side + 1 || slot(i) !== slot(begin) + n) throw Error('Unpaired leaflet')
-    leafPairs.push([slot(begin), n])
+  // Trace each two-sided sheet once. Asking a BVH to choose between
+  // coincident triangles makes the bounced radiance depend on build order.
+  const reverse = new Int32Array(point.count)
+  const slot = (j: number) => sheetWidth * (attr.getY(j) - 1) - attr.getX(j) - 1
+  const parts = guestParts(g)
+  for (let k = 0; k < parts.length; k += 3) {
+    const start = parts[k],
+      end = parts[k + 1],
+      n = end - start
+    const m = coating.getX(start)
+    const leaf = m === 140 || m === 154
+    if (!leaf && m !== 157 && m !== 158 && m !== 159 && m !== 164) continue
+    // Only open cloth and the loose end of a paper roll have a second
+    // face in this batch. Its immediately adjacent back has
+    // matching coordinates and reversed winding, with the same coating.
+    if (
+      parts[k + 3] !== end ||
+      parts[k + 4] !== end + n ||
+      coating.getX(end) !== (leaf ? m + 1 : m) ||
+      get(point, start).some((p, c) => p !== get(point, end)[c])
+    ) {
+      if (leaf) throw Error('Missing leaf underside')
+      continue
+    }
+    for (let i = start; i < end; i++) {
+      const back = i + n
+      if (
+        slot(i) !== slot(start) + i - start ||
+        slot(back) !== slot(i) + n ||
+        get(point, i).some((p, c) => p !== get(point, back)[c]) ||
+        get(normal, i).some((v, c) => Math.abs(v + get(normal, back)[c]) > 0.0001)
+      )
+        throw Error('Mismatched sheet vertices')
+      reverse[i] = back
+      reverse[back] = -1
+    }
+    if (leaf) leafPairs.push([slot(start), n])
+    k += 3
   }
   const order = g.index!.array
   for (let i = 0; i < order.length; i += 3) {
@@ -266,10 +307,19 @@ for (const { geometry: g } of meshes) {
       tri(get(point, a), get(point, b), get(point, c), [0.012, 0.018, 0.017], origin, origin, origin)
       continue
     }
-    if (!attr.getX(a) || exclude.has(m)) continue
+    if (reverse[a] < 0 || !attr.getX(a) || exclude.has(m)) continue
     const tint = get(pigment, a).map((x) => Math.max(0, Math.min(0.81, x))) as V
     if (!tint.every(Number.isFinite)) throw Error('Invalid reflectance')
-    tri(get(point, a), get(point, b), get(point, c), tint, uv(a), uv(b), uv(c))
+    if (reverse[a] > 0) {
+      // Negative y selects paired linear addresses. The sign of x
+      // distinguishes transmitting foliage from opaque cloth or paper.
+      const sign = m === 140 || m === 154 ? 1 : -1
+      const pair = (i: number): UV => {
+        if (reverse[i] <= 0 || slot(reverse[i]) >= 1 << 24) throw Error('Invalid sheet address')
+        return [sign * (slot(i) + 1), -slot(reverse[i]) - 1]
+      }
+      tri(get(point, a), get(point, b), get(point, c), tint, pair(a), pair(b), pair(c))
+    } else tri(get(point, a), get(point, b), get(point, c), tint, uv(a), uv(b), uv(c))
   }
 }
 for (const f of [triangles, samples, sources]) f.close()
@@ -285,6 +335,7 @@ const report = {
 }
 if (report.used < report.width * report.height * 0.91) throw Error('Sparse light packing')
 if (check) {
+  console.log(faces!.size, 'distinct transport triangles')
   const stored = JSON.parse(readFileSync('assets/guest-light.json', 'utf8'))
   requireEqual(report, stored, 'Light chart layout changed. Run npm run bake:hotel')
   process.exit()

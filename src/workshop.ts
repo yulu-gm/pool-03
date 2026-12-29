@@ -1152,7 +1152,7 @@ export function atelier(uniforms: Uniforms, plan?: Plan) {
       radius = 0.515,
       fade = 0
     ) => shadowMap.receive(parent, p, w, h, r, ppm, strength, radius, fade)
-    function shell(p: V, sections: Section[], c: Coating, m = 0, r: V = X, seg = 4, caps = true) {
+    function shell(p: V, sections: Section[], c: Coating, m = 0, r: V = X, seg = 4, caps: boolean | 'front' = true) {
       add(
         shared('shell' + [...sections, seg, caps], () => mould(sections, seg, caps)),
         p,
