@@ -18,7 +18,9 @@ import { makeFittings } from './fittings'
 import { behindWall, spatialBatches } from './batches'
 import { architecture } from './geometry'
 import { buildingFrag, buildingVert } from './surfaces'
-import { screenVert, airFrag, composite, filmFrag, adaptFrag, reduceFrag } from './post'
+import { screenVert, airFrag, composite, filmFrag, reduceFrag } from './post'
+import { autoControl, columnFrag } from './camcorder'
+import { dropout, frontElement } from './transport'
 import { gypsum, waveField } from './micro'
 import { type Plan, SEA, SUN } from './plan'
 import atlas from '../assets/atlas.json'
@@ -375,6 +377,10 @@ export async function createRenderer(
   const blur = Array.from({ length: 5 }, () => target(2, 2, false, type))
   const sensor = [target(2, 2, false, T.UnsignedByteType), target(2, 2, false, T.UnsignedByteType)]
   const video = val(1)
+  const glass = frontElement()
+  const scaleEV = val(hdr ? 1 : 5.6)
+  const column = target(2, 1, false, T.UnsignedByteType)
+  const spill = shader({ source: val(blur[0].texture), tAuto: val(null), lensShift: val(0) }, columnFrag)
   const decode = shader(
     {
       sensor: val(null),
@@ -385,6 +391,7 @@ export async function createRenderer(
       previous: val(0),
       period: val(0),
       mode: video,
+      conceal: val(new T.Vector4(0, 0, -1, 0)),
     },
     decodeDV
   )
@@ -405,7 +412,7 @@ export async function createRenderer(
     }`
   )
   tail.transparent = true
-  const levels = [target(1, 1, false, type), target(1, 1, false, type)]
+  const levels = [target(4, 1, false, type), target(4, 1, false, type)]
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial())
   const quadCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2)
   quad.frustumCulled = false
@@ -419,6 +426,7 @@ export async function createRenderer(
   const mix = shader(
     {
       ...u,
+      video,
       tMirrorDepth: val(null),
       tAir: val(air.texture),
       tBase: val(base.texture),
@@ -430,18 +438,26 @@ export async function createRenderer(
   const meter = shader(
     {
       source: val(blur[4].texture),
+      detail: val(blur[0].texture),
+      video,
+      scaleEV,
+      resetMeter: val(1),
+      zoomPower: val(1),
       history: val(null),
       tDepth: val(base.depthTexture),
       clipZ: u.clipZ,
       dt: val(0),
     },
-    adaptFrag
+    autoControl
   )
   const spray = Array.from({ length: 5 }, () => new T.Vector4(0.5, 0.5, 0.0, -20))
   let splashed = -20
   const film = shader(
     {
       droplets: val(spray),
+      condensate: val(new T.Vector2()),
+      tColumn: val(column.texture),
+      scaleEV,
       splash: val(0),
       source: val(combined.texture),
       oldFromNew: val(new T.Matrix4()),
@@ -477,7 +493,8 @@ export async function createRenderer(
     height = 1,
     ping = 0,
     rippleID = 0,
-    sampleReady = false
+    sampleReady = false,
+    lensReady = false
   function resize(requested = scale) {
     scale = requested
     const [w, h] = canvasSize(canvas)
@@ -495,6 +512,7 @@ export async function createRenderer(
     }
     renderer.setSize(width, height, false)
     sensor.forEach((t) => t.setSize(width, height))
+    column.setSize(Math.min(width, 960), 1)
     const samples = u.quality.value > 1.5 ? aa : 0
     if (base.samples !== samples) {
       base.dispose()
@@ -635,6 +653,17 @@ export async function createRenderer(
     u.time.value = now
     const gap = lastPosition.distanceToSquared(camera.position)
     const cut = gap > 3.24 || !sampleReady
+    const splice = !lensReady || gap > 3.24
+    const { haze, tracks } = glass.advance(
+      camera.position.x,
+      camera.position.y,
+      camera.position.z,
+      wet,
+      u.steam.value,
+      dt,
+      splice
+    )
+    film.uniforms.condensate.value.set(haze, tracks)
     const env = surroundings(camera.position.x, camera.position.y, camera.position.z)
     response.set(env.cool, env.haze, env.shoulder)
     film.uniforms.roomResponse.value.lerp(response, cut ? 1 : 1 - Math.exp(-dt * 2.27))
@@ -656,8 +685,11 @@ export async function createRenderer(
     lastPosition.copy(camera.position)
     const proj = camera.projectionMatrix.elements
     u.lens.value.set(1 / proj[0], 1 / proj[5])
-    const focusRamp = T.MathUtils.smoothstep(proj[5], 1.66, 2.14)
-    film.uniforms.lensFactor.value = 0.00025 * height * proj[5] * proj[5] * focusRamp
+    const zoomPower = Math.max(1, proj[5] / 1.53986)
+    meter.uniforms.zoomPower.value = zoomPower
+    film.uniforms.lensFactor.value = 0.000242 * height * proj[5] * proj[5]
+    spill.uniforms.lensShift.value =
+      0.006 * T.MathUtils.smoothstep(film.uniforms.lensFactor.value, 0.46, 2.94)
     u.cam.value.setFromMatrix4(camera.matrixWorld)
     frustum.setFromProjectionMatrix(currentVP)
     const x = camera.position.x,
@@ -700,13 +732,18 @@ export async function createRenderer(
       last = dest
     }
     meter.uniforms.history.value = levels[ping].texture
-    meter.uniforms.dt.value = sampleReady ? dt : 10
-    sampleReady = true
+    meter.uniforms.dt.value = dt
+    meter.uniforms.resetMeter.value = splice ? 1 : 0
+    sampleReady = lensReady = true
     ping = 1 - ping
     pass(meter, levels[ping])
     film.uniforms.tAuto.value = levels[ping].texture
     if (video.value === 0) pass(film, null)
     else {
+      const damage = video.value === 2 && continuous ? dropout(now) : null
+      decode.uniforms.conceal.value.set(damage?.x ?? 0, damage?.y ?? 0, damage?.age ?? -1, damage?.seed ?? 0)
+      spill.uniforms.tAuto.value = levels[ping].texture
+      pass(spill, column)
       pass(film, sensor[ping])
       decode.uniforms.sensor.value = sensor[ping].texture
       decode.uniforms.otherField.value = sensor[1 - ping].texture
@@ -726,6 +763,7 @@ export async function createRenderer(
     }
   }
   function clearWaves() {
+    lensReady = false
     water.clear()
     marks.clear()
     splashed = -20
@@ -739,7 +777,7 @@ export async function createRenderer(
     if (n !== video.value || clay !== u.clay.value) {
       u.clay.value = clay
       video.value = n
-      sampleReady = false
+      lensReady = sampleReady = false
     }
   }
   function setQuality(q: number, factor = scale) {
@@ -769,6 +807,28 @@ export async function createRenderer(
       power: u.floorMirror.value,
       shutter: film.uniforms.shutter.value,
     }),
+    // Readback only on explicit QA requests, never during live metering.
+    instrument: () => {
+      const data = hdr ? new Uint16Array(16) : new Uint8Array(16)
+      renderer.readRenderTargetPixels(levels[ping], 0, 0, 4, 1, data)
+      const r = Array.from(data, (x) => (hdr ? T.DataUtils.fromHalfFloat(x) : x / 255))
+      return {
+        exposure: r[0] * scaleEV.value,
+        grey: r[1],
+        focus: r[2] * 3.5,
+        balance: r[3],
+        iris: r[5] * 4 - 1,
+        velocity: (r[6] - 0.5) * 32,
+        gain: r[7] * 2,
+        requested: r[12] * 4 - 1,
+        subject: r[13] * 3.5,
+        search: r[14] - 0.5,
+        confidence: r[15],
+        dew: film.uniforms.condensate.value.x,
+        damage: decode.uniforms.conceal.value.z,
+        lens: film.uniforms.lensFactor.value,
+      }
+    },
     materialStatus: () => ({ pending: recovering.size, restored }),
     footprint: marks.step,
     setLook,

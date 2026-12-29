@@ -428,7 +428,11 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     const goal = Math.log(clamp(zoomDial * (input.zoom ? 1.92 : 1), 1, 3.65))
     const from = Math.log(zoom),
       residual = goal - from
-    rack = smooth(rack, clamp(13 * residual, -2.66, 2.32), 24.7, dt)
+    // Taking up slack on a reversal costs a few milliseconds. The motor
+    // follows the same shaft velocity as the lens and the operator's thumb.
+    const reverse = rack * residual < 0
+    const top = (residual < 0 ? 2.66 : 2.32) * (1 - 0.054 * Math.sin(from * 4.87))
+    rack = smooth(rack, clamp(13 * residual, -top, top), reverse ? 14.65 : 23.87, dt)
     const travelZoom = rack * dt
     if (abs(residual) < 0.0003 || (travelZoom * residual > 0 && abs(travelZoom) >= abs(residual))) {
       rack = 0
@@ -450,6 +454,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
         vy,
         low,
         zoom,
+        rack,
       },
       dt
     )
@@ -457,7 +462,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
   function pose(aspect: number, idleTime = 0): Pose {
     const h = rig.pose(idleTime, zoom)
     const fy = 1.587 + floor + h.rise - 0.48 * low
-    const fov = (2 * Math.atan(Math.tan(((START.fov + 1.37 * run) * PI) / 360) / zoom) * 180) / PI
+    const fov = (2 * Math.atan(Math.tan(((START.fov + 0.12 * run) * PI) / 360) / zoom) * 180) / PI
     return {
       x: x + cos(yaw) * h.right - sin(yaw) * h.fore,
       z: z - sin(yaw) * h.right - cos(yaw) * h.fore,

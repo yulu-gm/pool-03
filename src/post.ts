@@ -118,6 +118,7 @@ export function composite(plan: Plan) {
     liquid +
     /* glsl */ `
 uniform sampler2D tAir;
+uniform float video;
 vec2 atmosphere(vec2 st,float z,vec2 px){
   vec3 center=texture2D(tAir,st).rgb;
   vec2 val=center.xy;
@@ -351,6 +352,15 @@ void main(){
    }
  }
  c+=vec3(.263,.312,.337)*air.g;
+ // Guest-wing daylight was compressed for a single, eye-adapted view.
+ // Expand its scene-linear headroom before DV metering. Use the position
+ // of each visible surface so the sunlit room is bright through a doorway
+ // even when the camera is still on the carpet.
+ if(video>.5&&hit.z>26.32&&hit.x>9.3&&hit.x<21.6){
+   vec2 delta=abs(hit.xz-vec2(15.45,35.32));
+   float courtyard=(1.-smoothstep(5.31,5.57,delta.x))*(1.-smoothstep(5.38,5.68,delta.y));
+   c*=1.+courtyard*(1.71+.32*smoothstep(.024,.273,dot(c,vec3(.24,.67,.09))));
+ }
  gl_FragColor=vec4(c,1.);
 }
 `
@@ -372,51 +382,10 @@ void main(){
  gl_FragColor=vec4(col,1.);
 }
 `
-export const adaptFrag = /* glsl */ `
-uniform sampler2D source,history,tDepth;
-uniform vec2 clipZ;
-uniform float dt;
-void main(){
- float lum=0.,weight=0.,tint=0.,neutral=0.;
- for(int j=0;j<6;j++)for(int i=0;i<10;i++){
-   vec2 p=(vec2(float(i),float(j))+.5)/vec2(10.,6.);
-   float w=.36+1.1*exp(-dot(p-.5,p-.5)*7.);
-   vec3 readout=texture2D(source,p).rgb;
-   float l=dot(readout,vec3(.244,.672,.084));
-   lum+=log(.012+min(2.5,l))*w;
-   // Pale midtones carry most of the white-balance confidence. Avoid
-   // trying to neutralise blue water, painted walls or clipped windows.
-   float redBlue=(readout.b-readout.r)/(.085+l);
-   float cred=w*smoothstep(.027,.14,l)*(1.-.90*smoothstep(.62,1.85,l))
-                 *(.20+.80*(1.-smoothstep(.15,.67,abs(redBlue))));
-   tint+=redBlue*cred;neutral+=cred;
-   weight+=w;
- }
- float luma=exp(lum/weight);
- float ev=clamp(.27/pow(luma,.81),.61,4.15);
- vec4 memory=texture2D(history,vec2(.5));
- float prev=memory.r;
- float wb=.5+clamp(tint/(neutral+.0001),-.5,.5);
- wb=mix(memory.a,wb,1.-exp(-dt*.78));
- // Meter in photographic stops so bright windows adapt gradually in
- // both directions, regardless of the range between the two rooms.
- float k=1.-exp(-dt*(prev<ev?1.34:3.14));
- // A centre-weighted AF window operates in diopters. The lens takes time
- // to travel to its target, so small, passing highlights cannot snap focus.
- float target=0.;
- for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){
-   vec2 cell=vec2(float(i),float(j));
-   float depth=texture2D(tDepth,.5+cell*vec2(.017,.025)).r;
-   float diopters=mix(1./clipZ.x,1./clipZ.y,depth);
-   target+=min(1.,diopters*.285714)*(3.-abs(cell.x))*(3.-abs(cell.y))/81.;
- }
- float historyD=memory.b;
- float focus=mix(historyD,target,1.-exp(-dt*6.85));
- gl_FragColor=vec4(prev<.0001?ev:exp2(mix(log2(max(.0001,prev)),log2(ev),k)),luma,focus,wb);
-}
-`
 export const filmFrag = /* glsl */ `
-uniform sampler2D source,blur0,blur1,blur2,blur3,blur4,tAuto,tDepth;
+uniform sampler2D source,blur0,blur1,blur2,blur3,blur4,tAuto,tDepth,tColumn;
+uniform float scaleEV;
+uniform vec2 condensate;
 uniform mat4 oldFromNew;
 uniform float shutter;
 uniform vec2 pitch;
@@ -458,10 +427,11 @@ vec3 sourceSample(vec2 p,vec3 base){
 void main(){
  vec2 d=(st-.5)*2.;
  float r=dot(d,d);
- vec4 metered=texture2D(tAuto,vec2(.5));
+ vec4 metered=texelFetch(tAuto,ivec2(0,0),0);
+ metered.r*=scaleEV;
  float dv=grade*step(.5,video);
- float closeUp=smoothstep(.05,1.74,lensFactor);
- float breathing=dv*closeUp*(metered.b-.114)*.015;
+ float closeUp=smoothstep(.46,2.94,lensFactor);
+ float breathing=dv*(.0035+.024*closeUp)*(metered.b-.114);
  vec2 v=.5+.5*d*(1.+dv*(.057*r-.099+.006*closeUp)+breathing);
  // The front element is well outside the focal plane. A wet patch changes
  // magnification and diffuses highlights, with a soft, slipping meniscus.
@@ -553,26 +523,38 @@ void main(){
     return;
  }
  if(dv>.001){
-    // CCD overflow stays adjacent to the clipped photosites. Use one
-    // continuous, centre-weighted vertical PSF in the quarter-size image.
-    // Tap spacing is smaller than a filter texel at every render resolution.
-    vec2 axis=vec2(0.,2.7*pitch.y);
-    vec3 smear=texture2D(blur1,v).rgb*.312;
-    for(int i=1;i<=3;i++){
-       vec2 d=axis*float(i);
-       float weight=i==1?.222:(i==2?.095:.027);
-       smear+=weight*(texture2D(blur1,v+d).rgb+texture2D(blur1,v-d).rgb);
-    }
-    vec3 streak=max(smear-vec3(1.04),vec3(0.))*.009;
+    vec3 spill=texture2D(tColumn,vec2(st.x,.5)).rgb;
+    // The narrow vertical smear is charge spill, not the lens halo. Keep
+    // its amplitude below the surrounding low-contrast ceiling texture.
+    float spillY=dot(spill,vec3(.23,.71,.06));
+    vec3 streak=mix(spill,vec3(spillY),.61)*vec3(.015,.012,.019)/max(.6,ev);
     float imbalance=metered.a-.5;
     c*=1.+dv*(imbalance*vec3(.194,-.011,-.24)+roomResponse.x*vec3(-.71,.11,1.));
     c+=dv*roomResponse.y*hot*.31;
     c+=streak*dv*vec3(1.14,.95,1.11);
-    // A very defocused, fixed veil is only visible in backlight.
-    vec2 glass=st*vec2(pitch.y/pitch.x,1.);
-    vec3 grime=texture2D(tField,glass*.51+.027).rgb;
+    // The greasy edge of the front element redirects light under backlight.
+    // These are blurred ridges in the scattering function, never a decal.
+    vec2 glass=(st-.5)*vec2(pitch.y/pitch.x,1.);
+    vec3 grime=texture2D(tField,glass*.51+vec2(.485,.363)).rgb;
+    vec2 mark=glass-vec2(.514,-.198);
+    mark=mat2(.88,.475,-.475,.88)*mark;
+    mark.x*=1.55;
+    float whorl=length(mark+vec2(.31*mark.y*mark.y,.0));
     float veil=.82+.31*grime.r+.26*smoothstep(.55,.9,grime.g);
-    c+=dv*veil*.041*vec3(.86,.99,1.12)*smoothstep(.19,2.41,rad);
+    float oil=(1.-smoothstep(.035,.223,whorl))*(.7+.21*sin(whorl*168.+grime.b*2.));
+    c+=dv*veil*.031*vec3(.86,.99,1.12)*smoothstep(.19,2.41,rad);
+    vec3 spillLight=texture2D(blur4,v+vec2(-.023,.061)).rgb;
+    float sideLight=smoothstep(.12,1.56,dot(spillLight,vec3(.229,.69,.081))*ev);
+    c=mix(c,c*.925+min(vec3(1.7),spillLight)*.138,oil*sideLight*dv);
+    if(condensate.x>.002){
+      vec2 drift=vec2(.0,condensate.y*.0039);
+      vec3 fog=texture2D(tField,.72*glass+drift+vec2(.17,.93)).rgb;
+      float edge=smoothstep(.09,.51,length(glass));
+      float dew=condensate.x*dv*(.27+.81*edge)*(.77+.25*grime.g+.41*(fog.r-.5));
+      vec2 bend=vec2(fog.r-.5,fog.b-.5)*pitch*8.;
+      vec3 mist=texture2D(blur2,v+bend).rgb;
+      c=mix(c,.31*mist+.52*min(spillLight,1.15)+.29*hot+.016,clamp(dew*.534,0.,.71));
+    }
  }
  c*=ev*mix(1.,1.03-.144*r-.061*r*r,grade);
  // Soft photographic toe, a slight green cast in darks and warm highlight roll-off.
@@ -581,7 +563,9 @@ void main(){
  x=mix(vec3(y),x,.934);
  vec3 response=tone(x);
  // Slightly steeper black toe and a shorter highlight knee on tape.
- vec3 knee=clamp((response-.0041)*1.063-.0026*response,0.,1.);
+ // A soft knee preserves the shallow relief in sunlit plaster as the
+ // iris closes. Clip individual channels only at the top of the curve.
+ vec3 knee=clamp((response-.0041)*1.06-.037*smoothstep(vec3(.79),vec3(.96),response),0.,1.);
  x=mix(response,knee,dv);
  x+=dv*vec3(-.0012,.00166,.0032)*(1.-x);
  x+=vec3(.0029,.005,.006)*grade*(1.-x);

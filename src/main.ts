@@ -32,6 +32,7 @@ async function boot() {
   // Location links work with the single-file build as well. They do not
   // advance the case or change the default view at the main entrance.
   const feature = [
+    { name: 'threshold', caption: '05 层　中庭入口', pose: [13.68, 27.62, -2.524, -0.074, 0] },
     { name: 'hotel', caption: '05 层　客房连廊', pose: [11.21, 28.327, -1.503, -0.044, 0] },
     { name: 'sconce', caption: '501　门旁壁灯', pose: [13.351, 27.048, 0.78, 0.451, 0] },
     { name: '188', caption: '188　采光中庭', pose: [15.312, 30.012, -3.231, 0.064, 0] },
@@ -54,8 +55,9 @@ async function boot() {
   const steady = select('steady')
   if (feature) {
     picture.add(new Option('酒店白模 · B', 'clay'))
-    picture.value = params.get('view') === 'clay' ? 'clay' : 'clean'
-    input('overlay').checked = false
+    const view = params.get('view') || (feature.name === 'threshold' ? 'tape' : 'clean')
+    picture.value = ['tape', 'dv', 'clay'].includes(view) ? view : 'clean'
+    input('overlay').checked = picture.value === 'tape' || picture.value === 'dv'
   }
   body.dataset.picture = picture.value
   let previousHandheld = steady.value === '1' ? '2' : steady.value

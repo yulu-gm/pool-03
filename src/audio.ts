@@ -418,23 +418,33 @@ export function soundStage(walls: AABB[] = []) {
     const rpm = clamp(Math.abs(speed) / 2.25, 0, 1)
     const command = rpm < 0.026 ? 0 : Math.sign(speed) * rpm
     if (command === motorSpeed || (command && Math.abs(command - motorSpeed) < 0.018)) return
-    if (!motorSpeed && command && moving && enabled) {
+    // The latching finger switch, spindle and end of travel are mechanically
+    // distinct. A change of direction loads the gears but is not a new press.
+    const released = !!motorSpeed && !command
+    if (((!motorSpeed && command) || released) && moving && enabled) {
       const rocker = ctx.createBufferSource(),
         gain = ctx.createGain()
       rocker.buffer = shuttle
-      rocker.playbackRate.value = command > 0 ? 1.01 : 0.91
-      gain.gain.value = 0.353
+      rocker.playbackRate.value = released ? 0.92 : command > 0 ? 1.01 : 0.91
+      const now = ctx.currentTime
+      const peak = released ? 0.164 : 0.353
+      gain.gain.setValueAtTime(0.0, now)
+      gain.gain.linearRampToValueAtTime(peak, now + 0.002)
+      gain.gain.setValueAtTime(peak, now + (released ? 0.021 : 0.046))
+      gain.gain.linearRampToValueAtTime(0, now + (released ? 0.062 : 0.069))
       rocker.connect(gain)
       gain.connect(bus)
-      rocker.start(ctx.currentTime, 0, 0.068)
+      rocker.start(now, released ? 0.431 : 0, 0.082)
       rocker.onended = () => {
         rocker.disconnect()
         gain.disconnect()
       }
     }
+    const reversal = motorSpeed * command < 0
     motorSpeed = command
-    reach(drive.gain, command ? 0.068 * Math.pow(rpm, 0.63) : 0, command ? 0.024 : 0.032)
-    reach(whir.playbackRate, (command > 0 ? 1.06 : 0.927) * (0.716 + 0.284 * rpm), 0.036)
+    reach(drive.gain, command ? (reversal ? 0.029 : 0.072) * Math.pow(rpm, 0.63) : 0, command ? 0.024 : 0.032)
+    const load = 0.718 + 0.282 * rpm
+    reach(whir.playbackRate, command ? (command > 0 ? 1.06 : 0.927) * load : 0.49, command ? 0.036 : 0.058)
   }
   function step(e: FootContact) {
     if (!ctx || !stepsBank || !moving || !enabled || ctx.state !== 'running') return
