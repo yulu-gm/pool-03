@@ -197,7 +197,17 @@ if (film) {
   assert.equal(bytes.toString('ascii', 4, 8), 'ftyp')
   const filename = hash(bytes).slice(0, 16) + '.mp4'
   writeFileSync('dist/v4/' + filename, bytes)
-  site = site.replace('__WALKTHROUGH__', filename).replace('__FILMSIZE__', String(bytes.length))
+  // Prefer a fragmented H.264/AAC master. Regular MP4s still use the Blob path.
+  const init = bytes.subarray(0, bytes.indexOf('mdat'))
+  const config = init.indexOf('avcC')
+  const profile =
+    config > 0 && init.includes('mvex') && init.includes('mp4a')
+      ? init.toString('hex', config + 5, config + 8)
+      : ''
+  site = site
+    .replace('__WALKTHROUGH__', filename)
+    .replace('__FILMSIZE__', String(bytes.length))
+    .replace('__AVC__', profile)
 }
 assert(site.includes(frames[0].now))
 writeFileSync('dist/v4/index.html', site)

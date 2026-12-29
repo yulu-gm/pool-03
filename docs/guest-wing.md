@@ -95,10 +95,17 @@ npm run test:hotel
 
 ## 复拍同一机位
 
-在构建后，把单独保存的 [3.4.1 离线版](https://github.com/yulu-gm/pool-03/releases/download/v3.4.1/POOL-03.html)作为第一个参数传入。可选的第二个参数是网页版使用的独立 MP4 文件。网页只会在打开「实机走拍」时请求短片。公开站点有时会把分段请求当作整片请求处理，播放器会先载入完整的 720p 版本，再交给浏览器播放和定位。关闭播放窗口可以中止下载。单文件对照页已包含所有静帧，短片仍需联网或单独下载。
+在构建后，把单独保存的 [3.4.1 离线版](https://github.com/yulu-gm/pool-03/releases/download/v3.4.1/POOL-03.html)作为第一个参数传入。可选的第二个参数是网页版使用的一分钟 MP4 文件。单文件对照页已包含所有静帧，短片需要联网或单独下载。
 
 ```sh
 npm run gallery -- /path/to/3.4.1/POOL-03.html
+```
+
+公开站点有时会把分段请求当作整片请求处理。网页版只在打开「实机走拍」时请求一次视频。支持 MediaSource 的浏览器会边接收边播放，其他浏览器会将整段载入后再播放。关闭播放窗口会取消未完成的下载。要复现这一行为，可以从一分钟的 H.264 和 AAC-LC 走拍生成分段文件，无需重新编码。
+
+```sh
+ffmpeg -i walkthrough-720.mp4 -c copy -movflags +frag_keyframe+delay_moov+default_base_moof -frag_duration 1000000 preview.mp4
+npm run gallery -- /path/to/3.4.1/POOL-03.html preview.mp4
 ```
 
 [脚本](../tools/guest-gallery.mjs)固定位置、朝向、焦距及场景时刻，分别采集旧版清晰模式、新版无滤镜与白模，共 36 幅画面。旧版仍有轻微的成像裁切。输出包括 `dist/v4/`、单文件对照页 `dist/POOL-03-V4-Compare.html` 和记录机位的 `checks/v4/plates.json`。对照页上按 **A** 看旧版对比，**B** 看白模对比，**C** 只看新版，**F** 放大，左右方向键切换机位。

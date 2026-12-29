@@ -940,6 +940,10 @@
         const meter = $('meter')
         const resume = $('resume')
         const bytes = Number('__FILMSIZE__')
+        const profile = '__AVC__'
+        const type = 'video/mp4; codecs="avc1.' + profile + ',mp4a.40.2"'
+        const Source = window.MediaSource || window.ManagedMediaSource
+        let progressive = profile && Source?.isTypeSupported(type)
         let request
         function promptPlay(failed) {
           if (!screen.open) return
@@ -951,19 +955,55 @@
           resume.hidden = false
         }
         function play() {
-          curtain.hidden = true
           player.controls = true
+          resume.hidden = true
           player.play().catch((err) => {
             if (err.name === 'NotAllowedError') promptPlay(false)
           })
         }
-        // The static host can return 200 for a byte range. A complete, local
-        // Blob lets the native player seek on every browser using one request.
+        player.onplaying = () => (curtain.hidden = true)
+        function discard() {
+          request?.abort()
+          request = null
+          player.pause()
+          if (!player.hasAttribute('src')) return
+          URL.revokeObjectURL(player.src)
+          player.removeAttribute('src')
+          player.load()
+        }
+        function failed() {
+          discard()
+          promptPlay(true)
+        }
+        function decoderError() {
+          if (!player.hasAttribute('src')) return
+          progressive = false
+          failed()
+        }
+        player.onerror = decoderError
+        // Listen before yielding and release the abort handler after each write.
+        function waitFor(target, event, signal) {
+          return new Promise((resolve, reject) => {
+            const cancel = () => reject(signal.reason)
+            signal.addEventListener('abort', cancel, { once: true })
+            target.addEventListener(
+              event,
+              () => {
+                signal.removeEventListener('abort', cancel)
+                resolve()
+              },
+              { signal, once: true }
+            )
+          })
+        }
+        // The static host returns the whole file for a byte range. Feed one
+        // request to the native timeline, with a local Blob as the fallback.
         async function watch() {
           if (!screen.open) screen.showModal()
           if (player.hasAttribute('src')) return play()
           if (request) return
-          const controller = (request = new AbortController())
+          const controller = new AbortController()
+          request = controller
           const { signal } = controller
           player.poster = plates[0].now
           resume.hidden = true
@@ -972,6 +1012,20 @@
           meter.value = 0
           $('progress').textContent = '载入实机走拍'
           try {
+            let stream, buffer
+            if (progressive) {
+              stream = new Source()
+              player.disableRemotePlayback = !window.MediaSource
+              player.preload = 'auto'
+              player.src = URL.createObjectURL(stream)
+              play()
+              await waitFor(stream, 'sourceopen', signal)
+              stream.duration = 60
+              buffer = stream.addSourceBuffer(type)
+              buffer.onerror = () => {
+                if (!signal.aborted) decoderError()
+              }
+            }
             const response = await fetch(clip, { signal })
             if (!response.ok) throw Error('Video unavailable')
             const reader = response.body.getReader()
@@ -981,30 +1035,31 @@
               const { value, done } = await reader.read()
               if (signal.aborted || !screen.open) return
               if (done) break
-              parts.push(value)
               size += value.byteLength
               meter.value = size
+              if (buffer) {
+                buffer.appendBuffer(value)
+                await waitFor(buffer, 'updateend', signal)
+              } else parts.push(value)
             }
             if (size !== bytes) throw Error('Incomplete video')
-            player.src = URL.createObjectURL(new Blob(parts, { type: 'video/mp4' }))
-            play()
-          } catch {
-            if (!signal.aborted) promptPlay(true)
+            if (stream) stream.endOfStream()
+            else {
+              player.src = URL.createObjectURL(new Blob(parts, { type: 'video/mp4' }))
+              play()
+            }
+          } catch (err) {
+            if (signal.aborted) return
+            if (err instanceof DOMException) progressive = false
+            failed()
           } finally {
             if (request === controller) request = null
           }
         }
-        player.onerror = () => {
-          if (!player.hasAttribute('src')) return
-          URL.revokeObjectURL(player.src)
-          player.removeAttribute('src')
-          promptPlay(true)
-        }
         resume.onclick = watch
         function stop() {
-          request?.abort()
-          request = null
-          player.pause()
+          if (request) discard()
+          else player.pause()
           const address = new URL(location.href)
           if (address.searchParams.has('watch')) {
             address.searchParams.delete('watch')
