@@ -197,7 +197,7 @@ if (film) {
   assert.equal(bytes.toString('ascii', 4, 8), 'ftyp')
   const filename = hash(bytes).slice(0, 16) + '.mp4'
   writeFileSync('dist/v4/' + filename, bytes)
-  site = site.replace('__WALKTHROUGH__', filename)
+  site = site.replace('__WALKTHROUGH__', filename).replace('__FILMSIZE__', String(bytes.length))
 }
 assert(site.includes(frames[0].now))
 writeFileSync('dist/v4/index.html', site)

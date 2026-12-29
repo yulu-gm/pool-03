@@ -95,7 +95,7 @@ npm run test:hotel
 
 ## 复拍同一机位
 
-在构建后，把单独保存的 [3.4.1 离线版](https://github.com/yulu-gm/pool-03/releases/download/v3.4.1/POOL-03.html)作为第一个参数传入。可选的第二个参数是网页版使用的独立 MP4 文件。
+在构建后，把单独保存的 [3.4.1 离线版](https://github.com/yulu-gm/pool-03/releases/download/v3.4.1/POOL-03.html)作为第一个参数传入。可选的第二个参数是网页版使用的独立 MP4 文件。网页只会在打开「实机走拍」时请求短片。公开站点有时会把分段请求当作整片请求处理，播放器会先载入完整的 720p 版本，再交给浏览器播放和定位。关闭播放窗口可以中止下载。单文件对照页已包含所有静帧，短片仍需联网或单独下载。
 
 ```sh
 npm run gallery -- /path/to/3.4.1/POOL-03.html

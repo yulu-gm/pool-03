@@ -679,6 +679,41 @@
         background: #000;
         outline-offset: -3px;
       }
+      .reel {
+        position: relative;
+        background: #000;
+      }
+      #curtain {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        gap: 14px;
+        background: rgb(8 9 7 / 60%);
+        font-size: 13px;
+        letter-spacing: 0.07em;
+      }
+      #meter {
+        width: min(60%, 235px);
+        height: 2px;
+        border: none;
+        background: #68665d;
+        accent-color: var(--gold);
+      }
+      #meter::-webkit-progress-bar {
+        background: #68665d;
+      }
+      #meter::-webkit-progress-value {
+        background: var(--gold);
+      }
+      #resume {
+        padding: 12px 24px;
+        color: var(--gold);
+        border: 1px solid currentColor;
+        background: rgb(20 18 16 / 74%);
+        letter-spacing: 0.08em;
+      }
       #download {
         color: var(--gold);
         font-size: 12px;
@@ -874,13 +909,19 @@
           </svg>
         </button>
       </div>
-      <video
-        id="clip"
-        preload="none"
-        controls
-        playsinline
-        aria-label="客房连廊与 188 中庭，环境声和脚步声，无对白"
-      ></video>
+      <div class="reel">
+        <video
+          id="clip"
+          preload="none"
+          playsinline
+          aria-label="客房连廊与 188 中庭，环境声和脚步声，无对白"
+        ></video>
+        <div id="curtain" hidden>
+          <span role="status" id="progress"></span>
+          <progress id="meter" aria-label="短片载入进度"></progress>
+          <button id="resume" hidden>播放短片</button>
+        </div>
+      </div>
     </dialog>
     <script>
       const plates = /*PLATES*/ []
@@ -894,19 +935,87 @@
       const clip = '__WALKTHROUGH__'
       if (clip.endsWith('.mp4')) {
         const player = $('clip')
-        function watch() {
-          if (!player.hasAttribute('src')) player.src = clip
-          $('screen').showModal()
-          player.play().catch(() => {})
+        const screen = $('screen')
+        const curtain = $('curtain')
+        const meter = $('meter')
+        const resume = $('resume')
+        const bytes = Number('__FILMSIZE__')
+        let request
+        function promptPlay(failed) {
+          if (!screen.open) return
+          player.controls = false
+          curtain.hidden = false
+          meter.hidden = true
+          $('progress').textContent = failed ? '未能载入短片' : '01:00 · 含现场声'
+          resume.textContent = failed ? '重新载入' : '播放短片'
+          resume.hidden = false
+        }
+        function play() {
+          curtain.hidden = true
+          player.controls = true
+          player.play().catch((err) => {
+            if (err.name === 'NotAllowedError') promptPlay(false)
+          })
+        }
+        // The static host can return 200 for a byte range. A complete, local
+        // Blob lets the native player seek on every browser using one request.
+        async function watch() {
+          if (!screen.open) screen.showModal()
+          if (player.hasAttribute('src')) return play()
+          if (request) return
+          const controller = (request = new AbortController())
+          const { signal } = controller
+          player.poster = plates[0].now
+          resume.hidden = true
+          curtain.hidden = meter.hidden = false
+          meter.max = bytes
+          meter.value = 0
+          $('progress').textContent = '载入实机走拍'
+          try {
+            const response = await fetch(clip, { signal })
+            if (!response.ok) throw Error('Video unavailable')
+            const reader = response.body.getReader()
+            const parts = []
+            let size = 0
+            for (;;) {
+              const { value, done } = await reader.read()
+              if (signal.aborted || !screen.open) return
+              if (done) break
+              parts.push(value)
+              size += value.byteLength
+              meter.value = size
+            }
+            if (size !== bytes) throw Error('Incomplete video')
+            player.src = URL.createObjectURL(new Blob(parts, { type: 'video/mp4' }))
+            play()
+          } catch {
+            if (!signal.aborted) promptPlay(true)
+          } finally {
+            if (request === controller) request = null
+          }
+        }
+        player.onerror = () => {
+          if (!player.hasAttribute('src')) return
+          URL.revokeObjectURL(player.src)
+          player.removeAttribute('src')
+          promptPlay(true)
+        }
+        resume.onclick = watch
+        function stop() {
+          request?.abort()
+          request = null
+          player.pause()
+          const address = new URL(location.href)
+          if (address.searchParams.has('watch')) {
+            address.searchParams.delete('watch')
+            history.replaceState(null, '', address.href)
+          }
         }
         $('stop').onclick = () => {
-          player.pause()
-          $('screen').close()
+          stop()
+          screen.close()
         }
-        $('screen').oncancel = () => player.pause()
-        $('screen').onclose = () => {
-          if (!$('screen').open) player.pause()
-        }
+        screen.oncancel = stop
         $('film').onclick = (e) => {
           e.preventDefault()
           watch()
