@@ -1,5 +1,6 @@
 import { build } from 'esbuild'
 import assert from 'node:assert/strict'
+import { nightDeskRoute } from '../src/blocking.ts'
 import { buildPlan } from '../src/plan.ts'
 import { mkdirSync } from 'node:fs'
 mkdirSync('bake/tmp', { recursive: true })
@@ -119,4 +120,83 @@ assert.ok(trials.every((t) => t.ob > 0.094))
 assert.ok(
   trials.filter((t) => t.reverse).length < trials.length * 0.1,
   'A clear crossing should usually carry through to the far corridor'
+)
+
+// Sample the five approaches independently of the playback rate.
+let clearance = Infinity
+for (const [x, z] of [
+  [11, 28],
+  [45, 28],
+  [27, 28],
+  [11, 42],
+  [48, 42],
+]) {
+  const path = nightDeskRoute(x, z)
+  for (let t = 0; t < path.length + 0.005; t += 0.005) {
+    const q = path.at(t)
+    for (const [l, r, a, b] of plan.walls)
+      clearance = Math.min(
+        clearance,
+        Math.hypot(Math.max(0, l - q.x, q.x - r), Math.max(0, a - q.z, q.z - b))
+      )
+  }
+}
+assert.ok(clearance > 0.5, 'Attendant route clips the hotel fittings')
+let nearest = Infinity,
+  glimpses = 0,
+  passes = 0
+// Walk either corridor toward the desk. A passer-by may miss a
+// crossing, but someone who stays at 501 should see it in profile.
+for (const z of [28.08, 42.6])
+  for (const start of [11.21, 15.371, 19.05, 42.62, 49.6])
+    for (const speed of [0, 0.9, 1.627, 3.14])
+      for (const fps of [24, 60])
+        for (const mode of [1, 2]) {
+          const dir = start < 27 ? 1 : -1
+          const human = { x: start, z, yaw: (-dir * Math.PI) / 2, deck: 0, laps: 0 }
+          const root = { visible: false, userData: { step: -1 }, position: { toArray: () => [] } }
+          const cast = {
+            figures: Array.from({ length: 4 }, () => ({ root })),
+            clear: () => {
+              root.visible = false
+            },
+            show: (id, [x, , z]) => Object.assign(root, { visible: id === 3, x, z }),
+          }
+          const guest = encounters(
+            plan,
+            { cast, windowShade: noop, emergency: noop },
+            {
+              position: () => human,
+              operator: () => ({ vx: dir * speed, vz: 0 }),
+            },
+            noop,
+            noop
+          )
+          guest.configure(mode)
+          let seen = 0
+          passes++
+          const dt = 1 / fps
+          for (let t = 0; t < 13 && (27 - human.x) * dir >= 0; t += dt) {
+            human.x = start + speed * dir * t
+            guest.tick(8 + t, dt, 0, {})
+            if (!root.visible) continue
+            const proximity = Math.hypot(root.x - human.x, root.z - human.z)
+            nearest = Math.min(nearest, proximity)
+            assert(proximity > 2.55, JSON.stringify({ z, start, speed, fps, mode, t, proximity }))
+            if (guest.state().visible.includes(3) && dir * (root.x - human.x) > 0.71 * proximity)
+              seen += dt
+          }
+          if (seen > 0.3) glimpses++
+          if (z === 28.08 && start === 11.21 && !speed) assert.ok(seen > 1, 'Missing 501 crossing')
+        }
+console.log(
+  'Hotel',
+  passes,
+  'approaches,',
+  glimpses,
+  'glimpses. Closest',
+  nearest.toFixed(2),
+  'm, wall clearance',
+  clearance.toFixed(2),
+  'm'
 )

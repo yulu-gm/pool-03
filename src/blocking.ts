@@ -111,6 +111,50 @@ export function aisleEscape(track: Route, travel: number, x: number, z: number, 
   const direction = forward < 4.23 && back > forward + 0.413 ? -1 : 1
   return { along, back, forward, direction }
 }
+// Start under cover and cross an opening beyond the operator. Keep the
+// two 188 thresholds clear when arriving from either guest corridor.
+export function nightDeskRoute(x: number, z: number) {
+  if (z < 35.32) {
+    // Someone coming from the filing room already occupies the service
+    // arch. They see the far crossing from the stair into the plant room.
+    if (x >= 22.7 && x <= 31.65)
+      return route(0.962, [37.44, 31.59], [37.44, 28.11], [42.63, 28.07], [42.62, 23.24])
+    // A profile briefly crosses the bright carpet, then turns through
+    // the archive door. Start behind the return on the observer's side.
+    const west = x < 27
+    return route(
+      1.08,
+      west ? [24.409, 32.179] : [29.618, 32.222],
+      [west ? 24.944 : 29.209, 30.585],
+      [27.12, 28.674],
+      [27.128, 24.326],
+      [30.557, 24.281]
+    )
+  }
+  if (x < 27)
+    return route(
+      1.37,
+      [26.909, 37.915],
+      [27.182, 41.233],
+      [29.643, 42.593],
+      [58.499, 42.658],
+      [58.589, 38.082]
+    )
+  return route(0.886, [19.065, 38.574], [19.044, 42.613], [7.427, 42.633], [7.35, 38.217])
+}
+// Decide while the clerk is still behind the return. Never retract a
+// visible stride. Include the camera's approach speed, so a runner does
+// not arrive at the same opening at the same time as the attendant.
+export function deskPassClear(path: Route, x: number, z: number, vx: number, vz: number) {
+  const crossing = path.at(4.3)
+  if (hypot(x - crossing.x, z - crossing.z) < 7.45) return false
+  for (let t = 0; t <= 8; t += 0.25) {
+    const q = path.at(max(0, t - 0.19) * 1.039)
+    if (hypot(x + vx * t - q.x, z + vz * t - q.z) < (t ? 3.35 : 6)) return false
+  }
+  return true
+}
+
 export function alarmRoute(z: number) {
   const start = z < 20 ? 8.088 : 42.625
   const end = z < 20 ? 22.139 : 28.103

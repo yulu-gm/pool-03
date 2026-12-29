@@ -6,7 +6,16 @@ import type { scenery } from './scenery'
 import type { Moments } from './afterhours'
 import { crossing } from './lasttake'
 import { poolRoute } from './shoal'
-import { route, alarmRoute, aisleEscape, stacksRoute, craneRoute, around, type Route } from './blocking'
+import {
+  deskPassClear,
+  nightDeskRoute,
+  alarmRoute,
+  aisleEscape,
+  stacksRoute,
+  craneRoute,
+  around,
+  type Route,
+} from './blocking'
 import { obscured } from './visibility'
 import * as T from 'three'
 
@@ -181,19 +190,11 @@ export function encounters(
         pillar()
         break
       case 'hotel': {
-        const north = pz < 35.32
-        sign = px < 27 ? 1 : -1
-        const passage = north ? 28.093 : 42.676,
-          owner = north ? 15.371 : 19.051
-        const door = north ? 31.357 : 39.651
-        path = north
-          ? route(0.833, [owner, door], [owner, passage], [37.447, passage], [37.447, 31.76])
-          : route(0.748, [owner, door], [owner, passage], [49.182, passage], [51.812, passage])
-        travel = sign > 0 ? 0 : path.length
-        const q = path.at(travel)
+        path = nightDeskRoute(px, pz)
+        const q = path.at(0)
         ax = q.x
         az = q.z
-        facing = q.yaw + (sign < 0 ? PI : 0)
+        facing = q.yaw
         delay = mode === 2 ? 0.937 : 1.414 + random(17) * 1.861
         break
       }
@@ -584,17 +585,24 @@ export function encounters(
         }
         if (age < delay) break
         if (!arrival) {
-          if (aim(ax, az) > 0.438 && sees(ax, az)) break
+          // Miss the pass if the operator is already at the opening.
+          // The clerk never appears in the doorway that we are using.
+          const { vx, vz } = walker.operator()
+          if (!deskPassClear(path, px, pz, vx, vz)) {
+            retire = 1
+            break
+          }
+          if (aim(ax, az) > 0.32 && sees(ax, az)) break
           arrival = t
         }
         pace = smooth(pace, 1.039 + 0.04 * sin(hour * 1.516), 5.214, dt)
-        travel = clamp(travel + sign * pace * dt, 0, path.length)
+        travel = min(path.length, travel + pace * dt)
         phase += dt * pace * 5.622
         const q = path.at(travel)
         ax = q.x
         az = q.z
-        facing = rotation(facing, q.yaw + (sign < 0 ? PI : 0), 2.34, dt)
-        const away = sign > 0 ? travel >= path.length : travel <= 0
+        facing = rotation(facing, q.yaw, 2.34, dt)
+        const away = travel >= path.length
         if (away && (!sees(ax, az) || aim(ax, az) < 0.271)) {
           retire = 1
           break
@@ -609,7 +617,7 @@ export function encounters(
           1.428,
           phase,
           away ? 0 : 0.787,
-          clamp(angle, -1.07, 1.07) * ease(9, 4, distance(ax, az)),
+          clamp(angle, -0.49, 0.49) * ease(2.97, 3.594, travel) * ease(4.681, 3.879, travel),
           0
         )
         if (cast.figures[3].root.userData.step >= 0) effect('step', ax, az, 0.37, 0.818)
