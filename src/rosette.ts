@@ -1,3 +1,4 @@
+import { opal } from './lampProfile'
 import { type Kit, X, dirZ, pi, seeded } from './workshop'
 import { graphic, type, fill, border, line, circle, stain } from './print'
 import { screw } from './hardware'
@@ -79,26 +80,7 @@ export function rosette(k: Kit, s: number) {
     X,
     48
   )
-  lathe(
-    X,
-    [
-      [0.0, -0.276],
-      [0.044, -0.276],
-      [0.092, -0.268],
-      [0.142, -0.257],
-      [0.179, -0.244],
-      [0.208, -0.232],
-      [0.232, -0.224],
-      [0.254, -0.212],
-      [0.265, -0.204],
-      [0.273, -0.187],
-      [0.275, -0.156],
-    ],
-    shade,
-    86,
-    X,
-    56
-  )
+  lathe(X, opal, shade, 86, X, 56)
   for (const [r, y, t] of [
     [0.281, -0.17, 0.009],
     [0.242, -0.219, 0.004],

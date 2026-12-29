@@ -53,29 +53,129 @@ bool visible(float3 p, float3 direction, float range, primitive_acceleration_str
   auto hit = probe.intersect(ray(p, direction, .00018f, range), world);
   return hit.type == intersection_type::none;
 }
-// Dome diffusers, cotton shades and opal globes. Integrate the emitting
-// disc, keeping clips, finials and the curved brass stem as occluders.
+// COURT_SUN
+// Normalised radiance at a finite patch. The outline and emitting
+// area are generated from the same lathe as the visible lamp. Hardware
+// stays in the acceleration structure all the way up to the patch.
+float transfer(Surface s, float3 rayToLight, float3 emittingNormal,
+               primitive_acceleration_structure world) {
+  float r2 = dot(rayToLight, rayToLight);
+  if (r2 < .000001f) return 0.f;
+  float inv = rsqrt(r2);
+  float3 direction = rayToLight * inv;
+  float cosines = max(0.f, dot(s.n, direction)) * max(0.f, dot(emittingNormal, -direction));
+  if (cosines <= 0.f || !visible(s.p, direction, max(.0004f, r2 * inv - .0006f), world)) return 0.f;
+  return cosines / max(.000036f, r2);
+}
+// As seen from the ceiling, most of the bowl is back-facing. Trim
+// only rings that cannot contribute at any azimuth and integrate the
+// near half of the remainder. The PDF correction preserves the flux.
+// x is the rejected area, y the start of the visible half-turn.
+// A full turn beginning at 1 is the untrimmed case.
+float2 bowlRange(float3 d) {
+  if (-d.y < bowl[lastRing].y) return float2(0.f, 1.f);
+  float rho = length(d.xz);
+  for (uint i = 1; i <= lastRing; ++i) {
+    float3 a = bowl[i - 1], b = bowl[i];
+    if ((rho - a.x) * (b.y - a.y) > (-d.y - a.y) * (b.x - a.x)) {
+      return float2(a.z, atan2(-d.z, -d.x) / (2.f * M_PI_F) - .25f);
+    }
+  }
+  return float2(bowl[lastRing].z, 1.f);
+}
+float opaline(Surface s, float3 d, float2 xi, float2 range, primitive_acceleration_structure world) {
+  float area = bowl[lastRing].z - range.x;
+  float target = range.x + xi.x * area;
+  if (range.y < .5f) {
+    xi.y = range.y + .5f * xi.y;
+    area *= .5f;
+  }
+  uint j = 1;
+  while (j < lastRing && target > bowl[j].z) ++j;
+  float3 a = bowl[j - 1], b = bowl[j];
+  float u = saturate((target - a.z) / (b.z - a.z));
+  float r = sqrt(mix(a.x * a.x, b.x * b.x, u));
+  float h = mix(a.y, b.y, (r - a.x) / (b.x - a.x));
+  float c, t = sincos(2.f * M_PI_F * xi.y, c);
+  float2 profile = normalize(b.xy - a.xy);
+  float3 normal = float3(profile.y * c, -profile.x, profile.y * t);
+  float3 arm = d + float3(r * c, h, r * t);
+  float oblique = saturate(-dot(normalize(arm), normal));
+  return transfer(s, arm, normal, world) * (area / (bowl[lastRing].x * bowl[lastRing].x)) *
+         (.72f + .28f * oblique);
+}
+// The fabric and the two openings have different luminous surfaces.
+// Radiate from the outside of the cloth. For a direct ray to the bulb,
+// test the actual opening on its way out of the truncated cone.
+float wallLight(Surface s, float3 d, float2 xi, primitive_acceleration_structure world) {
+  float c, t = sincos(2.f * M_PI_F * xi.y, c);
+  float3 across(c, 0.f, t);
+  float r = mix(cotton.x, cotton.y, xi.x);
+  float slope = (cotton.x - cotton.y) / cotton.z;
+  float3 patch = d + r * across;
+  patch.y += (xi.x - .5f) * cotton.z;
+  // The factor r/r_mean is the Jacobian for sampling by height.
+  float lining = .32f + .68f * sin(M_PI_F * xi.x);
+  float3 outside(c, slope, t);
+  float cloth = (.88f * lining * 2.f * r / (cotton.x + cotton.y)) *
+                transfer(s, patch, normalize(outside), world);
+
+  // Sample a sphere stretched to the actual frosted bulb. Include
+  // its differential area in the transformed normal (cofactor map).
+  float axial = 2.f * xi.x - 1.f;
+  float3 radial = -sqrt(max(0.f, 1.f - axial * axial)) * across;
+  float3 light = bulb.x * radial;
+  light.y = bulb.y * axial + bulb.z;
+  float3 arm = d + light;
+  float sign = arm.y > 0.f ? -1.f : 1.f;
+  float lip = .5f * sign * cotton.z;
+  float through = abs(lip - light.y) / max(.00001f, abs(arm.y));
+  if (through > 1.f) {
+    if (length(d.xz) > mix(cotton.x, cotton.y, .5f - d.y / cotton.z)) return cloth;
+  } else {
+    float aperture = sign > 0.f ? cotton.y : cotton.x;
+    if (length(light.xz - through * arm.xz) > .979f * aperture) return cloth;
+  }
+  radial.y = axial * (bulb.x / bulb.y);
+  return cloth + 4.f * .89f * transfer(s, arm, radial, world);
+}
 float3 lamps(Surface s, constant Light *lights, Job work, uint seed,
              primitive_acceleration_structure world) {
   float3 answer = 0.f;
   for (uint j = 0; j < work.sources; j++) {
     Light l = lights[j];
-    bool down = l.centre.w < 1.5f, shade = l.centre.w > 2.5f;
+    uint kind = uint(l.centre.w);
+    bool shade = kind == 3 || kind == 5, down = kind == 1 || kind == 4;
     float3 d = l.centre.xyz - s.p;
     float R = l.flux.w, dd = dot(d, d);
-    if (dd > (down ? 168.f : shade ? 46.f : 99.f) || dot(s.n, d) < -R || (down && d.y <= 0))
+    // Conservative sphere for the back-face test at the edge of the hem.
+    float bound = kind == 5 ? length(float2(R, .5f * cotton.z)) : R;
+    if (dd > (down ? 168.f : shade ? 46.f : 99.f) || dot(s.n, d) < -bound ||
+        (kind == 1 && d.y <= 0.f))
       continue;
     float dia = R * rsqrt(max(.0001f, dd));
     uint count =
         max(1u, uint(work.samples * min(1.f, .041f + dia * 6.f + .79f * saturate(1.f - dd * .23f))));
-    float3 z = normalize(d);
+    float2 range = kind == 4 ? bowlRange(d) : float2(0, 1);
+    if (range.x >= bowl[lastRing].z) continue;
+    float3 z = d * rsqrt(max(dd, .0000001f));
     float3 x =
         down ? float3(1, 0, 0) : normalize(cross(z, abs(z.y) < .99f ? float3(0, 1, 0) : float3(1, 0, 0)));
     float3 y = down ? float3(0, 0, 1) : cross(x, z);
     float2 offset = shift(seed + j * 157u);
     float energy = 0;
     for (uint i = 0; i < count; i++) {
-      float2 uv = R * disk(pair(i, count, offset));
+      float2 sample = pair(i, count, offset);
+      if (kind == 4) {
+        energy += opaline(s, d, sample, range, world);
+        continue;
+      }
+      if (kind == 5) {
+        energy += wallLight(s, d, sample, world);
+        continue;
+      }
+      // The small room beyond a window uses a simpler fixture.
+      float2 uv = R * disk(sample);
       float3 arm = d + x * uv.x + y * uv.y;
       float dist = length(arm);
       float3 w = arm / max(.001f, dist);
@@ -125,7 +225,6 @@ float3 courtFill(Surface s, Job work, uint seed, primitive_acceleration_structur
   }
   return float3(.163f, .292f, .493f) * (sum * 1.1228f / float(count));
 }
-// COURT_SUN
 bool well(float3 p) { return p.x >= 10.12f && p.x <= 20.78f && p.z >= 29.91f && p.z <= 40.72f; }
 float3 beam(Surface s, Job work, uint seed, primitive_acceleration_structure world) {
   if (dot(s.n, solar) < -.012f || s.p.x > 22.f || s.p.z < 28.3f || s.p.z > 41.94f)

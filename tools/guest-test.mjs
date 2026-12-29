@@ -69,7 +69,8 @@ try {
           rt = target
         return bind.call(r, target, ...args)
       }
-      const reads = []
+      const reads = [],
+        levels = {}
       function sample(label) {
         if (!rt) throw Error('No matching depth pass')
         const { width: w, height: h } = rt
@@ -100,6 +101,15 @@ try {
         }
         if (peak < 0.05 || lit < w * h * 0.86) throw Error(label + ' unlit render')
         reads.push([label, rt.samples, +peak.toFixed(2), lit])
+        // Sample the linear scene, before exposure, bloom or tape grain.
+        return (fraction) => {
+          const x = Math.round(fraction * w),
+            y = Math.floor(h * 0.5)
+          let sum = 0
+          for (let j = -3; j <= 3; j++)
+            for (let i = -3; i <= 3; i++) sum += pix[4 * ((y + j) * w + x + i) + 1]
+          return +(sum / (49 * (real ? 1 : 255))).toFixed(6)
+        }
       }
       try {
         engine.setVideoMode('clean')
@@ -111,6 +121,8 @@ try {
           ['doorway', 16.32, 1.59, 28.89, 0.375, -0.048, 0],
           ['linen', 21.26, 1.586, 28.74, 0.22, -0.46, 0],
           ['passage', 11.21, 1.59, 28.327, -1.503, -0.029, 0],
+          ['sconce', 13.351, 1.586, 27.048, 0.78, 0.451, 0],
+          ['ceiling light', 16.73, 1.588, 28.43, 1.404, 1.162, 0],
           ['tea', 14.73, 0.481, 27.035, 0.979, -0.523, 0],
         ]) {
           walker.moveTo(x, z, heading, pitch, level)
@@ -119,7 +131,7 @@ try {
             const frame = [x, y, z, heading, pitch, 0, 61, 0, 0]
             shotFrame(frame, 14, 1.5)
             sample(id + ' ' + quality)
-            if ((touch || quality === 0) && ['threshold', 'linen'].includes(id)) {
+            if ((touch || quality === 0) && ['threshold', 'linen', 'sconce'].includes(id)) {
               for (const preset of ['clay', 'clean']) {
                 engine.setVideoMode(preset)
                 shotFrame(frame, 14, 1.5)
@@ -128,6 +140,21 @@ try {
             }
           }
         }
+        // From the 501 sconce, measure the wall above the plate and
+        // a line across the ceiling. The former spotlight left a bright
+        // plateau followed by an abrupt drop in the middle of that line.
+        engine.setQuality(1, 1)
+        engine.setVideoMode('clay')
+        for (const [key, y, z, pitch] of [
+          ['paper', 2.414, 28.39, 0],
+          ['ceiling', 1.59, 26.805, Math.PI * 0.5],
+        ]) {
+          walker.moveTo(12.83, z, 0, pitch, 0)
+          shotFrame([12.83, y, z, 0, pitch, 0, 73, 0, 0], 14, 1.5)
+          const pixel = sample(key)
+          levels[key] = [0.5, 0.57, 0.64, 0.71, 0.78, 0.85, 0.92].map(pixel)
+        }
+        engine.setVideoMode('clean')
         // A resized, momentarily unused mirror must not bind last frame's
         // depth buffer while walking across the dry bridge. Test walking
         // back to a reflective floor at the same resolution on both GPUs.
@@ -146,10 +173,18 @@ try {
         r.setRenderTarget = bind
         gl.deleteFramebuffer(fb)
       }
-      return { frames: reads, size: [lights.width, lights.height], hdr: !!real }
+      return { frames: reads, levels, size: [lights.width, lights.height], hdr: !!real }
     },
     { touch }
   )
+  const { ceiling, paper } = result.levels
+  const contrast = (values) => Math.max(...values) / Math.min(...values)
+  const drop = Math.max(...ceiling.slice(1).map((v, i) => 1 - v / ceiling[i]))
+  // Leave room for 8-bit fallback and slightly different GPU sampling.
+  // The old cone reached 3.18:1, losing 46% at a single interval.
+  assert.ok(contrast(ceiling) > 1.28 && contrast(ceiling) < 2.6, 'Ceiling spill out of range')
+  assert.ok(drop < (result.hdr ? 0.33 : 0.42), 'Hard edge on the ceiling above 501')
+  assert.ok(paper[0] > 1.8 * paper[4] && paper[0] > 1.7 * ceiling[0], 'Wall light lost its local falloff')
   assert.deepEqual(result.size, [expected.width, expected.height])
   assert.deepEqual(errors, [])
   console.log(touch ? 'WebKit' : 'Chrome', layout, result)

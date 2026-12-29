@@ -33,6 +33,7 @@ async function boot() {
   // advance the case or change the default view at the main entrance.
   const feature = [
     { name: 'hotel', caption: '05 层　客房连廊', pose: [11.21, 28.327, -1.503, -0.044, 0] },
+    { name: 'sconce', caption: '501　门旁壁灯', pose: [13.351, 27.048, 0.78, 0.451, 0] },
     { name: '188', caption: '188　采光中庭', pose: [15.312, 30.012, -3.231, 0.064, 0] },
     { name: 'bridge', caption: '07 层　中庭连桥', pose: [18.241, 35.414, 1.555, 0.071, 2] },
   ].find((entry) => entry.name === params.get('scene'))

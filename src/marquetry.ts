@@ -70,8 +70,13 @@ vec3 hallwaySpec(vec3 p, vec3 n, vec3 v,float rough){
     float s=j==0?1.:-1.;
     float i=clamp(floor(.5+(p.x-11.7-s*1.13)/7.36),.0,4.);
     if(i==2.||(front?(s>.0&&i==4.):i==1.))continue;
-    vec3 wall=vec3(11.7+s*1.13+7.36*i,2.003,front?(j==0?26.591:29.352):41.289)-p;
-    sum+=(1.-smoothstep(2.441,3.64,abs(wall.x)))*specLamp(wall,n,v,rough,.141,vec3(.147,.109,.067));
+    vec3 wall=vec3(11.7+s*1.13+7.36*i,2.001,front?(j==0?26.591:29.352):41.289)-p;
+    // At low angles the lamp is seen through woven cotton. The open
+    // lower rim only exposes the frosted bulb to high-angle rays.
+    float slope=normalize(wall).y;
+    float transmission=.249+.186*smoothstep(.489,.913,abs(slope));
+    float mask=1.-smoothstep(2.441,3.64,abs(wall.x));
+    sum+=mask*transmission*specLamp(wall,n,v,rough,.126,vec3(.134,.095,.054));
   }
   // Reflection of the courtyard door. Integrate over the solid angle
   // of the opening, with a widening lobe on old lacquer.

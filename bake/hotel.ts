@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync, openSync, closeSync, writeSync } from 'nod
 import { buildPlan } from '../src/plan.ts'
 import { dress } from '../src/scenery.ts'
 import { suite } from '../src/suite.ts'
+import { wallLamp, opal } from '../src/lampProfile.ts'
 import { court } from '../src/courtLayout.ts'
 import { atelier } from '../src/workshop.ts'
 import { glassOrigin, masonry } from '../src/reveals.ts'
@@ -128,6 +129,8 @@ for (const { p, u, v, n, x, y, w, h, albedo } of suite) {
 sources.write(...plus(studio, [0.856, -0.458, 3.744]), 3, 0.165, 0.116, 0.073, 0.082)
 sources.write(...plus(studio, [0.571, 0.993, 1.51]), 1, 0.117, 0.109, 0.08, 0.215)
 sources.write(...plus(studio, [-0.163, -0.133, 0.021]), 2, 0.061, 0.073, 0.087, 0.461)
+const ceilingLights = plan.sets.filter((piece) => piece.kind === 'ceilingLamp')
+const registered = new Set<(typeof ceilingLights)[number]>()
 const swatch: Record<number, V> = {
   [M.brocade]: [0.448, 0.352, 0.231],
   [M.velvet]: [0.178, 0.044, 0.034],
@@ -148,15 +151,19 @@ for (const [id, face] of plan.faces.entries()) {
     // Circular ceiling glass and the suspended chandelier. The sconce
     // reflectors are taken from their actual placement, below.
     if (n[1] < -0.9) {
-      const dome = y < 3.1
+      const dome = ceilingLights.find(({ p }) => Math.hypot(p[0] - x, p[2] - z) < 0.001)
+      if (dome) {
+        if (registered.has(dome)) throw Error('More than one emitter on a bowl')
+        registered.add(dome)
+      }
       const radius = Math.hypot(...u) * 0.48
       sources.write(
         x,
-        y - (dome ? 0.074 : 0.01),
+        dome ? dome.p[1] + opal[0][1] : y - 0.01,
         z,
-        dome ? 1 : 2,
+        dome ? 4 : 2,
         ...mul(emit, radius * radius * (dome ? 1.55 : 1.34)),
-        radius
+        dome ? opal.at(-1)![0] : radius
       )
     }
     continue
@@ -183,17 +190,18 @@ for (const [id, face] of plan.faces.entries()) {
     tri(a, b, c, tint, t, r, q)
   }
 }
+if (registered.size !== ceilingLights.length) throw Error('Unlit ceiling fixture')
 for (const o of plan.sets)
   if (o.kind === 'sconce') {
     sources.write(
-      o.p[0] + Math.sin(o.r) * 0.251,
-      o.p[1] + 0.093,
-      o.p[2] + Math.cos(o.r) * 0.251,
-      3,
-      0.216,
-      0.127,
-      0.054,
-      0.042
+      o.p[0] + Math.sin(o.r) * wallLamp.projection,
+      o.p[1] + wallLamp.lift,
+      o.p[2] + Math.cos(o.r) * wallLamp.projection,
+      5,
+      0.191,
+      0.111,
+      0.047,
+      wallLamp.hem
     )
   }
 for (const i of [-1, 1])
@@ -227,7 +235,7 @@ for (const x of [11.4825, 19.4175]) {
   portal([x - 1.09, 8.16, 29.72], [2.18, 0, 0], [0, 2.33, 0], [0.219, 0.309, 0.331])
 }
 const leafPairs: number[][] = []
-const exclude = new Set([3, 4, 5, 25, 30, 31, 32, 41, 74, 85, 86, 87, 88, 145])
+const exclude = new Set([3, 4, 5, 25, 30, 31, 32, 41, 74, 85, 86, 87, 88, 145, 166])
 for (const { geometry: g } of meshes) {
   const point = g.getAttribute('position'),
     normal = g.getAttribute('normal'),
@@ -342,8 +350,29 @@ if (check) {
 }
 writeFileSync('bake/tmp/guest-light.json', JSON.stringify(report, null, 2) + '\n')
 writeFileSync('bake/tmp/palms.txt', leafPairs.map((a) => a.join(' ')).join('\n'))
+// The area of each frustum divided by pi. Tabulate cumulative area
+// so a stratified sample covers the steep, almost vertical lip as well.
+const f = (n: number) => n.toFixed(9) + 'f'
+let area = 0
+const rings = opal.map(([r, y], i) => {
+  if (i) {
+    const [a, b] = opal[i - 1]
+    area += (r + a) * Math.hypot(r - a, y - b)
+  }
+  return 'float3(' + [r, y - opal[0][1], area].map(f).join(',') + ')'
+})
+const { hem, height, taper, bulbWidth, bulbHeight, bulbOffset } = wallLamp
 writeFileSync(
   'bake/tmp/roof.h',
-  'constant float3 solar=float3(' + court.sun.map((c) => c + 'f').join(',') + ');\n'
+  [
+    'constant float3 solar=float3(' + court.sun.map((c) => c + 'f').join(',') + ');',
+    'constant float3 bowl[]={' + rings.join(',') + '};',
+    'constant uint lastRing=' + (opal.length - 1) + ';',
+    'constant float3 cotton=float3(' + [hem, hem * taper, height].map(f).join(',') + ');',
+    'constant float3 bulb=float3(' +
+      [hem * bulbWidth, height * bulbHeight, bulbOffset].map(f).join(',') +
+      ');',
+    '',
+  ].join('\n')
 )
 writeFileSync('bake/tmp/extent.txt', sheetWidth + ' ' + layout.height + '\n')

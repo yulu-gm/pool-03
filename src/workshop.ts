@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { fixtureLight } from './fixtureLight'
 import { clothFinish } from './linenFinish'
 import { verandaSurface, verandaGloss } from './veranda'
 import { inInn, saveParts } from './innCharts'
@@ -129,6 +130,7 @@ const frag =
   lightCommon +
   wingLight +
   indoorLight +
+  fixtureLight +
   /* glsl */ `
 centroid varying vec3 wing;
 uniform sampler2D tGear,tSigns,tPaint,tPrint,tSteel,tWalnut;
@@ -206,7 +208,7 @@ void main(){
  vec3 v=elevationReady<-.5?vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z):normalize(cameraPosition-P);
  if(clay>.5&&elevationReady>-.5&&(wing.z>-1.5||court(P)||inPassage(P))){
     if((m>2.8&&m<4.25)||abs(m-24.)<.23)discard;
-    if(abs(m-5.)<.22||abs(m-41.)<.22||abs(m-86.)<.22){
+    if(abs(m-5.)<.22||abs(m-41.)<.22||abs(m-86.)<.22||abs(m-166.)<.22){
       gl_FragColor=vec4(vec3(1.81),1.);return;
     }
     if(abs(m-85.)<.22||abs(m-145.)<.22){
@@ -217,20 +219,33 @@ void main(){
       gl_FragColor=vec4(plaster(irradiance*failingTube(P)+torch(P,n)),1.);return;
     }
  }
+ if(abs(m-166.)<.22){
+    gl_FragColor=vec4(airOf(pleats(tc,col,P,n,v)*failingTube(P),P),1.);return;
+ }
  if(abs(m-86.)<.25){
     vec3 centre=nearestDome(P.x,P.z<35.);
     vec2 delta=P.xz-centre.xy;
     float angle=atan(delta.y,delta.x);
     float radius=length(delta);
     float face=sat(dot(v,n));
-    vec2 size=vec2(radius,angle);
     vec3 milky=texture2D(tField,P.xz*2.393).rgb;
     float band=abs(sin(radius*37.+.419*milky.g+sin(angle*5.)*.096));
     float vein=smoothstep(.736,.903,.53*milky.g+.42*band);
     float press=sin(angle*44.)*smoothstep(.142,.277,radius);
     float filament=.796+.171*sin(delta.x*18.)+.081*sin(delta.y*29.)+.084*milky.r;
     float opa=.949-.235*vein+.068*press-.146*pow(1.-face,3.);
-    vec3 opal=col*(opa*filament)*(.48+.52*face);
+    // Dust gets trapped in the cup and the guard sits just below it.
+    // Keep the contact band legible even when the centre clips.
+    float bead=min(abs(radius-.079),min(abs(radius-.167),abs(radius-.242)));
+    float wire=radius*abs(sin(3.*(angle+.26-1.5707963)))/3.;
+    float spread=clamp(fwidth(radius),.0005,.044);
+    float edgeFade=1.-smoothstep(.006,.022,spread);
+    float grit=.337+.823*milky.g;
+    float collar=smoothstep(.19,.274,radius);
+    float shade=.258*exp(-154.*bead)+.279*exp(-113.*wire)+.591*exp(-81.*abs(radius-.068));
+    float lip=1.-grit*(.41*collar+.141*(1.-smoothstep(.061,.122,radius)));
+    vec3 opal=col*(opa*filament)*(.472+.429*face)*lip*(1.-shade*edgeFade);
+    opal*=1.-vec3(.04,.119,.201)*collar;
     gl_FragColor=vec4(opal*failingTube(P),1.);
     return;
  }
@@ -736,12 +751,6 @@ void main(){
    float shade=(.344+.683*pow(max(.0,sin(tc.y*3.14159)),.6))*(.36+.64*fold);
    c*=.648*shade;
    emit=col*shade*(.948+.134*noise.g+.084*wear.b);
-   if(inPassage(P)){
-      float hem=1.-smoothstep(.0,.15,min(tc.y,1.-tc.y));
-      float rib=(.79+.21*cos(tc.x*301.593));
-      c*=.54*sq(rib);
-      emit*=.72*rib*(1.-.29*hem);
-   }
    shine=.013;
  }else if(abs(m-40.)<.22){
    emit=c*counter(tc);
@@ -861,7 +870,9 @@ void main(){
  float indicator=(P.x>36.5&&P.z< -30.25&&P.z> -37.2&&m>3.5&&m<5.5)?1.:pulse;
  if(abs(m-30.5)<.75||abs(m-32.)<.22)indicator=1.;
  vec3 color=c*lit+emit*indicator;
- if(wing.z>-1.5&&inPassage(P)&&shine>.002){
+ if(m>163.5&&m<165.5){
+   color=bracket(P,n,v,tc,col,lit,m>164.5);
+ }else if(wing.z>-1.5&&inPassage(P)&&shine>.002){
    bool brass=abs(m-14.)<.21||abs(m-46.)<.21;
    bool varnish=abs(m-2.)<.21||abs(m-33.)<.21;
    bool silver=abs(m-153.)<.21||abs(m-161.)<.21;
@@ -1096,7 +1107,16 @@ export function atelier(uniforms: Uniforms, plan?: Plan) {
       frame.compose(point.set(...p), orientation, size.set(...d)).premultiply(parent)
       normal.getNormalMatrix(frame)
       const e = frame.elements
-      if (inInn(e[12], e[13], e[14]) && m !== 85 && m !== 5 && m !== 4 && m !== 41 && m !== 86 && m !== 145) {
+      if (
+        inInn(e[12], e[13], e[14]) &&
+        m !== 85 &&
+        m !== 5 &&
+        m !== 4 &&
+        m !== 41 &&
+        m !== 86 &&
+        m !== 145 &&
+        m !== 166
+      ) {
         innParts.push(start, start + a.position.count, geo === baseCube || geo === basePlane ? 1 : 0)
       }
       for (let i = 0; i < a.position.count; i++) {
@@ -1152,7 +1172,15 @@ export function atelier(uniforms: Uniforms, plan?: Plan) {
       radius = 0.515,
       fade = 0
     ) => shadowMap.receive(parent, p, w, h, r, ppm, strength, radius, fade)
-    function shell(p: V, sections: Section[], c: Coating, m = 0, r: V = X, seg = 4, caps: boolean | 'front' = true) {
+    function shell(
+      p: V,
+      sections: Section[],
+      c: Coating,
+      m = 0,
+      r: V = X,
+      seg = 4,
+      caps: boolean | 'front' = true
+    ) {
       add(
         shared('shell' + [...sections, seg, caps], () => mould(sections, seg, caps)),
         p,
