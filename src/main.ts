@@ -10,6 +10,7 @@ import { createRenderer, TextureLoadError } from './render'
 import { createWalker, shots, clamp, smooth, type Controls, type Pose } from './simulation'
 import { soundStage } from './audio'
 import { cameraCapture } from './capture'
+import { mouseLook } from './mouse'
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const input = (id: string) => $<HTMLInputElement>(id)
 const select = (id: string) => $<HTMLSelectElement>(id)
@@ -222,13 +223,18 @@ async function boot() {
     hadLock = false,
     failedLock = false,
     mouseGrip = false,
+    mouseX = 0,
+    mouseY = 0,
     pausedAt = 0
+  const mouse = mouseLook()
   const follow = () => document.pointerLockElement === canvas
   const resetInput = () => {
     keys.clear()
     stickId = aimId = -1
     dx = dy = 0
     zoomHeld = mouseGrip = false
+    mouse.reset()
+    walker.settleLook()
     stick.style.display = 'none'
   }
   const settings = () => {
@@ -451,6 +457,8 @@ async function boot() {
     }
   })
   document.addEventListener('pointerlockchange', () => {
+    mouse.reset()
+    mouseGrip = false
     if (follow()) {
       if (mode !== 'live') {
         document.exitPointerLock()
@@ -474,6 +482,9 @@ async function boot() {
     last = 0
   })
   window.addEventListener('resize', () => {
+    mouse.reset()
+    mouseGrip = false
+    aimId = -1
     engine.resize(sizeFactor)
     grace = performance.now() + 2000
     if (mode === 'paused') drawView(0)
@@ -594,10 +605,39 @@ async function boot() {
     crouch: pressed('KeyC'),
     zoom: zoomHeld || pressed('KeyZ', 'Space'),
   })
-  document.addEventListener('mousemove', (e) => {
-    if (mode === 'live' && (follow() || (mouseGrip && drag))) {
-      if (Math.abs(e.movementX) < 1500 && Math.abs(e.movementY) < 1200) walker.look(e.movementX, e.movementY)
+  // Mouse button events include chord changes that do not start or end
+  // the pointer. Releasing one button must not strand the other control.
+  canvas.addEventListener('mousedown', (e) => {
+    if (mode !== 'live') return
+    if (e.button === 2) zoomHeld = true
+    else if (e.button === 1) resetZoom()
+    else if (e.button === 0 && !follow()) {
+      mouse.reset()
+      mouseGrip = true
+      mouseX = e.clientX
+      mouseY = e.clientY
     }
+  })
+  window.addEventListener('mouseup', (e) => {
+    if (!(e.buttons & 1)) mouseGrip = false
+    if (!(e.buttons & 2)) zoomHeld = false
+  })
+  document.addEventListener('mousemove', (e) => {
+    if (mode !== 'live') return
+    if (!(e.buttons & 2)) zoomHeld = false
+    if (follow()) {
+      if (hadLock && !handoff.framing()) mouse.locked(e)
+      return
+    }
+    if (!(e.buttons & 1)) mouseGrip = false
+    if (!mouseGrip || !drag) return
+    // Unlocked drag has real client coordinates. Never use an OS delta
+    // from a previous drag, another display or a cursor warp here.
+    const x = e.clientX - mouseX,
+      y = e.clientY - mouseY
+    mouseX = e.clientX
+    mouseY = e.clientY
+    if (!handoff.framing()) mouse.sample(x, y, e.timeStamp)
   })
   // With a 4:3 picture the unused margins are still within thumb reach.
   // Keep look / walk usable there without routing button presses to the camera.
@@ -610,11 +650,9 @@ async function boot() {
     }
     if (mode !== 'live') return
     if (e.pointerType === 'mouse') {
-      if (e.button === 2) zoomHeld = true
-      else if (e.button === 1) resetZoom()
-      else {
-        mouseGrip = true
-        if (!follow() && !failedLock) lock()
+      if (e.button === 0 && !follow()) {
+        if (!failedLock) lock()
+        if (drag && failedLock && e.isTrusted) canvas.setPointerCapture(e.pointerId)
       }
       return
     }
@@ -636,6 +674,10 @@ async function boot() {
   })
   canvas.addEventListener('pointermove', (e) => {
     if (mode !== 'live') return
+    if (e.pointerType === 'mouse') {
+      if (hadLock && follow() && !handoff.framing()) mouse.observe(e)
+      return
+    }
     if (stickId === e.pointerId) {
       let x = e.clientX - ox,
         y = e.clientY - oy
@@ -647,15 +689,15 @@ async function boot() {
       dy = y * s
     } else if (aimId === e.pointerId) {
       const factor = Math.max(1.7, 1590 / Math.max(400, canvas.clientWidth))
-      walker.look((e.clientX - px) * factor, (e.clientY - py) * factor)
+      if (!handoff.framing()) walker.look((e.clientX - px) * factor, (e.clientY - py) * factor)
       px = e.clientX
       py = e.clientY
     }
   })
   const release = (e: PointerEvent) => {
     if (e.pointerType === 'mouse') {
-      if (e.button === 2) zoomHeld = false
-      else mouseGrip = false
+      mouseGrip = false
+      if (e.type === 'pointercancel' || !(e.buttons & 2)) zoomHeld = false
     }
     if (e.pointerId === stickId) {
       stickId = -1
@@ -672,7 +714,7 @@ async function boot() {
     (e) => {
       if (mode === 'live') {
         e.preventDefault()
-        walker.zoom(clamp(-e.deltaY * 0.0017, -0.196, 0.196))
+        if (!handoff.framing()) walker.zoom(clamp(-e.deltaY * 0.0017, -0.196, 0.196))
       }
     },
     { passive: false }
@@ -791,6 +833,12 @@ async function boot() {
       duration += dt
       const motion = control()
       if (estate.inTransit() || handoff.stationary()) motion.forward = motion.right = 0
+      if (handoff.framing()) {
+        motion.turn = motion.tilt = 0
+        motion.zoom = false
+        mouse.reset()
+        walker.settleLook()
+      } else mouse.apply(dt, walker.lookScale(), walker.look)
       walker.step(dt, motion)
       estate.tick(time, dt)
       handoff.tick(time, dt, duration, Math.hypot(motion.right, motion.forward) > 0.09)

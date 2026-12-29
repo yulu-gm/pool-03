@@ -244,6 +244,7 @@ export function nightShift(
     duration = 0,
     rest = 0,
     hold = 0,
+    holdStart = 0,
     prompt = -20,
     wait = 0,
     remembered = false
@@ -637,6 +638,7 @@ export function nightShift(
         wait = t + 1.23
         return
       case '对照录像里的钟':
+        holdStart = t
         hold = t + 2.637
         wait = t + 2.92
         return
@@ -764,7 +766,7 @@ export function nightShift(
       }
     }
     if (hold > t && moving) {
-      hold = 0
+      hold = Math.min(hold, t + 0.614)
       wait = 0
     }
     if (looking && moving && t - firstSee > 0.363) detach()
@@ -1186,13 +1188,13 @@ export function nightShift(
       }
     }
     if (detail && (handling > 0 || detail === 'cassette')) return closeup(v, aspect, detail)
-    if (hold > t && !looking && clockInSight(walker.position())) {
+    if (hold > t && !looking) {
       const p = walker.position()
       const x = dial[0] - v.x,
         z = dial[2] - v.z
       const aim = Math.atan2(-x, -z),
         pitch = Math.atan2(dial[1] - v.y, hypot(x, z))
-      const u = ease((2.637 - hold + t) / 0.621) * ease((hold - t) / 0.614)
+      const u = ease((t - holdStart) / 0.621) * ease((hold - t) / 0.614)
       return {
         ...v,
         yaw: v.yaw + u * around(aim - p.yaw),
@@ -1449,6 +1451,10 @@ export function nightShift(
     sample: audio.sample,
     // Automatic fill from the DV lamp during the two unlit close-ups.
     fill: () => handling * (detail === 'cassette' ? 0.071 : detail === 'tag' ? 0.029 : 0),
+    // During a directed shot the player may still walk away. Do not let
+    // an invisible turn accumulate behind the fixed view of the prop.
+    // The opening dispatch must still be dismissible by looking away.
+    framing: () => !!detail || !!insert || looking || focus > 0.012 || hold > t,
     stationary: () =>
       (detail === 'cassette' && !file.masterTaken) ||
       (detail === 'receipt' && !redo && detailAge() < layDown + 6.44),

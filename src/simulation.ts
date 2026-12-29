@@ -276,8 +276,13 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     player.setTranslation({ x, y: 0.85 + 6 * deck, z })
     world.step()
   }
+  const lookScale = () => 0.00204 * sensitivity
+  function settleLook() {
+    targetYaw = yaw
+    targetPitch = pitch
+  }
   function look(dx: number, dy: number) {
-    const k = (0.00204 * sensitivity) / Math.pow(zoom, 0.91)
+    const k = lookScale() / Math.pow(zoom, 0.91)
     targetYaw -= dx * k
     targetPitch = clamp(targetPitch - dy * k, -1.437, 1.464)
   }
@@ -503,6 +508,8 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     step,
     pose,
     look,
+    lookScale,
+    settleLook,
     moveTo,
     locker,
     hatch,
