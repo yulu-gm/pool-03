@@ -34,6 +34,7 @@ async function boot() {
   // advance the case or change the default view at the main entrance.
   const feature = [
     { name: 'threshold', caption: '05 层　中庭入口', pose: [13.88, 27.14, -2.837, 0.118, 0] },
+    { name: 'pbx', caption: '06 层　电话交换机房', pose: [52.17, 7.35, 2.222, -0.175, 1] },
     { name: 'risers', caption: '02 层　管道间', pose: [42.44, 21.99, -0.329, 0.006, 0] },
     { name: 'stairs', caption: '07 层　南梯间', pose: [37.38, 30.82, -1.92, -0.063, 2] },
     { name: 'vents', caption: '办公区　通风口', pose: [21, -4.6, 0, 0.12, 0] },

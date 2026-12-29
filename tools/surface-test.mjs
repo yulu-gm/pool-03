@@ -94,6 +94,28 @@ try {
           { length: 16 },
           (_, i) => +box(cab, 0.341 + 0.019 * i, 0.256, 0.018, 0.014).toFixed(2)
         )
+        // Follow the dark patch leads in the second cabinet during a
+        // small pan. MSAA used to extrapolate the lightmap outside thin
+        // triangles, leaving a dotted arc whenever the lens moved.
+        const leads = []
+        for (let i = 0; i < 9; i++) {
+          const s = (i - 4) / 4
+          const a = shoot(
+            [52.17 + 0.047 * s, 5.667, 7.35 + 0.034 * s, 2.222 + 0.01 * s, -0.175 + 0.004 * s],
+            i === 4 ? 'leads' : '',
+            i ? 1 / 30 : 10
+          )
+          let specks = 0, pilot = 0
+          for (let y = Math.round(0.342 * h); y < 0.538 * h; y++)
+            for (let x = Math.round(0.628 * w); x < 0.695 * w; x++)
+              if (a(x, y) > 164) specks++
+          // A working pilot on the first rack must stay luminous.
+          for (let y = Math.round(0.196 * h); y < 0.26 * h; y++)
+            for (let x = Math.round(0.338 * w); x < 0.389 * w; x++)
+              pilot = Math.max(pilot, a(x, y))
+          leads.push([specks, pilot])
+        }
+        stats.leads = leads
         engine.setVideoMode('clean')
         // At normal incidence, 1/2.14 m was the period of the peeling paint.
         // High-pass the colour ratio to reject the camera lamp's falloff.
@@ -164,6 +186,8 @@ try {
     assert.ok(Math.min(...stats.doors) > 39, 'Underlit cabinet front')
     assert.ok(Math.max(...stats.doors) - Math.min(...stats.doors) < 48, 'Cabinet edge leak')
     assert.ok(Math.max(...stats.tray) - Math.min(...stats.tray) < 62, 'Single point on upper tray')
+    assert.ok(Math.max(...stats.leads.map(([n]) => n)) < 9, 'Bright beads on insulated PBX leads')
+    assert.ok(Math.min(...stats.leads.map(([, value]) => value)) > 175, 'PBX pilot lost its light')
     assert.ok(Math.abs(stats.paint) < 0.25, 'Repeating paint')
     assert.ok(Math.min(...stats.seam) > 99, 'Blocked daylight under B1')
     assert.ok(Math.max(...stats.seam) - Math.min(...stats.seam) < 38, 'Flashing shutter gap')

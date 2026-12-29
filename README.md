@@ -16,6 +16,12 @@
 
 如果想离线游玩，从 [Releases](https://github.com/yulu-gm/pool-03/releases/latest) 下载 **POOL-03.html**，用开启硬件加速、支持 WebGL 2 的浏览器打开。文件内含引擎、物理模块、贴图和声音。如果手机文件管理器禁止执行本地脚本，可以直接打开在线版。
 
+## 机房跳线 · 4.2.2
+
+[站在 06 层机房门口](https://pool-03.roomtone482.chatgpt.site/?scene=pbx) · [8 秒移动对照](https://github.com/yulu-gm/pool-03/releases/download/v4.2.2/POOL-03-PBX.mp4)
+
+高画质下，机柜前的弧形跳线和上方桥架里的线束曾闪出一串白点。现在照明会在细线实际覆盖的位置采样。可以沿过道向前走几步，留意后排暗色线皮和柜顶仍亮着的指示灯。[渲染与复测记录](docs/field.md)
+
 ## 环视修复 · 4.2.1
 
 [修复前后实机对照，7.5 秒](https://github.com/yulu-gm/pool-03/releases/download/v4.2.1/POOL-03-turn-test.mp4) · [在 188 门口试转一圈](https://pool-03.roomtone482.chatgpt.site/?scene=threshold)

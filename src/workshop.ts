@@ -95,7 +95,10 @@ attribute vec3 pigment;
 attribute float coating;
 attribute vec4 equipment;
 centroid varying vec3 P,N,col;
-varying vec4 patchUV;
+// A narrow cable can cover an MSAA sample without covering its pixel
+// centre. Interpolate both the lightmap and its directional weight on
+// the same covered sample as the surface normal.
+centroid varying vec4 patchUV;
 varying float m;
 varying vec2 tc;
 uniform float time;
@@ -176,7 +179,7 @@ float ledGlyph(int digit,vec2 p){
    return max(horizontal*((flags&y)>0?1.:.006),vertical*((flags&x)>0?1.:.006));
 }
 centroid varying vec3 P,N,col;
-varying vec4 patchUV;
+centroid varying vec4 patchUV;
 varying float m;
 varying vec2 tc;
 ${bounce}
@@ -780,7 +783,7 @@ void main(){
     if(patchUV.w>.0){
       vec3 back=(exp2(texture2D(tGear,patchUV.zw).rgb*8.)-1.)/30.;
       probes=mix(back,front,.5+.5*n.y)*(.798+.202*abs(n.y));
-    }else probes=front*patchUV.z;
+    }else probes=front*sat(patchUV.z);
  }else probes=diffuseAt(P+n*.149,n);
  if(m>78.5&&m<80.5){
     // Broad cool return in the zinc at grazing incidence. Its energy
