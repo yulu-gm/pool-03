@@ -11,6 +11,7 @@ const images = {
   glaze: 'interior_tiles_rough',
   veneer: 'walnut_veneer_02',
   mill: 'metal_plate_02',
+  craft: 'craft',
 }
 const payload = {}
 for (const [mark, name] of Object.entries(images)) {
@@ -20,7 +21,7 @@ for (const [mark, name] of Object.entries(images)) {
     '-i',
     directory + name + '.webp',
     '-vf',
-    'scale=96:96:flags=area',
+    name === 'craft' ? 'scale=256:256:flags=area' : 'scale=96:96:flags=area',
     '-c:v',
     'libwebp',
     '-quality',
@@ -38,4 +39,4 @@ for (const [mark, name] of Object.entries(images)) {
 }
 const encoded = JSON.stringify(payload, null, 2) + '\n'
 writeFileSync(directory + 'material-mips.json', encoded)
-console.log('Seven reserve textures,', Buffer.byteLength(encoded), 'inline bytes')
+console.log(Object.keys(images).length, 'reserve textures,', Buffer.byteLength(encoded), 'inline bytes')

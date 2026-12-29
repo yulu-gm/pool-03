@@ -115,3 +115,40 @@ export function spatialBatches(source: T.Mesh, plan: Plan, architecture = false)
   }
   return { root, tick }
 }
+
+// A ray into the light well must pass both faces of one of its doors.
+// Bound the complete projected box, including a possible floor reflection.
+// Keep the portals a little wider than the actual jambs and bypass them
+// while walking through the reveal.
+export function throughCourt(b: T.Box3, e: T.Vector3, toWell: boolean) {
+  const north = 29.94,
+    south = 40.7
+  const { min, max } = b
+  if (toWell) {
+    if (e.z > north - 0.056 && e.z < south + 0.056) return e.x > 9.677 && e.x < 21.152
+    if (e.y > 3.36) return e.z <= north + 0.13
+  } else {
+    if (e.x < 10.137 || e.x > 20.763 || e.z < north || e.z > south || e.y > 3.53) return true
+    if (max.z >= north - 0.041 && min.z <= south + 0.041) return true
+  }
+  const isNorth = toWell ? e.z < north : max.z < north
+  const door = isNorth ? 15.38 : 19.06
+  const z0 = isNorth ? north : south
+  for (const wall of [z0, z0 + (isNorth ? -0.318 : 0.318)]) {
+    const dist = wall - e.z
+    if (Math.abs(dist) < 0.052) continue
+    const lo = dist > 0 ? min.z - e.z : e.z - max.z
+    const hi = dist > 0 ? max.z - e.z : e.z - min.z
+    if (lo < Math.abs(dist) + 0.04) continue
+    const near = Math.abs(dist) / lo,
+      far = Math.abs(dist) / hi
+    const left = min.x - e.x,
+      right = max.x - e.x
+    if (e.x + left * (left < 0 ? near : far) > door + 1.009) return false
+    if (e.x + right * (right > 0 ? near : far) < door - 1.009) return false
+    // The virtual eye for the dry-floor mirror is below the floor.
+    const y = -Math.abs(e.y) - 0.283
+    if (y + (min.y - y) * far > 2.549) return false
+  }
+  return true
+}

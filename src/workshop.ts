@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { clothFinish } from './linenFinish'
+import { verandaSurface, verandaGloss } from './veranda'
+import { inInn, saveParts } from './innCharts'
 import { sheetMetal } from './sheetMetal'
 import { bounce } from './bounce'
 import { castIron, chaseGlints } from './foundry'
@@ -84,10 +87,13 @@ export function seeded(s = 1453) {
 const vtx =
   apparentPosition +
   /* glsl */ `
+attribute vec2 inn;
+centroid varying vec3 wing;
+uniform sampler2D tInn;
 attribute vec3 pigment;
 attribute float coating;
 attribute vec4 equipment;
-varying vec3 P,N,col;
+centroid varying vec3 P,N,col;
 varying vec4 patchUV;
 varying float m;
 varying vec2 tc;
@@ -102,6 +108,8 @@ void main(){
  #endif
  N=normalize((vec4(normalMatrix*n,0.)*viewMatrix).xyz);
  col=pigment;m=coating;tc=uv;patchUV=equipment;
+ wing=vec3(inn-.5,inn.x>.5?-1.:-2.);
+ if(inn.x<-.5)wing=(exp2(texelFetch(tInn,ivec2(abs(inn))-ivec2(1),0).rgb*9.)-1.)/32.;
  P=(modelMatrix*vec4(p,1.)).xyz;
  if(m>8.5&&m<10.5){
    float anchor=smoothstep(.99,2.162,P.y);
@@ -122,6 +130,7 @@ const frag =
   wingLight +
   indoorLight +
   /* glsl */ `
+centroid varying vec3 wing;
 uniform sampler2D tGear,tSigns,tPaint,tPrint,tSteel,tWalnut;
 uniform mat4 modelMatrix;
 uniform float steam;
@@ -164,7 +173,7 @@ float ledGlyph(int digit,vec2 p){
    float horizontal=segment(vec2(p.x,p.y-clamp(floor(p.y/.37+.5),-1.,1.)*.37),vec2(.214,.027));
    return max(horizontal*((flags&y)>0?1.:.006),vertical*((flags&x)>0?1.:.006));
 }
-varying vec3 P,N,col;
+centroid varying vec3 P,N,col;
 varying vec4 patchUV;
 varying float m;
 varying vec2 tc;
@@ -194,12 +203,59 @@ float luminaires(vec3 r,float gloss){
 }
 void main(){
  vec3 n=normalize(N);
- vec3 v=normalize(cameraPosition-P);
+ vec3 v=elevationReady<-.5?vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z):normalize(cameraPosition-P);
+ if(clay>.5&&elevationReady>-.5&&(wing.z>-1.5||court(P)||inPassage(P))){
+    if((m>2.8&&m<4.25)||abs(m-24.)<.23)discard;
+    if(abs(m-5.)<.22||abs(m-41.)<.22||abs(m-86.)<.22){
+      gl_FragColor=vec4(vec3(1.81),1.);return;
+    }
+    if(abs(m-85.)<.22||abs(m-145.)<.22){
+      gl_FragColor=vec4(vec3(.056),1.);return;
+    }
+    if(wing.z>-1.5){
+      vec3 irradiance=wing.z<-.5?hotelLux(wing.xy):wing;
+      gl_FragColor=vec4(plaster(irradiance*failingTube(P)+torch(P,n)),1.);return;
+    }
+ }
+ if(abs(m-86.)<.25){
+    vec3 centre=nearestDome(P.x,P.z<35.);
+    vec2 delta=P.xz-centre.xy;
+    float angle=atan(delta.y,delta.x);
+    float radius=length(delta);
+    float face=sat(dot(v,n));
+    vec2 size=vec2(radius,angle);
+    vec3 milky=texture2D(tField,P.xz*2.393).rgb;
+    float band=abs(sin(radius*37.+.419*milky.g+sin(angle*5.)*.096));
+    float vein=smoothstep(.736,.903,.53*milky.g+.42*band);
+    float press=sin(angle*44.)*smoothstep(.142,.277,radius);
+    float filament=.796+.171*sin(delta.x*18.)+.081*sin(delta.y*29.)+.084*milky.r;
+    float opa=.949-.235*vein+.068*press-.146*pow(1.-face,3.);
+    vec3 opal=col*(opa*filament)*(.48+.52*face);
+    gl_FragColor=vec4(opal*failingTube(P),1.);
+    return;
+ }
+ if(m>86.5&&m<88.5){
+   vec3 tint=texture2D(tPrint,tc).rgb;
+   vec3 diffuse=hotelLux(wing.xy)+torch(P,n)+.001;
+   vec3 r=reflect(-v,n);
+   bool print=m>87.5;
+   vec3 image=elevation(P,r,false,print?.611:2.2);
+   float fresnel=pow(1.-sat(dot(n,v)),5.);
+   vec3 paper=pow(tint,vec3(2.16))*diffuse;
+   float coating=(print?.054:.029)+(print?.728:.216)*fresnel;
+   gl_FragColor=vec4(airOf(mix(paper,image,coating),P),1.);
+   return;
+ }
  // The side of a prismatic diffuser is illuminated through more acrylic
  // than the bottom. At grazing angles the lip used to hide all but a
  // subpixel strip of light. This lens is also visible to the mirror.
+ if(abs(m-145.)<.22){
+    vec3 reflection=elevation(P,reflect(-v,n),true,.574);
+    vec3 glass=mix(vec3(.012,.023,.021),reflection,.219+.51*pow(1.-sat(dot(n,v)),4.));
+    gl_FragColor=vec4(airOf(glass,P),1.);return;
+ }
  if(abs(m-85.)<.22){
-    vec3 pane=sash(P,v,n,vec3(0.));
+    vec3 pane=sash(reveal(P,n),v,n,vec3(0.));
     gl_FragColor=vec4(airOf(pane+torch(P,n)*.039,P),1.);
     return;
  }
@@ -219,7 +275,8 @@ void main(){
  vec3 noise=texture2D(tField,q*2.26).rgb-.5;
  vec3 wear=texture2D(tField,q*.419).rgb;
  float aged=smoothstep(.43,.86,.63*wear.x+.53*wear.y+.28*noise.g);
- float patina=clamp((.639-texture2D(tPaint,q*.716).g)*3.7,-.18,.83);
+ bool hotelPart=wing.z>-1.5;
+ float patina=hotelPart?clamp(.744*(.541-wear.r)-.319*noise.x,-.181,.69):clamp((.639-texture2D(tPaint,q*.716).g)*3.7,-.18,.83);
  float coverage=1.;
  vec3 c=col;
  vec3 grainAt=vec3(P.x+P.z,P.y,abs(n.y));
@@ -246,9 +303,9 @@ void main(){
  vec3 emit=vec3(.0);
  vec3 direction=normalize(vec3(-.547,.75,.353));
  bool cabinet=m>89.5&&m<137.5;
- ${organic} ${enamelAge} ${sheetMetal} ${castIron} if(abs(m-1.)<.23||abs(m-14.)<.23||abs(m-7.)<.23||abs(m-26.)<.23||curtain){
+ ${organic} ${enamelAge} ${sheetMetal} ${castIron} ${verandaSurface} if(abs(m-1.)<.23||abs(m-14.)<.23||abs(m-7.)<.23||abs(m-26.)<.23||curtain){
    bool dirty=abs(m-7.)<.23, enamel=m>25.;
-   vec3 mill=texture2D(tSteel,sheet*.742+.023*wear.rg).rgb;
+   vec3 mill=hotelPart?sheetStock(sheet):texture2D(tSteel,sheet*.742+.023*wear.rg).rgb;
    float nick=texture2D(tField,q*vec2(3.,19.)).r;
    float pitting=smoothstep(.419,.862,.41*wear.r+.37*noise.g+.35*patina+.215*nick+mill.r-mill.g);
    float chip=lip*(.55+.45*smoothstep(.26,.66,wear.g));
@@ -300,6 +357,29 @@ void main(){
    c*=.958+gain*(.073*(fract(row)-.5)-.524*valley+.29*rim);
    n=normalize(n+.035*(w-.5)+vec3(-.071*dent.x*bend,.056-.33*dent.y*bend+gain*(.187*rim-.23*valley),.0));
    shine=.113+.041*mill.g+.073*gain*rim;
+ }else if(abs(m-89.)<.25){
+   vec3 mark=texture2D(tField,vec2(P.x+P.z,P.y)*vec2(3.1,.39)).rgb;
+   c*=.547+.621*mark.r+.17*wear.g;
+   shine=.265;
+ }else if(wing.z>-1.5&&(abs(m-2.)<.23||abs(m-33.)<.23)){
+   bool vertical=m>3.;
+   vec2 cut=vertical?sheet.yx:sheet;
+   float side=step(0.,n.z);
+   float stock=hash21(floor(vec2((P.x-9.858)/3.68,4.*P.z+.24*side)));
+   if(court(P)){
+     cut=vec2(P.z,abs(n.y)>.6?P.x:P.y);
+     stock=hash21(floor(vec2((P.y+P.x)*11.,P.z*.288)));
+   }
+   vec2 slope;
+   float treatment=vertical?1.:.899;
+   vec3 raw=mix(c,vec3(dot(c,vec3(.36,.54,.1))),.168);
+   c=walnut(cut,stock,raw*treatment*vec3(.916,.968,1.012),slope);
+   float handling=exp(-4.6*abs(P.y-1.024))*smoothstep(.239,.721,wear.r);
+   c*=.903+.165*wear.r-.152*aged;
+   c+=vec3(.029,.017,.008)*lip*(.178+aged);
+   vec2 tilt=vertical?slope.yx:slope;
+   n=normalize(n+vec3(tilt.x,tilt.y,.0));
+   shine=.49+.132*handling-.089*aged;
  }else if(abs(m-2.)<.23||abs(m-33.)<.23){
    vec2 grain=m<3.?sheet:sheet.yx;
    vec3 slab=texture2D(tWalnut,grain*vec2(.773,1.19)+vec2(.627*col.g,.363*col.b)).rgb;
@@ -391,6 +471,18 @@ void main(){
  }else if(abs(m-12.)<.2){
    c*=.84+.13*wear.g+.19*noise.g-.25*patina;
    shine=.44;
+   if(hotelPart&&court(P)&&P.y<.629){
+      // Moisture wicks up from the bed through the porous limestone.
+      vec3 grit=finishTile(sheet*1.253,vec2(1.));
+      float run=texture2D(tField,sheet*vec2(4.713,.364)).r;
+      float tide=1.-smoothstep(.526,.575,P.y-.087*(run-.39));
+      float neck=exp(-abs(P.y-.58)*114.);
+      float rim=smoothstep(.566,.823,.416*wear.r+.18*wear.g+.402*run+.243*grit.g);
+      c*=.753+.581*grit.r+.378*(run-.51)-.283*tide-.429*neck-.29*rim;
+      c+=vec3(.062,.057,.047)*lip*wear.x;
+      n=normalize(n+noise*.082);
+      shine=.137-.067*rim;
+   }
  }else if(abs(m-13.)<.2){
    float tip=1.-smoothstep(.62,1.,tc.y);
    vec3 fire=mix(vec3(.137,.205,.71),c*(.48+.9*tip),smoothstep(.138,.42,tc.y));
@@ -399,7 +491,8 @@ void main(){
    coverage=candle-smoothstep(candle+.05,candle+.45,tc.y);
  }else if(abs(m-15.)<.2){
    n=normalize(n+.29*noise);
-   c*=.486+.57*wear.b+.31*noise.g+.32*texture2D(tSteel,sheet*1.397).r;
+   float hide=hotelPart?.257+.467*noise.r+.21*(wear.b-.5):texture2D(tSteel,sheet*1.397).r;
+   c*=.486+.57*wear.b+.31*noise.g+.32*hide;
    c+=vec3(.069,.044,.024)*(aged*.41+lip)*wear.g;
    shine=.18;
  }else if(abs(m-17.)<.2||abs(m-18.)<.2){
@@ -484,14 +577,14 @@ void main(){
      shine=.094+.095*wear.g-.074*aged;
    }
  }else if(abs(m-27.)<.22||abs(m-57.)<.22||abs(m-6.)<.22||abs(m-37.)<.22){
-   float scratch=texture2D(tSteel,sheet*.694).g;
+   float scratch=hotelPart?sheetStock(sheet).g:texture2D(tSteel,sheet*.694).g;
    float dust=smoothstep(.24,.64,scratch*.48+.184*noise.r+.251*wear.b+.197*patina);
    c*=.831+.321*wear.r+.29*noise.g-.21*patina;
    c+=vec3(.024,.022,.018)*(dust+.32*lip+.41*max(n.y,0.))*(.5+.68*wear.x);
    n=normalize(n+noise*(m<7.?.096:.037));
    shine=m<7.?.033:m>36.?.209:.118;
  }else if(abs(m-28.)<.22||abs(m-39.)<.22){
-   float veil=texture2D(tSteel,sheet*1.74).g;
+   float veil=hotelPart?sheetStock(sheet*2.71).g:texture2D(tSteel,sheet*1.74).g;
    c*=.81+.73*veil+.139*noise.g;
    c+=vec3(.005,.009,.008);
    shine=m>38.?.269:.666;
@@ -505,6 +598,65 @@ void main(){
    emit=c*on*(.79+.18*noise.g);
    c*=.04+.149*on;
    shine=.213;
+ ${clothFinish}
+ }else if(m>151.5&&m<153.5){
+    float stain=smoothstep(.419,.847,.44*wear.r+.398*wear.y+.352*noise.g);
+    c*=.939+.124*wear.x+.064*noise.g-.147*stain;
+    n=normalize(n+.014*noise);
+    shine=m>152.5?.871:.706;
+ }else if(abs(m-151.)<.23){
+    float mid=1.-smoothstep(.014,.081+fwidth(tc.x),abs(tc.x-.5));
+    float streak=texture2D(tField,vec2(tc.x*.261,tc.y*.026)+.01*P.xz).g;
+    c*=.612+.481*streak+.236*mid+.248*wear.x+.294*noise.g;
+    shine=.136;
+ }else if(abs(m-143.)<.23){
+    float streak=texture2D(tField,sheet*vec2(3.57,.249)).g;
+    float haze=texture2D(tField,(P.xz+P.y*.103)*2.78).x;
+    float pool=exp(-19.*abs(mod(P.y+.135,3.21)-.204));
+    float grime=smoothstep(.451,.761,.49*streak+.19*noise.r+.19*wear.r+.31*haze);
+    c*=.861+.164*noise.r+.159*haze+.102*wear.r-.19*pool-.363*grime;
+    c+=vec3(.026,.022,.016)*lip*wear.g;
+    shine=.043;
+ }else if(abs(m-144.)<.23){
+    float patina=smoothstep(.34,.78,.53*wear.r+.27*noise.r+.414*wear.g);
+    c*=.954+.192*noise.g-.212*patina;
+    c+=vec3(.066,.057,.038)*lip*(.53+wear.g);
+    n=normalize(n+.026*noise);
+    shine=.339-.197*patina;
+ }else if(m>139.5&&m<141.5||m>153.5&&m<155.5){
+    bool broad=m>150.;
+    float width=abs(tc.x-.5);
+    float footprint=max(.0001,fwidth(tc.x));
+    float seam=1.-smoothstep(.0,.061+footprint*.47,width);
+    float vein=seam*min(1.,.15/footprint);
+    float rib=broad?(tc.y-.346*width*(1.17-.31*tc.y)+.017*sin(6.28*tc.y))*14.6:tc.x*12.1+.049*tc.y;
+    float wax=.5+.5*sin(6.283*fract(rib)+.362*noise.g);
+    float ripple=(wax-.5)*(1.-smoothstep(.163,.538,fwidth(rib)));
+    float speck=texture2D(tField,P.xz*5.84+.491*P.y).r;
+    float salt=smoothstep(.638,.882,.451*wear.r+.32*noise.r+.218*tc.y+.17*speck);
+    float damage=smoothstep(.752,.938,tc.y+.214*width+.491*salt+.125*noise.x-.26*wear.g);
+    float edge=smoothstep(.421,.502,width)*(1.-smoothstep(.054,.31,footprint));
+    float mid=1.-abs(tc.x-.5)*2.;
+    c*=.624+.136*tc.y+.273*wear.g+.31*vein+.274*noise.g+.204*ripple+.22*speck;
+    c=mix(c,vec3(.197,.082,.026)*(.596+.599*speck),.87*damage);
+    c+=vec3(.046,.057,.009)*(.53*edge+.38*mid)*(.36+.21*noise.x);
+    c+=vec3(.076,.081,.026)*vein*(1.-tc.y);
+    emit=.007*c;
+    shine=(broad?.394:.313)-.169*salt-.138*damage+.143*ripple;
+    n=normalize(n+.053*noise+.084*ripple*vec3(.3,1.,.6));
+ }else if(abs(m-156.)<.21){
+    float loam=texture2D(tField,vec2(3.317,7.41)*P.xz+P.y).g;
+    float grit=texture2D(tField,P.xz*9.67).g;
+    c*=.32+1.021*loam+.357*grit+.414*noise.x;
+    n=normalize(n+.32*noise+.55*vec3(loam-.5,.0,grit-.5));
+    shine=.074;
+ }else if(abs(m-142.)<.21){
+    float reed=texture2D(tField,sheet*vec2(21.,.63)).g;
+    float bark=texture2D(tField,sheet*vec2(3.133,27.284)).g;
+    float scab=smoothstep(.552,.896,.647*reed+.451*bark+.181*noise.y);
+    c*=.361+.315*wear.g+.393*noise.r+.651*reed+.47*bark;
+    c=mix(c,vec3(.273,.207,.119)*(.384+.671*bark),scab*.49);
+    shine=.067;
  }else if(abs(m-34.)<.22){
    float vein=1.-smoothstep(.0,.019+fwidth(tc.x),abs(tc.x-.5));
    float rib=.5+.5*cos(99.*(tc.y-.227*abs(tc.x-.5))+.16*noise.g);
@@ -559,7 +711,7 @@ void main(){
    c+=vec3(.152,.106,.053)*yarn*thread*(1.-smoothstep(.006,.043,fwidth(tc.y)));
    shine=.127;
  }else if(abs(m-46.)<.22||abs(m-47.)<.22){
-   float smear=texture2D(tSteel,sheet*.922).g;
+   float smear=hotelPart?sheetStock(sheet*1.62).g:texture2D(tSteel,sheet*.922).g;
    c*=.528+.43*wear.y+.103*noise.x+.345*smear;
    n=normalize(n+noise*(.013+.039*aged));
    shine=m<46.5?.839:.106;
@@ -595,23 +747,6 @@ void main(){
    emit=c*counter(tc);
    c=vec3(.005,.012,.011);
  }else c*=.923+.169*wear.y+.133*noise.g-.134*patina;
- if(court(P)&&P.y<1.12&&abs(P.z-35.38)<1.179){
-    float end=abs(P.z-35.38);
-    float depth=3.26-abs(P.x-15.45);
-    float bolt=exp(-abs(end-.843)*59.);
-    if(abs(m-2.)<.22){
-      float coord=abs(n.y)>.53?depth:P.y;
-      float index=P.y>.497?floor((P.y-.52)/.067):floor((coord+.2)/.074);
-      vec3 oak=texture2D(tWalnut,vec2(.592*P.z,1.72*coord+index*.133)).rgb;
-      float grain=texture2D(tField,vec2(.326*P.z,38.74*coord)).g;
-      float rub=smoothstep(.541,.84,grain*.36+wear.g*.44+.331*noise.g+.142*lip);
-      c=mix(c,col*(.48+.48*grain+.565*oak),.73);
-      c=mix(c,vec3(.368,.235,.126),.477*rub);
-      c*=1.-.33*bolt-.315*smoothstep(.874,1.,end);
-      if(P.y<.53)c*=.623+.377*smoothstep(-.201,.116,depth);
-      shine=.091+.168*rub;
-    }
- }
  ${furnitureAge}
  ${ironAge}
  if(P.x>13.26&&P.x<14.85&&P.z< -35.232&&P.z> -37.33&&P.y<.09){
@@ -680,6 +815,10 @@ void main(){
     if(flash>.001&&hasBeam<.5)beam*=1.-.92*handleShadow(pivot,beamOrigin-P+pivot,grip,vec2(.032));
  }
  vec3 lit=lum*pulse+beam+sunColor*sunAt(P,n)*max(.0,dot(n,toSun));
+ if(wing.z>-1.5){
+    probes=wing.z<-.5?hotelLux(wing.xy):wing;
+    lit=probes*pulse+beam+.001;
+ }
  if(P.z< -30.58&&P.x>21.&&P.x<32.613){
    lit=lum*vec3(.8,.719,.583)+beam+harborLight(P,n,v,.056*shine);
    if(shine>.07)emit+=lunarTint*.263*shine*moonShade(P)*pow(sat(dot(reflect(-v,n),moonRay)),143.);
@@ -722,7 +861,65 @@ void main(){
  float indicator=(P.x>36.5&&P.z< -30.25&&P.z> -37.2&&m>3.5&&m<5.5)?1.:pulse;
  if(abs(m-30.5)<.75||abs(m-32.)<.22)indicator=1.;
  vec3 color=c*lit+emit*indicator;
- if(shine>.002){
+ if(wing.z>-1.5&&inPassage(P)&&shine>.002){
+   bool brass=abs(m-14.)<.21||abs(m-46.)<.21;
+   bool varnish=abs(m-2.)<.21||abs(m-33.)<.21;
+   bool silver=abs(m-153.)<.21||abs(m-161.)<.21;
+   bool polished=abs(m-46.)<.21||silver;
+   bool plate=brass&&P.y<.212&&abs(n.z)>.93;
+   if(plate){
+      float swarf=texture2D(tField,sheet*vec2(1.16,39.1)).g;
+      float tarnish=smoothstep(.33,.752,.42*wear.r+.46*swarf+.27*noise.x);
+      float tread=abs(P.y-.092+.036*sin(3.706*P.x)+.008*noise.x);
+      float scratch=(1.-smoothstep(.002,.008,tread))*tarnish;
+      color*=.54+.53*swarf+.22*wear.r-.51*scratch;
+      color+=vec3(.022,.016,.008)*tarnish*scratch;
+      n=normalize(n+vec3(.044*noise.g,.106*(swarf-.5),.0));
+   }
+   float f=pow(1.-sat(dot(v,n)),5.);
+   float rough=abs(m-161.)<.21?.312:polished?.193:brass?.347:varnish?.354:abs(m-152.)<.21?.247:.498;
+   float reflectance=1.;
+   if(brass&&P.y>.876&&P.y<1.152){
+     float dx=sign((P.z<35.?27.97:42.67)-P.z)*.466;
+     vec2 local=vec2(mod(P.x-11.7-dx+1.84,3.68)-1.84,P.y-1.014);
+     if(abs(local.x)<.052){
+       vec2 centre=local-vec2(.0,.035);
+       vec2 key=local+vec2(.0,.046);
+       float radial=length(centre);
+       float ring=exp(-abs(radial-.036)*475.);
+       vec2 tool=vec2(radial,local.x)*vec2(91.4,4.31);
+       float wipe=texture2D(tField,tool+P.z*.18).g;
+       float acid=texture2D(tField,vec2(13.7,6.8)*local+vec2(.648*P.z,.161*P.x)).r;
+       float spotting=smoothstep(.522,.697,.586*acid+.422*wipe+.117*noise.r);
+       float polish=smoothstep(.024,.056,radial)*(1.-smoothstep(.051,.089,radial));
+       float rim=max(smoothstep(.028,.046,abs(local.x)),smoothstep(.099,.127,abs(local.y)));
+       float age=sat(.679*spotting+.673*rim+.612*ring+.409*exp(-radial*33.)-.331*polish);
+       // A key misses the cylinder on short curved arcs, concentrated
+       // below the keyhole. The owner rubs the high points by hand.
+       float radius=length(key+vec2(.013,.017));
+       float hit=abs(radius-.02145+.0019*sin(119.*local.x));
+       float width=.00028+.83*fwidth(hit);
+       float score=(1.-smoothstep(.00017,width,hit))*min(1.,.00083/width)*smoothstep(.006,.032,-key.y)*smoothstep(.28,.55,acid);
+       color*=vec3(1.-.52*age,.981-.43*age,.89-.211*age);
+       color+=vec3(.026,.044,.021)*age*spotting;
+       reflectance=polished?.886-.294*age:.861-.49*age;
+       reflectance+=.196*score;
+       rough+=.076+.17*age+.092*(wipe-.5);
+       n=normalize(n+vec3(.064*(acid-.5),.072*(wipe-.5),.0));
+     }
+   }
+   rough+=.098*float(plate)+.087*aged+.046*noise.x;
+   vec3 f0=silver?vec3(.64):brass?vec3(.672,.407,.175):varnish?vec3(.029):vec3(.055);
+   vec3 fresnel=mix(f0,vec3(.92),f)*reflectance;
+   vec3 direct=hallwaySpec(P,n,v,rough);
+   vec3 local=elevation(P,reflect(-v,n),false,polished?.887+5.*(rough-.193):brass?2.73:3.99);
+   vec3 ambient=mix(.336*probes,local,.774*step(.5,elevationReady));
+   if(brass||silver)color*=polished?.164:.381;
+   color+=fresnel*(ambient+direct)*pulse;
+   if(flash>.0)color+=fresnel*beam*pow(sat(dot(normalize(beamOrigin-P),reflect(-v,n))),71.);
+ }else if(wing.z>-1.5&&court(P)&&shine>.002){
+   ${verandaGloss}
+ }else if(shine>.002){
    vec3 r=reflect(-v,n);
    float grazing=pow(1.-sat(dot(n,v)),4.);
    float spot=pow(sat(dot(direction,r)),62.);
@@ -837,7 +1034,7 @@ export function atelier(uniforms: Uniforms, plan?: Plan) {
     fragmentShader: frag,
     uniforms: { ...uniforms, tSigns: { value: signs }, tPrint: { value: copies.map } },
   })
-  Object.assign(mat.defaultAttributeValues, { equipment: [0, 0, 0, 0] })
+  Object.assign(mat.defaultAttributeValues, { equipment: [0, 0, 0, 0], inn: [0, 0] })
   const lookup = new Map<string, T.BufferGeometry>()
   function shared(key: string, f: () => T.BufferGeometry) {
     if (!lookup.has(key)) lookup.set(key, f())
@@ -856,6 +1053,8 @@ export function atelier(uniforms: Uniforms, plan?: Plan) {
     color = new T.Color()
   function kit() {
     const chart = charts()
+    let innParts: number[] = []
+    const artWork: { art: Mark; first: number; end: number }[] = []
     const covers: T.Mesh[] = []
     const cover = (p: V, r: number) => {
       covers.push(windowGlass(parent, p, r))
@@ -886,15 +1085,20 @@ export function atelier(uniforms: Uniforms, plan?: Plan) {
       m = 0,
       turn: V | T.Quaternion = X,
       id = -1,
-      art?: number[]
+      art?: Mark
     ) {
       if (typeof c === 'number') color.setHex(c)
       else color.setRGB(...c)
       const a = geo.attributes,
         start = vs.length / 3
+      if (art) artWork.push({ art, first: start, end: start + a.position.count })
       const orientation = turn instanceof T.Quaternion ? turn : q.setFromEuler(rot.set(...turn))
       frame.compose(point.set(...p), orientation, size.set(...d)).premultiply(parent)
       normal.getNormalMatrix(frame)
+      const e = frame.elements
+      if (inInn(e[12], e[13], e[14]) && m !== 85 && m !== 5 && m !== 4 && m !== 41 && m !== 86 && m !== 145) {
+        innParts.push(start, start + a.position.count, geo === baseCube || geo === basePlane ? 1 : 0)
+      }
       for (let i = 0; i < a.position.count; i++) {
         point.fromBufferAttribute(a.position, i).applyMatrix4(frame)
         nrm.fromBufferAttribute(a.normal, i).applyNormalMatrix(normal)
@@ -905,8 +1109,7 @@ export function atelier(uniforms: Uniforms, plan?: Plan) {
         fx.push(m)
         const u = a.uv.getX(i),
           v = a.uv.getY(i)
-        if (art) uv.push(art[0] + art[2] * u, art[1] + art[3] * v)
-        else if (id < 0) uv.push(u, v)
+        if (id < 0) uv.push(u, v)
         else uv.push(((id % 8) + 0.008 + 0.984 * u) / 8, 1 - ((id >> 3) + 0.992 - 0.984 * v) / 16)
       }
       if (geo.index) for (const i of geo.index.array) ix.push(start + i)
@@ -927,7 +1130,7 @@ export function atelier(uniforms: Uniforms, plan?: Plan) {
     const rect = (p: V, w: number, h: number, c: Coating, m = 0, r: V = X) =>
       add(basePlane, p, [w, h, 1], c, m, r)
     const print = (pattern: Mark, p: V, w: number, h: number, turn: V = X, c: Coating = 0xffffff, m = 25) =>
-      add(basePlane, p, [w, h, 1], c, m, turn, -1, copies.place(pattern))
+      add(basePlane, p, [w, h, 1], c, m, turn, -1, pattern)
     const wrap = (
       pattern: Mark,
       geometry: T.BufferGeometry,
@@ -936,7 +1139,7 @@ export function atelier(uniforms: Uniforms, plan?: Plan) {
       c: Coating = 0xffffff,
       turn: V = X,
       m = 25
-    ) => add(geometry, p, scale, c, m, turn, -1, copies.place(pattern))
+    ) => add(geometry, p, scale, c, m, turn, -1, pattern)
     const shade = (p: V, w: number, h: number, blur = 0.04, strength = 0.48, turn: V = X, round = 0.18) =>
       contact.imprint(parent, p, w, h, blur, strength, turn, round)
     const receive = (
@@ -1035,7 +1238,11 @@ export function atelier(uniforms: Uniforms, plan?: Plan) {
     }
     function finish() {
       const geo = bundle(vs, ns, cs, fx, uv, ix)
+      for (const { art, first, end } of artWork) copies.register(art, geo.getAttribute('uv'), first, end)
+      artWork.length = 0
       chart.apply(geo)
+      saveParts(geo, innParts)
+      innParts = []
       vs.length = ns.length = cs.length = uv.length = fx.length = ix.length = 0
       const mesh = new T.Mesh(geo, mat)
       contact.attach(mesh)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { court } from './courtLayout'
 import { type Kit, seeded, X, up, dirZ, pi, steel, gold } from './workshop'
 import { bolt, screw } from './hardware'
 import type { V } from './plan'
@@ -18,24 +19,32 @@ function frond(
 ) {
   k.at(root, yaw, () => {
     const pivot = 0.223
-    const blade = new T.PlaneGeometry(1, 1, 4, 9)
+    const blade = new T.PlaneGeometry(1, 1, 6, 13)
     const { position: p, uv } = blade.attributes
     const point = (t: number, s: number): V => {
       const env = Math.sin(Math.PI * t)
-      const span = width * (0.014 + Math.pow(Math.max(0, env), 0.736) * (0.812 + t * 0.243))
-      const wave = 1 + 0.033 * Math.sin(21 * t + turn * 17) * s
+      const span = width * (0.014 + Math.pow(Math.max(0, env), 0.706) * (0.664 + t * 0.282))
+      const wave = 1 + 0.061 * Math.sin(22 * t + turn * 14) * s + 0.019 * Math.sin(29 * t + turn)
       const x = s * span * wave,
-        phi = turn * t
-      const ridge = (1 - Math.abs(s)) * 0.207 * span
-      const y = height * (pivot + t * (1 - pivot)) + bow * env + ridge - 0.053 * Math.sin(t * 1.72) * t
+        phi = turn * (0.34 + 1.769 * t) + 0.116 * Math.sin(5.83 * t)
+      const ridge = -Math.abs(s) * 0.213 * span + 0.033 * env * s * s
+      const y = height * (pivot + t * (1 - pivot)) + bow * env - 0.051 * Math.sin(t * 1.72) * t
+      // Roll the margins about the sloping central vein, rather than
+      // forcing the pucker into a single plane when the leaf is upright.
+      const slope = Math.atan2(height * (1 - pivot) + bow * pi * Math.cos(pi * t), reach)
+      const curl = ridge * Math.cos(phi) + x * Math.sin(phi)
       const z = -reach * (t * 0.927 + 0.073)
-      return [x * Math.cos(phi) + turn * 0.055 * t * t, y + x * Math.sin(phi), z + 0.028 * env * s * s]
+      return [
+        x * Math.cos(phi) + turn * 0.081 * t * t,
+        y + curl * Math.cos(slope),
+        z + curl * Math.sin(slope),
+      ]
     }
     const bottom = point(0, 0)
     k.rod(X, bottom, 0.0054, 0x546137, 34, 0.0037, 6)
     for (let i = 0; i < p.count; i++) p.setXYZ(i, ...point(uv.getY(i), uv.getX(i) * 2 - 1))
     blade.computeVertexNormals()
-    k.add(blade, X, [1, 1, 1], colour, 34)
+    k.add(blade, X, [1, 1, 1], colour, 154)
     const ix = blade.index!.array
     for (let j = 0; j < ix.length; j += 3) {
       const tmp = ix[j + 1]
@@ -43,7 +52,7 @@ function frond(
       ix[j + 2] = tmp
     }
     blade.computeVertexNormals()
-    k.add(blade, X, [1, 1, 1], colour, 34)
+    k.add(blade, X, [1, 1, 1], colour, 155)
     blade.dispose()
   })
 }
@@ -117,7 +126,7 @@ export function foyerPot(k: Kit, seed: number) {
 }
 export function gardenBed(k: Kit, seed: number) {
   const random = seeded(373 + Math.floor(seed * 816))
-  k.box([0, 0.072, 0], [1.477, 0.144, 1.476], 0x392a19, 29)
+  k.box([0, 0.072, 0], [1.477, 0.144, 1.476], 0x392a19, 156)
   for (let i = 0; i < 4; i++)
     k.at(X, i * pi * 0.5, () => {
       // Butt the end caps into the two full rails. In particular, the
@@ -129,6 +138,20 @@ export function gardenBed(k: Kit, seed: number) {
     })
   k.receive([0, 0.1444, 0], 1.341, 1.341, up, 103, 0.931, 0.371)
   k.at([0, 0.146, 0], 0, () => bed(k, 0.657, random, true))
+  const bark = seeded(Math.round(294 + seed * 475))
+  // Fallen pieces of dry pine bark between shoots. Set the cut below
+  // the level of the soil so that none of the curls float.
+  for (let i = 0; i < 263; i++) {
+    const side = 0.008 + 0.017 * bark(),
+      y = 0.004 + 0.01 * bark()
+    const pigment = [0x604028, 0x6a5034, 0x49331d, 0x88664c, 0x352414][i % 5]
+    const at: V = [(bark() - 0.5) * 1.263, 0.144 + y * 0.239, (bark() - 0.5) * 1.264]
+    k.box(at, [side, y, side * (0.94 + 1.73 * bark())], pigment, 156, [
+      0.34 * bark(),
+      bark() * pi,
+      (bark() - 0.5) * 0.46,
+    ])
+  }
   const colors = [0x354b35, 0x475637, 0x2c4734, 0x728048, 0x4e623c, 0x283928, 0x687641]
   const high = seed > 49 && seed < 51
   const concentration = high ? 0.286 : -0.173
@@ -213,21 +236,21 @@ export function bench(k: Kit, west: boolean) {
   }
   for (let i = 0; i < 6; i++) {
     const z = -0.165 + i * 0.074
-    bevel([0, 0.032, z], [1.927, 0.036, 0.067], board(i), 2, 0.005)
+    bevel([0, 0.032, z], [1.927, 0.036, 0.067], board(i), court.slatFinish, 0.005)
     for (const x of [-0.843, 0.843]) screw(k, [x, 0.05, z], 0.0065, metal, up)
   }
   // Roll the front lip over the edge of the precast concrete. The wood
   // darkens below the overhang and across the gaps behind the battens.
   for (let i = 0; i < 2; i++) {
     const y = -0.028 - 0.074 * i
-    bevel([0, y, 0.247], [1.921, 0.067, 0.026], board(i + 3), 2, 0.004)
+    bevel([0, y, 0.247], [1.921, 0.067, 0.026], board(i + 3), court.slatFinish, 0.004)
     for (const x of [-0.843, 0.843]) screw(k, [x, y, 0.26], 0.0065, metal)
   }
   for (let i = 0; i < 5; i++) {
     const y = 0.137 + 0.067 * i,
       z = -0.159 - 0.212 * (y - 0.008)
     const a: V = [-0.209, 0, 0]
-    bevel([0, y, z], [1.944, 0.061, 0.041], board(i + 2), 2, 0.004, a)
+    bevel([0, y, z], [1.944, 0.061, 0.041], board(i + 2), court.slatFinish, 0.004, a)
     for (const x of [-0.843, 0.843]) screw(k, [x, y + 0.0042, z + 0.0201], 0.007, steel, a)
   }
 }

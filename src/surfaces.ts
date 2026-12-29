@@ -100,8 +100,8 @@ export const buildingVert =
 attribute vec2 lm;
 attribute vec4 info;
 attribute vec3 tint;
-varying vec3 P,N,col;
-varying vec2 uvM,uvL;
+centroid varying vec3 P,N,col;
+centroid varying vec2 uvM,uvL;
 varying vec4 props;
 void main(){
   P=position;
@@ -128,8 +128,8 @@ uniform sampler2D tPile;
 uniform sampler2D tMirror;
 uniform mat4 mirrorVP;
 uniform float flicker;
-varying vec3 P,N,col;
-varying vec2 uvM,uvL;
+centroid varying vec3 P,N,col;
+centroid varying vec2 uvM,uvL;
 varying vec4 props;
 const vec3 D65=vec3(.94,1.01,1.06);
 vec3 lightmap(vec2 uv){return (exp2(texture2D(tLight,uv).rgb*8.)-1.)/30.;}

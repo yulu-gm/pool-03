@@ -147,11 +147,17 @@ for (const o of seats) {
   const { position: p, coating: c } = g.attributes
   const seat = []
   for (let i = 0; i < p.count; i++) {
-    if (c.getX(i) === 2 && Math.abs(p.getZ(i)) < 0.08) seat.push(p.getY(i) + o.p[1])
+    if (c.getX(i) === court.slatFinish && Math.abs(p.getZ(i)) < 0.08) seat.push(p.getY(i) + o.p[1])
   }
   const y = Math.max(...seat)
   assert.ok(y >= 0.43 && y <= 0.48, 'Seat top at ' + y)
 }
+assert.ok(
+  plan.walls.some(
+    ([a, b, c, d]) => court.urn[0] >= a && court.urn[0] <= b && court.urn[1] >= c && court.urn[1] <= d
+  ),
+  'Missing collision at sand stand'
+)
 const panes = plan.sets.filter((o) => o.kind === 'motel').map((o) => bounds(o, atrium))
 const flanks = plan.sets.filter((o) => o.kind === 'sill' && o.p[1] === 0 && Math.abs(o.p[0] - court.x) > 5)
 assert.equal(flanks.length, 2)

@@ -53,24 +53,24 @@ vec3 wellSky(vec3 p,vec3 n){
     float local=(1.-smoothstep(.06,2.72,r2))*sat(dot(n,bulb)/sqrt(.08+r2));
     light+=vec3(.247,.145,.059)*local/(.283+r2);
   }
-  // The prism strip resolves into panes at the upper landing. The
+  // The skylight resolves into panes at the upper landing. The
   // silhouettes soften as they cross the lower floors.
   float band=roofBand(p);
   if(band>.0&&h>.0){
     vec2 proj=centred+redirect*h;
     float blur=.018+.0063*h;
-    float bars=clerestory(proj,blur);
+    float bars=1.;
     float glass=.82+.24*noise2(proj*.427);
     float incidence=sat(dot(n,normalize(vec3(redirect.x,1.,redirect.y))));
     float source=band*bars*glass;
     float shadow=1.;
     // Reveal heads and intermediate ledges overhang the tiled returns.
-    if(abs(n.y)<.27&&n.x+n.z<-.5){
+    if(abs(n.y)<.27&&n.x-n.z>.5){
       vec3 bay=windowAt(p);
       float course=mod(p.y,3.21);
       float head=mod(.114-course+3.21,3.21);
       float run=mod(.788-course+3.21,3.21);
-      float offset=bay.x-run*(abs(n.z)>.5?.246:.271);
+      float offset=bay.x+run*(abs(n.z)>.5?redirect.x:redirect.y);
       bool present=abs(n.x)>.5||p.y>3.21;
       float sill=present?(1.-smoothstep(.862,1.033,abs(offset)))*(1.-smoothstep(.644,.943,run)):.0;
       float brow=1.-smoothstep(.452,.696,head);

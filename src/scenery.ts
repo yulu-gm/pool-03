@@ -15,7 +15,7 @@ import { playback } from './playback'
 import { GATE, READER, SILL, TRANSFER } from './archive'
 import { makeCast } from './cast'
 import { horizon } from './horizon'
-import { behindWall, visibleThroughDeck } from './batches'
+import { behindWall, throughCourt, visibleThroughDeck } from './batches'
 import { mistJet } from './steam'
 import { type Plan } from './plan'
 import { atelier, type Uniforms } from './workshop'
@@ -27,6 +27,7 @@ import { decorate } from './party'
 import { liftLeaf } from './lift'
 import { patrimony, items } from './deposition'
 import { shore } from './baths'
+import { guestCharts } from './innCharts'
 import { hotel } from './hotel'
 import { LOBBY, MOON, VALVE, CONTROL, COUNTER, PUMP } from './annex'
 
@@ -38,8 +39,11 @@ export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.G
     const [x, , z] = o.p
     return z < -30.5 && x > 21 && o.kind !== 'cove' ? (x < 36.48 ? 2 : 1) : 0
   }
+  const inWell = (o: Plan['sets'][number]) =>
+    ['motel', 'sill', 'green', 'bench', 'hotel-seal', 'atrium', 'court-base'].includes(o.kind)
   for (const o of [
     ...plan.sets,
+    { kind: 'court-base', p: [15.45, 0, 35.32] as [number, number, number], r: 0, tag: '', size: 0 },
     ...passageFinish(plan),
     ...plan.prop.filter((o) =>
       ['serviceDoor', 'vent', 'locker', 'socket', 'wayplate', ...wetProps].includes(o.kind)
@@ -48,7 +52,15 @@ export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.G
     const [x, , z] = o.p
     // The moon pool and the archive share an 8 m grid cell across a solid wall.
     // A whole batch may only be culled if all its members share the same wing.
-    const key = [Math.floor(x / 8), Math.floor(z / 8), wing(o)].join(',')
+    // Never batch an eight-storey elevation with a bedside lamp or palm.
+    // This also keeps the expensive leaves out of the opposite passage.
+    const key = inWell(o)
+      ? o.kind === 'motel' || o.kind === 'sill'
+        ? 'well-' + Math.floor(o.p[1] / 6.42) + '-' + (o.kind === 'sill' ? 'ledges' : o.tag.split('-')[1])
+        : o.kind === 'atrium'
+          ? 'roof'
+          : 'planting-' + Math.floor(x / 5) + '-' + Math.floor(z / 4)
+      : [Math.floor(x / 8), Math.floor(z / 8), wing(o)].join(',')
     if (!batches.has(key)) batches.set(key, [])
     batches.get(key)!.push(o)
   }
@@ -93,12 +105,14 @@ export function dress(plan: Plan, studio: ReturnType<typeof atelier>, group: T.G
     const section = k.finish()
     if (!section.geometry.index?.count) continue
     section.geometry.computeBoundingBox()
+    section.userData.court = inWell(objects[0])
     section.userData.moonPool = wing(objects[0]) === 2
     sections.push(section)
     group.add(section)
   }
   const upstairs = gallery(studio, group)
-  return { sections, upstairs, contact: studio.ambient.layout() }
+  const guest = guestCharts(plan).mount([...sections, ...upstairs.sections])
+  return { guest, sections, upstairs, contact: studio.ambient.layout() }
 }
 export function scenery(plan: Plan, u: Uniforms) {
   const liftSignal = (u.liftSignal = { value: new T.Vector3(5, 0, 0) })
@@ -241,6 +255,7 @@ export function scenery(plan: Plan, u: Uniforms) {
       obj.visible =
         midnight === moon &&
         visibleThroughDeck(b, eye) &&
+        throughCourt(b, eye, obj.userData.court) &&
         b.distanceToPoint(eye) < 76 &&
         ((eye.y > 3.49 && b.max.z > -29 && b.max.x > 9 && b.distanceToPoint(eye) < 30) ||
           (!occlusion.hidden(b) && !behindWall(plan, b, eye)))

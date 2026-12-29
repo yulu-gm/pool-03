@@ -421,7 +421,7 @@ uniform mat4 oldFromNew;
 uniform float shutter;
 uniform vec2 pitch;
 uniform float time;
-uniform float grade,exposure,quality,lensFactor,video,splash;
+uniform float grade,exposure,quality,lensFactor,video,splash,clay;
 uniform vec3 roomResponse;
 uniform vec4 droplets[5];
 uniform sampler2D tField;
@@ -462,7 +462,7 @@ void main(){
  float dv=grade*step(.5,video);
  float closeUp=smoothstep(.05,1.74,lensFactor);
  float breathing=dv*closeUp*(metered.b-.114)*.015;
- vec2 v=.5+.5*d*(1.+grade*(.057*r-.099)+breathing+.006*closeUp);
+ vec2 v=.5+.5*d*(1.+dv*(.057*r-.099+.006*closeUp)+breathing);
  // The front element is well outside the focal plane. A wet patch changes
  // magnification and diffuses highlights, with a soft, slipping meniscus.
  float damp=0.,meniscus=0.;
@@ -488,10 +488,10 @@ void main(){
  }
  vec3 c=texture2D(source,v).rgb;
  if(quality>.5)c=sourceSample(v,c);
- vec2 ca=d*(.93*r+.084)*pitch*grade;
+ vec2 ca=d*(.93*r+.084)*pitch*dv;
  c.r=mix(c.r,texture2D(source,v+ca).r,.55);
  c.b=mix(c.b,texture2D(source,v-ca*.76).b,.67);
- if(shutter>.001 && quality>.5 && grade>.02){
+ if(shutter>.001 && quality>.5 && dv>.02){
    vec4 prev=oldFromNew*vec4(v*2.-1.,texture2D(tDepth,v).r*2.-1.,1.);
    vec2 flow=(.5*prev.xy/max(.001,prev.w)+.5-v)*shutter;
    // Integrate a single moving aperture. A fixed handful of point samples
@@ -519,7 +519,7 @@ void main(){
    }
  }
  // Small-sensor circle of confusion. At wide angle retain the long depth of field.
- if(quality>.5&&lensFactor>.0){
+ if(dv>.02&&quality>.5&&lensFactor>.0){
    float d=texture2D(tDepth,v).r;
    float power=mix(1./clipZ.x,1./clipZ.y,d);
    float coc=min(7.5,abs(power-3.5*metered.b)*lensFactor);
@@ -542,7 +542,16 @@ void main(){
  vec3 hot=texture2D(blur0,v).rgb*.21+texture2D(blur1,v).rgb*.18+blur(blur2,v,pitch*5.4)*.204+
            blur(blur3,v,pitch*11.)*.219+blur(blur4,v,pitch*21.)*.187;
  float rad=dot(hot,vec3(.22,.71,.07));
- c+=hot*(.038+.115*smoothstep(.07,1.78,rad))*vec3(1.12,1.,.88);
+ c+=hot*mix(.009+.028*smoothstep(.4,2.4,rad),.038+.115*smoothstep(.07,1.78,rad),dv)*mix(vec3(1.),vec3(1.12,1.,.88),dv);
+ // The clear view bypasses the lens, tape colour matrix, toe crush,
+ // gate shading and all camera noise. Keep the shared scene metering.
+ if(video<.5) {
+    vec3 scene=max(c*ev,vec3(.0));
+    if(clay>.5)scene=vec3(dot(scene,vec3(.252,.67,.078)));
+    vec3 mapped=tone(scene);
+    gl_FragColor=vec4(mix(12.92*mapped,1.055*pow(mapped,vec3(1./2.4))-.055,step(vec3(.0031308),mapped)),1.);
+    return;
+ }
  if(dv>.001){
     // CCD overflow stays adjacent to the clipped photosites. Use one
     // continuous, centre-weighted vertical PSF in the quarter-size image.

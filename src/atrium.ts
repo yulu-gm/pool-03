@@ -1,16 +1,19 @@
+import { lantern } from './lantern'
 import { railHardware, landingLight } from './landings'
+import { transomPlate } from './rosette'
 import { threshold } from './millwork'
 import { rainLeader } from './rainLeader'
-import { screw } from './hardware'
+import { numberBoard } from './casting'
 
 import { courtHardware } from './courtHardware'
+import { windows } from './fenestration'
+import { palms } from './palms'
 import { gardenBed, bench } from './garden'
 import { type Kit, pi, black, steel, ivory, wood, dirZ, X, seeded } from './workshop'
 import type { Plan } from './plan'
 
 const cap = 0x92968e,
   frame = 0x3f4846,
-  brass = 0xb68953,
   rail = 0x1d3a3b
 export function atrium(k: Kit, o: Plan['sets'][number]) {
   const { kind, size: s, tag } = o
@@ -21,58 +24,19 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
       if (tag === '188') threshold(k)
       for (const a of [-1, 1]) {
         box([0.928 * a, 1.2175, 0.021], [0.107, 2.433, 0.096], wood, 2)
-        box([0.909 * a, 1.202, -0.164], [0.082, 2.396, 0.336], brass, 14)
+        box([0.909 * a, 1.202, -0.164], [0.082, 2.396, 0.336], 0x665748, 89)
       }
       box([0, 2.4905, 0.026], [2.083, 0.113, 0.134], wood, 2)
-      box([0, 2.699, 0.053], [0.916, 0.252, 0.129], 0x323023, 14)
-      text(tag === 'STAIR' ? 'STAIR B' : tag, [0, 2.699, 0.121], 0.647, 0.198, 0xffdc9b, 4, 'serif')
-      break
-    }
-    case 'motel': {
-      const [floor, , col] = tag.split('-').map(Number)
-      const low = floor < 2
-      const color = rand() < 0.81 ? 0x353f44 : 0x777d75
-      box([0, -0.883, 0.118], [1.948, 0.096, 0.227], cap, 26)
-      if (floor < 4) {
-        box([0, -0.791, 0.156], [1.731, 0.022, 0.04], 0x252d2a, 6)
-        box([0, -0.773, 0.164], [1.709, 0.014, 0.016], 0x7f8882, 1)
-        for (const a of [-1, 1]) {
-          box([a * 0.832, 0, 0.115], [0.014, 1.635, 0.025], 0x2d3432, 6)
-          box([a * 0.539, -0.849, 0.161], [0.096, 0.019, 0.027], 0x34342e, 6)
-        }
-      }
-      if (low) box([0, -0.852, 0.224], [1.899, 0.016, 0.027], 0x8a948d, 26)
-      for (const a of [-1, 1]) {
-        box([a * 0.878, 0, 0.073], [0.079, 1.76, 0.145], color, 1)
-        box([0, a * 0.841, 0.078], [1.73, 0.064, 0.143], frame, 1)
-      }
-      if (!s) {
-        rect([0, 0, 0.046], 1.72, 1.67, 0x263639, 85)
-      } else {
-        // The two witness rooms have physical edge curtains for the silhouette.
-        if (tag === '3-2-1' || tag === '2-2-1') {
-          const lower = floor === 2
-          for (const a of [-1, 1]) {
-            const width = 0.381 + (lower ? 0.052 : -0.046) * a
-            const x = a * (0.862 - width * 0.5)
-            rect([x, 0, 0.061], width, 1.663, lower ? 0x917c60 : 0x78796f, 8)
-            for (let i = 1; i < 6; i++)
-              box([x + (i - 3) * width * 0.167, 0, 0.067], [0.038, 1.643, 0.023], 0x837969, 8, [0, 0.56, 0])
-          }
-        }
-      }
-      box([0, 0.0, 0.105], [0.055, 1.655, 0.087], frame, 1)
-      if (low || col % 2 === 0) box([0, 0.411, 0.121], [1.686, 0.047, 0.087], color, 1)
-      if (low) {
-        for (const s of [-1, 1]) {
-          box([s * 0.816, 0, 0.114], [0.025, 1.595, 0.028], 0x303332, 6)
-          box([s * 0.444, -0.846, 0.174], [0.132, 0.013, 0.021], 0x262829, 6)
-          box([s * 0.552, 0.796, 0.138], [0.092, 0.019, 0.025], 0x3b4140, 26)
-        }
-        for (const y of [-0.789, 0.787]) box([0, y, 0.118], [1.601, 0.02, 0.017], 0x151f21, 6)
+      if (tag === '188') transomPlate(k)
+      else {
+        box([0, 2.699, 0.053], [0.916, 0.252, 0.129], 0x323023, 14)
+        text('STAIR B', [0, 2.699, 0.121], 0.647, 0.198, 0xffdc9b, 4, 'serif')
       }
       break
     }
+    case 'motel':
+      windows(k, o)
+      break
     case 'sill': {
       const [, y, z] = o.p
       const north = z === 29.94
@@ -80,9 +44,9 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
       // The east and west courses run through. Butt the returns to
       // their front edges, stopping at both door jambs on the ground.
       if (flank && !y) rainLeader(k, o.p[0], s)
-      const run = (height: number, h: number, d: number, color: number) => {
+      const run = (height: number, h: number, d: number, color: number, finish = 143) => {
         const extent = s / 2 - (flank ? 0 : d)
-        const part = (a: number, b: number) => box([(a + b) / 2, height, d / 2], [b - a, h, d], color, 1)
+        const part = (a: number, b: number) => box([(a + b) / 2, height, d / 2], [b - a, h, d], color, finish)
         if (!flank && !y) {
           const door = north ? 15.38 - o.p[0] : o.p[0] - 19.06
           part(-extent, door - 0.986)
@@ -90,8 +54,21 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
         } else if (north && Math.abs(y - 9.63) < 0.01) part(-2.906, 2.906)
         else part(-extent, extent)
       }
-      run(0.19, 0.136, 0.1765, 0x92938c)
-      run(0.086, 0.061, 0.132, 0x413f38)
+      if (!y) {
+        run(0.061, 0.117, 0.072, 0x2f453d)
+        run(0.141, 0.041, 0.061, 0x465a4d)
+        run(0.179, 0.036, 0.039, 0x23332c)
+        run(0.719, 0.051, 0.031, 0x345548)
+        run(0.754, 0.019, 0.024, 0x566457)
+        run(0.775, 0.022, 0.013, 0x2b3833)
+      } else {
+        run(0.184, 0.133, 0.132, 0xaaa899)
+        run(0.253, 0.029, 0.1765, 0xb0ab95)
+        run(0.284, 0.022, 0.151, 0xc3b99f)
+        run(0.108, 0.018, 0.115, 0x79786b)
+        run(0.08, 0.037, 0.082, 0x74756b)
+        run(0.046, 0.027, 0.048, 0x838374)
+      }
       break
     }
     case 'hotel-seal': {
@@ -101,35 +78,18 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
           for (const dy of [-0.283, 0.283]) cyl([dx, dy, 0.007], 0.011, 0.022, black, 7, dirZ, 0.013, 8)
         break
       }
-      k.shade([0, -0.046, 0.003], 1.39, 0.752, 0.169, 0.61, X, 0.019)
-      box([0, 0, 0.028], [1.426, 0.78, 0.044], 0x776243, 14)
-      box([0, 0, 0.061], [1.386, 0.742, 0.112], 0x282d2c, 1)
-      for (const a of [-1, 1]) box([0, 0.326 * a, 0.119], [1.32, 0.021, 0.024], brass, 14)
-      for (const a of [-1, 1]) {
-        box([0.655 * a, 0, 0.12], [0.011, 0.634, 0.009], brass, 14)
-        for (const y of [-0.276, 0.276]) screw(k, [0.598 * a, y, 0.121], 0.013, brass)
-      }
-      text('188', [0, 0.016, 0.128], 0.944, 0.477, 0xf4e5ba, 3, 'serif')
+      numberBoard(k)
       break
     }
-    case 'atrium': {
-      for (let i = -4; i <= 4; i++) {
-        box([i * 1.213, 26.363, 0], [0.135, 0.341, 10.795], frame, 1)
-        box([0, 26.164, i * 1.211], [10.584, 0.192, 0.136], 0x454b4d, 1)
-        if (i % 2 === 0) {
-          for (let j = 0; j < 7; j++) {
-            const z = -5.21 + j * 1.48
-            rod([i * 1.213, 26.173, z], [i * 1.213, 25.3, z + 0.74], 0.036, frame)
-            rod([i * 1.213, 25.3, z + 0.74], [i * 1.213, 26.173, z + 1.48], 0.036, frame)
-          }
-          box([i * 1.213, 25.3, 0], [0.105, 0.118, 10.789], 0x484e50, 1)
-        }
-      }
+    case 'atrium':
+      lantern(k)
+      break
+    case 'court-base':
       courtHardware(k)
       break
-    }
     case 'green':
       gardenBed(k, o.p[0] + o.p[2])
+      palms(k, o.p)
       break
     case 'bench':
       bench(k, o.p[0] < 15.45)

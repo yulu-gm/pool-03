@@ -4,7 +4,7 @@
 
 市政安全调查员丹尼尔·默瑟次日晚进馆核查，一夜未归。18 日清晨六点四十，搜救组去了海堤。你是录像组的接班人 C. Hsu。门卫从窗口递来一张派工单，右上角别着一把钥匙。
 
-[**在线漫游**](https://pool-03.roomtone482.chatgpt.site) · [下载单文件离线版](https://github.com/yulu-gm/pool-03/releases/latest/download/POOL-03.html) · [52 秒实机走拍](https://github.com/yulu-gm/pool-03/releases/download/v3.3.1/POOL-03-Maintenance.mp4) · [16 组实机对照](https://pool-03.roomtone482.chatgpt.site/compare/) · [场馆地图](docs/plan.svg)
+[**在线漫游**](https://pool-03.roomtone482.chatgpt.site) · [下载单文件离线版](https://github.com/yulu-gm/pool-03/releases/latest/download/POOL-03.html) · [V4.0 一分钟走拍](https://pool-03.roomtone482.chatgpt.site/v4/?watch) · [新旧画面与白模](https://pool-03.roomtone482.chatgpt.site/v4/) · [场馆地图](docs/plan.svg)
 
 ![03 号池，阳光穿过长拱廊落在浅水和瓷砖上](docs/pool.jpg)
 
@@ -15,6 +15,20 @@
 六种原创实体会被脚步、灯光或特定动作吸引。它们可以靠近、观察或跟随你。没有伤害、死亡或限时通关。按 **Esc → 实体** 可选「偶遇」「活跃」或「关闭 · 安静漫游」。关闭实体也能完成整个夜班。
 
 如果想离线游玩，从 [Releases](https://github.com/yulu-gm/pool-03/releases/latest) 下载 **POOL-03.html**，用开启硬件加速、支持 WebGL 2 的浏览器打开。文件内含引擎、物理模块、贴图和声音。如果手机文件管理器禁止执行本地脚本，可以直接打开在线版。
+
+## 酒店连廊与 188 中庭 · 4.0
+
+[直达酒店连廊](https://pool-03.roomtone482.chatgpt.site/?scene=hotel) · [走进 188 中庭](https://pool-03.roomtone482.chatgpt.site/?scene=188) · [登上七层连桥](https://pool-03.roomtone482.chatgpt.site/?scene=bridge) · [12 个机位的滑动对照](https://pool-03.roomtone482.chatgpt.site/v4/)
+
+| 05　客房层 | 188　天井入口 |
+|:---:|:---:|
+| [![黄铜壁灯下的客房、手推车和羊毛地毯](docs/entry-v4.webp)](https://pool-03.roomtone482.chatgpt.site/?scene=hotel) | [![天窗的影子越过窗台和花池，落在水磨石上](docs/court-v4.webp)](https://pool-03.roomtone482.chatgpt.site/?scene=188) |
+
+这三个入口会关掉 DV 滤镜和取景器叠字。沿着红地毯往里走，505 门边有一壶冷茶。再往前，清扫表还夹在布草车上。把镜头停在字条上，能读到中文字幕。回到门楣标着 188 的地方，穿过门洞，沿右侧的长椅走近亮着台灯的窗户，横移几步看看窗帘和玻璃上的倒影。
+
+按 **B** 切换酒店白模和无滤镜实景，手机上可在暂停菜单的「成像」里切换。白模保留了构件和场景光照，便于检查毛巾折边、瓷壶把手和窗洞的深度。主线入口仍从 03 号池开始，默认 **4∶3 老 DV、轻微手持**。场景直达不会替你完成调查。
+
+[一分钟走拍](https://pool-03.roomtone482.chatgpt.site/v4/?watch) · [下载 1440 × 1080 高清版](https://github.com/yulu-gm/pool-03/releases/download/v4.0.0/POOL-03-V4.mp4) · [离线对照页](https://github.com/yulu-gm/pool-03/releases/download/v4.0.0/POOL-03-V4-Compare.html) · [程序化建模和烘焙说明](docs/guest-wing.md)
 
 ## 501 号房与天井长椅 · 3.4.1
 
@@ -127,9 +141,9 @@ DV 会留下最多 17 张现场附照。点照片可以放大和单独保存，�
 
 出现 **STANDBY** 时，画面是从游戏里拍下的 03 号池。数字表示已读取的场馆材质数量。进入实时画面后，按 **R** 立即开始录制，再按一次结束。声音会在各自载入后加入现场与录制。网络较慢时，最早的一段可能只听到部分环境音。
 
-在线版会核对 WebP 数据长度，并在下载或解码失败后重新请求。木纹、地毯等表面材质连续两次读取失败时，会先用内置的小图进入场馆，再在后台尝试换回原图。四张照明和阴影图需要完整数据，若重试后仍然无法读取，可用右上角「重新加载」。缺少某一种声音时，其余声音和拍摄功能仍可使用。
+在线版会核对 WebP 数据长度，并在下载或解码失败后重新请求。木纹、地毯等表面材质连续两次读取失败时，会先用内置的小图进入场馆，再在后台尝试换回原图。五张照明和阴影图需要完整数据，若重试后仍然无法读取，可用右上角「重新加载」。缺少某一种声音时，其余声音和拍摄功能仍可使用。
 
-离线 HTML 约 **19.96 MiB**，比 3.4.0 增加约 15 KiB。在线版单独加载 11 张场景贴图和 9 份声音，含页面、样式和引擎的资源原始大小约 **15.70 MiB**。短片、对照页和源码均独立下载。网页版对照页只加载当前机位的两张图。
+4.0 离线 HTML 约 **26.74 MiB**。在线版的 13 张场景贴图、9 份声音、页面、样式与引擎原始大小合计约 **20.80 MiB**。短片、对照页与源码独立下载。对照页先读取一组大图和缩略图，点击「实机走拍」后才加载视频。
 
 [观看 47 秒实机短片《17 号带》](https://github.com/yulu-gm/pool-03/releases/download/v3.1.0/POOL-03-Tape-17.mp4) · 3.1 版，保留早期人物设定。
 
@@ -168,7 +182,7 @@ B1 车库北墙多了一道 **06** 号卷帘门。走近按 **X** 升起，进�
 |:---:|:---:|
 | ![车位编号、立柱与积水中的灯光](docs/park.jpg) | ![蒸汽从红色管道下喷出](docs/pipes.jpg) |
 | **05 层客房走廊** | **188 中庭** |
-| ![红地毯与右侧敞开的 188 门](docs/door.jpg) | ![仰视中庭的玻璃顶与亮灯的窗户](docs/court.jpg) |
+| ![505 房门旁的托盘和右侧的中庭入口](docs/entry-v4.webp) | ![中庭长椅和窗户映在水磨石地面上](docs/court-v4.webp) |
 | **宴会厅** | **00 月池 · 电梯口** |
 | ![空座、三角旗、气球和生日蛋糕](docs/party.jpg) | ![拱廊下的积水里映出电梯门灯](docs/moon-lift.jpg) |
 
@@ -200,7 +214,7 @@ B1 车库北墙多了一道 **06** 号卷帘门。走近按 **X** 升起，进�
 
 从起点朝前走，靠近不锈钢扶手后按住 C 蹲下，用滚轮推进镜头，能看到釉面磨损、积水，以及管壁的小水滴。按 0 退回广角，沿台阶下水。走到窗光里，背对窗户低头看池底，再走上干地回头看脚印。
 
-每次打开时默认为 **老 DV · 4∶3** 和 **轻微手持**。按 V 暂时切到稳定镜头，再按一次恢复上次的手持强度。按 Esc 打开拍摄菜单，镜头和成像可以独立调整。
+从主入口打开时默认为 **老 DV · 4∶3** 和 **轻微手持**。按 V 暂时切到稳定镜头，再按一次恢复上次的手持强度。按 Esc 打开拍摄菜单，镜头和成像可以独立调整。
 
 | 设置 | 作用 |
 |---|---|
@@ -209,7 +223,8 @@ B1 车库北墙多了一道 **06** 号卷帘门。走近按 **X** 升起，进�
 | 稳定 | 关闭手持扰动，保留行走、台阶高差和变焦 |
 | 老 DV · 适应窗口 | 铺满窗口。模拟传感器高光溢出、自动白平衡、相邻场的运动残留、有限色彩分辨率和暗部增益噪声 |
 | 老 DV · 4∶3 | 默认档，使用经典画幅，模拟 576 线的采样特征，窗口外侧留黑。照片和录像按 4∶3 导出，黑边不入画 |
-| 清晰画面 | 跳过隔行与色彩带宽处理，保留镜头光学、曝光和空间光照 |
+| 清晰画面 · 无滤镜 | 使用场景测光与色调映射。关闭模拟磁带、颗粒、镜头畸变、旧式色彩处理和暗角 |
+| 酒店白模 · B | 在三个直达入口提供。酒店区域显示中性材质，视野内其他区域转为灰阶 |
 
 ## 操作
 
@@ -295,9 +310,13 @@ npm run build
 | `src/particles.ts` | 阳光中的尘粒、落下的水滴和跟随脚步的飞溅 |
 | `src/audio.ts`、`src/capture.ts` | 环境混音、卷积混响、材质脚步与本地导出 |
 | `src/main.ts`、`src/style.css` | 输入、手势、暂停与设置、自适应分辨率和取景器 |
+| `src/innCharts.ts`、`bake/hotel.ts`、`bake/hotel.mm`、`bake/hotel.metal` | 酒店的光照坐标、三角形导出、天窗与灯具的直接光、漫反射 |
+| `bake/craft.mjs`、`bake/textiles.mjs`、`src/marquetry.ts` | 羊毛地毯、木皮、壁纸与水磨石的图案和表面细节 |
+| `src/rosette.ts`、`src/teapot.ts`、`src/linen.ts` | 顶灯、风景版画、送餐托盘、布草车与清扫表 |
+| `src/fenestration.ts`、`src/palms.ts`、`src/bridge.ts`、`src/roomProjection.ts` | 窗框、棕榈、连桥与立面反射 |
 | `bake/radiosity.cpp`、`bake/bake.mjs` | 静态场景光线求交、多次漫反射、光照贴图分配与编码 |
 
-打包时，`tools/pack-physics.mjs` 对 Rapier 内嵌的 WebAssembly 进行 gzip 压缩，并用 fflate 解压校验。`tools/pack-text.mjs` 集中压缩着色器等长文本，保留原有的插值表达式。构建时校验物理模块与文本的解压结果。`tools/package.mjs` 按原字节还原照明图的坐标表。七张材质贴图使用高质量 WebP，四张照明数据图使用无损 WebP。单通道和双通道数据在 GPU 上只保留着色器实际采样的分量。
+打包时，`tools/pack-physics.mjs` 对 Rapier 内嵌的 WebAssembly 进行 gzip 压缩，并用 fflate 解压校验。`tools/pack-text.mjs` 集中压缩着色器等长文本，保留原有的插值表达式。构建时校验物理模块与文本的解压结果。`tools/package.mjs` 按原字节还原照明图的坐标表。八张材质贴图使用高质量 WebP，五张照明数据图在编码后用无损 WebP 保存。单通道和双通道数据在 GPU 上只保留着色器实际采样的分量。
 
 建筑间接照明使用离线烘焙的光照贴图。光照在静态建筑上反弹七次。水面在运行时用 32 个色散波分量和细波纹叠加，脚步和落水点再向有深度变化的二维波动场施加脉冲。平面反射使用独立视角，折射先计算水下几何的视深，再结合真实波面法线做逐像素修正。聚光网格将光束投到水下或 03 号池的长拱廊与端墙。光斑亮度来自网格变形前后的面积比。
 
@@ -312,6 +331,8 @@ npm run build
 水域按浅水步行设计，镜头保持在水面上方。持机人的身体用于日照投影和资料室监控。监控使用场景内部的虚拟相机，每秒最多更新约 10 帧。实体相册回放使用磁带索引里的静帧。夜班的两段动态回放分别以 15 和 12 帧每秒重新渲染。手动录制的视频保存在下载目录中。实时波动采用高度场，不能模拟翻卷的浪花。DV 风格由着色器模拟，导出文件使用浏览器支持的现代编码。
 
 ### 调整建筑和灯光
+
+**酒店有独立的烘焙步骤。** 已内置生成结果。只改酒店表面图案时可运行 `npm run bake:craft` 和 `npm run bake:previews`。改动酒店或中庭的模型、照明或布局时，请按[程序化资产说明](docs/guest-wing.md)重新计算这一翼的光照。运行游戏、构建离线版和验证光照坐标都不依赖 Metal。
 
 改动静态建筑表面、主要材质反照率、发光面或日光方向后，应重新烘焙。命令会覆盖 `assets/` 下的 `lm.webp`、`annex.webp`、`volume.webp` 和 `atlas.json`。需要支持 C++20 的编译器和 POSIX 风格的命令行参数，默认使用 `c++`，也可通过环境变量 `CXX` 指定。另需支持 libwebp 的 FFmpeg，可通过 `FFMPEG` 指定可执行文件路径。`bake/image.mjs` 将每张照明图解码，与原始通道逐字节比对后再写入。
 
@@ -329,15 +350,17 @@ npm run map
 npm run build
 ```
 
-物件近处的柔和阴影保存在 `assets/contact.webp`。移动模型、调整几何形状或改变接收阴影的表面后，单独运行 `npm run bake:contacts` 即可更新这张贴图。快速预览可加 `-- --draft`，每点采样 14 次，正式版为 112 次。生成代码位于 `bake/extract.ts` 与 `bake/contacts.cpp`，可使用与建筑烘焙相同的 C++20 工具链。
+物件近处的柔和阴影保存在 `assets/contact.webp`。移动模型、调整几何形状或改变接收阴影的表面后，运行 `npm run bake:contacts` 即可更新这张贴图。快速预览可加 `-- --draft`，每点采样 14 次，正式版为 112 次。生成代码位于 `bake/extract.ts` 与 `bake/contacts.cpp`，可使用与建筑烘焙相同的 C++20 工具链。
 
-如果换掉七张表面材质中的任何一张，运行 `npm run bake:previews`，用 FFmpeg 从新贴图生成 `assets/material-mips.json` 里的 96 × 96 备用图。正常加载时直接使用原图。
+如果换掉八张表面材质中的任何一张，请运行 `npm run bake:previews`。FFmpeg 会在 `assets/material-mips.json` 里保存一张 256 × 256 的酒店备用图和七张 96 × 96 的基础备用图。正常加载时直接使用原图。
 
 镜头参数、混音和取景器样式改动不需要重新烘焙。改变门窗和空间布局时，还应同步检查 `src/surfaces.ts` 中的日照区域、`src/water.ts` 中的水域分配与反射接收面、`src/simulation.ts` 中的声学分区，以及 `src/main.ts` 中的落水点。
 
 ## 验证
 
 `npm test` 依次执行类型检查、几何检查、场馆路径和循环楼梯测试、镜头运动测试、离线构建和浏览器测试。浏览器测试使用已安装的 Google Chrome，测试截图与下载样本保存在 `checks/`。只测试几何和运动时可以分别执行 `npm run test:geometry` 与 `npm run test:routes`。`npm run test:motion` 检查不同刷新率、行走状态和稳定档的相机运动。构建后执行 `npm run test:camera` 可检测默认画幅、手持幅度、稳定切换、重新加载、变焦响应、录制与导出尺寸，另可用 `npm run test:views` 批量查看主要位置。
+
+`npm run test:hotel` 将浏览器中的光照坐标与烘焙记录比对，读取测光前的场景缓冲，检查切换白模、改变分辨率和从连桥回到中庭时的画面。安装 WebKit 后也可运行 `node tools/guest-test.mjs --webkit`。
 
 `npm run test:aisle` 检查办公室相遇时的间距、转向和可见时间。`npm run test:subtitles` 按 15、24、60 帧检查标牌可见性和移动时的短暂误识别，并校验物证与对白的时间码。
 
@@ -351,7 +374,7 @@ npm run build
 
 `npm run test:archive` 用键盘和模拟触屏从卷帘门两侧开门，测试断电、照明恢复、录像机读带与倒带、监控画面、安静漫游开关和清除照片后的待机状态。
 
-`npm run test:start` 在本机模拟网络等待和加载失败，检查慢速载入时的拍摄、连续录制、音效重试、材质进度与重新加载。还会让七张材质连续两次返回只含文件头的 HTTP 200 响应，验证录制期间恢复全部原图。
+`npm run test:start` 在本机模拟网络等待和加载失败，检查慢速载入时的拍摄、连续录制、音效重试、材质进度与重新加载。还会让八张材质连续两次返回只含文件头的 HTTP 200 响应，验证录制期间恢复全部原图。
 
 `npm run test:field` 在运动中测量落脚滑动、绳结偏移、钥匙高度和水下模型与障碍物的间距，并检查在贴近柜门或退出特写时镜头能否避开门扇。
 
@@ -367,7 +390,7 @@ npm run build
 
 场景布局、建模代码、着色器和光照求解器为本项目制作。泳池底噪、设备声、水滴、变焦机构、脚步、海浪、钟表、卷帘门、电闸、录像机、总机铃声、听筒、纸张、金属磕碰和实体声音由 Sound 生成并剪辑成可循环环境声与短样本。没有背景音乐。
 
-表面扫描来自 Poly Haven 的 CC0 素材。
+4.0 新增的酒店资产由代码生成。场馆其他区域沿用的表面扫描来自 Poly Haven 的 CC0 素材。
 
 - [Worn Tile Floor](https://polyhaven.com/a/worn_tile_floor)　Dimitrios Savva，磨损砖面颜色与法线
 - [Interior Tiles](https://polyhaven.com/a/interior_tiles)　Charlotte Baglioni，釉面粗糙度

@@ -7,8 +7,9 @@ export function graphic(key: string, w: number, h: number, draw: Mark['draw']): 
 }
 
 // One shared sheet for printed ephemera and instrument faces, with a small
-// bleed to isolate neighbouring designs when mipmapped. UVs never move
-// when another object is built. The same sleeve can be re-used in many bays.
+// bleed to isolate neighbouring designs when mipmapped. Collect all
+// artwork, lay the tallest pieces first, then move just the references
+// in the vertex buffers. The same sleeve can be re-used in many bays.
 export function printShop() {
   const sheet = document.createElement('canvas')
   sheet.width = 2048
@@ -90,9 +91,27 @@ export function printShop() {
     map.needsUpdate = true
     return uv
   }
+  type LabelUV = T.BufferAttribute | T.InterleavedBufferAttribute
+  type Job = { art: Mark; uv: LabelUV; first: number; end: number }
+  const queue: Job[] = []
+  function register(art: Mark, uv: LabelUV, first: number, end: number) {
+    queue.push({ art, uv, first, end })
+  }
+  function compose() {
+    queue.sort((a, b) => b.art.h - a.art.h || b.art.w - a.art.w)
+    for (const { art, uv, first, end } of queue) {
+      const [x, y, w, h] = place(art)
+      for (let i = first; i < end; i++) {
+        uv.setXY(i, x + w * uv.getX(i), y + h * uv.getY(i))
+      }
+      uv.needsUpdate = true
+    }
+    queue.length = 0
+  }
   return {
     map,
-    place,
+    register,
+    compose,
     report: () => ({ designs: printed.size, rows: height, used: area / sheet.width / sheet.height }),
   }
 }

@@ -1,19 +1,21 @@
 {
   "name": "stillwater-03",
-  "version": "3.4.1",
+  "version": "4.0.0",
   "description": "03 • 游泳馆 | A first-person architectural film in Three.js",
   "scripts": {
     "dev": "vite",
     "build": "node tools/package.mjs",
     "check": "tsc --noEmit",
     "bake": "node bake/bake.mjs",
+    "bake:craft": "node bake/craft.mjs",
+    "bake:hotel": "node bake/hotel.mjs",
     "bake:contacts": "node bake/contacts.mjs",
     "test:routes": "node tools/routes.mjs",
     "test:desktop": "node tools/play.mjs",
     "test:touch": "node tools/touch.mjs",
     "test:offline": "node tools/offline.mjs",
     "test:views": "node tools/check.mjs h1 second p1 p2 flood nave loft shower",
-    "test": "npm run check && npm run test:geometry && npm run test:aisle && npm run test:subtitles && npm run test:routes && npm run test:motion && npm run build && npm run test:offline && npm run test:desktop && npm run test:touch && npm run test:camera && npm run test:highlights && npm run test:surfaces && npm run test:details && npm run test:service && npm run test:sightings && npm run test:archive && npm run test:start && npm run test:field && npm run test:decks && npm run test:story && npm run test:continuity && npm run test:walk",
+    "test": "npm run check && npm run test:geometry && npm run test:aisle && npm run test:subtitles && npm run test:routes && npm run test:motion && npm run build && npm run test:hotel && npm run test:offline && npm run test:desktop && npm run test:touch && npm run test:camera && npm run test:highlights && npm run test:surfaces && npm run test:details && npm run test:service && npm run test:sightings && npm run test:archive && npm run test:start && npm run test:field && npm run test:decks && npm run test:story && npm run test:continuity && npm run test:walk",
     "test:geometry": "node tools/geometry-test.mjs && node tools/door-test.mjs",
     "test:aisle": "node tools/aisle-test.mjs",
     "test:subtitles": "node tools/subtitles-test.mjs",
@@ -32,7 +34,9 @@
     "test:story": "node tools/story-test.mjs && node tools/story-test.mjs --mobile",
     "test:continuity": "node tools/continuity-test.mjs",
     "test:walk": "node tools/walk-test.mjs",
-    "bake:previews": "node tools/material-previews.mjs"
+    "bake:previews": "node tools/material-previews.mjs",
+    "test:hotel": "node bake/hotel.mjs --verify && node tools/guest-test.mjs",
+    "gallery": "node tools/guest-gallery.mjs"
   },
   "type": "module",
   "dependencies": {

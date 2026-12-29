@@ -5,19 +5,11 @@ import { serviceLabel } from './print'
 import { chips } from './remnants'
 import { rectifier } from './rectifiers'
 import { mountedSigns } from './wayfinding'
-import {
-  rackRows,
-  rails,
-  stairRails,
-  bridgeRails,
-  flight,
-  ramp,
-  bridgeDoors,
-  shoeOnRun,
-  type Edge,
-} from './levels'
+import { rackRows, rails, stairRails, flight, ramp, bridgeDoors, shoeOnRun, type Edge } from './levels'
 import { exchangeRow, caseRack, station, serviceLight } from './exchange'
 import { waitingBench, returnsShelf, roster } from './staff'
+import { throughCourt } from './batches'
+import { balustrade, ties, beams } from './bridge'
 import { STOREY } from './towers'
 import { upperLights } from './architecture'
 import * as T from 'three'
@@ -751,10 +743,7 @@ function cross(k: Kit) {
   for (const x of [11.5, 19.395])
     k.receive([x, top + 0.0008, 33.391], 2.238, 6.891, up, 49, 0.771, 0.418, 0.15)
   k.receive([15.445, top + 0.0008, 35.505], 5.639, 2.654, up, 56, 0.763, 0.436, 0.107)
-  for (const e of bridgeRails) {
-    const run = !e.horizontal && e.lo === 29.94 ? { ...e, lo: e.lo + 0.087 } : e
-    banister(k, run, top, 0, true)
-  }
+  balustrade(k, top)
   for (const x of bridgeDoors) {
     trim(k, x, 29.94, top, 1.66, 2.26)
     for (let sign of [-1, 1])
@@ -764,9 +753,9 @@ function cross(k: Kit) {
       }
     for (let s of [-1, 1]) box([x + s * 0.892, top - 0.278, 33.344], [0.107, 0.244, 6.788], iron, 7)
   }
-  for (const z of [34.239, 36.723]) {
+  for (const z of beams) {
     box([15.45, top - 0.324, z], [10.583, 0.284, 0.174], iron, 7)
-    for (let x of [10.751, 12.538, 18.325, 20.143]) {
+    for (const x of ties) {
       rod([x, top - 0.376, z], [x, 23.698, z], 0.027, iron, 1)
       cyl([x, top + 1.34, z], 0.041, 0.235, dull, 7)
       cyl([x, top + 0.168, z], 0.053, 0.092, iron, 1)
@@ -774,7 +763,7 @@ function cross(k: Kit) {
       box([x, 23.73, z], [0.37, 0.123, 0.381], iron, 1)
     }
   }
-  for (let x of [10.751, 12.538, 18.325, 20.143]) box([x, 23.893, 35.32], [0.199, 0.272, 10.825], iron, 1)
+  for (const x of ties) box([x, 23.893, 35.32], [0.199, 0.272, 10.825], iron, 1)
   for (let i = 0; i < 6; i++) {
     let x = 10.39 + i * 1.684
     rod([x, top - 0.479, 34.207], [x + 1.684, top - 0.479, 36.743], 0.032, iron, 7)
@@ -869,7 +858,7 @@ export function gallery(studio: Studio, group: T.Group) {
         kind === 0 || kind === 5
           ? eye.x > 28 && eye.z < 6 && eye.z > -31
           : kind === 3
-            ? eye.z > 22 && eye.x > 2 && eye.x < 33
+            ? eye.z > 22 && eye.x > 2 && eye.x < 33 && throughCourt(mesh.geometry.boundingBox!, eye, true)
             : kind === 2 && eye.z > 29.21 && eye.x > 36
     }
   }

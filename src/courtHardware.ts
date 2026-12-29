@@ -1,8 +1,10 @@
 import { type Kit, X, up, dirZ, pi } from './workshop'
 import { bolt } from './hardware'
+import { remains } from './remains'
 import { court } from './courtLayout'
 
 export function courtHardware(k: Kit) {
+  remains(k)
   const { box, lathe, cyl, ring, ball, at } = k
   const dark = 0x283535,
     cap = 0x505651,

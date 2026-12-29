@@ -39,18 +39,6 @@ export const machineFloor = /* glsl */ `
      }
 `
 
-export const oldRunner = /* glsl */ `
-   float centre=abs(path+.214*(dust.g-.52)+.134*(grain.x-.5));
-   float turn=length((P.xz-vec2(26.433,43.601))*vec2(.879,.539));
-   float reception=length((P.xz-vec2(26.793,28.706))*vec2(.429,.721));
-   float wornOut=1.-smoothstep(.12,.871,min(centre,min(turn,reception))+.218*(medium.b-.5));
-   float bald=smoothstep(.36,.714,.46*medium.r+.31*grain.g+.271*fibre.x+.247*rot);
-   float fade=sat(wornOut*(.482+.653*bald));
-   a=mix(a,vec3(.197,.102,.06)*(.671+.57*nap),.61*fade);
-   a*=1.-.164*fade-.292*bald*fade;
-   a+=vec3(.029,.021,.014)*fade*(.191+.868*abs(view.x));
-`
-
 export const returnTraffic = /* glsl */ `
     float path=abs(P.x-47.16+.116*(grain.b-.473));
     float last=length((P.xz-vec2(47.134,-50.892))*vec2(.762,1.112));

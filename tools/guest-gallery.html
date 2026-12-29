@@ -1,0 +1,1047 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>03 号池 · V4.0 客房层与中庭</title>
+    <meta name="description" content="12 个相同机位，对照 03 号池的旧版、程序化白模和新版无滤镜实机画面。" />
+    <meta name="theme-color" content="#111210" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' fill='%23111210'/%3E%3Cpath d='M3 10V3h7m8 0h7v7m0 8v7h-7m-8 0H3v-7' stroke='%23e5c88e' stroke-width='2' fill='none'/%3E%3Ccircle cx='14' cy='14' r='4' fill='%23e5c88e'/%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #f0eae0;
+        --dim: #aaa79e;
+        --edge: #343630;
+        --gold: #e5c88e;
+        --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+        --serif: 'Songti SC', 'STSong', 'Noto Serif CJK SC', Georgia, serif;
+        --gap: clamp(30px, 4.2vw, 88px);
+        --side: clamp(280px, 23.6vw, 402px);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        background: #111210;
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        -webkit-text-size-adjust: 100%;
+      }
+      body,
+      figure,
+      h1,
+      p {
+        margin: 0;
+      }
+      body {
+        min-height: 100svh;
+        display: grid;
+        place-content: center;
+        padding: 16px max(28px, 4vw);
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+      }
+      button,
+      a,
+      input {
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button:focus-visible,
+      a:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 4px;
+      }
+      button:disabled {
+        cursor: wait;
+        opacity: 0.52;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #archive {
+        width: min(92vw, calc(max(660px, (100svh - 162px) * 1.33333) + var(--gap) + var(--side)), 1900px);
+      }
+      header,
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      header {
+        margin-bottom: clamp(18px, 3svh, 40px);
+      }
+      header > div,
+      .mark,
+      .shift,
+      .controls,
+      .mode,
+      .start,
+      .counter,
+      .badge {
+        display: flex;
+        align-items: center;
+      }
+      .mark {
+        font-size: 19px;
+        font-weight: 650;
+        letter-spacing: 0.05em;
+        gap: 11px;
+      }
+      .mark svg {
+        color: var(--gold);
+        width: 28px;
+        height: 28px;
+      }
+      .page {
+        border-left: 1px solid #595a53;
+        margin-left: 19px;
+        padding-left: 19px;
+        font-size: 13px;
+        color: var(--dim);
+        letter-spacing: 0.11em;
+      }
+      .page small {
+        font: 12px var(--mono);
+        letter-spacing: 0.03em;
+        color: var(--gold);
+        margin-left: 0.74em;
+      }
+      .start {
+        font-size: 14px;
+        font-weight: 560;
+        letter-spacing: 0.055em;
+        gap: 14px;
+        color: var(--gold);
+      }
+      .start:hover {
+        color: white;
+      }
+      .start svg {
+        width: 18px;
+        height: 18px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--side);
+        gap: var(--gap);
+        align-items: center;
+      }
+      #stage {
+        position: relative;
+        aspect-ratio: 4/3;
+        background: #20221e;
+        overflow: hidden;
+        isolation: isolate;
+        user-select: none;
+        -webkit-user-select: none;
+        --cut: 30%;
+        width: 100%;
+      }
+      #canvas,
+      #stage img,
+      #wipe,
+      #handle {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        margin: 0;
+      }
+      #stage img {
+        pointer-events: none;
+      }
+      #canvas img + img {
+        clip-path: inset(0 calc(100% - var(--cut)) 0 0);
+      }
+      #divider {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: var(--cut);
+        height: 100%;
+        width: 1px;
+        background: #fcf8ee;
+        box-shadow: 0 0 3px #100e0d85;
+        pointer-events: none;
+      }
+      #divider span {
+        display: grid;
+        place-content: center;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        border: 1px solid #fbfaf3;
+        transform: translate(-50%, -50%);
+        height: 39px;
+        width: 39px;
+        border-radius: 50%;
+        background: rgba(22, 22, 19, 0.65);
+        backdrop-filter: blur(6px);
+      }
+      #divider svg {
+        width: 26px;
+        height: 18px;
+      }
+      #wipe {
+        cursor: ew-resize;
+        opacity: 0;
+        z-index: 3;
+        touch-action: pan-y;
+        appearance: none;
+        background: transparent;
+      }
+      #wipe::-webkit-slider-thumb {
+        appearance: none;
+        width: 1px;
+        height: 100%;
+      }
+      #wipe::-moz-range-thumb {
+        width: 1px;
+        height: 100%;
+        border: 0;
+      }
+      #wipe:focus-visible ~ #divider span {
+        box-shadow: 0 0 0 4px var(--gold);
+      }
+      #stage.single #divider,
+      #stage.single #wipe,
+      #stage.single #tagL,
+      #stage.single #tagR {
+        display: none;
+      }
+      #stage.single img + img {
+        clip-path: inset(0 100% 0 0);
+      }
+      .tag {
+        position: absolute;
+        font: 12px/1.2 var(--mono);
+        letter-spacing: 0.03em;
+        top: 15px;
+        background: #141712ad;
+        padding: 7px 10px;
+        color: white;
+        pointer-events: none;
+      }
+      #tagR {
+        right: 15px;
+      }
+      #tagL {
+        left: 15px;
+      }
+      #notice {
+        position: absolute;
+        bottom: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        color: white;
+        background: #181917d9;
+        font-size: 13px;
+        padding: 7px 12px;
+        pointer-events: none;
+      }
+      #retry {
+        position: absolute;
+        inset: 0;
+        z-index: 5;
+        background: #151715f5;
+      }
+      .controls {
+        margin-top: 15px;
+        justify-content: space-between;
+        gap: 14px;
+        min-height: 36px;
+      }
+      .mode {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        border: 1px solid var(--edge);
+        padding: 3px;
+        border-radius: 5px;
+      }
+      .mode button {
+        font-size: 13px;
+        padding: 8px clamp(10px, 1.4vw, 24px);
+        line-height: 1.25;
+        color: #c9c8bd;
+        white-space: nowrap;
+        border-radius: 3px;
+      }
+      .mode button:hover,
+      .icon:hover {
+        color: white;
+        background: #262723;
+      }
+      .mode button[aria-pressed='true'] {
+        background: #e6decd;
+        color: #181913;
+        font-weight: 600;
+      }
+      .icon {
+        display: grid;
+        place-items: center;
+        width: 35px;
+        height: 35px;
+        color: #dddacf;
+        border-radius: 3px;
+      }
+      .icon svg {
+        width: 19px;
+        height: 19px;
+      }
+      .stretch {
+        flex: 1;
+      }
+      #hint {
+        color: var(--dim);
+        font-size: 12px;
+        letter-spacing: 0.04em;
+        line-height: 1.6;
+        max-width: 24em;
+      }
+      .counter {
+        font: 13px var(--mono);
+        font-variant-numeric: tabular-nums;
+        gap: 7px;
+        letter-spacing: 0.055em;
+        color: #928f85;
+      }
+      .counter b {
+        color: var(--gold);
+        font-weight: 500;
+      }
+      .shift {
+        gap: 9px;
+      }
+      .shift button {
+        border-radius: 50%;
+        border: 1px solid #505048;
+      }
+      aside {
+        align-self: stretch;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 19px;
+        padding-bottom: 3px;
+      }
+      .story {
+        margin: 0;
+      }
+      .location {
+        font: 12px var(--mono);
+        letter-spacing: 0.128em;
+        color: var(--gold);
+        text-transform: uppercase;
+        margin-bottom: 13px;
+      }
+      h1 {
+        font-family: var(--serif);
+        font-weight: 500;
+        line-height: 1.34;
+        font-size: clamp(30px, 2.5vw, 43px);
+        letter-spacing: 0.02em;
+        text-wrap: balance;
+      }
+      #caption {
+        font-size: clamp(14px, 1.02vw, 17px);
+        color: #bebdb3;
+        line-height: 1.84;
+        margin-top: 15px;
+        min-height: 5.52em;
+        text-wrap: pretty;
+      }
+      .tray {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 7px;
+      }
+      .tray button {
+        display: block;
+        aspect-ratio: 4/3;
+        position: relative;
+        background: #23251f;
+      }
+      .tray img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        opacity: 0.68;
+        transition: opacity 0.13s;
+      }
+      .tray button[aria-current='true'] {
+        outline: 1px solid var(--gold);
+        outline-offset: 2px;
+      }
+      .tray button[aria-current='true'] img,
+      .tray button:hover img {
+        opacity: 1;
+      }
+      .note {
+        border-top: 1px solid var(--edge);
+        padding-top: 16px;
+        display: grid;
+        gap: 9px;
+      }
+      .note p {
+        font-size: 12px;
+        line-height: 1.8;
+        color: #aaa79d;
+      }
+      .note a {
+        color: var(--gold);
+        font: 12px var(--mono);
+      }
+      .note a:hover {
+        color: white;
+      }
+      .note kbd {
+        font: 12px var(--mono);
+        padding: 1px 5px;
+        border: 1px solid #5d5c52;
+        border-radius: 3px;
+      }
+      .expanded {
+        overflow: hidden;
+      }
+      .expanded #photo {
+        position: fixed;
+        inset: 0;
+        z-index: 9;
+        display: grid;
+        place-content: center;
+        background: #090a08;
+        max-width: 100%;
+        padding: 10px;
+      }
+      .expanded #stage {
+        width: min(100vw, calc((100dvh - 75px) * 1.33333));
+      }
+      .expanded .controls {
+        padding: 0 8px;
+        margin-top: 10px;
+      }
+      .expanded .open,
+      #close {
+        display: none;
+      }
+      .expanded #close {
+        display: inline;
+      }
+      @media (min-width: 981px) and (max-height: 800px) {
+        :root {
+          --side: clamp(270px, 22vw, 315px);
+        }
+        aside {
+          gap: 13px;
+        }
+        .location {
+          margin-bottom: 6px;
+        }
+        #caption {
+          margin-top: 9px;
+        }
+        .note {
+          padding-top: 11px;
+          gap: 6px;
+        }
+      }
+      @media (max-width: 980px) and (orientation: landscape) and (min-width: 760px) {
+        :root {
+          --side: 241px;
+          --gap: 22px;
+        }
+        #hint {
+          display: none;
+        }
+        .mode button {
+          padding-inline: 10px;
+        }
+        aside {
+          gap: 14px;
+        }
+        #caption {
+          margin-top: 10px;
+          min-height: 0;
+        }
+        .note {
+          padding-top: 11px;
+        }
+        h1 {
+          font-size: 27px;
+        }
+        .location {
+          margin-bottom: 4px;
+        }
+      }
+      @media (max-width: 759px), (max-width: 980px) and (orientation: portrait) {
+        body {
+          padding: 0;
+          display: block;
+        }
+        #archive {
+          width: min(100%, 730px);
+          margin: auto;
+          padding-bottom: max(25px, env(safe-area-inset-bottom));
+        }
+        header {
+          padding: 19px 5vw;
+          margin: 0;
+        }
+        .mark {
+          font-size: 16px;
+          gap: 9px;
+        }
+        .mark svg {
+          width: 23px;
+          height: 23px;
+        }
+        .page {
+          margin-left: 12px;
+          padding-left: 12px;
+          letter-spacing: 0.01em;
+          font-size: 12px;
+        }
+        .page small {
+          font-size: 10px;
+          margin-left: 4px;
+        }
+        .start {
+          gap: 5px;
+          font-size: 13px;
+        }
+        #hint {
+          display: none;
+        }
+        main {
+          display: block;
+        }
+        .controls {
+          margin: 13px 4.7vw 0;
+          gap: 5px;
+        }
+        .mode button {
+          font-size: 12px;
+          padding: 9px clamp(9px, 3.2vw, 19px);
+        }
+        aside {
+          position: relative;
+          gap: 22px;
+          padding: 0 5vw;
+          margin-top: 28px;
+        }
+        .story {
+          order: 0;
+          min-height: 135px;
+        }
+        .story .location {
+          margin: 5px 0 11px;
+          font-size: 11px;
+          letter-spacing: 0.07em;
+        }
+        h1 {
+          font-size: 29px;
+        }
+        #caption {
+          margin-top: 9px;
+          min-height: 0;
+        }
+        .note {
+          order: 2;
+        }
+        .tray {
+          order: 1;
+          gap: 8px;
+        }
+        .rack {
+          position: absolute;
+          right: 4.7vw;
+          top: -5px;
+          gap: 12px;
+        }
+        .tag {
+          font-size: 10px;
+          top: 10px;
+          padding: 6px;
+        }
+        #tagL {
+          left: 10px;
+        }
+        #tagR {
+          right: 10px;
+        }
+        #divider span {
+          width: 32px;
+          height: 32px;
+        }
+        .expanded .controls {
+          margin: 10px 0 0;
+        }
+      }
+      @media (max-width: 380px) {
+        .page small {
+          display: none;
+        }
+        .mode button {
+          font-size: 12px;
+          padding: 9px 7px;
+        }
+        .story .location {
+          font-size: 10px;
+          letter-spacing: 0;
+        }
+        .shift {
+          gap: 4px;
+        }
+        .rack {
+          gap: 7px;
+        }
+        .counter {
+          font-size: 11px;
+          gap: 2px;
+        }
+      }
+      @media (max-height: 476px) and (orientation: landscape) {
+        .expanded #stage {
+          width: min(100vw, calc((100dvh - 65px) * 1.33333));
+        }
+        .expanded .controls {
+          margin-top: 4px;
+        }
+        .expanded .mode button {
+          font-size: 11px;
+          padding: 7px;
+        }
+        .expanded #hint {
+          display: none;
+        }
+      }
+      .actions {
+        gap: clamp(13px, 2.3vw, 40px);
+      }
+      #film {
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        color: var(--ink);
+        font-size: 13px;
+        letter-spacing: 0.052em;
+        cursor: pointer;
+      }
+      #film:hover {
+        color: var(--gold);
+      }
+      #film small {
+        font: 11px var(--mono);
+        color: var(--dim);
+      }
+      #film svg {
+        width: 16px;
+        height: 16px;
+      }
+      #screen {
+        background: #111210;
+        color: var(--ink);
+        border: 1px solid var(--edge);
+        padding: 0;
+        width: min(100vw - 20px, (100dvh - 89px) * 1.33333, 1280px);
+        max-width: none;
+        max-height: none;
+      }
+      #screen::backdrop {
+        background: rgba(4, 6, 5, 0.89);
+      }
+      #screen .row {
+        padding: 8px 11px 8px 19px;
+        letter-spacing: 0.08em;
+        font-size: 13px;
+      }
+      #screen video {
+        display: block;
+        width: 100%;
+        aspect-ratio: 4/3;
+        background: #000;
+        outline-offset: -3px;
+      }
+      #download {
+        color: var(--gold);
+        font-size: 12px;
+        margin-right: 18px;
+      }
+      body:has(dialog[open]) {
+        overflow: hidden;
+      }
+      @media (max-width: 620px) {
+        #film small,
+        .page small {
+          display: none;
+        }
+        #film {
+          gap: 5px;
+          font-size: 12px;
+        }
+        .start {
+          font-size: 12px;
+        }
+        .actions {
+          gap: 16px;
+        }
+        .page {
+          margin-left: 9px;
+          padding-left: 9px;
+        }
+      }
+      @media (max-width: 419px) {
+        .page {
+          display: none;
+        }
+        #screen .row {
+          font-size: 11px;
+          padding-left: 9px;
+          letter-spacing: 0.01em;
+        }
+        #download {
+          font-size: 11px;
+          margin-right: 9px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="archive">
+      <header>
+        <div>
+          <a class="mark" id="home" href="/" aria-label="03 号池首页">
+            <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M2 10V3h7M19 3h7v7m0 8v7h-7M9 25H2v-7" />
+              <circle cx="14" cy="14" r="4.2" fill="currentColor" stroke="none" />
+            </svg>
+            03 号池
+          </a>
+          <div class="page">实机对照 <small>V4.0</small></div>
+        </div>
+        <div class="actions">
+          <a
+            id="film"
+            href="https://pool-03.roomtone482.chatgpt.site/v4/?watch"
+            aria-label="看一分钟无滤镜走拍"
+          >
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" aria-hidden="true">
+              <circle cx="9" cy="9" r="8.15" />
+              <path d="M7 5.4v7.2l5.6-3.6Z" fill="currentColor" stroke="none" />
+            </svg>
+            实机走拍 <small>01:00</small>
+          </a>
+          <a class="start" id="visit" href="/?scene=hotel"
+            >进入漫游
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <path d="M4 12h16m-7-7 7 7-7 7" />
+            </svg>
+          </a>
+        </div>
+      </header>
+      <main>
+        <figure id="photo">
+          <div id="stage" aria-label="同机位画面对照">
+            <div id="canvas"></div>
+            <input
+              id="wipe"
+              type="range"
+              min="0"
+              max="100"
+              step="0.1"
+              value="30"
+              aria-label="拖动查看左图和右图"
+            />
+            <div id="divider">
+              <span
+                ><svg
+                  viewBox="0 0 28 18"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  aria-hidden="true"
+                >
+                  <path d="m10 4-5 5 5 5M18 4l5 5-5 5" /></svg
+              ></span>
+            </div>
+            <span class="tag" id="tagL">白模</span>
+            <span class="tag" id="tagR">V4.0</span>
+            <span id="notice" role="status">载入画面…</span>
+            <button id="retry" hidden>画面未载入，点击重试</button>
+          </div>
+          <figcaption class="controls">
+            <div class="mode" role="group" aria-label="选择对照方式">
+              <button data-pair="past" aria-pressed="false">对照旧版</button>
+              <button data-pair="model" aria-pressed="true">对照白模</button>
+              <button data-pair="now" aria-pressed="false">只看新版</button>
+            </div>
+            <span class="stretch"></span>
+            <span id="hint">左右拖动分界线</span>
+            <button class="icon" id="expand" aria-label="放大画面" title="放大画面 (F)">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.65"
+                aria-hidden="true"
+              >
+                <path class="open" d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" />
+                <path id="close" d="M9 3v6H3m12-6v6h6m0 6h-6v6M9 21v-6H3" />
+              </svg>
+            </button>
+          </figcaption>
+        </figure>
+        <aside aria-label="机位">
+          <div class="row rack">
+            <div class="counter"><b id="index">01</b> / <span id="total">12</span></div>
+            <div class="shift">
+              <button class="icon" id="back" aria-label="上一张" title="上一张 (←)">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  aria-hidden="true"
+                >
+                  <path d="M15 5l-7 7 7 7" />
+                </svg>
+              </button>
+              <button class="icon" id="next" aria-label="下一张" title="下一张 (→)">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  aria-hidden="true"
+                >
+                  <path d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="story" aria-live="polite">
+            <div class="location" id="area"></div>
+            <h1 id="title">客房连廊</h1>
+            <p id="caption"></p>
+          </div>
+          <nav class="tray" id="strip" aria-label="选择机位"></nav>
+          <div class="note">
+            <p id="details">
+              新版已关闭 DV 滤镜。白模保留立体结构和烘焙光照。进入漫游后按
+              <kbd>B</kbd>，也可在暂停菜单里切换成像。
+            </p>
+            <p id="credit">
+              <a href="https://github.com/yulu-gm/pool-03/tree/v4.0.0" rel="noopener" target="_blank"
+                >GitHub ↗</a
+              >
+            </p>
+          </div>
+        </aside>
+      </main>
+    </div>
+    <dialog id="screen" aria-label="一分钟实机走拍">
+      <div class="row">
+        <span>03 号池 · 无滤镜走拍</span>
+        <span class="stretch"></span>
+        <a id="download" href="https://github.com/yulu-gm/pool-03/releases/download/v4.0.0/POOL-03-V4.mp4"
+          >下载高清版 ↗</a
+        >
+        <button id="stop" class="icon" aria-label="关闭视频" autofocus>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="m3 3 14 14M3 17 17 3" />
+          </svg>
+        </button>
+      </div>
+      <video
+        id="clip"
+        preload="none"
+        controls
+        playsinline
+        aria-label="客房连廊与 188 中庭，环境声和脚步声，无对白"
+      ></video>
+    </dialog>
+    <script>
+      const plates = /*PLATES*/ []
+      const $ = (id) => document.getElementById(id)
+      const poses = { hotel: '05 / GUEST ROOMS', 188: '05 / COURT 188', bridge: '07 / FOOTBRIDGE' }
+      const labels = { past: 'V3.4.1', model: '白模', now: 'V4.0' }
+      const number = (i) => String(i).padStart(2, '0')
+      const buttons = [...document.querySelectorAll('[data-pair]')]
+      const url = new URL(location.href)
+      const main = location.protocol === 'file:' ? 'https://pool-03.roomtone482.chatgpt.site/' : '/'
+      $('home').href = main
+      const clip = '__WALKTHROUGH__'
+      if (clip.endsWith('.mp4')) {
+        const player = $('clip')
+        function watch() {
+          if (!player.hasAttribute('src')) player.src = clip
+          $('screen').showModal()
+          player.play().catch(() => {})
+        }
+        $('stop').onclick = () => {
+          player.pause()
+          $('screen').close()
+        }
+        $('screen').oncancel = () => player.pause()
+        $('screen').onclose = () => {
+          if (!$('screen').open) player.pause()
+        }
+        $('film').onclick = (e) => {
+          e.preventDefault()
+          watch()
+        }
+        if (url.searchParams.has('watch')) watch()
+      } else if (location.protocol !== 'file:') $('film').hidden = true
+      let at = Math.max(
+        0,
+        plates.findIndex((row) => row.key === location.hash.slice(1))
+      )
+      let pair = url.searchParams.get('left')
+      if (!Object.keys(labels).includes(pair)) pair = 'model'
+      let counter = 0
+      let cutoff = 30
+      const toggleExpanded = (open) => {
+        document.body.classList.toggle('expanded', open)
+        const caption = open ? '缩回画面' : '放大画面'
+        $('expand').title = caption + ' (F)'
+        $('expand').setAttribute('aria-label', caption)
+        document.querySelector('header').inert = open
+        document.querySelector('aside').inert = open
+        $('expand').focus({ preventScroll: true })
+      }
+      function update() {
+        const part = Number($('wipe').value)
+        $('stage').style.setProperty('--cut', part + '%')
+        $('tagL').hidden = part < 16
+        $('tagR').hidden = part > 84
+        $('wipe').setAttribute(
+          'aria-valuetext',
+          labels[pair] + ' ' + Math.round(part) + '%, 新版 ' + Math.round(100 - part) + '%'
+        )
+        if (part > 1 && part < 99) cutoff = part
+      }
+      $('wipe').oninput = update
+      function route() {
+        const target = new URL(location.href)
+        if (pair === 'model') target.searchParams.delete('left')
+        else target.searchParams.set('left', pair)
+        target.hash = plates[at].key
+        try {
+          history.replaceState(null, '', target.href)
+        } catch {}
+      }
+      async function show(request = at, kind = pair) {
+        const index = (request + plates.length) % plates.length
+        const sequence = ++counter
+        at = index
+        pair = kind
+        const row = plates[at]
+        const caption = row.title
+        $('index').textContent = number(at + 1)
+        $('area').textContent = poses[row.scene]
+        $('title').textContent = caption
+        $('caption').textContent = row.text
+        $('visit').href = main + '?scene=' + row.scene
+        $('visit').title = '进入' + { hotel: '酒店连廊', 188: '188 中庭', bridge: '七层连桥' }[row.scene]
+        $('details').innerHTML =
+          pair === 'past'
+            ? '两版相机的位置、方向和标称视角相同。V3.4.1 的清晰模式仍有轻微镜头裁切，画面边缘会有偏移。'
+            : '新版已关闭 DV 滤镜。白模保留立体结构和烘焙光照。进入漫游后按 <kbd>B</kbd>，也可在暂停菜单里切换成像。'
+        $('hint').textContent = pair === 'now' ? '无滤镜实机画面' : '左右拖动分界线'
+        buttons.forEach((button) =>
+          button.setAttribute('aria-pressed', button.dataset.pair === pair ? 'true' : 'false')
+        )
+        thumbs.forEach((button, i) => button.setAttribute('aria-current', i === at ? 'true' : 'false'))
+        $('retry').hidden = true
+        $('notice').hidden = false
+        $('canvas').style.opacity = '.36'
+        $('stage').setAttribute('aria-busy', 'true')
+        route()
+        try {
+          const channels = pair === 'now' ? ['now'] : ['now', pair]
+          const pictures = await Promise.all(
+            channels.map(async (side) => {
+              const im = new Image()
+              im.alt = caption + ' · ' + labels[side]
+              im.src = row[side]
+              await im.decode()
+              return im
+            })
+          )
+          if (sequence !== counter) return
+          $('canvas').replaceChildren(...pictures)
+          $('canvas').style.opacity = '1'
+          $('stage').classList.toggle('single', pair === 'now')
+          $('tagL').textContent = labels[pair]
+          $('wipe').value = cutoff
+          update()
+        } catch (e) {
+          if (sequence === counter) $('retry').hidden = false
+        } finally {
+          if (sequence === counter) {
+            $('notice').hidden = true
+            $('stage').setAttribute('aria-busy', 'false')
+          }
+        }
+      }
+      const thumbs = plates.map((row, i) => {
+        const button = document.createElement('button')
+        button.title = number(i + 1) + ' · ' + row.title
+        button.setAttribute('aria-label', button.title)
+        const image = new Image()
+        image.alt = ''
+        image.src = row.thumb
+        button.append(image)
+        button.onclick = () => show(i)
+        $('strip').append(button)
+        return button
+      })
+      $('total').textContent = number(plates.length)
+      $('retry').onclick = () => show()
+      $('next').onclick = () => show(at + 1)
+      $('back').onclick = () => show(at - 1)
+      $('expand').onclick = () => toggleExpanded(!document.body.classList.contains('expanded'))
+      for (const button of buttons) button.onclick = () => show(at, button.dataset.pair)
+      document.addEventListener('keydown', (e) => {
+        if ($('screen').open) return
+        if (e.altKey || e.shiftKey || e.ctrlKey || e.metaKey) return
+        if (e.key === 'Escape' && document.body.classList.contains('expanded')) toggleExpanded(false)
+        if (e.code === 'KeyF') $('expand').click()
+        if (e.code === 'KeyA') show(at, 'past')
+        if (e.code === 'KeyB') show(at, 'model')
+        if (e.code === 'KeyC') show(at, 'now')
+        if (e.target !== $('wipe')) {
+          if (e.key === 'ArrowLeft') show(at - 1)
+          if (e.key === 'ArrowRight') show(at + 1)
+        }
+      })
+      window.addEventListener('hashchange', () => {
+        const pick = plates.findIndex((row) => row.key === location.hash.slice(1))
+        if (pick !== -1 && pick !== at) show(pick)
+      })
+      show()
+    </script>
+  </body>
+</html>

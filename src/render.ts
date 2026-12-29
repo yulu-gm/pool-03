@@ -6,7 +6,7 @@ import { historian } from './rewind'
 import { securityMonitor } from './monitor'
 import lightProbes from '../assets/volume.webp?inline'
 import { surroundings, floorAt } from './transfer'
-import { floral, nightFrag } from './night'
+import { nightFrag } from './night'
 import nightMap from '../assets/annex.webp?inline'
 import { tracks } from './tracks'
 import { createOperator, type Operator } from './operator'
@@ -29,6 +29,9 @@ import carpet from '../assets/dirty_carpet.webp?inline'
 import wornTile from '../assets/worn_tile_floor.webp?inline'
 import tileNormal from '../assets/worn_tile_floor_normal.webp?inline'
 import glaze from '../assets/interior_tiles_rough.webp?inline'
+import finishes from '../assets/craft.webp?inline'
+import { elevations } from './roomProjection'
+import guestLight from '../assets/guest-light.webp?inline'
 import contacts from '../assets/contact.webp?inline'
 import veneer from '../assets/walnut_veneer_02.webp?inline'
 import mill from '../assets/metal_plate_02.webp?inline'
@@ -155,6 +158,8 @@ export async function createRenderer(
     [veneer, preview.veneer],
     [mill, preview.mill],
     [contacts],
+    [guestLight],
+    [finishes, preview.craft],
   ]
   const recovering = new Set<string>()
   let done = 0,
@@ -214,9 +219,8 @@ export async function createRenderer(
     progress?.(++done, maps.length)
     return image
   }
-  const [lm, pile, paint, ceramic, damage, sheen, lm2, probes, oak, steel, occlusion] = await Promise.all(
-    maps.map(read)
-  )
+  const [lm, pile, paint, ceramic, damage, sheen, lm2, probes, oak, steel, occlusion, inn, craft] =
+    await Promise.all(maps.map(read))
   for (const tex of [pile, paint, ceramic, damage, sheen, oak, steel]) {
     tex.wrapS = tex.wrapT = T.RepeatWrapping
     tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
@@ -225,6 +229,11 @@ export async function createRenderer(
   // normal uses XY. Keep every texel without uploading unused channels.
   occlusion.format = sheen.format = T.RedFormat
   damage.format = T.RGFormat
+  craft.flipY = false
+  craft.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+  inn.flipY = false
+  inn.generateMipmaps = false
+  inn.minFilter = inn.magFilter = T.LinearFilter
   occlusion.flipY = false
   occlusion.generateMipmaps = false
   occlusion.minFilter = occlusion.magFilter = T.LinearFilter
@@ -246,7 +255,11 @@ export async function createRenderer(
     tLight: val(lm),
     tProbes: val(probes),
     tGear: val(lm2),
-    tFloral: val(floral()),
+    tInn: val(inn),
+    clay: val(0),
+    tElevations: val(null),
+    elevationReady: val(0),
+    tCraft: val(craft),
     floorMirror: val(0),
     mirrorHeight: val(0),
     emergency: val(0),
@@ -332,7 +345,9 @@ export async function createRenderer(
   const drops = bead(u)
   scene.add(drops.sparks)
   const objects = scenery(plan, u)
+  objects.studio.copies.compose()
   scene.add(objects.group)
+  const prepareElevation = elevations(renderer, other, objects.sections, u, mobile, type)
   const selectReflection = indoorProbes(renderer, plan, [room, other], objects.sections, u, mobile, type)
   const monitor = securityMonitor(renderer, scene, objects, shadowBody, u)
   const airFX = particles(u)
@@ -348,6 +363,13 @@ export async function createRenderer(
   const base = target(2, 2, true, type),
     mirror = target(2, 2, true, type),
     combined = target(2, 2, false, type)
+  // Use explicit multisample coverage for sub-pixel mullions and
+  // mouldings. Resolve the depth attachment too, for the camera pass.
+  const gl = renderer.getContext() as WebGL2RenderingContext
+  const formats: number[] = Array.from(
+    gl.getInternalformatParameter(gl.RENDERBUFFER, hdr ? gl.RGBA16F : gl.RGBA8, gl.SAMPLES) ?? []
+  )
+  const aa = mobile ? 0 : Math.max(0, ...formats.filter((n) => n <= 4))
   mirror.texture.generateMipmaps = true
   mirror.texture.minFilter = T.LinearMipmapLinearFilter
   const blur = Array.from({ length: 5 }, () => target(2, 2, false, type))
@@ -397,7 +419,7 @@ export async function createRenderer(
   const mix = shader(
     {
       ...u,
-      tMirrorDepth: val(mirror.depthTexture),
+      tMirrorDepth: val(null),
       tAir: val(air.texture),
       tBase: val(base.texture),
       tDepth: val(base.depthTexture),
@@ -439,6 +461,7 @@ export async function createRenderer(
       time: u.time,
       tField: u.tField,
       video,
+      clay: u.clay,
       quality: u.quality,
       exposure: val(1.04),
     },
@@ -472,6 +495,11 @@ export async function createRenderer(
     }
     renderer.setSize(width, height, false)
     sensor.forEach((t) => t.setSize(width, height))
+    const samples = u.quality.value > 1.5 ? aa : 0
+    if (base.samples !== samples) {
+      base.dispose()
+      base.samples = samples
+    }
     base.setSize(width, height)
     combined.setSize(width, height)
     air.setSize(Math.max(1, width >> 1), Math.max(1, height >> 1))
@@ -482,7 +510,11 @@ export async function createRenderer(
     camera.updateProjectionMatrix()
     u.size.value.set(width, height)
     film.uniforms.pitch.value.set(1 / width, 1 / height)
-    mix.uniforms.tMirrorDepth.value = mirror.depthTexture
+    // While the view is dry, the mirror pass can be dormant for many
+    // frames after a resize. Sampling a disposed depth texture during
+    // that gap would reallocate storage at its previous dimensions.
+    u.tMirror.value = null
+    mix.uniforms.tMirrorDepth.value = null
     mix.uniforms.tDepth.value = base.depthTexture
     fog.uniforms.tDepth.value = base.depthTexture
     film.uniforms.tDepth.value = base.depthTexture
@@ -501,6 +533,25 @@ export async function createRenderer(
   const slab = new T.Plane(),
     clip = new T.Vector4(),
     otherCorner = new T.Vector4()
+  // The enclosing spheres of eight-storey batches reach into the lobby
+  // and behind the operator. Use the measured box for each camera. A
+  // reflected window can remain visible after its real counterpart has
+  // left the direct view, so restore visibility between the two passes.
+  const reflectedVolume = new T.Frustum()
+  const hidden: T.Mesh[] = []
+  function drawRoom(lens: T.Camera, volume: T.Frustum) {
+    for (const obj of objects.sections) {
+      if (!obj.visible) continue
+      const bounds = obj.geometry.boundingBox
+      if (bounds && bounds.min.z > 24 && bounds.min.x > 8 && !volume.intersectsBox(bounds)) {
+        obj.visible = false
+        hidden.push(obj)
+      }
+    }
+    renderer.render(scene, lens)
+    for (const obj of hidden) obj.visible = true
+    hidden.length = 0
+  }
   function prepareMirror(plane: number) {
     const e = camera.position
     reflected.position.set(e.x, 2 * plane - e.y, e.z)
@@ -539,9 +590,11 @@ export async function createRenderer(
     u.mirror.value = 1
     u.tMirror.value = null
     renderer.setRenderTarget(mirror)
-    renderer.render(scene, reflected)
+    reflectedVolume.setFromProjectionMatrix(u.mirrorVP.value)
+    drawRoom(reflected, reflectedVolume)
     u.mirror.value = 0
     u.tMirror.value = mirror.texture
+    mix.uniforms.tMirrorDepth.value = mirror.depthTexture
     airFX.visible = true
   }
   function ripple(x: number, z: number, now: number, power: number, vx = 0, vz = 0) {
@@ -622,6 +675,7 @@ export async function createRenderer(
     u.mirrorHeight.value = slab.floor
     // The dividing walls belong to the first atlas on both sides. They can
     // still be seen from the ends of the two new wings.
+    prepareElevation(x > 6.5 && x < 53.3 && z > 22)
     showRoom(camera.position)
     selectReflection(camera.position)
     drops.tick(now, camera.position)
@@ -635,7 +689,7 @@ export async function createRenderer(
     water.tick(now, dt, camera, reflecting)
     if (reflecting || reflectedFloor) prepareMirror(reflectedFloor ? slab.floor : SEA)
     renderer.setRenderTarget(base)
-    renderer.render(scene, camera)
+    drawRoom(camera, frustum)
     pass(fog, air)
     pass(mix, combined)
     let last = combined
@@ -680,8 +734,10 @@ export async function createRenderer(
     for (const v of u.wake.value) v.set(0, 0)
   }
   function setVideoMode(m: string) {
-    const n = m === 'clean' ? 0 : m === 'tape' ? 2 : 1
-    if (n !== video.value) {
+    const clay = m === 'clay' ? 1 : 0
+    const n = m === 'clean' || clay ? 0 : m === 'tape' ? 2 : 1
+    if (n !== video.value || clay !== u.clay.value) {
+      u.clay.value = clay
       video.value = n
       sampleReady = false
     }

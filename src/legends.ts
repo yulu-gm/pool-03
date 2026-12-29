@@ -57,6 +57,27 @@ function posted(plan: Plan) {
     } else if (kind === 'reception') {
       plate(0, [p[0] + 0.494, 0.659, p[2]], east, 1.476, '总台')
       plate(0, [p[0] - 0.192, 1.603, p[2] - 1.774], east, 0.529, '收银处')
+    } else if (kind === 'linen-cart' || kind === 'tea-505' || kind === 'room-tray') {
+      const cart = kind === 'linen-cart',
+        tea = kind === 'tea-505'
+      const offset = cart
+        ? new Vector3(0.114, 0.9718, 0.108)
+        : tea
+          ? new Vector3(0.158, 0.0216, -0.094)
+          : new Vector3(0.141, 0.03673, -0.077)
+      offset.applyAxisAngle(new Vector3(0, 1, 0), r).add(new Vector3(...p))
+      plate(
+        0,
+        offset.toArray(),
+        0,
+        cart ? 0.171 : 0.119,
+        cart
+          ? '格兰酒店　五层西翼客房清扫表\n505 室　已入住'
+          : tea
+            ? '格兰酒店　505 室送餐单'
+            : '格兰酒店　520 室送餐单',
+        true
+      )
     } else if (kind === 'passDoor' && tag === 'STAIR') {
       plate(0, [p[0], 2.659, p[2] - 0.018], r, 0.829, 'B 楼梯间')
     } else if (kind === 'way') {

@@ -1,6 +1,7 @@
 import type { Plan } from './plan'
 import { M } from './plan'
 import { type Kit, X, up, dirZ, pi } from './workshop'
+import { courtReturn } from './casting'
 import { airGrille } from './utility'
 
 // Trim is cut from the wall runs after the masonry openings have been
@@ -26,6 +27,26 @@ export function passageFinish(plan: Plan) {
     }
     place(start, stop, 'chair')
     place(x, stop, 'cornice')
+  }
+  // Continue the chair rail around the end walls, stopping at each of
+  // the four passage openings. Leave the thickness of the intersecting
+  // ogee clear so its horizontal faces never occupy the same plane.
+  for (const { p, n, u, m } of plan.faces) {
+    if (m !== M.brocade || !n[0] || p[1] !== 0 || u[2] < 0.39 || (p[0] > 9.8 && p[0] < 50.09)) continue
+    for (const [start, stop] of [
+      [26.32, 29.62],
+      [41.02, 44.32],
+    ]) {
+      for (const [tag, end] of [
+        ['chair', 0.052],
+        ['cornice', 0.107],
+      ] as const) {
+        const a = Math.max(start + end, p[2]),
+          b = Math.min(stop - end, p[2] + u[2])
+        if (b - a > 0.206)
+          out.push({ kind: 'moulding', p: [p[0], 0, (a + b) * 0.5], r: (n[0] * pi) / 2, size: b - a, tag })
+      }
+    }
   }
   // Pressed fire-rated steel at the opening into the pipe chase.
   out.push({ kind: 'steelReturn', p: [42.62, 0, 26.32], r: 0, size: 2.15, tag: '' })
@@ -57,6 +78,25 @@ export function passageFinish(plan: Plan) {
     [36.16, 42.56],
   ])
     out.push({ kind: 'detector', p: [x, 3.16, z], r: 0, size: 1, tag: '' })
+  // No two neighbouring reproductions share a plate.
+  for (const [x, z, id, tilt] of [
+    [13.938, 26.32, 0, -0.008],
+    [16.968, 29.62, 1, 0.006],
+    [24.571, 26.32, 2, -0.014],
+    [35.987, 26.32, 1, 0],
+    [47.083, 29.62, 0, 0.012],
+    [16.93, 44.32, 2, 0],
+    [25.12, 44.32, 1, 0],
+    [38.95, 44.32, 0, 0.014],
+    [46.16, 41.02, 2, 0],
+  ])
+    out.push({
+      kind: 'lake-print',
+      p: [x, 1.761, z],
+      r: z === 29.62 || z === 44.32 ? pi : 0,
+      size: id,
+      tag: String(tilt),
+    })
   return out
 }
 export function millwork(k: Kit, o: Plan['sets'][number]) {
@@ -72,6 +112,36 @@ export function millwork(k: Kit, o: Plan['sets'][number]) {
     if (o.tag === 'chair') {
       // Profile the base and cap as abutting courses. Shared end planes
       // become visible at each reveal, especially at oblique angles.
+      // Mitered ogee mouldings. Split each clear wall run between two
+      // casings into full panels. The open centre is the wall veneer.
+      const count = Math.max(1, Math.round(length / 0.804))
+      const span = length / count
+      if (span > 0.335) {
+        for (let i = 0; i < count; i++) {
+          const x = -length / 2 + (i + 0.5) * span
+          const w = span - 0.092
+          k.shell(
+            [x, 0.539, 0.0008],
+            [
+              [w, 0.616, 0.004, 0],
+              [w - 0.006, 0.61, 0.004, 0.008],
+              [w - 0.018, 0.598, 0.004, 0.012],
+              [w - 0.025, 0.591, 0.004, 0.012],
+              [w - 0.037, 0.579, 0.004, 0.008],
+              [w - 0.052, 0.564, 0.004, 0.017],
+              [w - 0.064, 0.552, 0.004, 0.018],
+              [w - 0.083, 0.533, 0.004, 0.003],
+              [w - 0.086, 0.53, 0.004, 0],
+            ],
+            0x76523b,
+            2,
+            X,
+            1,
+            false
+          )
+          if (i) box([x - span * 0.5, 0.539, 0.004], [0.047, 0.702, 0.012], 0x553828, 33)
+        }
+      }
       box([0, 0.08225, 0.0105], [length, 0.1575, 0.033], 0x41291e, 2)
       box([0, 0.173, 0.018], [length, 0.024, 0.029], 0x6a4634, 2)
       box([0, 0.93125, 0.014], [length, 0.0765, 0.047], 0x563224, 2)
@@ -106,6 +176,7 @@ export function millwork(k: Kit, o: Plan['sets'][number]) {
 }
 
 export function threshold(k: Kit) {
+  courtReturn(k)
   const { box, cyl } = k
   // The jamb liners butt against the head. Set the return flush with
   // the trim so nothing protrudes into the opening along the full run.

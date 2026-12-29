@@ -56,7 +56,11 @@ try {
       const face = [26.89, 1.58, 11.72, -0.061, -0.061, 0, 66, 0, 0]
       walker.moveTo(face[0], face[2], face[3], face[4])
       const locked = read(face, 12, 10, 'office')
-      const peak = mean(locked, 202, 15)
+      // With the DV lens disabled the centre of this troffer moves
+      // from row 209 to row 233. Also check that the old position is dark.
+      const clean = mode === 'clean'
+      const peak = mean(locked, clean ? 226 : 202, 15)
+      if (clean && mean(locked, 202, 15) > 128) throw Error('Residual light at the DV position')
       const shoulder = (mean(locked, 94, 6) + mean(locked, 131, 9)) * 0.5
       const distant = mean(locked, 107, 12) - shoulder
       const near = mean(locked, 176, 8)

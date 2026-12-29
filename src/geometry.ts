@@ -1,10 +1,13 @@
 import * as T from 'three'
 import type { Plan, V } from './plan'
 import { albedo, M, SEA } from './plan'
+import { glassOrigin, masonry } from './reveals'
+import { guestCharts, innTexel } from './innCharts'
 import atlas from '../assets/atlas.json'
 
 // Every quad has metric surface coordinates and a second, independently packed lightmap.
 export function architecture(plan: Plan, glass: boolean, night = false) {
+  const charts = night ? guestCharts(plan).walls : undefined
   const position: number[] = [],
     normal: number[] = [],
     uv: number[] = [],
@@ -16,8 +19,10 @@ export function architecture(plan: Plan, glass: boolean, night = false) {
   const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   for (const [id, f] of plan.faces.entries()) {
     if (f.bakeOnly || id >= plan.annexStart !== night || (f.m === M.sky) !== glass) continue
+    const island = charts?.get(id)
     const [x, y, w, h] = atlas.rects[id]
-    const { u, v, p, n } = f
+    const { u, v, n } = f
+    const p = glassOrigin(f)
     const U = mag(u),
       V = mag(v),
       c = mag(f.emit) > 0 ? f.emit : albedo[f.m]
@@ -33,10 +38,14 @@ export function architecture(plan: Plan, glass: boolean, night = false) {
         normal.push(v[2] ? Math.cos(angle) : 0, -Math.sin(angle), v[0] ? Math.cos(angle) : 0)
       } else normal.push(...n)
       uv.push(f.bend ? f.phase + s * U : dot(p, u) / U + s * U, dot(p, v) / V + t * V)
-      lightUV.push(
-        (x + 0.5 + s * (w - 1)) / atlas.width,
-        (y + 0.5 + t * (h - 1)) / (night ? atlas.nightHeight : atlas.height)
-      )
+      if (island) {
+        const [i, j] = innTexel(island, s, t)
+        lightUV.push(-i, j)
+      } else
+        lightUV.push(
+          (x + 0.5 + s * (w - 1)) / atlas.width,
+          (y + 0.5 + t * (h - 1)) / (night ? atlas.nightHeight : atlas.height)
+        )
       info.push(f.m, s, t, f.bend ? 1 : 0)
       tint.push(...c)
       return i
@@ -45,7 +54,9 @@ export function architecture(plan: Plan, glass: boolean, night = false) {
       if (flip) indices.push(a, c, b, c, a, d)
       else indices.push(a, b, c, c, d, a)
     }
-    if (f.hole) {
+    if (f.m === M.facade) {
+      for (const [a, b, c, d] of masonry(plan, f)) quad(point(a, b), point(c, b), point(c, d), point(a, d))
+    } else if (f.hole) {
       let lo = point(0, 0),
         hi = point(0, 1)
       for (let q = 1; q <= 40; q++) {

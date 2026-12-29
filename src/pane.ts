@@ -28,7 +28,7 @@ vec3 figureAt(vec2 p,float t){
  vec2 clavicle=body+vec2(-.055,.026+.022*rise);
  vec2 head=body+vec2(.029+.029*pause-.036*depart+.012*sin(1.667*t),.193+.019*rise-.027*pause);
  // Slight parallax as the photographer moves along the outer gallery.
- vec2 ray=vec2(cameraPosition.x-14.1275,cameraPosition.y-warden.y)/max(2.4,40.659-cameraPosition.z);
+ vec2 ray=vec2(cameraPosition.x-14.1275,cameraPosition.y-warden.y)/max(2.4,40.833-cameraPosition.z);
  p+=.0037*(texture2D(tField,P.xy*7.29).rb-.5)+.009*(texture2D(tField,P.xy*.899).rg-.5);
  vec2 q=p-.16*ray;
  vec2 b=q-body;

@@ -27,7 +27,15 @@ function fail(e: unknown) {
       : '无法启动三维画面。请使用已启用硬件加速的新版 Chrome、Edge 或 Safari 打开。'
 }
 async function boot() {
-  const testing = new URLSearchParams(location.search).has('qa')
+  const params = new URLSearchParams(location.search)
+  const testing = params.has('qa')
+  // Location links work with the single-file build as well. They do not
+  // advance the case or change the default view at the main entrance.
+  const feature = [
+    { name: 'hotel', caption: '05 层　客房连廊', pose: [11.21, 28.327, -1.503, -0.044, 0] },
+    { name: '188', caption: '188　采光中庭', pose: [15.312, 30.012, -3.231, 0.064, 0] },
+    { name: 'bridge', caption: '07 层　中庭连桥', pose: [18.241, 35.414, 1.555, 0.071, 2] },
+  ].find((entry) => entry.name === params.get('scene'))
   let time = 0,
     duration = 0,
     last = 0,
@@ -43,6 +51,11 @@ async function boot() {
   // Apply the chosen aspect before WebGL measures the viewfinder for the first time.
   const picture = select('picture')
   const steady = select('steady')
+  if (feature) {
+    picture.add(new Option('酒店白模 · B', 'clay'))
+    picture.value = params.get('view') === 'clay' ? 'clay' : 'clean'
+    input('overlay').checked = false
+  }
   body.dataset.picture = picture.value
   let previousHandheld = steady.value === '1' ? '2' : steady.value
   const plan = buildPlan()
@@ -319,8 +332,8 @@ async function boot() {
     walker.clearZoom()
     $('zoom-button').innerText = '1×'
   }
-  function go(i: number, near = false) {
-    const t = near ? handoff.approach() || shots[i] : shots[i] || shots[0]
+  function go(i: number, near = false, spot?: readonly number[]) {
+    const t = spot || (near ? handoff.approach() || shots[i] : shots[i] || shots[0])
     walker.moveTo(t[0], t[1], t[2], t[3], t[4] || 0)
     estate.reset()
     residents.reset()
@@ -517,6 +530,10 @@ async function boot() {
       e.preventDefault()
     if (e.repeat) return
     keys.add(c)
+    if (feature && c === 'KeyB') {
+      picture.value = picture.value === 'clay' ? 'clean' : 'clay'
+      picture.dispatchEvent(new Event('change'))
+    }
     if (c === 'KeyF') torch()
     if (c === 'KeyX') {
       handoff.act()
@@ -829,6 +846,10 @@ async function boot() {
       notebook,
       handoff,
     })
+  }
+  if (feature) {
+    go(0, false, feature.pose)
+    $('intro-clue').textContent = feature.caption
   }
   drawView(1 / 60)
   engine.objects.reader.addCover(canvas)

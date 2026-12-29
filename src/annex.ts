@@ -539,6 +539,10 @@ export function buildAnnex({
   // Worn leather waiting bench along the solid wall, clear of the lift.
   fixture('waiting', [32.178, 0, 38.277], -pi / 2)
   walls.push([31.846, 32.483, 37.474, 39.08])
+  fixture('linen-cart', [20.882, 0, 26.873], 0.049)
+  walls.push([20.204, 21.627, 26.544, 27.208])
+  fixture('tea-505', [14.236, 0, 26.691], 0.09)
+  walls.push([13.946, 14.526, 26.483, 26.899])
   fixture('room-tray', [25.467, 0, 44.037], -0.084)
   walls.push([25.18, 25.758, 43.835, 44.241])
   // Party room. A curtain runs along a raised dais, with two islands

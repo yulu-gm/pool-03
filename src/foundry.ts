@@ -7,7 +7,7 @@ import { switchLights, switchAisle } from './architecture'
 export const castIron = /* glsl */ `
  if(abs(m-72.)<.22||abs(m-75.5)<.74){
    vec2 face=vec2(P.x+P.z,P.y+.437*P.z-.324*P.x);
-   vec3 scale=texture2D(tSteel,face*.812+.021*wear.gr).rgb;
+   vec3 scale=hotelPart?sheetStock(face*1.19+.021*wear.gr):texture2D(tSteel,face*.812+.021*wear.gr).rgb;
    vec3 sand=texture2D(tField,face*4.63).rgb-.5;
    // Gravity fixes the direction of the stain. A second projection on
    // the oblique flank keeps chips from stretching around a ninety.

@@ -1,8 +1,11 @@
+import { linenCart } from './linen'
+import { roomTea } from './teapot'
 import { settee, breakfast } from './foyer'
 import { buttons } from './lift'
 import { foyerPot } from './garden'
 import { roomLock, suitcase, pigeonholes } from './grand'
 import { frontDesk, serviceBell } from './reservations'
+import { rosette, landscape } from './rosette'
 import { sconce, tableLamp } from './lamps'
 import { type Kit, pi, steel, gold, ink, wood, dirX, dirZ, X, up, black } from './workshop'
 import type { Plan, V } from './plan'
@@ -31,25 +34,12 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
       at([0, 0, -0.115], 0, () => guest(k, tag))
       break
     }
-    case 'ceilingLamp': {
-      // Cast escutcheon, pressed retaining band and three spring clips.
-      // The glass and its lower lip follow the existing lamp circuit.
-      k.shade([0, -0.0008, 0], 0.719, 0.719, 0.225, 0.53, dirZ, 1)
-      cyl([0, -0.044, 0], 0.357, 0.083, 0x513a2c, 2, X, 0.389, 28)
-      cyl([0, -0.079, 0], 0.366, 0.016, 0x795a36, 14, X, 0.35, 28)
-      cyl([0, -0.13, 0], 0.31, 0.113, [0.663 * s, 0.481 * s, 0.292 * s], 5, X, 0.322, 32)
-      cyl([0, -0.187, 0], 0.299, 0.037, [1.782 * s, 1.185 * s, 0.612 * s], 5, X, 0.285, 36)
-      for (const y of [-0.207, -0.107]) ring([0, y, 0], 0.305, 0.015, bronze, 14, dirZ, 32, 6)
-      for (let i = 0; i < 3; i++)
-        at(X, (i * 2 * pi) / 3, () => {
-          box([0, -0.143, 0.319], [0.028, 0.136, 0.014], 0x745033, 14)
-          cyl([0, -0.157, 0.327], 0.0085, 0.006, 0xad864e, 14, dirZ, 0.01, 8)
-        })
-      cyl([0, -0.227, 0], 0.061, 0.022, 0x574331, 14, X, 0.039)
-      cyl([0, -0.248, 0], 0.032, 0.024, 0xac864f, 14, X, 0.017)
-      for (const a of [-1, 1]) box([0, -0.218, 0], [0.594, 0.011, 0.013], 0x765c39, 14, [0, a * pi * 0.25, 0])
+    case 'ceilingLamp':
+      rosette(k, s)
       break
-    }
+    case 'lake-print':
+      at(X, [0, 0, Number(tag)], () => landscape(k, s))
+      break
     case 'sconce':
       sconce(k)
       break
@@ -228,6 +218,12 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
     case 'waiting':
       settee(k)
       break
+    case 'linen-cart':
+      linenCart(k)
+      break
+    case 'tea-505':
+      roomTea(k)
+      break
     case 'room-tray':
       breakfast(k)
       break
@@ -350,7 +346,7 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
 // The mounting origins are 16–20 mm in front of the plaster. Set the
 // leaf into the lining, with its furniture and occlusion moving together.
 function guest(k: Kit, tag: string) {
-  const { box, rect } = k
+  const { box } = k
   const serial = Number(tag)
   const leaf = [0x79533e, 0x775039, 0x81583e, 0x76513c, 0x7d5239][serial % 5]
   const casing = 0x65432d
@@ -410,11 +406,5 @@ function guest(k: Kit, tag: string) {
   box([0, 0.114, 0.127], [1.017, 0.17, 0.004], plate, 14)
   box([0, 0.017, 0.125], [1.076, 0.024, 0.014], 0x342f26, 6)
   box([0, 0.025, 0.134], [1.073, 0.008, 0.004], 0x987047, 14)
-  // Scrape marks occupy separate bands between the rows of fixings.
-  for (let i = 0; i < (serial % 4) + 2; i++) {
-    const x = Math.sin(serial * 7.37 + i) * 0.31
-    const y = 0.079 + 0.017 * i + 0.002 * Math.cos(serial + i * 2.69)
-    rect([x, y, 0.1305], 0.109 + 0.051 * Math.sin(serial + i), 0.002, 0x5a4128, 7, [0, 0, -0.061 + 0.029 * i])
-  }
   roomLock(k, tag)
 }

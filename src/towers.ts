@@ -87,6 +87,8 @@ export function towers({ flat, roof, side, block, arch, fixture, walls, steps }:
   ]) {
     fixture('hotel-seal', [x, 1.715, z], yaw)
   }
+  const [ashX, ashZ] = court.urn
+  walls.push([ashX - 0.137, ashX + 0.137, ashZ - 0.137, ashZ + 0.137])
   fixture('atrium', [court.x, 0, court.z])
   // The back rail is on local -Z. Both seats look into the light well.
   for (const side of [-1, 1]) {

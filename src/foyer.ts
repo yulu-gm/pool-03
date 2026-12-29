@@ -72,19 +72,20 @@ export function settee(k: Kit) {
     bevel([0, 0.232, -0.019], [1.447, 0.052, 0.12], 0x794525, 2, 0.014)
   })
 }
-const kitchen = graphic('breakfastSlip', 96, 133, (g, w, h) => {
-  fill(g, '#e2d6b7', 0, 0, w, h)
-  type(g, 'GRAND', 48, 15, 17, '#833327', 73, 'bold serif')
-  border(g, '#635c4d', 5, 28, w - 10, 98, 1)
-  type(g, '520', 48, 40, 17, '#504d3f', 51, 'pen:gate')
-  for (let i = 0; i < 6; i++) line(g, '#7b7660', 1, 6, 53 + i * 12, 90, 53 + i * 12)
-  const r = seeded(431)
-  for (let i = 0; i < 4; i++) {
-    const y = 62 + i * 12
-    for (let j = 0; j < 13; j++) line(g, '#7b614f', 1.8, 11 + j * 5, y, 11 + j * 5 + r() * 7, y - r() * 7)
-  }
-  stain(g, w, h, 0.22)
-})
+export const kitchen = (room: string) =>
+  graphic('breakfastSlip' + room, 96, 133, (g, w, h) => {
+    fill(g, '#e2d6b7', 0, 0, w, h)
+    type(g, 'GRAND', 48, 15, 17, '#833327', 73, 'bold serif')
+    border(g, '#635c4d', 5, 28, w - 10, 98, 1)
+    type(g, room, 48, 40, 17, '#504d3f', 51, 'pen:gate')
+    for (let i = 0; i < 6; i++) line(g, '#7b7660', 1, 6, 53 + i * 12, 90, 53 + i * 12)
+    const r = seeded(431)
+    for (let i = 0; i < 4; i++) {
+      const y = 62 + i * 12
+      for (let j = 0; j < 13; j++) line(g, '#7b614f', 1.8, 11 + j * 5, y, 11 + j * 5 + r() * 7, y - r() * 7)
+    }
+    stain(g, w, h, 0.22)
+  })
 export function breakfast(k: Kit) {
   const { at, cyl, bevel, lathe, ring, box, print } = k
   k.receive([0, 0.00054, 0], 0.899, 0.657, up, 131, 0.837, 0.322, 0.093)
@@ -159,6 +160,6 @@ export function breakfast(k: Kit) {
   })
   at([0.141, 0.034, -0.077], -0.176, () => {
     box(X, [0.094, 0.004, 0.139], 0xe5d4b6, 29)
-    print(kitchen, [0, 0.00273, 0], 0.091, 0.134, up)
+    print(kitchen('520'), [0, 0.00273, 0], 0.091, 0.134, up)
   })
 }

@@ -62,6 +62,8 @@ function frame(x, z, yaw, pitch, level, fps) {
   return signs.read(camera, level, 1 / fps)
 }
 const fixed = [
+  [20.999, 27.55, 0, -0.822, 0, '格兰酒店　五层西翼客房清扫表\n505 室　已入住'],
+  [21.0, 28.951, 0, -0.316, 0, ''],
   [40.576, 17.053, 2.126, 0.0467, 0, 'V–02 蒸汽截止阀'],
   [40.66, 18.422, 1.039, 0.043, 0, 'V–02 蒸汽截止阀'],
   [24.343, 34.972, 0.655, -0.0039, 0, '收银处'],
@@ -87,4 +89,11 @@ for (const fps of [15, 24, 60]) {
   for (let i = 0; i < fps * 2.34; i++)
     assert.equal(frame(24.737, 35.377 - (i * 1.457) / fps, Math.PI / 2, 0, 0, fps), '')
 }
+// A slip is legible only with the lens zoomed in and held still.
+signs.clear()
+camera.fov = 23
+camera.updateProjectionMatrix()
+let label = ''
+for (let i = 0; i < 24; i++) label = frame(14.384, 27.181, 0, -1.212, 0, 24)
+assert.equal(label, '格兰酒店　505 室送餐单')
 console.log('Both recordings, 17 attachments, locker handoff, occlusion, framing and moving captions passed')

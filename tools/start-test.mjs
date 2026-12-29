@@ -11,7 +11,7 @@ const base = 'http://localhost:4302'
 const hash = (b) => createHash('sha256').update(b).digest('hex')
 const sea = hash(readFileSync('assets/sea.mp3'))
 const transient = hash(readFileSync('assets/servo.mp3'))
-const light = readFileSync('assets/lm.webp')
+const light = readFileSync('assets/guest-light.webp')
 const data = new Map()
 const surfaces = [
   'dirty_carpet',
@@ -21,6 +21,7 @@ const surfaces = [
   'interior_tiles_rough',
   'walnut_veneer_02',
   'metal_plate_02',
+  'craft',
 ]
 const files = new Map(),
   requests = new Set()
@@ -115,7 +116,7 @@ try {
     assert.ok(statSync(dest).size > 28000)
   }
   await p.goto(base + '/?qa', { waitUntil: 'domcontentloaded' })
-  await p.waitForFunction(() => document.querySelector('#load-count').textContent === '10 / 11')
+  await p.waitForFunction(() => document.querySelector('#load-count').textContent === '12 / 13')
   await p.waitForTimeout(350)
   assert.equal(await p.locator('body').getAttribute('data-mode'), 'loading')
   assert.equal(await p.locator('#boot img').evaluate((e) => e.naturalWidth), 768)
@@ -126,7 +127,7 @@ try {
   power()
   await p.waitForFunction(() => window.info?.().count > 2)
   assert.equal(attempt, 2)
-  assert.deepEqual(await p.evaluate(() => engine.materialStatus()), { pending: 7, restored: 0 })
+  assert.deepEqual(await p.evaluate(() => engine.materialStatus()), { pending: surfaces.length, restored: 0 })
   await key('w')
   await p.waitForFunction(() => info().mode === 'live' && info().sound.state === 'running')
   await p.waitForTimeout(320)
@@ -148,14 +149,14 @@ try {
   await p.waitForTimeout(340)
   assert.ok((await status())[1])
   release()
-  await p.waitForFunction(() => engine.materialStatus().restored === 7)
+  await p.waitForFunction((count) => engine.materialStatus().restored === count, surfaces.length)
   for (const f of files.keys())
     for (const a of [0, 1, 2]) assert.ok(requests.has(f + ':' + a), 'Missing retry ' + f + ' ' + a)
   await p.waitForFunction(() => info().sound.ready)
-  assert.deepEqual(await p.evaluate(() => engine.materialStatus()), { pending: 0, restored: 7 })
+  assert.deepEqual(await p.evaluate(() => engine.materialStatus()), { pending: 0, restored: surfaces.length })
   await p.waitForTimeout(351)
   assert.equal(await p.evaluate(() => engine.renderer.getContext().getError()), 0)
-  console.log('Recovered all seven damaged HTTP 200 textures during uninterrupted recording')
+  console.log('Recovered all', surfaces.length, 'damaged HTTP 200 textures during uninterrupted recording')
   assert.deepEqual(await p.evaluate(() => [info().sound.loaded, info().sound.unavailable]), [9, 0])
   assert.equal(transport, 2)
   await p.keyboard.down('w')
