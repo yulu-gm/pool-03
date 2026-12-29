@@ -23,6 +23,14 @@
 
 [前镜片](../src/transport.ts) 会记住从上一个房间带来的温度状态。走到蒸汽旁，起雾快，离开后散得慢。暂停会停住水膜和磁带的时间。随时可在暂停菜单切换「清晰画面」以观察建筑本身。酒店入口按 **B** 可暂时查看白模，再按一次恢复原画幅。
 
+## 4.2.1　鼠标环视
+
+[同一条鼠标轨迹的两次实机回放](https://github.com/yulu-gm/pool-03/releases/download/v4.2.1/POOL-03-turn-test.mp4)中，两边在第 3.60 秒都收到额外的 730 像素横向输入。4.2.0 把它算进目标朝向，按默认灵敏度额外转了约 85.3°。4.2.1 略过这个孤立的异常样本。此测试主动构造了异常，不记录玩家输入。
+
+[输入处理](../src/mouse.ts) 将普通小幅调整直接送给相机。单次大幅运动需要相邻样本的方向和量级支持。若浏览器提供合并前的输入且总量吻合，按细分样本处理，只计算一次。遇到窗口重定位或帧阻塞，单次极端值会被丢弃，仅保留一小段来不及送出的转动。锁定模式和拖拽模式分开读位移，见 [MDN 的相对移动说明](https://developer.mozilla.org/en-US/docs/Web/API/MouseEvent/movementX)和[合并事件说明](https://developer.mozilla.org/en-US/docs/Web/API/PointerEvent/getCoalescedEvents)。
+
+因此，在没有细分样本的设备上，极短且只上报一次的猛烈甩动也可能被滤掉。连续输入、键盘和手持惯性仍有各自的响应。查看物件时冻结隐藏朝向，保留移动退场和放下派工单的动作。
+
 ## 4.2　脚步怎样越过门槛
 
 落脚点决定鞋底接触的材质。脚边的墙和门洞决定第一批回声。更远的墙、顶棚和挑空部分决定剩下的声音能拖多久。
@@ -56,12 +64,14 @@
 ```sh
 npm run build
 npm run test:optics
+npm run test:turn
 npm run test:rooms
 npm run test:air
 npm run test:ambience
 npm run test:recording
 ```
 
+- `turn` 在 24 至 240 Hz 的渲染节奏下混入异常输入，检查方向和总转角。另在浏览器里实际点击、环视、拖拽、变焦、开柜和离开。
 - `optics` 使用正常行走碰撞通过入口，另测突然转身、近远切焦、蒸汽及改变分辨率。额外关闭浮点颜色缓冲扩展，检查高刷新率下的微小变化。
 - `rooms` 读取建筑几何，再给卷积器一个脉冲，比较 350 毫秒后的剩余能量。`ambience` 通过打包后的音频图混出一分钟，核对立体声、设备的位置、电话、落水时刻和静音。
 - `air` 关闭 DV，固定时间和光源，分别在有无浮尘、水珠的情况下采样画面。再以同一焦段看三扇窗，核对布料运动和剧情窗的静止区域。
@@ -72,6 +82,7 @@ npm run test:recording
 ```sh
 npx playwright-core install webkit
 node tools/camcorder-test.mjs --mobile
+node tools/turn-test.mjs --webkit
 node tools/air-test.mjs --mobile
 node tools/ambience-test.mjs --mobile
 node tools/record-size-test.mjs --mobile
@@ -81,4 +92,11 @@ node tools/record-size-test.mjs --mobile
 
 [放映页](https://pool-03.roomtone482.chatgpt.site/v42/)中的八段画面按预设路线在同一份 4.2 离线游戏里逐帧录制。移动和转动沿用游戏的物理、步态与镜头。脚步、机声和水声按同一时间轴用游戏音频图重新混出。没有外加音乐。下载的[高清版](https://github.com/yulu-gm/pool-03/releases/download/v4.2.0/POOL-03-V42.mp4)为 1440 × 1080，播放页用 960 × 720 的分片版。点章节名跳到短片相应片段，点箭头直接走进游戏。
 
-如果准备了同一剪辑的 60 秒分片 MP4，使用带 WebP 编码器的 FFmpeg 和 `npm run field-guide -- film.mp4` 可单独生成 `dist/v42/`，包括从片内提取的封面和双声道波形。游戏启动时不会加载这段视频。
+如果已有同一剪辑的 60 秒高清版，可用带 H.264、AAC 和 WebP 编码器的 FFmpeg 生成在线版。保留首轨视频、30 帧和原剪辑点。
+
+```sh
+ffmpeg -i POOL-03-V42.mp4 -map 0:v:0 -map 0:a:0 -vf scale=960:720 -c:v libx264 -pix_fmt yuv420p -b:v 2470k -g 30 -keyint_min 15 -c:a aac -b:a 180k -movflags +frag_keyframe+empty_moov+default_base_moof+negative_cts_offsets film.mp4
+npm run field-guide -- film.mp4
+```
+
+独立生成的 `dist/v42/` 包含从片内提取的封面和双声道波形。4.2.1 按原有关键帧分为八段，保留视频和声音解码时钟。支持分段播放时，跳到后半段会优先加载目标章节。兼容模式按顺序拼回同一份 MP4。游戏启动时不会加载这段视频。

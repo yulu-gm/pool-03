@@ -584,28 +584,21 @@
       </main>
     </div>
     <script>
-      const sections = [
-        [0, '188 中庭入口', 'threshold'],
-        [6.5, '办公区通风口', 'vents'],
-        [13.5, '501 门旁壁灯', 'sconce'],
-        [20, '七层连桥', 'bridge'],
-        [27.5, '509 号房', '509'],
-        [36, '南楼梯间', 'stairs'],
-        [42, '泵房回水管', 'risers'],
-        [50.5, '03 号池', ''],
-      ]
+      const sections = JSON.parse('__CHAPTERS__')
+      const segments = JSON.parse('__SEGMENTS__')
       const get = (id) => document.getElementById(id)
       const video = get('video'),
         play = get('play'),
         seek = get('seek'),
         veil = get('veil'),
         meter = get('progress')
-      const clip = '__CLIP__'
+      const init = Uint8Array.from(atob('__INIT__'), (x) => x.charCodeAt(0))
       const bytes = Number('__BYTES__')
-      const Source = window.MediaSource || window.ManagedMediaSource
       const type = 'video/mp4; codecs="avc1.__AVC__,mp4a.40.2"'
-      let progressive = !!Source?.isTypeSupported(type),
+      const Source = [window.MediaSource, window.ManagedMediaSource].find((s) => s?.isTypeSupported(type))
+      let progressive = !!Source,
         request = null,
+        prioritize = null,
         target = null,
         selected = -1,
         dragging = false
@@ -659,6 +652,7 @@
         get('loading').hidden = meter.hidden = true
       }
       function discard() {
+        prioritize = null
         request?.abort()
         request = null
         if (!video.hasAttribute('src')) return
@@ -668,6 +662,8 @@
         video.load()
       }
       function fail(decoding) {
+        // loadedmetadata may have consumed the chapter cue already.
+        target ??= Math.min(59.93, video.currentTime || Number(seek.value))
         if (decoding) progressive = false
         discard()
         expose('未能载入，点击重试')
@@ -679,8 +675,6 @@
           if (e.name === 'NotAllowedError') expose('点击继续播放')
         })
       }
-      // Static hosts may ignore Range. Append complete chunks to one native timeline.
-      // Without an MP4 MediaSource, load one seekable Blob instead.
       function waitFor(node, name, signal) {
         return new Promise((resolve, reject) => {
           const cancelled = () => reject(signal.reason)
@@ -695,10 +689,101 @@
           )
         })
       }
+      async function read(segment, signal, append, loaded) {
+        const response = await fetch(segment.url, { signal })
+        if (!response.ok) throw Error('Missing film')
+        if (!response.body?.getReader) {
+          const data = new Uint8Array(await response.arrayBuffer())
+          if (data.length !== segment.size) throw Error('Interrupted stream')
+          meter.value = loaded + data.length
+          if (!signal.aborted) await append(data)
+          return
+        }
+        const reader = response.body.getReader()
+        let size = 0
+        for (;;) {
+          const { value, done } = await reader.read()
+          if (done || signal.aborted) break
+          size += value.byteLength
+          meter.value = loaded + size
+          await append(value)
+        }
+        if (!signal.aborted && size !== segment.size) throw Error('Interrupted stream')
+      }
+
+      // Sites may serve an entire file even when a byte range was requested.
+      // Keep a single native timeline. On seek, replace only the current fetch.
+      async function streamFilm(signal) {
+        const stream = new Source()
+        video.disableRemotePlayback = Source === window.ManagedMediaSource
+        video.preload = 'auto'
+        const open = waitFor(stream, 'sourceopen', signal)
+        video.src = URL.createObjectURL(stream)
+        resume()
+        await open
+        stream.duration = 60
+        const buffer = stream.addSourceBuffer(type)
+        buffer.onerror = () => {
+          if (!signal.aborted) fail(true)
+        }
+        const append = (chunk) => {
+          buffer.appendBuffer(chunk)
+          return waitFor(buffer, 'updateend', signal)
+        }
+        await append(init)
+        const done = new Set()
+        let next = -1,
+          current,
+          loaded = init.length
+        signal.addEventListener('abort', () => current?.abort(), { once: true })
+        function missing(i) {
+          while (done.has(i)) i++
+          return i
+        }
+        prioritize = async (time) => {
+          let i = 0
+          while (segments[i + 1]?.time <= time) i++
+          i = missing(i)
+          if (next === i || signal.aborted) return
+          next = i
+          if (current) {
+            current.abort()
+            return
+          }
+          try {
+            while (next < segments.length) {
+              const segment = segments[next]
+              current = new AbortController()
+              try {
+                await read(segment, current.signal, append, loaded)
+              } catch (error) {
+                if (!current.signal.aborted) throw error
+              }
+              if (signal.aborted) return
+              if (current.signal.aborted) {
+                // No append is pending now. Drop any partial frame in the
+                // parser, retaining media already playable on this timeline.
+                if (stream.readyState === 'open') buffer.abort()
+                continue
+              }
+              loaded += segment.size
+              done.add(next)
+              next = missing(next + 1)
+            }
+            if (stream.readyState === 'open') stream.endOfStream()
+          } catch (error) {
+            if (!signal.aborted) fail(error instanceof DOMException)
+          } finally {
+            current = null
+          }
+        }
+        prioritize(target ?? video.currentTime)
+      }
       async function watch(at) {
         if (at !== undefined) {
           target = Math.min(at, 59.93)
           draw(target)
+          prioritize?.(target)
         }
         if (video.hasAttribute('src')) {
           cue()
@@ -715,49 +800,23 @@
         meter.max = bytes
         meter.value = 0
         try {
-          let stream, buffer
-          if (progressive) {
-            stream = new Source()
-            video.disableRemotePlayback = !window.MediaSource
-            video.preload = 'auto'
-            const open = waitFor(stream, 'sourceopen', signal)
-            video.src = URL.createObjectURL(stream)
-            resume()
-            await open
-            stream.duration = 60
-            buffer = stream.addSourceBuffer(type)
-            buffer.onerror = () => {
-              if (!signal.aborted) fail(true)
-            }
-          }
-          const response = await fetch(clip, { signal })
-          if (!response.ok) throw Error('Missing film')
-          const reader = response.body.getReader()
-          const parts = []
-          let size = 0
-          for (;;) {
-            const { value, done } = await reader.read()
+          if (progressive) return await streamFilm(signal)
+          // Without MP4 MediaSource, concatenate the original bytes into
+          // one seekable Blob, including the untouched terminal index.
+          const parts = [init]
+          let loaded = init.length
+          for (const segment of segments) {
+            await read(segment, signal, (chunk) => parts.push(chunk), loaded)
             if (signal.aborted) return
-            if (done) break
-            size += value.byteLength
-            meter.value = size
-            if (buffer) {
-              buffer.appendBuffer(value)
-              await waitFor(buffer, 'updateend', signal)
-            } else parts.push(value)
+            loaded += segment.size
           }
-          if (size !== bytes) throw Error('Interrupted stream')
-          if (stream) stream.endOfStream()
-          else {
-            video.src = URL.createObjectURL(new Blob(parts, { type: 'video/mp4' }))
-            resume()
-          }
+          video.src = URL.createObjectURL(new Blob(parts, { type: 'video/mp4' }))
+          resume()
         } catch (err) {
           if (!signal.aborted) fail(err instanceof DOMException)
-        } finally {
-          if (request === controller) request = null
         }
       }
+      video.onseeking = () => prioritize?.(video.currentTime)
       video.onloadedmetadata = cue
       video.onplaying = () => {
         veil.hidden = true

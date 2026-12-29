@@ -12,10 +12,45 @@ const ffmpeg = (...args) =>
   })
 
 const film = readFileSync(source)
-const init = film.subarray(0, film.indexOf('mdat'))
+const chapters = [
+  [0, '188 中庭入口', 'threshold'],
+  [6.5, '办公区通风口', 'vents'],
+  [13.5, '501 门旁壁灯', 'sconce'],
+  [20, '七层连桥', 'bridge'],
+  [27.5, '509 号房', '509'],
+  [36, '南楼梯间', 'stairs'],
+  [42, '泵房回水管', 'risers'],
+  [50.5, '03 号池', ''],
+]
+
+// This export has video first, tfdt v1 and offsets relative to each
+// moof. Do not cut into mdat or rebase either track's decode clock.
+const fragments = []
+const mdhd = film.indexOf('mdhd')
+assert(mdhd > 0 && film[mdhd + 4] === 0, 'Expected a version 0 video media header')
+const timescale = film.readUInt32BE(mdhd + 16)
+for (let p = 0; p < film.length;) {
+  const size = film.readUInt32BE(p)
+  assert(size >= 8 && p + size <= film.length)
+  if (film.toString('ascii', p + 4, p + 8) === 'moof') {
+    const moof = film.subarray(p, p + size)
+    const dt = moof.indexOf('tfdt'),
+      hd = moof.indexOf('tfhd')
+    assert(dt > 0 && moof[dt + 4] === 1 && hd > 0 && moof.readUInt32BE(hd + 4) & 0x20000)
+    const trun = moof.indexOf('trun')
+    assert(
+      trun > 0 && (moof.readUInt32BE(trun + 4) & 5) === 5 && !(moof.readUInt32BE(trun + 16) & 0x10000),
+      'Expected a sync sample at the start of each fragment'
+    )
+    fragments.push({ offset: p, time: Number(moof.readBigUInt64BE(dt + 8)) / timescale })
+  }
+  p += size
+}
+assert.equal(fragments[0]?.time, 0, 'Expected an fMP4 starting at time zero')
+const init = film.subarray(0, fragments[0].offset)
 const config = init.indexOf('avcC')
 assert.equal(init.toString('ascii', 4, 8), 'ftyp')
-assert(config > 0 && init.includes('mvex') && init.includes('mp4a') && init.includes('moof'))
+assert(config > 0 && init.includes('mvex') && init.includes('mp4a'))
 const profile = init.toString('hex', config + 5, config + 8)
 const poster = ffmpeg(
   '-ss',
@@ -55,12 +90,29 @@ function save(data, suffix) {
   writeFileSync('dist/v42/' + name, data)
   return name
 }
+// A chapter can begin inside a GOP. Start at its preceding sync frame
+// and retain the original chapter time for the player's precise seek.
+const cuts = chapters.map(([at]) => fragments.findLast((f) => f.time <= at))
+const segments = cuts.map(({ time, offset }, i) => {
+  const part = film.subarray(offset, cuts[i + 1]?.offset)
+  assert(part.length && chapters[i][0] - time < 1.1)
+  return { time, url: save(part, '.mp4'), size: part.length }
+})
+assert.equal(init.length + segments.reduce((n, s) => n + s.size, 0), film.length)
 const doc = readFileSync('tools/field-guide.html', 'utf8')
-  .replace('__CLIP__', save(film, '.mp4'))
+  .replace('__CHAPTERS__', JSON.stringify(chapters))
+  .replace('__SEGMENTS__', JSON.stringify(segments))
+  .replace('__INIT__', init.toString('base64'))
   .replaceAll('__POSTER__', save(poster, '.webp'))
   .replace('__BYTES__', String(film.length))
   .replace('__AVC__', profile)
   .replace('__WAVE__', path)
 assert(!/__[A-Z]+__/.test(doc))
 writeFileSync('dist/v42/index.html', doc)
-console.log('V4.2 walk, poster, index (bytes)', film.length, poster.length, Buffer.byteLength(doc))
+console.log(
+  'V4.2 walk (%d parts), poster, index (bytes)',
+  segments.length,
+  film.length,
+  poster.length,
+  Buffer.byteLength(doc)
+)

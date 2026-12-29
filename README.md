@@ -16,6 +16,12 @@
 
 如果想离线游玩，从 [Releases](https://github.com/yulu-gm/pool-03/releases/latest) 下载 **POOL-03.html**，用开启硬件加速、支持 WebGL 2 的浏览器打开。文件内含引擎、物理模块、贴图和声音。如果手机文件管理器禁止执行本地脚本，可以直接打开在线版。
 
+## 环视修复 · 4.2.1
+
+[修复前后实机对照，7.5 秒](https://github.com/yulu-gm/pool-03/releases/download/v4.2.1/POOL-03-turn-test.mp4) · [在 188 门口试转一圈](https://pool-03.roomtone482.chatgpt.site/?scene=threshold)
+
+鼠标环视时，偶发的异常位移曾经会让镜头突然甩向一侧。现在会核对相邻输入，保留连续快速转身。需要拖动环视的浏览器改用按下后的实际坐标差。双键交替松开后拖拽会结束，查看物件时也不会把转动留到退出特写的那一刻。默认灵敏度、轻微手持和变焦倍率保持原样。
+
 ## 走出连廊 · 4.1 与 4.2
 
 [**从暗处走进 188**](https://pool-03.roomtone482.chatgpt.site/?scene=threshold) · [听 509 号房](https://pool-03.roomtone482.chatgpt.site/?scene=509) · [南楼梯间](https://pool-03.roomtone482.chatgpt.site/?scene=stairs) · [泵房水管](https://pool-03.roomtone482.chatgpt.site/?scene=risers) · [办公室风口](https://pool-03.roomtone482.chatgpt.site/?scene=vents)
@@ -161,7 +167,7 @@ DV 会留下最多 17 张现场附照。点照片可以放大和单独保存，�
 
 在线版会核对 WebP 数据长度，并在下载或解码失败后重新请求。木纹、地毯等表面材质连续两次读取失败时，会先用内置的小图进入场馆，再在后台尝试换回原图。五张照明和阴影图需要完整数据，若重试后仍然无法读取，可用右上角「重新加载」。缺少某一种声音时，其余声音和拍摄功能仍可使用。
 
-4.2 离线 HTML 约 **26.84 MiB**。在线版的 13 张场景贴图、9 份声音、页面、样式与引擎原始大小合计约 **20.88 MiB**。短片、对照页与源码独立下载。对照页先读取一组大图和缩略图，点击「实机走拍」后才加载视频。
+4.2.1 离线 HTML 约 **26.84 MiB**。在线版的 13 张场景贴图、9 份声音、页面、样式与引擎原始大小合计约 **20.88 MiB**。短片、对照页与源码独立下载。对照页先读取一组大图和缩略图，点击「实机走拍」后才加载视频。
 
 [观看 47 秒实机短片《17 号带》](https://github.com/yulu-gm/pool-03/releases/download/v3.1.0/POOL-03-Tape-17.mp4) · 3.1 版，保留早期人物设定。
 
@@ -319,6 +325,7 @@ npm run build
 | `src/afterhours.ts`、`src/guide.ts` | 机关、往返电梯、地图与本地磁带相册 |
 | `src/swivel.ts` | 17 号柜门的转轴角度、转动时的碰撞和贴近镜头时的避让 |
 | `src/geometry.ts`、`src/fittings.ts` | 建筑网格与双套纹理坐标，扶手、挂绳、救生圈、更衣柜、淋浴器和导视 |
+| `src/mouse.ts` | 锁定模式下的相对位移、合并事件校验、异常样本过滤和每帧转向上限 |
 | `src/simulation.ts`、`src/handheld.ts` | 胶囊碰撞、台阶高度、步频、腕部惯性、呼吸、左右脚冲击和变焦马达 |
 | `src/water.ts` | 五处水域的水深与障碍物、波谱、传播和反射、透射与反射焦散、水下视深 |
 | `src/operator.ts`、`src/tracks.ts` | 持机者的投影、肘膝关节解算、水下影子位置和干地湿脚印 |
@@ -385,7 +392,7 @@ npm run build
 
 `npm run test:aisle` 检查办公室相遇时的间距、转向和可见时间。`npm run test:subtitles` 按 15、24、60 帧检查标牌可见性和移动时的短暂误识别，并校验物证与对白的时间码。
 
-`npm run test:optics` 检查走入中庭时的曝光、增益、近远切焦、无浮点缓冲的后备路径及镜头水汽。`npm run test:rooms` 和 `npm run test:ambience` 分别测试几何声场与成品混音。`npm run test:recording` 录制一段中途改变画幅与窗口大小的视频并回读解码。[复测步骤](docs/field.md)也包含 WebKit 和 FFmpeg 选项。
+`npm run test:turn` 检查鼠标环视、快速回头、异常位移、变焦、脱离指针锁定后的双键拖动和退出物件特写。`npm run test:air` 用无滤镜画面对照浮尘、窗帘和滴水。`npm run test:optics` 检查走入中庭时的曝光、增益、近远切焦、无浮点缓冲的后备路径及镜头水汽。`npm run test:rooms` 和 `npm run test:ambience` 分别测试几何声场与成品混音。`npm run test:recording` 录制一段中途改变画幅与窗口大小的视频并回读解码。[复测步骤](docs/field.md)也包含 WebKit 和 FFmpeg 选项。
 
 `npm run test:highlights` 针对干燥办公室和浸水办公室，分别在三种成像模式下对比急转前后的灯光。测试还会在固定机位检查灯具亮度和天花板上方是否出现偏移的光斑。三个卷门机位还会检查帘片下半部的异常高光。
 
