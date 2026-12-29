@@ -16,6 +16,7 @@ export type Surface = {
   phase: number
   bakeOnly?: boolean
   receiver?: string
+  poolStep?: 'run' | 'cheek' | 'landing' | 'mount'
 }
 export type AABB = [number, number, number, number]
 export type Opening = [center: number, width: number, spring: number, round?: boolean]
@@ -141,11 +142,16 @@ export const albedo: V[] = [
 ]
 const len = (a: V) => Math.hypot(...a)
 const skyColor: V = [2.35, 3.23, 4.45]
+// The two returned tube ends and alternate steps take the steel footplates.
+export const railSeat = (i: number, count: number) => i === 0 || i === count - 1 || i % 2 === 1
 export function buildPlan() {
   const faces: Surface[] = [],
     walls: AABB[] = [],
     water: AABB[] = [],
     steps: [...AABB, number][] = []
+  // Each tiled stair cheek blocks walking for its full length. For water
+  // and rail sockets it has the stepped top profile instead.
+  const curbs: { wall: AABB; tops: [...AABB, number][] }[] = []
   const lamps: { p: V; c: V; sz: [number, number] }[] = [],
     offices: AABB[] = []
   const screens: [Axis, number, number, number][] = []
@@ -740,32 +746,44 @@ export function buildPlan() {
   flat(west, east, north, lip, balcony, M.deck)
   steps.push([west, east, north, lip, balcony])
   side('x', lip, west, east, 0, balcony, 1, M.tile)
+  faces[faces.length - 1].poolStep = 'landing'
   // A long tiled stair and its reverse behind the partition. Solid sides and the rail share a footprint.
   function flight(a: number, b: number) {
     const rise = 0.18,
       run = 0.44,
       count = 18,
       start = lip + count * run
+    const cheeks: typeof curbs = [
+      { wall: [a - 0.24, a, lip - 0.12, start - 0.054], tops: [] },
+      { wall: [b, b + 0.24, lip - 0.12, start - 0.054], tops: [] },
+    ]
     for (let i = 0; i < count; i++) {
       const lo = lip + i * run,
         hi = lo + run,
         y = balcony - (i + 1) * rise
+      const runStart = faces.length
       if (i < count - 1) flat(a, b, lo, hi, y, M.deck)
       steps.push([a, b, lo, hi, y])
       if (i > 0) side('x', lo, a, b, y, y + rise, 1, M.tile)
-      for (const [l, r] of [
-        [a - 0.24, a],
-        [b, b + 0.24],
-      ]) {
+      const cheekStart = faces.length
+      for (const {
+        wall: [l, r],
+        tops,
+      } of cheeks) {
+        tops.push([l, r, lo, hi, y + 0.21])
         side('z', l, lo, hi, bottom, y + 0.21, -1, M.tile)
         side('z', r, lo, hi, bottom, y + 0.21, 1, M.tile)
         flat(l, r, lo, hi, y + 0.21, M.tile)
         side('x', hi, l, r, i === count - 1 ? bottom : y + 0.03, y + 0.21, 1, M.tile)
       }
+      for (let j = runStart; j < faces.length; j++)
+        faces[j].poolStep =
+          j < cheekStart ? 'run' : faces[j].n[1] > 0 && railSeat(i, count) ? 'mount' : 'cheek'
     }
-    for (const x of [a - 0.12, b + 0.12]) {
-      walls.push([x - 0.12, x + 0.12, lip - 0.12, start - 0.054])
-      thing('stairRail', [x, balcony, lip])
+    curbs.push(...cheeks)
+    for (const { wall } of cheeks) {
+      walls.push(wall)
+      thing('stairRail', [(wall[0] + wall[1]) / 2, balcony, lip])
     }
   }
   flight(-5.51, -1.49)
@@ -908,7 +926,7 @@ export function buildPlan() {
   buildAnnex({ flat, roof, side, block, arch, light, basin, stairs, fixture, steps, walls })
   const upperStart = faces.length
   upperWorks({ flat, roof, side, block }, faces, add)
-  return { faces, walls, water, steps, lamps, offices, prop, annexStart, upperStart, sets, screens }
+  return { faces, walls, water, steps, curbs, lamps, offices, prop, annexStart, upperStart, sets, screens }
 }
 export type Plan = ReturnType<typeof buildPlan>
 export const contains = (a: AABB, x: number, z: number) => x >= a[0] && x <= a[1] && z >= a[2] && z <= a[3]

@@ -35,6 +35,9 @@ async function boot() {
   const feature = [
     { name: 'threshold', caption: '05 层　中庭入口', pose: [13.88, 27.14, -2.837, 0.118, 0] },
     { name: 'pbx', caption: '06 层　电话交换机房', pose: [52.17, 7.35, 2.222, -0.175, 1] },
+    { name: '704', caption: '07 层　704 设备间', pose: [33.111, 27.613, 2.388, -0.106, 2] },
+    { name: 'service', caption: '07 层　188 检修走道', pose: [22.88, 27.921, 2.17, -0.072, 2] },
+    { name: 'eaststeps', caption: '01 号池　浸水办公区东梯', pose: [7.404, -40.449, -1.028, -0.107, 0] },
     { name: 'risers', caption: '02 层　管道间', pose: [42.44, 21.99, -0.329, 0.006, 0] },
     { name: 'stairs', caption: '07 层　南梯间', pose: [37.38, 30.82, -1.92, -0.063, 2] },
     { name: 'vents', caption: '办公区　通风口', pose: [21, -4.6, 0, 0.12, 0] },
@@ -59,7 +62,7 @@ async function boot() {
   // Apply the chosen aspect before WebGL measures the viewfinder for the first time.
   const picture = select('picture')
   const steady = select('steady')
-  const hotelStudy = feature && !['risers', 'stairs', 'vents'].includes(feature.name)
+  const hotelStudy = feature && !['risers', 'stairs', 'vents', '704', 'service', 'eaststeps'].includes(feature.name)
   if (feature) {
     if (hotelStudy) picture.add(new Option('酒店白模 · B', 'clay'))
     const view =

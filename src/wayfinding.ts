@@ -139,7 +139,9 @@ export function mountedSigns(k: Kit, stage: number) {
     const h = Math.min(0.466, w * (w < 0.5 ? 0.439 : 0.297))
     const pixels = w < 0.5 ? 192 : w > 1.7 ? 404 : w > 1.29 ? 344 : 300
     const art = face(title, legend, arrow, red ? clay : enamel, pixels, h / w)
-    k.at(pos, heading, () => escutcheon(k, art, w, h, hung))
+    const mount = () => k.at(pos, heading, () => escutcheon(k, art, w, h, hung))
+    if (sign.level === 2 && pos[2] > 29.7 && heading === pi) k.lining(pos[0], mount)
+    else mount()
   }
 }
 

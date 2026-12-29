@@ -16,6 +16,9 @@ import {
   rackRows,
   ductRuns,
   bridgeDoors,
+  serviceLining,
+  servicePassages,
+  passageHeight,
   bridgeRails,
   bounds,
   type Edge,
@@ -118,13 +121,10 @@ export function upperWorks(
   // The south wall of the light well is set back behind the last riser.
   side('x', 26.28, 32.84, 35.52, soffit, top, -1, M.cement)
   for (const p of partitions[2]) solid(p, top, ridge, M.distemper, false)
-  for (const p of [
-    [23.44, 23.65, 27.03, 29.02],
-    [29.74, 29.92, 27.62, 29.32],
-  ] as AABB[])
-    solid(p, top + 2.37, ridge, M.distemper)
-  side('x', 29.94, 36.59, 38.346, top + 2.46, ridge, -1, M.distemper)
-  for (const x of bridgeDoors) side('x', 29.94, x - 0.83, x + 0.83, top + 2.27, ridge, -1, M.distemper)
+  for (const p of servicePassages) solid(p, top + passageHeight, ridge, M.distemper)
+  side('x', serviceLining, 36.59, 38.346, top + 2.46, ridge, -1, M.distemper)
+  for (const x of bridgeDoors)
+    side('x', serviceLining, x - 0.83, x + 0.83, top + 2.27, ridge, -1, M.distemper)
   for (const e of bridgeRails) edge({ ...e, sign: -e.sign }, top - 0.178, top, M.bridge)
   // Opal roof, dark mullions and suspended tie beams.
   flat(...rooflight, ridge, M.skylit, -1, [1.84, 2.615, 3.22])

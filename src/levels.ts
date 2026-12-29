@@ -22,6 +22,17 @@ export const well: AABB = [52.536, 58.89, -18.65, -7.42]
 export const rooflight: AABB = [32.84, 38.15, 16.2, 26.28]
 export const passage: AABB = [36.59, 38.346, 29.94, 30.01]
 export const bridgeDoors = [11.4825, 19.4175]
+// The courtyard face is at z = 29.94. A separate lining and its cavity
+// keep exterior cills, flashing and window rebates behind the plaster.
+export const serviceLining = 29.896
+export const plantDoors = [14.56, 20.951, 25.7, 31.91]
+export const plantDoorDatum = serviceLining - 0.018
+// The head, jambs, saddle and the opening in the wall use the same survey.
+export const servicePassages: AABB[] = [
+  [23.44, 23.65, 27.03, 29.02],
+  [29.74, 29.92, 27.62, 29.32],
+]
+export const passageHeight = 2.37
 export const crossway: AABB[] = [
   [10.38, 12.62, 29.94, 36.84],
   [18.27, 20.52, 29.94, 36.84],
@@ -135,7 +146,10 @@ export const perimeters = [1, 2].map((f) => {
   return outline(outlineRects).flatMap((e) => {
     if (!e.horizontal || e.at !== 29.94) return [e]
     let pieces = trim(e, passage[0], passage[1])
-    if (f === 2) for (const x of bridgeDoors) pieces = pieces.flatMap((s) => trim(s, x - 0.83, x + 0.83))
+    if (f === 2) {
+      for (const x of bridgeDoors) pieces = pieces.flatMap((s) => trim(s, x - 0.83, x + 0.83))
+      return pieces.map((s) => ({ ...s, at: serviceLining }))
+    }
     return pieces
   })
 })
@@ -154,10 +168,10 @@ export const partitions: AABB[][] = [
     [38.73, 40.42, 16.1, 16.32],
   ],
   [
-    [23.44, 23.65, 26.28, 27.03],
-    [23.44, 23.65, 29.02, 29.94],
-    [29.74, 29.92, 26.28, 27.62],
-    [29.74, 29.92, 29.32, 29.94],
+    ...servicePassages.flatMap(([a, b, lo, hi]): AABB[] => [
+      [a, b, 26.28, lo],
+      [a, b, hi, 29.94],
+    ]),
     [38.15, 38.56, 16.1, 16.3],
   ],
 ]

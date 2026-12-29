@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Plan } from './plan'
+import { serviceLining } from './levels'
 import atlas from '../assets/atlas.json'
 
 // The outer skin and every fitting attached to it see the same baked
@@ -7,6 +8,7 @@ import atlas from '../assets/atlas.json'
 // need the same shadow. Projection is done once, during mesh assembly.
 export function equipmentCharts(plan?: Plan) {
   const charts = new Map<string, ReturnType<typeof patch>[]>()
+  const landing: { left: number; right: number; panel: ReturnType<typeof patch> }[] = []
   function patch(i: number, f: Plan['faces'][number]) {
     const [x, y, w, h] = atlas.rects[i]
     const p = new T.Vector3(...f.p)
@@ -19,6 +21,9 @@ export function equipmentCharts(plan?: Plan) {
   }
   if (plan)
     for (const [i, f] of plan.faces.entries()) {
+      if (f.p[2] === serviceLining && f.n[2] < -0.99 && f.v[1] > 0) {
+        landing.push({ left: f.p[0], right: f.p[0] + f.u[0], panel: patch(i, f) })
+      }
       if (!f.receiver) continue
       const set = charts.get(f.receiver) ?? []
       set.push(patch(i, f))
@@ -43,6 +48,24 @@ export function equipmentCharts(plan?: Plan) {
       draw()
       active = last
       face = k
+    }
+    // The front of the service landing sees the corridor, while the backs
+    // of its jambs face the sunlit court. Use the wall or lintel supporting
+    // each assembly, including protruding lettering, locks and louvres.
+    let lined = false
+    function lining(x: number, draw: () => void) {
+      const prior = active,
+        savedFace = face,
+        savedLining = lined
+      const wall = landing.find((w) => x >= w.left && x <= w.right)
+      if (plan && !wall) throw Error('No backing on the service walk at ' + x)
+      active = wall ? [wall.panel] : undefined
+      face = 0
+      lined = true
+      draw()
+      active = prior
+      face = savedFace
+      lined = savedLining
     }
     // An axis-aligned box has separate vertices on all six faces. Select
     // the chart once per hard normal. Curved details share a single parent
@@ -93,7 +116,7 @@ export function equipmentCharts(plan?: Plan) {
       values.length = 0
       g.setAttribute('equipment', new T.BufferAttribute(result, 4, true))
     }
-    return { project, sample, apply }
+    return { project, sample, apply, lining, onLining: () => lined }
   }
   return sheet
 }

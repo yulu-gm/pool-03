@@ -1111,6 +1111,7 @@ export function atelier(uniforms: Uniforms, plan?: Plan) {
       normal.getNormalMatrix(frame)
       const e = frame.elements
       if (
+        !chart.onLining() &&
         inInn(e[12], e[13], e[14]) &&
         m !== 85 &&
         m !== 5 &&
@@ -1284,6 +1285,7 @@ export function atelier(uniforms: Uniforms, plan?: Plan) {
     return {
       at,
       project: chart.project,
+      lining: chart.lining,
       add,
       ball,
       box,

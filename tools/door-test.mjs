@@ -3,6 +3,8 @@ import { build } from 'esbuild'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { court } from '../src/courtLayout.ts'
+import { bridgeDoors, plantDoors, plantDoorDatum, serviceLining, servicePassages } from '../src/levels.ts'
+import { STOREY } from '../src/towers.ts'
 import { buildPlan } from '../src/plan.ts'
 
 // Use the contact baker's drawing sink. Font coverage does not affect the triangles.
@@ -12,6 +14,8 @@ Object.assign(globalThis, { Path2D: class {}, document: { createElement: () => (
 const code = await build({
   stdin: {
     contents: `
+      export { mechanicalDoor } from './mechanical.ts'
+      export { servicePassage, walkPortal } from './walkPortal.ts'
       export { atelier } from './workshop.ts'
       export { rainLeader } from './rainLeader.ts'
       export { hotel } from './hotel.ts'
@@ -25,7 +29,17 @@ const code = await build({
   format: 'esm',
   bundle: true,
 })
-const { atelier, hotel, atrium, rainLeader, millwork, passageFinish } = await import(
+const {
+  mechanicalDoor,
+  walkPortal,
+  servicePassage,
+  atelier,
+  hotel,
+  atrium,
+  rainLeader,
+  millwork,
+  passageFinish,
+} = await import(
   'data:text/javascript;base64,' + Buffer.from(code.outputFiles[0].contents).toString('base64')
 )
 
@@ -59,35 +73,39 @@ for (const o of [
     millwork(k, o)
   })
 }
-const mesh = k.finish()
-const {
-  attributes: { position, coating },
-  index,
-} = mesh.geometry
-const faces = new Map()
-for (let i = 0; i < index.count; i += 3) {
-  const ids = [0, 1, 2].map((j) => index.getX(i + j))
-  const xyz = ids.map((id) => [position.getX(id), position.getY(id), position.getZ(id)])
-  const axis = [0, 1, 2].find((axis) => xyz.every((v) => Math.abs(v[axis] - xyz[0][axis]) < 0.000005))
-  if (axis === undefined) continue
-  const tri = xyz.map((p) => [p[(axis + 1) % 3], p[(axis + 2) % 3]])
-  const [[a, b], [c, d], [e, f]] = tri
-  const area = (c - a) * (f - b) - (e - a) * (d - b)
-  if (Math.abs(area) < 1e-6) continue
-  const plane = xyz[0][axis]
-  const key = [axis, Math.sign(area), Math.round(plane * 1e5)].join('/')
-  const group = faces.get(key) ?? []
-  const x0 = Math.min(a, c, e),
-    x1 = Math.max(a, c, e),
-    y0 = Math.min(b, d, f),
-    y1 = Math.max(b, d, f)
-  for (const other of group) {
-    if (x1 <= other.x0 || other.x1 <= x0 || y1 <= other.y0 || other.y1 <= y0) continue
-    assert.ok(!overlaps(tri, other.tri), 'Overlapping door surfaces on ' + key + ' at ' + tri[0])
+const faces = checkPlanes(k.finish())
+function checkPlanes(mesh) {
+  const {
+    attributes: { position, coating },
+    index,
+  } = mesh.geometry
+  const faces = new Map()
+  for (let i = 0; i < index.count; i += 3) {
+    const ids = [0, 1, 2].map((j) => index.getX(i + j))
+    const xyz = ids.map((id) => [position.getX(id), position.getY(id), position.getZ(id)])
+    const axis = [0, 1, 2].find((axis) => xyz.every((v) => Math.abs(v[axis] - xyz[0][axis]) < 0.000005))
+    if (axis === undefined) continue
+    const tri = xyz.map((p) => [p[(axis + 1) % 3], p[(axis + 2) % 3]])
+    const [[a, b], [c, d], [e, f]] = tri
+    const area = (c - a) * (f - b) - (e - a) * (d - b)
+    if (Math.abs(area) < 1e-6) continue
+    const plane = xyz[0][axis]
+    const key = [axis, Math.sign(area), Math.round(plane * 1e5)].join('/')
+    const group = faces.get(key) ?? []
+    const x0 = Math.min(a, c, e),
+      x1 = Math.max(a, c, e),
+      y0 = Math.min(b, d, f),
+      y1 = Math.max(b, d, f)
+    for (const other of group) {
+      if (x1 <= other.x0 || other.x1 <= x0 || y1 <= other.y0 || other.y1 <= y0) continue
+      assert.ok(!overlaps(tri, other.tri), 'Overlapping door surfaces on ' + key + ' at ' + tri[0])
+    }
+    group.push({ tri, plane, x0, x1, y0, y1, material: coating.getX(ids[0]) })
+    faces.set(key, group)
   }
-  group.push({ tri, plane, x0, x1, y0, y1, material: coating.getX(ids[0]) })
-  faces.set(key, group)
+  return faces
 }
+
 // The contact receiver must lie in front of *all* the wooden fields. A
 // decorative quad hiding the baked patch only from straight on can flicker.
 const patches = studio.ambient.layout().surfaces
@@ -179,3 +197,33 @@ for (const side of flanks) {
   for (const dz of [-court.lampZ, court.lampZ]) assert.ok(blocked(court.x + s * court.bollard, court.z + dz))
 }
 console.log('Inward-facing seats, pipe clearances at', panes.length, 'windows and bollard collisions passed')
+
+// Test the actual installed meshes. Each door receives the wall behind it,
+// including the louvres, hinges and lock. Only the portal can reach the
+// other side of the plaster and pick up light from the court.
+const works = atelier({}, plan)
+const serviceFloor = STOREY * 2
+for (const [i, x] of plantDoors.entries()) {
+  const room = works.kit()
+  room.lining(x, () => room.at([x, serviceFloor, plantDoorDatum], Math.PI, () => mechanicalDoor(room, i)))
+  const mesh = room.finish()
+  const g = mesh.geometry
+  g.computeBoundingBox()
+  assert.ok(Math.abs(g.boundingBox.max.z - serviceLining) < 0.00001)
+  assert.ok(Math.abs(g.boundingBox.max.x - x - 0.592) < 0.00001)
+  const { equipment } = g.attributes
+  for (let j = 0; j < equipment.count; j++)
+    assert.ok(equipment.getY(j) > 0 && equipment.getZ(j) > 0.26, 'Missing wall irradiance on ' + (701 + i))
+  checkPlanes(mesh)
+}
+for (const x of bridgeDoors) {
+  const frame = works.kit()
+  walkPortal(frame, x, serviceFloor)
+  checkPlanes(frame.finish())
+}
+for (const opening of servicePassages) {
+  const frame = works.kit()
+  servicePassage(frame, opening, serviceFloor)
+  checkPlanes(frame.finish())
+}
+console.log('Plant doors, two-way casings and service walk frames passed')

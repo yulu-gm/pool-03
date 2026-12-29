@@ -17,7 +17,8 @@ const limit = (v: number) => Math.max(0, Math.min(1, v))
 
 // Red is water depth in metres. Green is a small signed-distance band at the
 // banks. BA point away from the coping. Obstacles include the submerged piers.
-function bathymetry(plan: Plan, n: number) {
+export function bathymetry(plan: Plan, mobile: boolean) {
+  const n = mobile ? 832 : 1280
   const pixels = new Uint8Array(n * n * 4)
   const unit = extent / n
   for (const [id, rect] of plan.water.entries()) {
@@ -28,6 +29,16 @@ function bathymetry(plan: Plan, n: number) {
       x1 > a - 0.01 && x0 < b + 0.01 && z1 > c - 0.01 && z0 < d + 0.01
     const walls = plan.walls.filter(intersects)
     const steps = plan.steps.filter(intersects)
+    // The rail still stops the walker over the flooded sockets. End the
+    // hydraulic bank at the last dry riser so the waves continue over them.
+    for (const { wall, tops } of plan.curbs) {
+      const index = walls.indexOf(wall)
+      if (index < 0) continue
+      const wet = tops.filter((top) => top[4] < SEA)
+      if (!wet.length) continue
+      walls[index] = [wall[0], wall[1], wall[2], wet[0][2]]
+      steps.push(...wet)
+    }
     const lowZ = Math.floor(oz / unit),
       endZ = Math.ceil((d - c + oz) / unit)
     const lowX = Math.floor(ox / unit),
@@ -83,7 +94,8 @@ function bathymetry(plan: Plan, n: number) {
   const t = new T.DataTexture(pixels, n, n)
   t.minFilter = t.magFilter = T.LinearFilter
   t.needsUpdate = true
-  return t
+  const offsets = islands.map(([x, y], i) => new T.Vector2(x - plan.water[i][0], y - plan.water[i][2]))
+  return { depth: t, unit, n, offsets }
 }
 
 // Analytic surface spectrum. Each harmonic has its own gravity/capillary dispersion.
@@ -310,13 +322,10 @@ function makeBands() {
 }
 export function createWater(renderer: T.WebGLRenderer, plan: Plan, u: Params, mobile: boolean, hdr: boolean) {
   const viewAxis = new T.Vector3()
-  const n = mobile ? 832 : 1280
-  const unit = extent / n,
-    cellRate = mobile ? 53 : 74
+  const { depth, unit, n, offsets } = bathymetry(plan, mobile)
+  const cellRate = mobile ? 53 : 74
   const h = 1 / cellRate
   const strength = ((1.27 * h) / unit) ** 2
-  const depth = bathymetry(plan, n)
-  const offsets = islands.map(([x, y], i) => new T.Vector2(x - plan.water[i][0], y - plan.water[i][2]))
   const target = (size: number, float: boolean, mip = false) => {
     const rt = new T.WebGLRenderTarget(size, size, {
       type: float && hdr ? T.HalfFloatType : T.UnsignedByteType,

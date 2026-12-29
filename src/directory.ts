@@ -1,4 +1,4 @@
-import { bridgeDoors } from './levels'
+import { bridgeDoors, serviceLining, plantDoorDatum, plantDoors } from './levels'
 import { STOREY } from './towers'
 import type { Plan, V } from './plan'
 
@@ -124,12 +124,12 @@ function directory() {
     '07 层　188 中庭、休息室',
     'U'
   )
-  add(2, 2, [39.116, t + 1.532, 29.94], pi, 1.024, '06', 'PBX    /    B1', '06 层　总机、B1', 'D')
+  add(2, 2, [39.116, t + 1.532, serviceLining], pi, 1.024, '06', 'PBX    /    B1', '06 层　总机、B1', 'D')
   for (const x of bridgeDoors)
-    add(3, 2, [x, t + 2.569, 29.94], pi, 1.117, '188', 'SERVICE WALK', '188 中庭　检修走道', '', true)
-  for (const [i, x] of [14.56, 20.951, 25.7, 31.91].entries()) {
+    add(3, 2, [x, t + 2.569, serviceLining], pi, 1.117, '188', 'SERVICE WALK', '188 中庭　检修走道', '', true)
+  for (const [i, x] of plantDoors.entries()) {
     const n = String(701 + i)
-    add(4, 2, [x, t + 1.607, 29.832], pi, 0.435, n, 'MECHANICAL', n + ' 设备间')
+    add(4, 2, [x, t + 1.607, plantDoorDatum - 0.046], pi, 0.435, n, 'MECHANICAL', n + ' 设备间')
   }
   add(4, 2, [31.939, t + 1.63, 26.28], 0, 1.38, '188', 'WEST CATWALK', '188 中庭　西侧检修走道', 'L')
   return list

@@ -16,6 +16,7 @@ import { condensation } from './condensation'
 import { airCycle } from './airCycle'
 import { particles } from './particles'
 import { bead } from './seep'
+import { stairLights } from './stairRail'
 import { makeFittings } from './fittings'
 import { behindWall, spatialBatches } from './batches'
 import { architecture } from './geometry'
@@ -311,7 +312,10 @@ export async function createRenderer(
   const marks = tracks(plan)
   Object.assign(u, shadowBody.uniforms, marks.uniforms)
   const water = createWater(renderer, plan, u, mobile, hdr)
+  const lights = stairLights(plan)
+  Object.assign(u, lights)
   const mat = shader(u, buildingFrag, buildingVert)
+  mat.defines.PANELS = lights.stairLamps.value.length
   const room = new T.Mesh(architecture(plan, false), mat),
     sky = new T.Mesh(architecture(plan, true), mat)
   room.layers.enable(1)
@@ -323,7 +327,7 @@ export async function createRenderer(
     annex = spatialBatches(other, plan, true)
   scene.add(dry.root, sky, annex.root)
   u.tEnv = val(null)
-  const furniture = spatialBatches(makeFittings(plan, u), plan)
+  const furniture = spatialBatches(makeFittings(plan, u, lights), plan)
   const fittings = furniture.root
   scene.add(fittings)
   const shadow = makeShadow(renderer, scene, u.toSun.value, u.sunMatrix.value, depthSize)
@@ -683,7 +687,7 @@ export async function createRenderer(
     u.flash.value = light
     const cycle = airCycle(now)
     u.air.value = cycle.air
-    u.drift.value=cycle.drift
+    u.drift.value = cycle.drift
     u.flicker.value =
       cycle.ballast +
       Math.sin(now * 13.5) * 0.004 +

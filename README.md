@@ -16,6 +16,16 @@
 
 如果想离线游玩，从 [Releases](https://github.com/yulu-gm/pool-03/releases/latest) 下载 **POOL-03.html**，用开启硬件加速、支持 WebGL 2 的浏览器打开。文件内含引擎、物理模块、贴图和声音。如果手机文件管理器禁止执行本地脚本，可以直接打开在线版。
 
+## 检修走道与浸水东梯 · 4.2.3
+
+[704 设备间](https://pool-03.roomtone482.chatgpt.site/?scene=704) · [188 检修走道](https://pool-03.roomtone482.chatgpt.site/?scene=service) · [浸水办公室东梯](https://pool-03.roomtone482.chatgpt.site/?scene=eaststeps) · [15 秒同机位对照](https://github.com/yulu-gm/pool-03/releases/download/v4.2.3/POOL-03-Landings.mp4)
+
+从 704 门前侧身走过，可以看见百叶的折边和闭门器的连杆。沿设备走廊走到 188 入口，留意 702 号门和对面的日光。到东梯后，从侧面看扶手怎样弯入水中。沿着水线走几步，还能看见下方的固定螺栓。
+
+![07 层设备走廊同机位对照，左侧为旧版，右侧是修复后的 702 号门和中庭内墙](docs/landing-423.webp)
+
+三个地点都从 4:3 老 DV 开始。想看清砖缝和金属表面，可在暂停菜单的「成像」里选择「清晰画面 · 无滤镜」，或[直接关闭东梯的 DV 效果](https://pool-03.roomtone482.chatgpt.site/?scene=eaststeps&view=clean)。[建模与复测记录](docs/field.md)
+
 ## 机房跳线 · 4.2.2
 
 [站在 06 层机房门口](https://pool-03.roomtone482.chatgpt.site/?scene=pbx) · [8 秒移动对照](https://github.com/yulu-gm/pool-03/releases/download/v4.2.2/POOL-03-PBX.mp4)
@@ -173,7 +183,7 @@ DV 会留下最多 17 张现场附照。点照片可以放大和单独保存，�
 
 在线版会核对 WebP 数据长度，并在下载或解码失败后重新请求。木纹、地毯等表面材质连续两次读取失败时，会先用内置的小图进入场馆，再在后台尝试换回原图。五张照明和阴影图需要完整数据，若重试后仍然无法读取，可用右上角「重新加载」。缺少某一种声音时，其余声音和拍摄功能仍可使用。
 
-4.2.1 离线 HTML 约 **26.84 MiB**。在线版的 13 张场景贴图、9 份声音、页面、样式与引擎原始大小合计约 **20.88 MiB**。短片、对照页与源码独立下载。对照页先读取一组大图和缩略图，点击「实机走拍」后才加载视频。
+4.2.3 离线 HTML 约 **26.89 MiB**。在线版的 13 张场景贴图、9 份声音、页面、样式与引擎原始大小合计约 **20.92 MiB**，另有约 302 KiB 的预览封面。短片、对照页与源码独立下载。对照页先读取一组大图和缩略图，点击「实机走拍」后才加载视频。
 
 [观看 47 秒实机短片《17 号带》](https://github.com/yulu-gm/pool-03/releases/download/v3.1.0/POOL-03-Tape-17.mp4) · 3.1 版，保留早期人物设定。
 
@@ -402,7 +412,7 @@ npm run build
 
 `npm run test:highlights` 针对干燥办公室和浸水办公室，分别在三种成像模式下对比急转前后的灯光。测试还会在固定机位检查灯具亮度和天花板上方是否出现偏移的光斑。三个卷门机位还会检查帘片下半部的异常高光。
 
-先运行 `npm run build`，再用 `npm run test:surfaces` 在 1120 × 840 和 640 × 480 下检查 06 入口地砖的反光、两排柜门和线槽的明暗、坡道蛛网的覆盖范围、卷门漏光随距离的变化，以及 B3 绿漆的周期性。对照帧与统计量保存在 `checks/surfaces-chrome/`。
+先运行 `npm run build`，再用 `npm run test:surfaces` 在 1120 × 840 和 640 × 480 下检查 06 入口地砖的反光、两排柜门和线槽的明暗、坡道蛛网的覆盖范围、卷门漏光随距离的变化，以及 B3 绿漆的周期性。同一组测试还会复拍 07 层门牌、188 检修走道内墙和浸水东梯的浅角度反光。对照帧与统计量保存在 `checks/surfaces-chrome/`。运行 `node tools/surface-test.mjs --webkit` 可用 WebKit 复测。
 
 `npm run test:details` 检查电闸、磁带进出、电视指示灯、前台铜铃、仪表、电梯楼层、蜡烛和淋浴滴水的状态变化，并验证局部阴影和印刷图集。
 

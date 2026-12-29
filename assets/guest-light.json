@@ -1,14 +1,14 @@
 {
   "width": 4096,
   "shell": 2053,
-  "panels": 47268,
-  "flat": 2789,
-  "used": 12314260,
-  "vertices": 981465,
-  "height": 3029,
-  "count": 1170537,
-  "signature": 1170988829,
-  "triangles": 987882,
-  "islands": 1028960,
+  "panels": 47172,
+  "flat": 2784,
+  "used": 12290208,
+  "vertices": 979709,
+  "height": 3024,
+  "count": 1168397,
+  "signature": 3203426910,
+  "triangles": 986602,
+  "islands": 1027108,
   "leaves": 494
 }

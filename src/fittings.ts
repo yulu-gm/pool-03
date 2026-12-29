@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import type { Plan, V } from './plan'
 import atlas from '../assets/atlas.json'
 import { lightCommon } from './surfaces'
+import { stairLights, stairRail, stairSteel } from './stairRail'
 
 import { apparentPosition } from './water'
 const vert =
@@ -21,6 +22,7 @@ void main(){
 `
 const frag =
   lightCommon +
+  stairSteel +
   /* glsl */ `
 uniform sampler2D tLabels,tLight,tCeramic;
 uniform samplerCube tEnv;
@@ -120,7 +122,9 @@ void main(){
  vec3 r=reflect(-V,normalize(n+.018*micro));
  float f0=pow(sat(1.-abs(dot(V,n))),4.);
  vec3 outColor=l*c*(.95+.133*micro.g+.087*dirt);
- if((m>0.9&&m<2.1)||pipe){
+ if(m>8.5){
+   outColor=stairMetal(P,n,V,c,texCoord,m,sun,torch(P,n));
+ }else if((m>0.9&&m<2.1)||pipe){
    float polish=pipe?.854-.19*weather:(m<1.5?.83:.437);
    vec3 sampleDir=r;
    if(P.x<10.&&P.x> -10.&&P.z> -9.&&P.z<12.){
@@ -175,7 +179,7 @@ const clamp = (v: number) => Math.max(0, Math.min(v, 1))
 const v3 = (v: V) => new T.Vector3(...v)
 const size2 = (v: V) => v[0] * v[0] + v[1] * v[1] + v[2] * v[2]
 
-export function makeFittings(plan: Plan, uniforms: Record<string, T.IUniform>) {
+export function makeFittings(plan: Plan, uniforms: Record<string, T.IUniform>, lights = stairLights(plan)) {
   const vs: number[] = [],
     ns: number[] = [],
     uv: number[] = [],
@@ -371,30 +375,7 @@ export function makeFittings(plan: Plan, uniforms: Record<string, T.IUniform>) {
         break
       }
       case 'stairRail': {
-        tube(
-          [
-            [0, 0.15, -0.08],
-            [0, 0.658, -0.08],
-            [0, 0.832, -0.043],
-            [0, 0.88, 0.047],
-            [0, 0.847, 0.201],
-            [0, -2.215, 7.678],
-            [0, -2.311, 7.817],
-            [0, -2.424, 7.865],
-            [0, -3.03, 7.865],
-          ],
-          0.028,
-          chrome,
-          1,
-          90,
-          16
-        )
-        for (let i = 2; i <= 16; i += 2) {
-          let y = 0.21 - i * 0.18,
-            z = 0.44 * i - 0.221
-          cylinder([0, y + 0.41, z], 0.018, 0.82, steel)
-          foot(0, y, z)
-        }
+        stairRail(plan, p, add)
         break
       }
       case 'ladder': {
@@ -675,9 +656,14 @@ export function makeFittings(plan: Plan, uniforms: Record<string, T.IUniform>) {
   const mesh = new T.Mesh(
     geometry,
     new T.ShaderMaterial({
+      defines: { PANELS: lights.stairLamps.value.length },
       vertexShader: vert,
       fragmentShader: frag,
-      uniforms: { ...uniforms, tLabels: { value: labelTex } },
+      uniforms: {
+        ...uniforms,
+        ...lights,
+        tLabels: { value: labelTex },
+      },
     })
   )
   mesh.layers.enable(1)

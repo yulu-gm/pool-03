@@ -5,6 +5,8 @@ import { glassOrigin, masonry } from './reveals'
 import { guestCharts, innTexel } from './innCharts'
 import atlas from '../assets/atlas.json'
 
+const poolFinish = { run: -1, cheek: -2, landing: -3, mount: -4 } as const
+
 // Every quad has metric surface coordinates and a second, independently packed lightmap.
 export function architecture(plan: Plan, glass: boolean, night = false) {
   const charts = night ? guestCharts(plan).walls : undefined
@@ -23,6 +25,9 @@ export function architecture(plan: Plan, glass: boolean, night = false) {
     const [x, y, w, h] = atlas.rects[id]
     const { u, v, n } = f
     const p = glassOrigin(f)
+    // The last channel selects the tile layout, independently of face
+    // length. A curb return must never inherit the tread's nosing.
+    const finish = f.bend ? 1 : f.poolStep ? poolFinish[f.poolStep] : 0
     const U = mag(u),
       V = mag(v),
       c = mag(f.emit) > 0 ? f.emit : albedo[f.m]
@@ -46,7 +51,7 @@ export function architecture(plan: Plan, glass: boolean, night = false) {
           (x + 0.5 + s * (w - 1)) / atlas.width,
           (y + 0.5 + t * (h - 1)) / (night ? atlas.nightHeight : atlas.height)
         )
-      info.push(f.m, s, t, f.bend ? 1 : 0)
+      info.push(f.m, s, t, finish)
       tint.push(...c)
       return i
     }

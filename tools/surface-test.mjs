@@ -46,7 +46,7 @@ try {
         let t = 10.123
         function shoot(p, name, dt = 10) {
           const [x, y, z, yaw, pitch, angle = 66, lamp = 0] = p
-          if (dt > 1) walker.moveTo(x, z, yaw, pitch, y > 4 ? 1 : 0)
+          if (dt > 1) walker.moveTo(x, z, yaw, pitch, y > 8 ? 2 : y > 4 ? 1 : 0)
           shotFrame([x, y, z, yaw, pitch, 0, angle, 0, lamp], t, dt)
           t += 1 / 30
           g.drawImage(screen, 0, 0, w, h)
@@ -105,14 +105,13 @@ try {
             i === 4 ? 'leads' : '',
             i ? 1 / 30 : 10
           )
-          let specks = 0, pilot = 0
+          let specks = 0,
+            pilot = 0
           for (let y = Math.round(0.342 * h); y < 0.538 * h; y++)
-            for (let x = Math.round(0.628 * w); x < 0.695 * w; x++)
-              if (a(x, y) > 164) specks++
+            for (let x = Math.round(0.628 * w); x < 0.695 * w; x++) if (a(x, y) > 164) specks++
           // A working pilot on the first rack must stay luminous.
           for (let y = Math.round(0.196 * h); y < 0.26 * h; y++)
-            for (let x = Math.round(0.338 * w); x < 0.389 * w; x++)
-              pilot = Math.max(pilot, a(x, y))
+            for (let x = Math.round(0.338 * w); x < 0.389 * w; x++) pilot = Math.max(pilot, a(x, y))
           leads.push([specks, pilot])
         }
         stats.leads = leads
@@ -171,6 +170,35 @@ try {
             if (delta > 66) bright++
           }
         stats.fuzz = [changes, bright]
+        // The edges of the opposite window bays once broke through the
+        // landing. Move across the lining to catch coverage-dependent flicker.
+        const scan = (pixel, x1, y1, x2, y2, condition) => {
+          let count = 0
+          for (let y = Math.ceil(y1 * h); y < y2 * h; y++)
+            for (let x = Math.ceil(x1 * w); x < x2 * w; x++) if (condition(pixel(x, y))) count++
+          return count
+        }
+        stats.lining = []
+        for (const offset of [-0.09, 0, 0.09]) {
+          const a = shoot(
+            [16.85 + offset, 9.792, 28.05, Math.PI + offset * 0.31, -0.058, 65],
+            offset ? '' : 'lining'
+          )
+          stats.lining.push(scan(a, 0.11, 0.067, 0.88, 0.534, (v) => v < 60))
+        }
+        // Read the painted digits separately from their brass perimeter.
+        stats.numerals = []
+        for (const [i, x] of [14.56, 20.951, 25.7, 31.91].entries()) {
+          const a = shoot([x, 9.767, 28.17, Math.PI, 0, 65], String(701 + i))
+          stats.numerals.push(scan(a, 0.462, 0.462, 0.538, 0.503, (v) => v > 146))
+        }
+        stats.rail = []
+        for (const dz of [-0.12, 0, 0.12]) {
+          const a = shoot([7.404, 1.128, -40.449 + dz, -1.028, -0.107, 59], dz ? '' : 'steps')
+          // The two ceiling lights are above this crop. Count clipping
+          // on the tube, its distant return and the slivers of wet tile.
+          stats.rail.push(scan(a, 0.07, 0.268, 0.905, 0.962, (v) => v > 214))
+        }
         stats.error = engine.renderer.getContext().getError()
         return { stats, frames }
       },
@@ -198,6 +226,9 @@ try {
         stats.fuzz[1] < stats.fuzz[0] * 0.015,
       'Web coverage'
     )
+    assert.ok(Math.max(...stats.lining) < width * 0.02, 'Atrium window visible through plaster')
+    assert.ok(Math.min(...stats.numerals) > width * width * 0.000021, 'Lost service door numerals')
+    assert.ok(Math.max(...stats.rail) < width * 0.05, 'False highlights on stair rail or dry treads')
     await page.close()
   }
 } finally {

@@ -1,4 +1,5 @@
 import { flowToDrain, floodedStock, wickedPaper, brokenFacing, turnedPile } from './moisture'
+import { stairSources } from './stairRail'
 import { lampVisibility } from './fieldlight'
 import { boardSites } from './fixtures'
 import { diffusers } from './diffusers'
@@ -102,7 +103,7 @@ attribute vec4 info;
 attribute vec3 tint;
 centroid varying vec3 P,N,col;
 centroid varying vec2 uvM,uvL;
-varying vec4 props;
+centroid varying vec4 props;
 void main(){
   P=position;
   N=normal;
@@ -118,6 +119,7 @@ export const buildingFrag =
   liquid +
   waterTransfer +
   diffusers +
+  stairSources +
   /* glsl */ `
 uniform sampler2D tLight,tReflected;
 uniform float bounceReady;
@@ -130,7 +132,7 @@ uniform mat4 mirrorVP;
 uniform float flicker;
 centroid varying vec3 P,N,col;
 centroid varying vec2 uvM,uvL;
-varying vec4 props;
+centroid varying vec4 props;
 const vec3 D65=vec3(.94,1.01,1.06);
 vec3 lightmap(vec2 uv){return (exp2(texture2D(tLight,uv).rgb*8.)-1.)/30.;}
 float stripe(float p,float halfWidth,float aa){
@@ -183,7 +185,10 @@ float leaves(vec2 p,vec2 deriv){
 void main(){
   if(mirror>.5 && P.y<-.116)discard;
   float mat=props.x;
-  vec2 faceUV=props.yz;
+  // At eye height a whole riser lip can cover less than a pixel.
+  // Only evaluate the corner falloff inside the actual face. Extrapolated
+  // negative distances would turn exponential attenuation into gain.
+  vec2 faceUV=clamp(props.yz,0.,1.);
   vec3 n=normalize(N), view=normalize(cameraPosition-P);
   vec2 du=fwidth(uvM);
   float footprint=max(du.x,du.y);
@@ -285,7 +290,24 @@ void main(){
     bool floorTile=mat>.5&&mat<1.5;
     bool sub=mat>1.5&&mat<2.5;
     float pitch=sub?.0975:(floorTile?.245:.151);
-    vec2 g=q/pitch;
+    // Match the grout coursing over every riser and tread. The cheeks
+    // have narrower bullnose caps and an independent vertical datum.
+    bool stepRun=abs(props.w+1.)<.25;
+    bool mount=props.w< -3.5;
+    bool cheek=abs(props.w+2.)<.25||mount;
+    bool landing=abs(props.w+3.)<.25&&((P.x> -5.51&&P.x< -1.49)||(P.x>9.1&&P.x<12.38));
+    vec2 module=vec2(pitch), origin=vec2(0.);
+    if(stepRun || cheek || landing){
+      bool east=P.x>0.;
+      float radial=east?10.74:-3.5;
+      float start=radial+sign(P.x-radial)*(east?1.64:2.01);
+      module.x=abs(n.x)>.9?.22:(cheek?.12:(east?.205:.201));
+      module.y=n.y>.9?.22:.18;
+      origin.x=abs(n.x)>.9?-48.44:(cheek?start:radial);
+      origin.y=n.y>.9?-48.44:(cheek?.03:.0);
+      pitch=min(module.x,module.y);
+    }
+    vec2 g=(q-origin)/module;
     // Slightly uneven joints are continuous across neighbouring pieces.
     vec2 skew=texture2D(tField,q*.493+vec2(n.x*.28,n.z*.39)).xy-.5;
     g+=.012*skew+.005*(grain.xy-.5);
@@ -297,7 +319,7 @@ void main(){
     vec2 field=floor(g*.25);
     // Re-index four-by-four scanned tiles on integral joints to hide repetition.
     vec2 tc=g*.25+floor(vec2(hash21(field),hash21(field+11.))*4.)*.25;
-    vec2 ca=dFdx(q)*(.25/pitch),cb=dFdy(q)*(.25/pitch);
+    vec2 ca=dFdx(q)*(.25/module),cb=dFdy(q)*(.25/module);
     vec3 scanned=textureGrad(tCeramic,tc,ca,cb).rgb;
     vec2 defects=textureGrad(tDamage,tc,ca,cb).xy-.5;
     float sheen=texture2D(tSheen,vec2(g.x+g.y,g.x-g.y)/6.).r;
@@ -308,7 +330,7 @@ void main(){
     scalePatch=wearAmount*scar;
     glazeSlope=clamp((sheen-.697)*4.7,-.45,.68)*closeUp;
     float macro=smoothstep(.07,.4,broad.x);
-    vec2 dist=(.5-abs(cells))*pitch;
+    vec2 dist=(.5-abs(cells))*module;
     float halfJoint=(floorTile?.00193:.00146)+.00096*(grain.y-.45)+.00036*(s.x-.3)+.00137*scalePatch;
     vec2 aa=max(vec2(.00016),du);
     vec2 lines=(1.-smoothstep(vec2(halfJoint)-aa*.55,vec2(halfJoint)+aa*.55,dist))*min(vec2(1.),(2.*halfJoint)/aa);
@@ -338,8 +360,9 @@ void main(){
       a+=salt*vec3(.125,.111,.078)*smoothstep(.23,.71,s.g+.21*patches);
     }
     if(sub&&abs(n.y)<.85&&P.y>-.09755)a=vec3(.032,.134,.189)*(.94+.2*tl);
-    if(flooded>.0&&abs(n.y)<.58&&P.y<.01){
-      a=mix(a,vec3(.209,.194,.166)*(.811+.265*tl-.227*oxide),flooded*.793);
+    if(flooded>.0&&abs(n.y)<.58&&P.y<.09){
+      float oldFlood=1.-smoothstep(-.103,.058,P.y+.069*(s.x-.45)+.018*(grain.y-.5));
+      a=mix(a,vec3(.209,.194,.166)*(.811+.265*tl-.227*oxide),flooded*.793*oldFlood);
     }
     float baseDirt=(1.-smoothstep(.0,.23,abs(P.y)))*(.034+.143*(1.-macro));
     if(!floorTile&&abs(n.y)<.01){
@@ -372,10 +395,6 @@ void main(){
     a*=1.+pitted*.57-patina*(floorTile?.49:.245)-oxide*vec3(.07,.11,.15);
     float lime=(1.-smoothstep(.0,.215,abs(P.y+.08)))*(oxide+.51*(1.-macro));
     a*=1.-(1.-abs(n.y))*lime*vec3(.21,.128,.092);
-    if(P.z< -40.3&&P.z> -48.5&&n.z>.99&&((P.x> -5.52&&P.x< -1.48)||(P.x>9.09&&P.x<12.39))){
-       float edgeBand=smoothstep(.845,.93,faceUV.y);
-       a=mix(a,vec3(.086,.14,.181),edgeBand*.89);
-    }
     rough=mix(clamp((floorTile?.159:.072)+.086*glazeSlope+.067*scalePatch,.035,.29),.5,grout);
     gloss=(1.-grout)*(.75+.54*tl)*(1.-.62*scalePatch);
     ${flowToDrain}
@@ -405,9 +424,57 @@ void main(){
         normal=normalize(mix(normal,n,transfer*.67));
         gloss+=.49*transfer;
       }
+      // A satin slip-resistant tread scatters the diffuse wet patches.
+      // A mirror projected from the basin is only correct on the flat deck.
+      if(stepRun)moist*=.15+.28*exp(-3.7*abs(P.y));
       rough=mix(rough,.031,sat(moist));
       a+=vec3(.033,.046,.051)*rim*gloss;
       a*=1.-moist*.145;
+    }
+    if(mount){
+      // The foot rests on a compressed rubber washer. Retain a thin
+      // dark seam and the uneven fan of oxidised residue on the glaze.
+      vec2 local=(faceUV-.5)*vec2(.24,.44);
+      float radial=length(local);
+      float ink=1.-smoothstep(.061,.085+footprint,radial);
+      float bloom=1.-smoothstep(.055,.125,radial+.024*(grain.x-.5)+.012*(s.g-.39));
+      float oxideFan=bloom*(.45+.36*patina+.27*grain.b);
+      a*=1.-vec3(.157,.31,.41)*oxideFan;
+      a*=1.-.43*ink-.19*exp(-max(.0,radial-.055)*16.);
+      gloss*=1.-.62*bloom;
+    }
+    if(cheek&&n.y>.9){
+      float runUp=exp(-faceUV.y*21.);
+      a*=1.-runUp*(.15+.17*grain.r);
+      float roll=1.-smoothstep(.0,.005+du.y,(1.-faceUV.y)*.44);
+      normal=normalize(normal+vec3(.0,.0,.48*roll));
+    }
+    if(stepRun||landing){
+      // One blue-green profiled tile folds over the lip. Specify its
+      // return in metres: the landing face extends the full storey.
+      bool tread=n.y>.9;
+      float front=(1.-faceUV.y)*(tread?.44:(landing?2.7:.18));
+      float end=tread?.043:.017;
+      float aaStrip=max(.0008,du.y*.67);
+      float band=1.-smoothstep(end-aaStrip,end+aaStrip,front);
+      float fold=1.-smoothstep(.0015,.008+aaStrip,front);
+      float jointEnd=1.-smoothstep(.0,.0026+aaStrip,abs(front-end));
+      float scuff=sat(.39*scar+.71*grain.y+.22*pitted-.21*oxide);
+      vec3 lip=vec3(.087,.139,.158)*(.72+.42*tl+.63*scuff);
+      float mineral=smoothstep(.59,.785,grain.z*.68+patina*.16+patches*.32);
+      lip=mix(lip,vec3(.274,.267,.235),min(.58,.35*scar+.46*mineral));
+      float inner=min(faceUV.x,1.-faceUV.x)*(P.x>.0?3.28:4.02);
+      if(!landing)a*=1.-exp(-inner*17.)*(.134+.206*grain.y);
+      if(tread)a*=1.-.11*mineral-.086*exp(-2.*abs(P.y))*(.34+scar);
+      float grooves=tread?stripe(front/.012,.122,du.y/.012)*smoothstep(.005,.011,front):.0;
+      lip*=1.-.36*grooves;
+      float inlay=band*(1.-.77*lines.x)*(1.-.28*blemish);
+      a=mix(a,lip,inlay)*(1.-.48*jointEnd);
+      a*=1.-.22*exp(-faceUV.y*24.);
+      normal=normalize(normal+fold*(tread?vec3(0.,0.,.54):vec3(0.,.51,0.)));
+      gloss=mix(gloss,.48+.12*scuff,inlay);
+      edge=max(edge,fold*.62);
+      moist*=1.-inlay*.82;
     }
   }else if(mat>3.5&&mat<4.5){
     // Pigmented wallcovering, embossed repeat and lap seams.
@@ -651,7 +718,13 @@ void main(){
       float amount=clamp(fres*gloss*(.18+.27*contact),0.,.173);
       color+=min(env,vec3(3.24))*amount*mix(.59,1.,wet);
     }
-    if(moist>.015&&mirror<.5&&wet>.01){
+    if(props.w<-.5 && n.y>.9 && P.y>-.115){
+      // The water mirror is below the staircase. Using it on an elevated
+      // tile would project a ceiling panel onto the wrong tread.
+      float blur=.118+.73*rough+.36*min(footprint,.24);
+      vec3 image=stairGlint(P,r,P.x>5.66,blur);
+      color+=image*(.072+.42*moist)*gloss*(.35+.73*fres)*contact;
+    }else if(moist>.015&&mirror<.5&&wet>.01){
       vec4 mv=mirrorVP*vec4(P.x,-.23-P.y,P.z,1.);
       vec2 m=mv.xy/mv.w*.5+.5;
       float f=smoothstep(0.,.038,min(min(m.x,m.y),min(1.-m.x,1.-m.y)));

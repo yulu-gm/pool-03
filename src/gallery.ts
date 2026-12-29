@@ -1,3 +1,5 @@
+import { mechanicalDoor } from './mechanical'
+import { servicePassage, walkPortal } from './walkPortal'
 import { bearer, dropRod, sleeve } from './serviceMounts'
 import { type Kit, type Studio, pi, steel, black, ivory, up, X, seeded, dirX, dirZ } from './workshop'
 import { type V } from './plan'
@@ -5,7 +7,20 @@ import { serviceLabel } from './print'
 import { chips } from './remnants'
 import { rectifier } from './rectifiers'
 import { mountedSigns } from './wayfinding'
-import { rackRows, rails, stairRails, flight, ramp, bridgeDoors, shoeOnRun, type Edge } from './levels'
+import {
+  rackRows,
+  rails,
+  stairRails,
+  flight,
+  ramp,
+  bridgeDoors,
+  serviceLining,
+  plantDoorDatum,
+  plantDoors,
+  servicePassages,
+  shoeOnRun,
+  type Edge,
+} from './levels'
 import { exchangeRow, caseRack, station, serviceLight } from './exchange'
 import { waitingBench, returnsShelf, roster } from './staff'
 import { throughCourt } from './batches'
@@ -745,7 +760,7 @@ function cross(k: Kit) {
   k.receive([15.445, top + 0.0008, 35.505], 5.639, 2.654, up, 56, 0.763, 0.436, 0.107)
   balustrade(k, top)
   for (const x of bridgeDoors) {
-    trim(k, x, 29.94, top, 1.66, 2.26)
+    walkPortal(k, x, top)
     for (let sign of [-1, 1])
       for (let i = 0; i < 3; i++) {
         const z = 30.19 + 3.128 * i
@@ -771,7 +786,7 @@ function cross(k: Kit) {
   }
 }
 function corridor(k: Kit) {
-  const { box, rod, cyl, at, rect } = k
+  const { rod, cyl, at } = k
   const seat = top + 2.56,
     spans = [
       [10.38, 23.44],
@@ -797,22 +812,17 @@ function corridor(k: Kit) {
     bearer(k, x, seat, 26.876, 1.109, true)
     for (const z of [26.382, 27.37]) dropRod(k, x, z, seat, top + 3.19)
   }
-  for (let n = 0; n < 4; n++) {
-    const x = [14.56, 20.951, 25.7, 31.91][n]
-    at([x, top, 29.878], pi, () => {
-      box([0, 1.176, 0], [1.201, 2.36, 0.071], 0x373631, 1)
-      box([0, 1.112, 0.008], [1.072, 2.224, 0.076], 0x65624a, 26)
-      rect([0, 0.617, 0.051], 0.857, 0.432, 0x282e2c, 20)
-      box([0.414, 1.039, 0.081], [0.064, 0.239, 0.063], steel, 1)
-      rod([0.441, 1.036, 0.111], [0.306, 1.036, 0.127], 0.019, dull, 1)
-    })
+  for (const [n, x] of plantDoors.entries()) {
+    k.lining(x, () => at([x, top, plantDoorDatum], pi, () => mechanicalDoor(k, n)))
+    // The outer shadow is received on the lining, not on the door leaf.
+    k.receive([x, top + 1.26, serviceLining - 0.0008], 1.58, 2.514, [0, pi, 0], 74, 0.73, 0.26, 0.085)
+    k.receive([x, top + 0.00064, serviceLining - 0.257], 1.603, 0.512, up, 91, 0.74, 0.27, 0.095)
   }
   chips(k, [27.432, top, 27.061], 0.226, 0.154, 13, 2245, 'lime')
   chips(k, [23.745, top, 26.996], 0.076, 0.139, 11, 4652)
   cage(k, [26.814, top, 26.699])
   cage(k, [16.232, top, 26.676])
-  at([23.544, top, 28.029], pi / 2, () => trim(k, 0, 0, 0, 1.98, 2.368))
-  at([29.836, top, 28.47], pi / 2, () => trim(k, 0, 0, 0, 1.71, 2.368))
+  for (const opening of servicePassages) servicePassage(k, opening, top)
 }
 export function gallery(studio: Studio, group: T.Group) {
   const objects: { mesh: T.Mesh; kind: number }[] = []

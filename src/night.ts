@@ -143,7 +143,7 @@ uniform float floorMirror, mirrorHeight;
 uniform float flicker;
 centroid varying vec3 P,N,col;
 centroid varying vec2 uvM,uvL;
-varying vec4 props;
+centroid varying vec4 props;
 float seam(float p,float hw,float aa){
  float d=abs(fract(p+.5)-.5);
  return (1.-smoothstep(hw-aa*.5,hw+.5*aa+.00003,d))*min(1.,2.*hw/max(.0001,aa));
@@ -198,7 +198,7 @@ void main(){
  if(mirror>.5 && P.y<-.116)discard;
  vec3 n=normalize(N),view=elevationReady<-.5?vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z):normalize(cameraPosition-P);
  float m=props.x;
- vec2 face=props.yz;
+ vec2 face=clamp(props.yz,0.,1.);
  vec2 q=uvM;
  vec2 dd=fwidth(q);
  if(m>42.5&&m<44.5&&abs(n.y)<.5)q.y=mod(P.y+.012,4.08);
