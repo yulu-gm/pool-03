@@ -1,0 +1,175 @@
+// Inspect the same indexed meshes as the renderer without needing a browser.
+import { build } from 'esbuild'
+import { fileURLToPath } from 'node:url'
+import assert from 'node:assert/strict'
+import { court } from '../src/courtLayout.ts'
+import { buildPlan } from '../src/plan.ts'
+
+// Use the contact baker's drawing sink. Font coverage does not affect the triangles.
+const stub = () => ctx
+const ctx = new Proxy({ measureText: () => ({ width: 1 }) }, { get: (o, p) => o[p] ?? stub })
+Object.assign(globalThis, { Path2D: class {}, document: { createElement: () => ({ getContext: stub }) } })
+const code = await build({
+  stdin: {
+    contents: `
+      export { atelier } from './workshop.ts'
+      export { rainLeader } from './rainLeader.ts'
+      export { hotel } from './hotel.ts'
+      export { atrium } from './atrium.ts'
+      export { millwork, passageFinish } from './millwork.ts'
+    `,
+    resolveDir: fileURLToPath(new URL('../src/', import.meta.url)),
+  },
+  write: false,
+  platform: 'node',
+  format: 'esm',
+  bundle: true,
+})
+const { atelier, hotel, atrium, rainLeader, millwork, passageFinish } = await import(
+  'data:text/javascript;base64,' + Buffer.from(code.outputFiles[0].contents).toString('base64')
+)
+
+// Separating axes of two triangles in a shared plane. An edge joint is legal.
+function overlaps(a, b) {
+  for (const triangle of [a, b])
+    for (let i = 0; i < 3; i++) {
+      const p = triangle[i],
+        q = triangle[(i + 1) % 3]
+      const dx = q[1] - p[1],
+        dy = p[0] - q[0]
+      const project = ([x, y]) => dx * x + dy * y
+      const u = a.map(project),
+        v = b.map(project)
+      const gap = Math.min(Math.max(...u), Math.max(...v)) - Math.max(Math.min(...u), Math.min(...v))
+      if (gap <= 0.00001 * Math.hypot(dx, dy)) return false
+    }
+  return true
+}
+const plan = buildPlan(),
+  studio = atelier({})
+const doors = plan.sets.filter((o) => o.kind === 'guestDoor' || o.kind === 'passDoor')
+const k = studio.kit()
+for (const o of [
+  ...doors,
+  ...passageFinish(plan).filter((o) => o.kind === 'moulding' && o.tag === 'chair'),
+]) {
+  k.at(o.p, o.r, () => {
+    hotel(k, o)
+    atrium(k, o)
+    millwork(k, o)
+  })
+}
+const mesh = k.finish()
+const {
+  attributes: { position, coating },
+  index,
+} = mesh.geometry
+const faces = new Map()
+for (let i = 0; i < index.count; i += 3) {
+  const ids = [0, 1, 2].map((j) => index.getX(i + j))
+  const xyz = ids.map((id) => [position.getX(id), position.getY(id), position.getZ(id)])
+  const axis = [0, 1, 2].find((axis) => xyz.every((v) => Math.abs(v[axis] - xyz[0][axis]) < 0.000005))
+  if (axis === undefined) continue
+  const tri = xyz.map((p) => [p[(axis + 1) % 3], p[(axis + 2) % 3]])
+  const [[a, b], [c, d], [e, f]] = tri
+  const area = (c - a) * (f - b) - (e - a) * (d - b)
+  if (Math.abs(area) < 1e-6) continue
+  const plane = xyz[0][axis]
+  const key = [axis, Math.sign(area), Math.round(plane * 1e5)].join('/')
+  const group = faces.get(key) ?? []
+  const x0 = Math.min(a, c, e),
+    x1 = Math.max(a, c, e),
+    y0 = Math.min(b, d, f),
+    y1 = Math.max(b, d, f)
+  for (const other of group) {
+    if (x1 <= other.x0 || other.x1 <= x0 || y1 <= other.y0 || other.y1 <= y0) continue
+    assert.ok(!overlaps(tri, other.tri), 'Overlapping door surfaces on ' + key + ' at ' + tri[0])
+  }
+  group.push({ tri, plane, x0, x1, y0, y1, material: coating.getX(ids[0]) })
+  faces.set(key, group)
+}
+// The contact receiver must lie in front of *all* the wooden fields. A
+// decorative quad hiding the baked patch only from straight on can flicker.
+const patches = studio.ambient.layout().surfaces
+const leaves = doors.filter((o) => o.kind === 'guestDoor')
+assert.equal(leaves.length, 33)
+assert.equal(doors.filter((o) => o.tag === '188').length, 2)
+for (const {
+  p: [x, , z],
+  r,
+  tag,
+} of leaves) {
+  const sign = Math.cos(r)
+  const receiver = patches.find((p) => Math.abs(p.o[0] - x) < 0.01 && Math.abs(p.o[2] - z) < 0.05)
+  assert.ok(receiver, 'Missing receiver ' + tag)
+  const facing = [...faces.entries()].filter(([k]) => k.startsWith('2/' + sign + '/')).flatMap(([, v]) => v)
+  const panels = facing.filter(
+    ({ material, plane, tri }) =>
+      (material === 33 || material === 2) &&
+      Math.abs(plane - z) < 0.08 &&
+      tri.every(([a, b]) => Math.abs(a - x) <= 0.55 && b >= 0.01 && b < 2.315)
+  )
+  const area = panels.reduce(
+    (sum, { tri: [[a, b], [c, d], [e, f]] }) => sum + Math.abs((c - a) * (f - b) - (e - a) * (d - b)) / 2,
+    0
+  )
+  assert.ok(Math.abs(area - 1.089 * 2.301) < 0.0001, 'The leaf must have one complete wood face on ' + tag)
+  for (const { plane } of panels) {
+    const gap = (receiver.o[2] - plane) * sign
+    assert.ok(gap > 0 && gap < 0.001, 'Panel outside contact plane on door ' + tag)
+  }
+}
+console.log(
+  'Door joinery passed:',
+  leaves.length,
+  'leaves,',
+  doors.length - leaves.length,
+  'openings and adjoining rails'
+)
+
+// Use the built vertices, including the collars and sill overhangs.
+// A direction test catches the east seat being mounted backwards even
+// when the two benches still have identical plan footprints.
+function bounds(o, make) {
+  const part = studio.kit()
+  part.at(o.p, o.r, () => make(part, o))
+  const g = part.finish().geometry
+  g.computeBoundingBox()
+  return g.boundingBox
+}
+const seats = plan.sets.filter((o) => o.kind === 'bench')
+assert.equal(seats.length, 2)
+for (const o of seats) {
+  assert.ok((court.x - o.p[0]) * Math.sin(o.r) > 0, 'Bench faces wall')
+  const part = studio.kit()
+  atrium(part, o)
+  const g = part.finish().geometry
+  const { position: p, coating: c } = g.attributes
+  const seat = []
+  for (let i = 0; i < p.count; i++) {
+    if (c.getX(i) === 2 && Math.abs(p.getZ(i)) < 0.08) seat.push(p.getY(i) + o.p[1])
+  }
+  const y = Math.max(...seat)
+  assert.ok(y >= 0.43 && y <= 0.48, 'Seat top at ' + y)
+}
+const panes = plan.sets.filter((o) => o.kind === 'motel').map((o) => bounds(o, atrium))
+const flanks = plan.sets.filter((o) => o.kind === 'sill' && o.p[1] === 0 && Math.abs(o.p[0] - court.x) > 5)
+assert.equal(flanks.length, 2)
+const blocked = (x, z) => plan.walls.some(([a, b, c, d]) => x >= a && x <= b && z >= c && z <= d)
+for (const side of flanks) {
+  const pipe = bounds(side, (k, o) => rainLeader(k, o.p[0], o.size))
+  // The collector head above the last opening spans the entire wall.
+  const k = studio.kit()
+  k.at(side.p, side.r, () => rainLeader(k, side.p[0], side.size))
+  const p = k.finish().geometry.attributes.position
+  const zs = []
+  for (let i = 0; i < p.count; i++) if (p.getY(i) < 25.7) zs.push(p.getZ(i))
+  pipe.min.z = Math.min(...zs)
+  pipe.max.z = Math.max(...zs)
+  for (const frame of panes) assert.ok(!frame.intersectsBox(pipe), 'Pipe overlaps window')
+  const s = Math.sign(side.p[0] - court.x)
+  const x = court.x + s * court.leader
+  assert.ok(blocked(x, court.drainZ))
+  for (const dz of [-court.lampZ, court.lampZ]) assert.ok(blocked(court.x + s * court.bollard, court.z + dz))
+}
+console.log('Inward-facing seats, pipe clearances at', panes.length, 'windows and bollard collisions passed')

@@ -1,3 +1,4 @@
+import { court } from './courtLayout.ts'
 import { rooms } from './hotelWindows.ts'
 import { M, type V } from './plan.ts'
 import type { Draught } from './annex.ts'
@@ -78,7 +79,7 @@ export function towers({ flat, roof, side, block, arch, fixture, walls, steps }:
       fixture('green', [x, 0.452, z])
     }
   }
-  // Three closed niches on each ground wall, a simple bench and a wet strip of stone.
+  // Plaques beside the two open doors.
   for (const [x, z, yaw] of [
     [12.7, north, 0],
     [18.191, north, 0],
@@ -86,13 +87,18 @@ export function towers({ flat, roof, side, block, arch, fixture, walls, steps }:
   ]) {
     fixture('hotel-seal', [x, 1.715, z], yaw)
   }
-  fixture('atrium', [15.45, 0, 35.32])
-  for (const [x, z] of [
-    [12.19, 35.38],
-    [18.71, 35.38],
-  ]) {
-    block('z', x, z - 1.069, z + 1.069, 0, 0.417, 0.467, M.coping)
-    fixture('bench', [x, 0.422, z], pi / 2)
+  fixture('atrium', [court.x, 0, court.z])
+  // The back rail is on local -Z. Both seats look into the light well.
+  for (const side of [-1, 1]) {
+    const x = court.x + side * court.seat,
+      z = 35.38
+    block('z', x, z - 1.069, z + 1.069, 0, court.plinth, 0.467, M.coping)
+    fixture('bench', [x, court.plinth, z], (-side * pi) / 2)
+    const pipeX = court.x + side * court.leader,
+      lampX = court.x + side * court.bollard
+    walls.push([pipeX - 0.124, pipeX + 0.124, court.drainZ - 0.128, court.drainZ + 0.128])
+    for (const lampZ of [court.z - court.lampZ, court.z + court.lampZ])
+      walls.push([lampX - 0.119, lampX + 0.119, lampZ - 0.119, lampZ + 0.119])
   }
   // Two physical landings open onto the service floors. The return to
   // the first flight takes place at the far turn, behind the stair wall.

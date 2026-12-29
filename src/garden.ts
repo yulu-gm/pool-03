@@ -120,24 +120,30 @@ export function gardenBed(k: Kit, seed: number) {
   k.box([0, 0.072, 0], [1.477, 0.144, 1.476], 0x392a19, 29)
   for (let i = 0; i < 4; i++)
     k.at(X, i * pi * 0.5, () => {
-      k.box([0, 0.074, 0.725], [1.554, 0.192, 0.109], 0x9f9d8a, 12)
-      k.box([0, 0.16, 0.722], [1.471, 0.023, 0.087], 0xbfbfaf, 12)
-      k.box([0, 0.129, 0.667], [1.376, 0.046, 0.009], 0x6d6951, 7)
+      // Butt the end caps into the two full rails. In particular, the
+      // top faces must never overlap at the mitres.
+      const end = i % 2
+      k.box([0, 0.073, 0.719], [end ? 1.33 : 1.548, 0.146, 0.106], 0x838377, 12)
+      k.bevel([0, 0.158, 0.723], [end ? 1.309 : 1.584, 0.024, 0.134], 0xb2ad9b, 12, 0.005)
+      k.box([0, 0.129, 0.657], [end ? 1.291 : 1.312, 0.046, 0.012], 0x504b38, 7)
     })
   k.receive([0, 0.1444, 0], 1.341, 1.341, up, 103, 0.931, 0.371)
   k.at([0, 0.146, 0], 0, () => bed(k, 0.657, random, true))
-  const colors = [0x315234, 0x425c2c, 0x2b4d37, 0x627535, 0x537348, 0x254328, 0x789050]
+  const colors = [0x354b35, 0x475637, 0x2c4734, 0x728048, 0x4e623c, 0x283928, 0x687641]
+  const high = seed > 49 && seed < 51
+  const concentration = high ? 0.286 : -0.173
   for (let j = 0; j < 14; j++) {
     const x = ((j % 4) - 1.47) * 0.319 + random() * 0.089 - 0.043
     const z = (Math.floor(j / 4) - 1.37) * 0.337 + random() * 0.103 - 0.051
-    const h = 0.354 + 0.201 * random(),
+    const h =
+        0.179 + 0.238 * random() + 0.432 * Math.max(0, 1 - 1.55 * Math.hypot(x - concentration, z - 0.17)),
       a = random() * 2 * pi
     const v = 0.87 + random() * 0.243
     for (let i = 0; i < 7; i++) {
       const outer = i / 7,
         theta = a + i * 2.39996
-      const reach = 0.08 + v * outer * 0.271
-      const rise = 0.051 + h * (0.951 - outer) + 0.068 * random()
+      const reach = 0.059 + v * outer * 0.383
+      const rise = 0.057 + h * (1.19 - outer) + 0.089 * random()
       frond(
         k,
         [x, 0.139, z],
@@ -147,46 +153,81 @@ export function gardenBed(k: Kit, seed: number) {
         0.085 + 0.074 * outer,
         0.054 + random() * 0.045,
         random() - 0.5,
-        colors[(i + j * 3) % 7]
+        outer > 0.71 && j % 3 === 1 ? 0x897138 : colors[(i + j * 3) % 7]
       )
     }
   }
+  // A clump of narrow older leaves sits behind the softer new growth.
+  const yaw = seed * 37
+  for (let i = 0; i < 17; i++) {
+    const t = i / 17
+    frond(
+      k,
+      [-0.09, 0.142, -0.13],
+      yaw + i * 2.4,
+      0.086 + t * 0.507,
+      (high ? 1.113 : 0.756) * (1 - 0.813 * t),
+      0.116 + t * 0.159,
+      0.029 + 0.016 * random(),
+      random() * 0.643 - 0.35,
+      colors[i % 5]
+    )
+  }
 }
-export function bench(k: Kit) {
-  const { box, pipe } = k
-  const enamel = 0x39423f
-  k.receive([0, -0.00455, 0], 2.12, 0.458, up, 85, 0.792, 0.267)
-  for (const x of [-0.826, 0.826]) {
-    box([x, 0.053, 0.006], [0.067, 0.112, 0.416], enamel, 26)
-    box([x, 0.36, -0.199], [0.048, 0.675, 0.057], enamel, 26, [-0.088, 0, 0])
+// The 417 mm in-situ concrete beam already carries the seat. Stainless
+// battens hold the slats clear of standing water. +Z faces the aisle.
+export function bench(k: Kit, west: boolean) {
+  const { bevel, pipe, rod } = k
+  const enamel = 0x35403d,
+    metal = 0x858377
+  k.receive([0, 0.00046, 0], 2.12, 0.458, up, 85, 0.94, 0.337)
+  const slats = [0x81593e, 0x705038, 0x996a47, 0x85664c, 0x906044, 0x946845]
+  const board = (i: number) => slats[(i + (west ? 3 : 0)) % slats.length]
+  // The backing strips are continuous under all six boards. A second
+  // pair of plates anchors the two armrests to the ends of the stone.
+  for (const side of [-1, 1]) {
+    const x = side * 0.843
+    bevel([x, 0.007, 0], [0.057, 0.014, 0.443], enamel, 26, 0.003)
+    bevel([side * 1.016, 0.009, 0.003], [0.085, 0.018, 0.424], enamel, 26, 0.003)
+    for (const dz of [-0.148, 0.078, 0.196]) bolt(k, [side * 1.016, 0.018, dz], 0.009, metal, up)
     pipe(
       [
-        [x, 0.121, 0.139],
-        [x, 0.243, 0.176],
-        [x, 0.31, 0.119],
-        [x, 0.321, -0.061],
-        [x, 0.338, -0.194],
+        [side * 1.016, 0.015, 0.133],
+        [side * 1.016, 0.207, 0.176],
+        [side * 1.016, 0.259, 0.156],
+        [side * 1.016, 0.278, 0.085],
+        [side * 1.016, 0.269, -0.171],
+        [side * 1.016, 0.241, -0.206],
+        [side * 1.016, 0.016, -0.183],
       ],
-      0.024,
+      0.0185,
       enamel,
       26,
-      17,
+      27,
       10
     )
-    for (const s of [-1, 1]) {
-      box([x, 0.012, 0.167 * s], [0.115, 0.027, 0.089], enamel, 26)
-      for (const sign of [-1, 1]) bolt(k, [x + 0.045 * sign, 0.027, 0.169 * s], 0.008)
-    }
+    // Bronze collars where the tube meets the baseplate.
+    for (const dz of [0.134, -0.183]) k.cyl([side * 1.016, 0.027, dz], 0.026, 0.018, metal, 1, X, 0.027, 12)
+    rod([x, 0.008, -0.2], [x, 0.446, -0.293], 0.022, enamel, 26, 0.021, 10)
+    bevel([x, 0.015, -0.179], [0.086, 0.027, 0.083], enamel, 26, 0.006)
+  }
+  for (let i = 0; i < 6; i++) {
+    const z = -0.165 + i * 0.074
+    bevel([0, 0.032, z], [1.927, 0.036, 0.067], board(i), 2, 0.005)
+    for (const x of [-0.843, 0.843]) screw(k, [x, 0.05, z], 0.0065, metal, up)
+  }
+  // Roll the front lip over the edge of the precast concrete. The wood
+  // darkens below the overhang and across the gaps behind the battens.
+  for (let i = 0; i < 2; i++) {
+    const y = -0.028 - 0.074 * i
+    bevel([0, y, 0.247], [1.921, 0.067, 0.026], board(i + 3), 2, 0.004)
+    for (const x of [-0.843, 0.843]) screw(k, [x, y, 0.26], 0.0065, metal)
   }
   for (let i = 0; i < 5; i++) {
-    const z = i * 0.095 - 0.186
-    k.bevel([0, 0.123, z], [2.212, 0.045, 0.085], i % 3 ? 0x865735 : 0x775033, 2, 0.006)
-    for (const x of [-0.826, 0.826]) screw(k, [x, 0.146, z], 0.006, steel, up)
-  }
-  for (let i = 0; i < 4; i++) {
-    const y = 0.345 + i * 0.092,
-      z = -0.151 - i * 0.008
-    k.bevel([0, y, z], [2.212, 0.078, 0.044], i % 2 ? 0x94643c : 0x855232, 2, 0.005, [-0.087, 0, 0])
-    for (const x of [-0.826, 0.826]) screw(k, [x, y, z + 0.0226], 0.006, steel)
+    const y = 0.137 + 0.067 * i,
+      z = -0.159 - 0.212 * (y - 0.008)
+    const a: V = [-0.209, 0, 0]
+    bevel([0, y, z], [1.944, 0.061, 0.041], board(i + 2), 2, 0.004, a)
+    for (const x of [-0.843, 0.843]) screw(k, [x, y + 0.0042, z + 0.0201], 0.007, steel, a)
   }
 }

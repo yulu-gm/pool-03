@@ -1,7 +1,9 @@
 import { railHardware, landingLight } from './landings'
 import { threshold } from './millwork'
+import { rainLeader } from './rainLeader'
 import { screw } from './hardware'
 
+import { courtHardware } from './courtHardware'
 import { gardenBed, bench } from './garden'
 import { type Kit, pi, black, steel, ivory, wood, dirZ, X, seeded } from './workshop'
 import type { Plan } from './plan'
@@ -12,18 +14,18 @@ const cap = 0x92968e,
   rail = 0x1d3a3b
 export function atrium(k: Kit, o: Plan['sets'][number]) {
   const { kind, size: s, tag } = o
-  const { rect, cyl, ring, box, ball, rod, text } = k
+  const { rect, cyl, box, rod, text } = k
   const rand = seeded(Math.floor(o.p[0] * 247 + o.p[1] * 18364 + o.p[2] * 481))
   switch (kind) {
     case 'passDoor': {
       if (tag === '188') threshold(k)
       for (const a of [-1, 1]) {
-        box([0.932 * a, 1.267, 0.021], [0.099, 2.535, 0.096], wood, 2)
-        box([0.909 * a, 1.212, -0.159], [0.082, 2.424, 0.371], brass, 14)
+        box([0.928 * a, 1.2175, 0.021], [0.107, 2.433, 0.096], wood, 2)
+        box([0.909 * a, 1.202, -0.164], [0.082, 2.396, 0.336], brass, 14)
       }
-      box([0, 2.491, 0.026], [2.083, 0.113, 0.134], wood, 2)
-      box([0, 2.651, 0.053], [0.916, 0.295, 0.129], 0x323023, 14)
-      text(tag === 'STAIR' ? 'STAIR B' : tag, [0, 2.652, 0.121], 0.647, 0.198, 0xffdc9b, 4, 'serif')
+      box([0, 2.4905, 0.026], [2.083, 0.113, 0.134], wood, 2)
+      box([0, 2.699, 0.053], [0.916, 0.252, 0.129], 0x323023, 14)
+      text(tag === 'STAIR' ? 'STAIR B' : tag, [0, 2.699, 0.121], 0.647, 0.198, 0xffdc9b, 4, 'serif')
       break
     }
     case 'motel': {
@@ -47,32 +49,7 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
       if (!s) {
         rect([0, 0, 0.046], 1.72, 1.67, 0x263639, 85)
       } else {
-        // Thin timber blinds, some drawn, some left open.
-        const open = tag === '3-2-1' || tag === '2-2-1' ? 0.065 : rand()
-        // Only the low windows need projecting blades. The distant
-        // ones are integrated in the pane shader at the sensor scale.
-        const n = 2 + Math.floor(open * 11)
-        if (low) {
-          for (let i = 0; i < n; i++)
-            box([0, 0.772 - i * 0.121, 0.083], [1.684, 0.028, 0.035], 0x736e62, 1, [-0.52, 0, 0])
-          for (const x of [-0.586, 0.586])
-            k.rod([x, 0.81, 0.104], [x, 0.787 - n * 0.121, 0.104], 0.0051, ivory, 8, 0.0051, 5)
-          box([0, 0.791 - n * 0.121, 0.086], [1.686, 0.023, 0.058], color, 1)
-          k.pipe(
-            [
-              [0.729, 0.776, 0.112],
-              [0.733, -0.156, 0.116],
-              [0.7, -0.35, 0.116],
-              [0.69, 0.772, 0.112],
-            ],
-            0.004,
-            0xe8ddad,
-            8,
-            13,
-            4
-          )
-          k.cyl([0.699, -0.341, 0.115], 0.016, 0.049, 0xbab3aa, 27, X, 0.023, 9)
-        }
+        // The two witness rooms have physical edge curtains for the silhouette.
         if (tag === '3-2-1' || tag === '2-2-1') {
           const lower = floor === 2
           for (const a of [-1, 1]) {
@@ -87,53 +64,34 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
       box([0, 0.0, 0.105], [0.055, 1.655, 0.087], frame, 1)
       if (low || col % 2 === 0) box([0, 0.411, 0.121], [1.686, 0.047, 0.087], color, 1)
       if (low) {
-        k.shell(
-          [0, 0, 0.149],
-          [
-            [0.072, 0.191, 0.008, 0],
-            [0.068, 0.188, 0.007, 0.018],
-          ],
-          0x323734,
-          26,
-          X,
-          2
-        )
-        k.pipe(
-          [
-            [0, 0.024, 0.149],
-            [0, 0.024, 0.207],
-            [0.024, 0.022, 0.225],
-            [0.127, 0.022, 0.225],
-          ],
-          0.012,
-          cap,
-          1,
-          11,
-          8
-        )
-        for (let s of [-1, 1]) {
-          screw(k, [0, s * 0.073, 0.167], 0.005, steel, X, true)
-          box([s * 0.798, 0, 0.122], [0.022, 1.631, 0.022], 0x303332, 6)
-          k.box([s * 0.444, -0.846, 0.174], [0.132, 0.013, 0.021], 0x262829, 6)
+        for (const s of [-1, 1]) {
+          box([s * 0.816, 0, 0.114], [0.025, 1.595, 0.028], 0x303332, 6)
+          box([s * 0.444, -0.846, 0.174], [0.132, 0.013, 0.021], 0x262829, 6)
+          box([s * 0.552, 0.796, 0.138], [0.092, 0.019, 0.025], 0x3b4140, 26)
         }
-        for (let y of [-0.811, 0.787]) box([0, y, 0.151], [1.762, 0.007, 0.03], steel, 1)
+        for (const y of [-0.789, 0.787]) box([0, y, 0.118], [1.601, 0.02, 0.017], 0x151f21, 6)
       }
       break
     }
     case 'sill': {
-      const span = o.p[2] === 29.94 && Math.abs(o.p[1] - 9.63) < 0.01 ? 5.812 : s
-      box([0, 0.19, 0.091], [span, 0.136, 0.171], 0x92938c, 1)
-      box([0, 0.086, 0.07], [span, 0.061, 0.124], 0x413f38, 1)
-      for (let x of [-s * 0.45, s * 0.45]) {
-        cyl([x, 1.605, 0.131], 0.064, 3.21, 0x483f34, 7, X, 0.064, 10)
-        cyl([x, 0.795, 0.131], 0.082, 0.083, steel, 1, X, 0.082, 10)
-        if (o.p[1] < 14) {
-          const band = 2.31 + 0.46 * rand()
-          box([x, band, 0.061], [0.176, 0.163, 0.112], 0x454437, 7)
-          cyl([x, band, 0.131], 0.072, 0.042, 0x777561, 1, X, 0.072, 10)
-          for (const d of [-0.108, 0.108]) box([x + d, band, 0.018], [0.051, 0.089, 0.041], 0x504d41, 7)
-        }
+      const [, y, z] = o.p
+      const north = z === 29.94
+      const flank = !north && z !== 40.7
+      // The east and west courses run through. Butt the returns to
+      // their front edges, stopping at both door jambs on the ground.
+      if (flank && !y) rainLeader(k, o.p[0], s)
+      const run = (height: number, h: number, d: number, color: number) => {
+        const extent = s / 2 - (flank ? 0 : d)
+        const part = (a: number, b: number) => box([(a + b) / 2, height, d / 2], [b - a, h, d], color, 1)
+        if (!flank && !y) {
+          const door = north ? 15.38 - o.p[0] : o.p[0] - 19.06
+          part(-extent, door - 0.986)
+          part(door + 0.986, extent)
+        } else if (north && Math.abs(y - 9.63) < 0.01) part(-2.906, 2.906)
+        else part(-extent, extent)
       }
+      run(0.19, 0.136, 0.1765, 0x92938c)
+      run(0.086, 0.061, 0.132, 0x413f38)
       break
     }
     case 'hotel-seal': {
@@ -167,39 +125,14 @@ export function atrium(k: Kit, o: Plan['sets'][number]) {
           box([i * 1.213, 25.3, 0], [0.105, 0.118, 10.789], 0x484e50, 1)
         }
       }
-      for (let x of [-4.263, 4.263])
-        for (let z of [-1.967, 1.967]) {
-          cyl([x, 0.746, z], 0.036, 1.478, 0x414642, 1)
-          k.lathe(
-            [x, 1.334, z],
-            [
-              [0.036, -0.07],
-              [0.057, -0.018],
-              [0.111, 0.022],
-              [0.113, 0.037],
-              [0.072, 0.079],
-            ],
-            frame,
-            1
-          )
-          k.ring([x, 0.119, z], 0.072, 0.007, steel, 1, dirZ)
-          for (let s of [-1, 1]) k.cyl([x + s * 0.092, 0.116, z], 0.012, 0.019, steel, 1, X, 0.012, 6)
-          k.shade([x, 0.0009, z], 0.213, 0.213, 0.12, 0.766, [-pi / 2, 0, 0], 1)
-          cyl([x, 0.057, z], 0.116, 0.114, black, 1)
-          ball([x, 1.496, z], [0.155, 0.154, 0.155], [0.81, 0.554, 0.286], 5)
-          ring([x, 1.502, z], 0.156, 0.009, frame, 1, dirZ)
-        }
-      for (const z of [-4.282, 4.282]) {
-        box([0, 0.005, z], [8.613, 0.011, 0.159], 0x3e423e, 20)
-      }
-      for (const x of [-4.271, 4.271]) box([x, 0.005, 0], [0.18, 0.011, 8.404], 0x464640, 20)
+      courtHardware(k)
       break
     }
     case 'green':
       gardenBed(k, o.p[0] + o.p[2])
       break
     case 'bench':
-      bench(k)
+      bench(k, o.p[0] < 15.45)
       break
     case 'stair-run': {
       // Local +Z follows the upward run, +X points towards the central void.

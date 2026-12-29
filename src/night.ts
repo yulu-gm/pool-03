@@ -149,11 +149,16 @@ vec3 airOf(vec3 color,vec3 p){
  float d=distance(p,cameraPosition);
  vec3 dust=p.x>36.45&&p.z< -30.1?(p.z< -37.?vec3(.078,.061,.032):vec3(.009,.017,.014)):p.z< -30.?vec3(.027,.041,.049):p.z>26.16&&p.x<50.?vec3(.127,.088,.055):p.x>56.8&&p.z>5.16?vec3(.247,.014,.009):vec3(.072,.094,.104);
  float k=1.-exp(-d*d*(p.z< -30.?(p.x>21.&&p.x<36.4?.00053:.00123):p.z>5.&&p.z<26.&&p.x>32.?.00119:.000562));
- if(p.z>26.16&&cameraPosition.z>26.16&&cameraPosition.x<50.1&&p.x>50.1){
-    float run=max(.001,p.x-cameraPosition.x);
-    float warm=sat((50.1-cameraPosition.x)/run);
-    float red=sat((p.x-56.8)/run);
-    dust=mix(vec3(.054,.073,.078),vec3(.089,.063,.042),warm)+red*vec3(.193,-.059,-.069);
+ // Integrate the fraction of the sightline in each air volume. Faces
+ // on opposite sides of a threshold share a single extinction curve.
+ if(p.z>26.16&&cameraPosition.z>26.16){
+    float front=min(p.x,cameraPosition.x);
+    float len=max(.002,abs(p.x-cameraPosition.x));
+    float amber=sat((50.10-front)/len);
+    float alarm=1.-sat((56.8-front)/len);
+    dust=mix(vec3(.051,.065,.068),vec3(.099,.074,.049),amber);
+    dust+=alarm*vec3(.196,-.051,-.059);
+    k=1.-exp(-d*d*mix(.000562,.000367,amber));
  }
  if(court(p))dust=vec3(.072,.098,.126);
  return mix(color,dust,k*.71);
@@ -667,7 +672,7 @@ void main(){
       float tide=exp(-abs(P.y-2.987+.196*(dust.x-.5)+.047*grain.x)*6.8);
       float glue=edge(join-.006,dd.x/.539)*(.328+.47*tip);
       float wick=exp(-abs(P.y-.91)*4.962);
-      a*=vec3(.93,.946,.935)*(.941+.086*tip-.179*glue);
+      a*=vec3(1.059,1.054,1.04)*(.964+.072*tip-.142*glue);
       a*=1.-vec3(.14,.22,.29)*tide*damp-.202*damp*wick;
    }
    float wainscot=step(P.y,.971);
@@ -724,7 +729,9 @@ void main(){
    a*=.902+.146*runner+.19*crossing-.124*swerve*rot;
    float skid=turnIn*smoothstep(.21,.64,2.21*fibres+.24*medium.r-.31*rot);
    a=mix(a,vec3(dot(a,vec3(.39,.47,.14))),.169+.27*skid);
-   a*=vec3(.751,.791,.922)*(.86+.163*medium.b+.087*grain.r-.16*skid);
+   a*=vec3(.824,.682,.764)*(.86+.163*medium.b+.087*grain.r-.16*skid);
+   float crossNap=cos(8.18*P.x+.051*P.z+.26*grain.g);
+   a*=1.+.027*crossNap*sat(path+.18)*view.x;
    a+=vec3(.017,.011,.007)*fresnel;
  }else if(abs(m-32.)<.22){
    // Polished marble, brass inlay, rosette and black/ivory border.
@@ -874,7 +881,9 @@ void main(){
       float band=min(abs(P.z-28.),abs(P.z-42.6));
       float ring=abs(length(P.xz-nearestDome(P.x,P.z<35.).xy)-.367);
       float smoke=smoothstep(.417,.72,.391*medium.x+.407*dust.g+.16*grain.x+.18*rot);
-      a*=1.-.237*smoke-.39*exp(-ring*15.)-.317*smoothstep(1.238,1.611,band);
+      a*=1.-.152*smoke-.394*exp(-ring*15.)-.217*smoothstep(1.238,1.611,band);
+      vec2 centre=P.xz-nearestDome(P.x,P.z<35.).xy;
+      spec+=vec3(.029,.017,.008)*exp(-dot(centre,centre)*1.085)*(.52+.54*medium.x);
    }
  }else a*=damage-rot*.31;
  if(hasTracks>.5&&up>.9&&P.y>=-.002){

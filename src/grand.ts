@@ -34,8 +34,8 @@ export function roomLock(k: Kit, tag: string) {
   const rubbed = Number(tag) % 5 === 2 ? 0xb39a6c : 0xb28a54
   k.receive([0, 1.14, 0.12548], 1.073, 2.224, X, 58, 0.634, 0.172)
   for (const y of [0.23, 1.151, 2.139]) hinge(k, [-0.548, y, 0.126], 0.119, bronze, 0.009)
-  for (const y of [0.052, 0.181]) for (const x of [-0.48, 0, 0.48]) screw(k, [x, y, 0.149], 0.0048, brass)
-  k.at([lock, 1.014, 0.1257], 0, () => {
+  for (const y of [0.052, 0.181]) for (const x of [-0.48, 0, 0.48]) screw(k, [x, y, 0.129], 0.0048, brass)
+  k.at([lock, 1.014, 0.125], 0, () => {
     shade([0, -0.006, 0.0006], 0.089, 0.253, 0.043, 0.58)
     // The lacquer survives under the rose. The exposed brass on the
     // knob is paler where it has been handled over the years.
@@ -112,7 +112,7 @@ export function roomLock(k: Kit, tag: string) {
     cyl([0, -0.046, 0.023], 0.022, 0.009, 0x774e23, 14, dirZ, 0.024, 20)
     cyl([0, -0.046, 0.029], 0.017, 0.005, 0xb9a467, 1, dirZ, 0.018, 18)
     cyl([0, -0.043, 0.032], 0.005, 0.003, 0x20160e, 6, dirZ, 0.005, 10)
-    rect([0, -0.05, 0.0335], 0.005, 0.018, ink, 6)
+    rect([0, -0.053, 0.0329], 0.005, 0.012, ink, 6)
     if (+tag % 7 === 3) {
       k.at([0, 0.032, 0.048], [0, 0.042, -0.144], () => {
         ring([0, -0.012, 0], 0.032, 0.006, 0x862527, 29, X, 22, 6)

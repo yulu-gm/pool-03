@@ -47,7 +47,7 @@ function posted(plan: Plan) {
       plate(0, [p[0], p[1] + 0.06, p[2] + Math.cos(r) * 0.071], r, 1.509, '00 号游泳馆')
     } else if (kind === 'guestDoor' && Number(tag) % 7 === 3) {
       const s = Math.cos(r)
-      plate(0, [p[0] + 0.462 * s, 0.934, p[2] + 0.177 * s], r, 0.183, '请勿打扰')
+      plate(0, [p[0] + 0.462 * s, 0.934, p[2] + 0.062 * s], r, 0.183, '请勿打扰')
     } else if (kind === 'archive-door') {
       plate(0, [p[0], 2.304, p[2] + 1.117], front, 1.592, '录像资料室')
     } else if (kind === 'the-end') {

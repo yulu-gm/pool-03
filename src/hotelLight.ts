@@ -1,5 +1,6 @@
 // The hotel light map stores the indirect response. Evaluate the door
 // reveals, roof trusses and shades in metres for both meshes and walls.
+import { court } from './courtLayout'
 import { roofGlass } from './roofGlass'
 export const hotelLight =
   roofGlass +
@@ -46,8 +47,8 @@ vec3 wellSky(vec3 p,vec3 n){
   vec3 light=vec3(.936,1.102,1.248)*bounce;
   if(p.y<8.16)light*=1.-.92*underBridge(p);
   if(p.y<3.44) {
-    vec2 delta=sign(centred)*vec2(4.263,1.967)-centred;
-    vec3 bulb=vec3(delta.x,1.496-p.y,delta.y);
+    vec2 delta=sign(centred)*vec2(${court.bollard},${court.lampZ})-centred;
+    vec3 bulb=vec3(delta.x,${court.lampY}-p.y,delta.y);
     float r2=dot(bulb,bulb);
     float local=(1.-smoothstep(.06,2.72,r2))*sat(dot(n,bulb)/sqrt(.08+r2));
     light+=vec3(.247,.145,.059)*local/(.283+r2);
@@ -76,7 +77,7 @@ vec3 wellSky(vec3 p,vec3 n){
       shadow=1.-.927*max(sill,brow);
     }
     if(p.y<.068){
-      vec2 rel=vec2(abs(p.x-15.45)-3.26,p.z-35.38);
+      vec2 rel=vec2(abs(p.x-15.45)-${court.seat},p.z-35.38);
       shadow*=1.-.938*rectLight(rel-vec2(.115,.123),vec2(.347,1.142),.049);
     }
     light+=vec3(1.03,.942,.749)*source*(2.69*incidence*shadow+.074);
@@ -119,12 +120,20 @@ vec3 passageLight(vec3 p,vec3 n) {
     float radius2=dot(d,d);
     float axis=abs(d.y)*inversesqrt(radius2+.0001);
     float cone=smoothstep(.45,.86,axis);
-    float fade=sat(1.-radius2/2.11);
+    float fade=sat(1.-radius2/2.39);
     float shade=(.128+(d.y<.0?1.56:1.23)*cone);
     float incident=sat(dot(n,d)*inversesqrt(radius2+.018));
     float arm=exp(-sq(offset/(.036+.117*abs(d.y))))*smoothstep(.12,.484,d.y);
     light+=vec3(1.,.613,.293)*(.53*shade*(.23+.77*incident)/(radius2+.127))*
       fade*fade*(1.-.483*arm);
+    // The shade is open at both ends. A diffuse patch on the ceiling
+    // reaches out from the cove and a wider one grazes the runner.
+    float side=smoothstep(-.036,.016,dz)*(1.-smoothstep(1.26,1.48,dz));
+    vec2 patchAt=vec2(offset,dz-.337);
+    float spread=dot(patchAt,patchAt);
+    float overhead=max(.0,-n.y)*exp(-spread*1.864)*smoothstep(2.77,3.14,p.y);
+    float foot=max(.0,n.y)*exp(-spread*1.22)*(1.-smoothstep(.16,.94,p.y));
+    light+=vec3(1.,.611,.243)*side*(.291*overhead+.125*foot);
   }
   // A little green fluorescent spill from the mechanical room. Both
   // edges of its steel frame cut into the light on the carpet.
@@ -178,7 +187,7 @@ vec3 hotelBounce(vec3 p,vec3 b){
     vec2 d=p.xz-dome.xy;
     float pool=dome.z*exp(-.64*dot(d,d));
     float transition=smoothstep(.0,.59,abs(p.z-row)-1.19);
-    float warm=mix(.419+.786*pool,.508,transition);
+    float warm=mix(.453+.688*pool,.544,transition);
     warm=mix(warm,.647+.283*pool,smoothstep(20.61,21.78,p.x)*(1.-smoothstep(32.04,33.36,p.x)));
     return b*warm*vec3(.835,.933,1.043);
   }

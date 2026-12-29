@@ -24,76 +24,11 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
   }
   switch (kind) {
     case 'guestDoor': {
-      // The door face is fixed at 125 mm. Its contact map, lock, hinges
-      // and hanging card all register to that plane.
-      const serial = Number(tag)
-      const leaf = [0x79533e, 0x775039, 0x81583e, 0x76513c, 0x7d5239][serial % 5]
-      const casing = 0x65432d
       const axis = item.p[2] < 35 ? 27.97 : 42.67
       const wallDepth = 1.65 - Math.abs(item.p[2] - axis)
       k.shade([0, 1.229, 0.0008 - wallDepth], 1.341, 2.461, 0.145, 0.48, X, 0.04)
-      k.shade([0, 0.0007, 0.069], 1.361, 0.172, 0.159, 0.61, up)
-      box([0, 1.217, 0.03], [1.347, 2.434, 0.104], casing, 33)
-      box([0, 1.171, 0.087], [1.138, 2.342, 0.048], ink)
-      box([0, 1.161, 0.111], [1.089, 2.301, 0.028], leaf, 33)
-      // Rebated panels. The ogee is continuous round the mitred corners.
-      // The surrounding rails are cross-grained and the stiles run vertically.
-      for (const [y, h] of [
-        [0.553, 0.668],
-        [1.623, 1.051],
-      ]) {
-        k.shell(
-          [0, y, 0.124],
-          [
-            [0.816, h, 0.005, 0],
-            [0.81, h - 0.006, 0.005, 0.01],
-            [0.796, h - 0.02, 0.005, 0.011],
-            [0.785, h - 0.031, 0.005, 0.02],
-            [0.768, h - 0.048, 0.005, 0.021],
-            [0.752, h - 0.064, 0.005, 0.01],
-            [0.721, h - 0.095, 0.005, 0.006],
-            [0.715, h - 0.101, 0.005, 0],
-          ],
-          0x68432f,
-          2,
-          X,
-          1,
-          false
-        )
-        rect([0, y, 0.126], 0.72, h - 0.096, 0x694633, 33)
-      }
-      rect([0, 0.989, 0.126], 0.803, 0.195, leaf, 2)
-      rect([0, 2.229, 0.126], 0.803, 0.151, leaf, 2)
-      // The stud lining is behind the leaf, with a narrow dark reveal.
-      // The outside bead and foot blocks stand about 50 mm proud of it.
-      for (const a of [-1, 1]) {
-        box([0.609 * a, 1.211, 0.111], [0.109, 2.422, 0.082], casing, 33)
-        box([0.574 * a, 1.162, 0.153], [0.022, 2.324, 0.017], leaf, 33)
-        box([0.646 * a, 1.211, 0.149], [0.045, 2.422, 0.046], 0x563929, 33)
-        box([0.629 * a, 1.211, 0.172], [0.009, 2.422, 0.008], 0x835c3e, 33)
-        box([0.623 * a, 0.137, 0.116], [0.137, 0.274, 0.131], 0x513120, 33)
-        box([0.623 * a, 0.278, 0.131], [0.142, 0.014, 0.105], 0x785035, 2)
-      }
-      box([0, 2.362, 0.11], [1.108, 0.087, 0.085], casing, 2)
-      box([0, 2.33, 0.154], [1.127, 0.022, 0.018], leaf, 2)
-      for (let i = 0; i < 3; i++)
-        box(
-          [0, 2.427 + 0.039 * i, 0.106],
-          [1.359 + i * 0.048, 0.04, 0.142 + 0.029 * i],
-          i === 1 ? leaf : casing,
-          2
-        )
-      const plate = serial % 6 === 1 ? 0x9d8059 : 0x85633e
-      box([0, 0.114, 0.137], [1.017, 0.17, 0.023], plate, 14)
-      box([0, 0.017, 0.117], [1.076, 0.024, 0.038], 0x342f26, 6)
-      box([0, 0.027, 0.137], [1.073, 0.008, 0.006], 0x987047, 14)
-      // Luggage and housekeeping carts scrape the lower brass face.
-      for (let i = 0; i < serial % 4 + 2; i++) {
-        const x = Math.sin(serial * 7.37 + i) * 0.31
-        const y = 0.089 + 0.033 * Math.cos(serial + i * 2.69)
-        rect([x, y, 0.149], 0.109 + 0.051 * Math.sin(serial + i), 0.003, 0x5a4128, 7, [0, 0, -0.161 + 0.07 * i])
-      }
-      roomLock(k, tag)
+      k.shade([0, 0.0007, 0.011], 1.361, 0.068, 0.128, 0.51, up)
+      at([0, 0, -0.115], 0, () => guest(k, tag))
       break
     }
     case 'ceilingLamp': {
@@ -410,4 +345,76 @@ export function hotel(k: Kit, item: Plan['sets'][number]) {
       break
     }
   }
+}
+
+// The mounting origins are 16–20 mm in front of the plaster. Set the
+// leaf into the lining, with its furniture and occlusion moving together.
+function guest(k: Kit, tag: string) {
+  const { box, rect } = k
+  const serial = Number(tag)
+  const leaf = [0x79533e, 0x775039, 0x81583e, 0x76513c, 0x7d5239][serial % 5]
+  const casing = 0x65432d
+  box([0, 1.1605, 0.1015], [1.109, 2.317, 0.019], ink)
+  // Each square millimetre belongs to one stile, rail or field. The
+  // mouldings bed over the joints, with no veneer laid over a full leaf.
+  for (const a of [-1, 1]) box([0.47625 * a, 1.161, 0.115], [0.1365, 2.301, 0.02], leaf, 33)
+  const panel = (lo: number, hi: number, field = false) =>
+    box([0, (lo + hi) / 2, 0.115], [0.816, hi - lo, 0.02], field ? 0x694633 : leaf, field ? 33 : 2)
+  panel(0.0105, 0.219)
+  panel(0.887, 1.0975)
+  panel(2.1485, 2.3115)
+  for (const [y, h] of [
+    [0.553, 0.668],
+    [1.623, 1.051],
+  ]) {
+    panel(y - h / 2, y + h / 2, true)
+    k.shell(
+      [0, y, 0.124],
+      [
+        [0.816, h, 0.005, 0],
+        [0.81, h - 0.006, 0.005, 0.008],
+        [0.796, h - 0.02, 0.005, 0.009],
+        [0.785, h - 0.031, 0.005, 0.016],
+        [0.768, h - 0.048, 0.005, 0.017],
+        [0.752, h - 0.064, 0.005, 0.01],
+        [0.721, h - 0.095, 0.005, 0.006],
+        [0.715, h - 0.101, 0.005, 0],
+      ],
+      0x68432f,
+      2,
+      X,
+      1,
+      false
+    )
+  }
+  // Stop the casings at the plinth caps. Running the jamb down inside
+  // the foot block put both end-grain faces on the same plane.
+  for (const a of [-1, 1]) {
+    box([0.609 * a, 1.346, 0.12], [0.109, 2.122, 0.064], casing, 33)
+    box([0.574 * a, 1.302, 0.15675], [0.022, 2.034, 0.0095], leaf, 33)
+    box([0.646 * a, 1.346, 0.162], [0.045, 2.122, 0.02], 0x563929, 33)
+    box([0.629 * a, 1.346, 0.174], [0.009, 2.122, 0.004], 0x835c3e, 33)
+    box([0.623 * a, 0.1365, 0.132], [0.137, 0.269, 0.092], 0x513120, 33)
+    box([0.623 * a, 0.278, 0.133], [0.142, 0.014, 0.098], 0x785035, 2)
+  }
+  box([0, 2.363, 0.12], [1.109, 0.088, 0.064], casing, 2)
+  box([0, 2.33, 0.1575], [1.127, 0.022, 0.011], leaf, 2)
+  for (let i = 0; i < 3; i++)
+    box(
+      [0, 2.4265 + 0.039 * i, 0.129 + 0.005 * i],
+      [1.359 + i * 0.048, 0.039, 0.096 + 0.01 * i],
+      i === 1 ? leaf : casing,
+      2
+    )
+  const plate = serial % 6 === 1 ? 0x9d8059 : 0x85633e
+  box([0, 0.114, 0.127], [1.017, 0.17, 0.004], plate, 14)
+  box([0, 0.017, 0.125], [1.076, 0.024, 0.014], 0x342f26, 6)
+  box([0, 0.025, 0.134], [1.073, 0.008, 0.004], 0x987047, 14)
+  // Scrape marks occupy separate bands between the rows of fixings.
+  for (let i = 0; i < (serial % 4) + 2; i++) {
+    const x = Math.sin(serial * 7.37 + i) * 0.31
+    const y = 0.079 + 0.017 * i + 0.002 * Math.cos(serial + i * 2.69)
+    rect([x, y, 0.1305], 0.109 + 0.051 * Math.sin(serial + i), 0.002, 0x5a4128, 7, [0, 0, -0.061 + 0.029 * i])
+  }
+  roomLock(k, tag)
 }

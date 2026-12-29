@@ -306,6 +306,16 @@ void main(){
    float fibre=texture2D(tField,grain*vec2(.51,13.67)).g;
    float scratch=texture2D(tSteel,sheet*.63).g;
    c*=clamp(.976+.662*(slab-.581)*vec3(2.9,3.4,3.9)+vec3(.041,.051,.101)+.14*noise.g-.24*patina+.26*(fibre-.5)+.384*(scratch-.264),.216,1.885);
+   if(inPassage(P)){
+     // Cut each leaf from its own length of timber. Veneer and rails
+     // have a different grain direction under the clear varnish.
+     float stock=hash21(floor(vec2((P.x-9.861)/3.68,P.z)));
+     vec3 oak=texture2D(tWalnut,grain*vec2(.47,.801)+vec2(stock,.349*stock)).rgb;
+     float shoulders=abs(P.y-1.026);
+     float polish=exp(-4.63*shoulders)*smoothstep(.239,.672,wear.r);
+     c*=clamp(vec3(.95+.162*stock)+1.62*(oak-.58),.545,1.578);
+     c+=vec3(.026,.017,.004)*polish;
+   }
    c+=vec3(.047,.031,.011)*lip*(.41+aged);
    n=normalize(n+vec3(.0,slab.r-.634,noise.x)*.147);
    shine=.113+.103*fibre-.04*aged;
@@ -315,7 +325,23 @@ void main(){
    if(abs(m-4.)<.23)emit=c*.76;
  }else if(abs(m-5.)<.23){
    emit=c*(.83+.22*wear.g+.14*noise.x);
-   if(court(P)&&P.y>1.32&&P.y<1.66)emit*=.314+.62*smoothstep(-.86,.64,n.y);
+   if(inPassage(P)&&P.y>2.891){
+      vec3 dome=nearestDome(P.x,P.z<35.);
+      vec2 uv=P.xz-dome.xy;
+      float dist=dot(uv,uv);
+      if(dist<.117){
+        float depth=smoothstep(.0,.091,dist);
+        float bulb=.58+.24*cos(16.*uv.x+1.76*dome.x)+.18*sin(8.*uv.y);
+        emit*=.59+.236*bulb-.292*depth;
+        c*=.6+.16*bulb;
+      }
+   }
+   if(court(P)&&P.y>1.32&&P.y<1.66){
+      float glow=(.29+.42*sat(dot(v,n)))*(.22+.78*smoothstep(-.796,.04,n.y));
+      emit=c*glow*(.79+.23*wear.g);
+      c*=.19;
+      shine=.241;
+   }
  }else if(abs(m-62.)<.24){
    vec2 rock=vec2(P.x+P.z,P.y+abs(n.y)*P.z);
    float salt=texture2D(tPaint,rock*.439).g;
@@ -383,6 +409,10 @@ void main(){
    if(m>17.5)emit=c*(.864+.15*sin(time*4.1+P.y*4.));
  }else if(m>18.5&&m<20.5){
    float r=m<19.5?P.y*19.:P.x*31.+P.z*31.;
+   if(court(P)&&P.y<.025){
+     vec2 offset=abs(P.xz-vec2(15.45,35.32));
+     r=(offset.x>4.18&&offset.y<4.21?P.z:P.x)*34.;
+   }
    float rib=smoothstep(.28,.47,abs(fract(r)-.5));
    float frequency=1.-smoothstep(.27,.73,fwidth(r));
    c*=mix(.51,.18+.84*rib,frequency);
@@ -554,11 +584,34 @@ void main(){
    float shade=(.344+.683*pow(max(.0,sin(tc.y*3.14159)),.6))*(.36+.64*fold);
    c*=.648*shade;
    emit=col*shade*(.948+.134*noise.g+.084*wear.b);
+   if(inPassage(P)){
+      float hem=1.-smoothstep(.0,.15,min(tc.y,1.-tc.y));
+      float rib=(.79+.21*cos(tc.x*301.593));
+      c*=.54*sq(rib);
+      emit*=.72*rib*(1.-.29*hem);
+   }
    shine=.013;
  }else if(abs(m-40.)<.22){
    emit=c*counter(tc);
    c=vec3(.005,.012,.011);
  }else c*=.923+.169*wear.y+.133*noise.g-.134*patina;
+ if(court(P)&&P.y<1.12&&abs(P.z-35.38)<1.179){
+    float end=abs(P.z-35.38);
+    float depth=3.26-abs(P.x-15.45);
+    float bolt=exp(-abs(end-.843)*59.);
+    if(abs(m-2.)<.22){
+      float coord=abs(n.y)>.53?depth:P.y;
+      float index=P.y>.497?floor((P.y-.52)/.067):floor((coord+.2)/.074);
+      vec3 oak=texture2D(tWalnut,vec2(.592*P.z,1.72*coord+index*.133)).rgb;
+      float grain=texture2D(tField,vec2(.326*P.z,38.74*coord)).g;
+      float rub=smoothstep(.541,.84,grain*.36+wear.g*.44+.331*noise.g+.142*lip);
+      c=mix(c,col*(.48+.48*grain+.565*oak),.73);
+      c=mix(c,vec3(.368,.235,.126),.477*rub);
+      c*=1.-.33*bolt-.315*smoothstep(.874,1.,end);
+      if(P.y<.53)c*=.623+.377*smoothstep(-.201,.116,depth);
+      shine=.091+.168*rub;
+    }
+ }
  ${furnitureAge}
  ${ironAge}
  if(P.x>13.26&&P.x<14.85&&P.z< -35.232&&P.z> -37.33&&P.y<.09){
@@ -599,6 +652,10 @@ void main(){
    probes=max(probes,.739*room+.165*probes+.009);
  }
  if(m>56.5&&m<58.5)probes=max(probes,.84*diffuseAt(P+n*.461+vec3(.0,.336,.0),vec3(.0,.879,.476))+.027);
+ if(inPassage(P)&&(abs(m-2.)<.22||abs(m-33.)<.22)){
+   vec3 returned=diffuseAt(P+n*.455,normalize(n+vec3(.0,.42,.0)));
+   probes=max(probes,.654*returned+.005);
+ }
  probes=hotelBounce(P,probes);
  vec3 lum=probes+lightThroughOpenings(P,n)+.0019+.048*max(.0,n.y)*sqrt(probes);
  bool plant=P.x>32.119&&P.x<56.581&&P.y<3.041&&P.z>5.319&&P.z<26.001;
@@ -692,6 +749,10 @@ void main(){
            (.42*band+.063+.274*grazing)*spec+.028*grazing*sqrt(probes)*pulse);
    }else color+=shine*tint*((.93*spot+.37*soft+1.81*band+.099+.32*grazing)*spec+.035*grazing*sqrt(probes)*pulse);
    if(inPassage(P)){
+      if(abs(m-14.)<.22 && P.y>1.631&&P.y<2.261){
+         color*=.633+.15*wear.r;
+         color+=vec3(.136,.084,.037)*pow(sat(r.y),8.)*shine;
+      }
       bool trim=abs(m-14.)<.22||abs(m-46.)<.22||abs(m-1.)<.22;
       if(trim||abs(m-2.)<.22||abs(m-33.)<.22){
         vec3 bounceLight=hardwareImage(P,r,shine);
@@ -700,7 +761,7 @@ void main(){
            color*=.642+.224*wear.r;
            color+=tint*bounceLight*shine*sheen+vec3(.032,.017,.006)*shine*grazing;
         }else{
-           color+=bounceLight*(.012+.107*grazing)*(.24+wear.g);
+           color+=bounceLight*(.02+.172*grazing)*(.306+wear.g);
         }
       }
    }

@@ -21,8 +21,8 @@ export function passageFinish(plan: Plan) {
       p: [centre, , wall],
     } of doors) {
       if (Math.abs(wall - z) > 0.03 || centre < x || centre > stop) continue
-      place(start, centre - 0.673, 'chair')
-      start = centre + 0.673
+      place(start, centre - 0.656, 'chair')
+      start = centre + 0.656
     }
     place(start, stop, 'chair')
     place(x, stop, 'cornice')
@@ -70,11 +70,13 @@ export function millwork(k: Kit, o: Plan['sets'][number]) {
     box([0, 0.27, 0.007], [0.218, 0.54, 0.022], 0x483122, 2)
   } else if (o.kind === 'moulding') {
     if (o.tag === 'chair') {
-      box([0, 0.085, 0.009], [length, 0.168, 0.036], 0x41291e, 2)
+      // Profile the base and cap as abutting courses. Shared end planes
+      // become visible at each reveal, especially at oblique angles.
+      box([0, 0.08225, 0.0105], [length, 0.1575, 0.033], 0x41291e, 2)
       box([0, 0.173, 0.018], [length, 0.024, 0.029], 0x6a4634, 2)
-      box([0, 0.934, 0.014], [length, 0.082, 0.047], 0x563224, 2)
-      box([0, 0.941, 0.041], [length, 0.011, 0.012], 0xb0925b, 14)
-      box([0, 0.978, 0.021], [length, 0.017, 0.062], 0x7b5138, 2)
+      box([0, 0.93125, 0.014], [length, 0.0765, 0.047], 0x563224, 2)
+      box([0, 0.941, 0.04225], [length, 0.011, 0.0095], 0xb0925b, 14)
+      box([0, 0.978, 0.024], [length, 0.017, 0.056], 0x7b5138, 2)
     } else {
       box([0, 3.091, 0.018], [length, 0.11, 0.048], 0x573a28, 2)
       box([0, 3.118, 0.052], [length, 0.049, 0.069], 0x734833, 2, [0.44, 0, 0])
@@ -85,7 +87,7 @@ export function millwork(k: Kit, o: Plan['sets'][number]) {
     box([0, 2.352, -0.14], [2.143, 0.041, 0.311], 0x626151, 26)
     for (const a of [-1, 1]) {
       box([1.108 * a, 1.171, 0.027], [0.083, 2.342, 0.084], 0x575a50, 26)
-      box([1.067 * a, 1.168, -0.161], [0.028, 2.336, 0.322], 0x646357, 26)
+      box([1.067 * a, 1.17, -0.161], [0.028, 2.332, 0.322], 0x646357, 26)
       box([1.045 * a, 1.172, -0.069], [0.023, 2.344, 0.039], 0x44473b, 1)
       box([1.109 * a, 0.226, 0.069], [0.079, 0.451, 0.009], 0x867659, 7)
     }
@@ -105,22 +107,22 @@ export function millwork(k: Kit, o: Plan['sets'][number]) {
 
 export function threshold(k: Kit) {
   const { box, cyl } = k
-  // Door stop, worn cladding of the head and the opposite architrave.
-  box([0, 2.421, -0.16], [1.769, 0.042, 0.357], 0x564432, 2)
-  box([0, 2.39, -0.043], [1.724, 0.024, 0.037], 0x986e48, 14)
-  box([0, 2.475, -0.351], [1.957, 0.132, 0.078], 0x47443b, 26)
-  box([0, 2.409, -0.379], [1.761, 0.011, 0.043], 0x947955, 14)
-  box([0, 2.544, 0.062], [2.138, 0.026, 0.126], 0x8c583c, 2)
+  // The jamb liners butt against the head. Set the return flush with
+  // the trim so nothing protrudes into the opening along the full run.
+  box([0, 2.417, -0.159], [1.748, 0.034, 0.35], 0x62513e, 2)
+  box([0, 2.388, -0.043], [1.736, 0.024, 0.037], 0x986e48, 14)
+  box([0, 2.471, -0.351], [1.957, 0.132, 0.078], 0x47443b, 26)
+  box([0, 2.3995, -0.379], [1.731, 0.011, 0.043], 0x947955, 14)
+  box([0, 2.56, 0.062], [2.138, 0.026, 0.126], 0x8c583c, 2)
   for (const a of [-1, 1]) {
-    box([a * 0.925, 1.2, -0.351], [0.119, 2.406, 0.078], 0x50514a, 26)
-    box([a * 0.85, 1.19, -0.043], [0.026, 2.38, 0.039], 0x83603f, 14)
-    box([a * 0.931, 0.186, 0.054], [0.114, 0.372, 0.079], 0x795f41, 14)
-    for (const y of [0.731, 1.284, 1.866]) box([a * 0.866, y, -0.169], [0.043, 0.004, 0.318], 0x786148, 14)
+    box([a * 0.925, 1.203, -0.351], [0.119, 2.404, 0.078], 0x50514a, 26)
+    box([a * 0.855, 1.198, -0.043], [0.026, 2.356, 0.037], 0x83603f, 14)
+    box([a * 0.931, 0.188, 0.078], [0.114, 0.37, 0.018], 0x795f41, 14)
   }
-  box([0, 0.006, -0.164], [1.73, 0.014, 0.344], 0x635746, 7)
+  box([0, 0.006, -0.164], [1.728, 0.014, 0.344], 0x635746, 7)
   for (const z of [-0.324, -0.024]) {
-    box([0, 0.014, z], [1.736, 0.009, 0.057], 0xad9669, 14)
-    for (const a of [-1, 1]) box([0, 0.019, z + a * 0.013], [1.733, 0.002, 0.003], 0x4b4131, 1)
+    box([0, 0.014, z], [1.716, 0.009, 0.057], 0xad9669, 14)
+    for (const a of [-1, 1]) box([0, 0.019, z + a * 0.013], [1.705, 0.002, 0.003], 0x4b4131, 1)
     for (let i = -3; i <= 3; i++) cyl([i * 0.256, 0.019, z], 0.005, 0.003, 0x684e30, 7, X, 0.006, 7)
   }
   k.shade([0, 0.0007, 0.031], 1.871, 0.062, 0.081, 0.46, up)

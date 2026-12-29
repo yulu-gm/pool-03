@@ -57,6 +57,41 @@ vec3 facingRooms(vec3 p,vec3 v,vec3 n,vec2 film){
   }
   return image*(.75+.36*film.x);
 }
+// Follow the refracted sightline to a side wall, the lintel or the back
+// of a guest room. The curtain and blind sit on two planes in front.
+// All dimensions here are in metres, relative to the centre of the sash.
+vec3 roomLight(vec2 pane, vec2 dir, float id, float warm){
+  vec3 ray = vec3(dir,1.);
+  vec3 end = vec3(mix(vec2(-1.274,-1.68),vec2(1.274,1.125),step(vec2(.0),dir)),3.873);
+  vec3 travel = abs(end-vec3(pane,.0))/max(abs(ray),vec3(.0002));
+  float depth=min(min(travel.x,travel.y),travel.z);
+  vec3 hit=vec3(pane,.0)+ray*depth;
+  float roof=smoothstep(1.084,1.122,hit.y);
+  float farWall=smoothstep(3.77,3.872,depth);
+  float ceilingTrim=exp(-abs(hit.y-1.03)*26.)*(1.-roof);
+  vec3 wallpaper=vec3(.158,.169,.16)*(.47+.64*farWall+.29*sat(hit.y+.58));
+  wallpaper=mix(wallpaper,vec3(.297,.304,.277),roof);
+  wallpaper*=1.-.71*ceilingTrim;
+  // Dark headboard and one warm reading light at the wall.
+  float halfRoom=step(.48,fract(id*12.863))*2.-1.;
+  hit.x*=halfRoom;
+  vec3 bulb=vec3(.676,-.305,2.919);
+  float r2=dot(hit-bulb,hit-bulb);
+  float cone=1.-smoothstep(.18,.92,length(hit.xz-bulb.xz)/(.02+abs(hit.y-bulb.y)));
+  float lamp=.248+.691*warm;
+  float wash=lamp*(.24+.95*cone)/(.84+r2);
+  float headboard=smoothstep(.0,.022,-.53-hit.y)*farWall;
+  vec3 interior=wallpaper*(1.-.81*headboard)+vec3(1.,.838,.617)*wash;
+  vec2 fixture=pane+min(depth,bulb.z)*vec2(dir.x*halfRoom,dir.y)-bulb.xy;
+  fixture.x+=(halfRoom-1.)*pane.x;
+  float blur=.016+min(.07,.6*length(fwidth(fixture)));
+  vec2 diff=vec2(.197-.174*fixture.y,.149)-abs(fixture);
+  float shade=smoothstep(-blur,blur,min(diff.x,diff.y))*step(bulb.z,depth);
+  float stem=(1.-smoothstep(.007,blur+.01,abs(fixture.x)))*step(fixture.y,.0)*step(bulb.z,depth);
+  interior*=1.-.84*stem;
+  interior+=vec3(1.46,1.26,.911)*lamp*shade;
+  return interior*(.7+.47*id);
+}
 // Scratches and deposits stay on the pane. The diffusing fabric hangs
 // several centimetres behind it. No extra pass, feedback or cubemap.
 vec3 sash(vec3 p,vec3 v,vec3 n,vec3 lamp){
@@ -66,11 +101,13 @@ vec3 sash(vec3 p,vec3 v,vec3 n,vec3 lamp){
   vec2 dust=texture2D(tField,xy*vec2(.98,.076)).rg;
   vec2 speck=texture2D(tField,xy*3.05).rg;
   float eye=sat(dot(v,n));
-  vec2 room=pane-.115*vec2(abs(n.z)>.5?v.x:v.z,v.y)/max(.18,eye);
+  vec2 slope=-vec2(abs(n.z)>.5?v.x:v.z,v.y)/max(.084,eye);
+  vec2 room=pane+.21*slope;
   float width=room.x+.019*sin(room.y*2.3+id*14.);
   float drape=.57+.43*cos(39.1*width+id*16.+.73*sin(24.*width)+.41*dust.x);
   float fibre=.32+.58*drape+.12*sin(12.31*width+id*21.);
-  float curtain=smoothstep(.0,.034,abs(width+.43*id-.251)-.044-id*.471);
+  float gap=.041+.526*fract(id*35.719);
+  float curtain=smoothstep(-.019,.026,abs(width+.48*id-.239)-gap);
   vec2 rim=vec2(.84,.813)-abs(pane);
   float border=.28+.72*smoothstep(-.025,.176,min(rim.x,rim.y));
   float facing=1.-eye;
@@ -79,24 +116,29 @@ vec3 sash(vec3 p,vec3 v,vec3 n,vec3 lamp){
   vec3 through;
   if(lamp.g>.01){
     bool witness=abs(p.z-40.659)<.01&&abs(p.x-14.1275)<.86&&abs(p.y-9.709)<2.5;
-    float reach=1.-.39*smoothstep(.04,.84,-pane.y);
-    float shear=mix(1.,.37+.52*fibre,curtain);
-    float dimmer=.253+.44*id+.23*smoothstep(-.7,.54,pane.y);
-    float top=.134+.97*id;
-    if(witness) top=p.y>9.7?.193:.073;
-    float height=.821-pane.y;
-    float blade=abs(fract(height/.067+.5)-.5);
-    float footprint=clamp(fwidth(height)/.067,.028,1.);
-    float louvre=mix(1.-smoothstep(.167-.47*footprint,.176+.47*footprint,blade),.343,footprint);
-    float blind=p.y>6.42?1.-.851*louvre*(1.-smoothstep(top-.012,top+.012,height)):1.;
+    float reach=1.-.271*smoothstep(-.4,.94,-pane.y);
+    float dimmer=.302+.251*id+.24*smoothstep(-.76,.47,pane.y);
+    float top=.106+1.546*fract(id*3.291);
+    if(p.x>20.68&&p.y<3.21&&p.z>37.9)top=.217;
+    float height=.821-(pane.y+.078*slope.y);
+    float blade=abs(fract(height/.053+.5)-.5);
+    float footprint=clamp(fwidth(height)/.053,.027,1.);
+    float louvre=mix(1.-smoothstep(.146-.45*footprint,.156+.46*footprint,blade),.302,footprint);
+    float blind=1.-.825*louvre*(1.-smoothstep(top-.013,top+.013,height));
     float edgeGlow=smoothstep(.0,.42,min(rim.x,rim.y));
-    through=lamp*diffusion*reach*blind*(witness?(.31+.24*edgeGlow+.16*fibre):dimmer*shear);
+    vec3 roomColor=roomLight(pane,slope,id,step(lamp.b,lamp.r));
+    vec3 cloth=vec3(dimmer*(.182+.516*fibre)*reach);
+    float voile=.55*step(.536,id);
+    vec3 interior=mix(roomColor,cloth,voile+(1.-voile)*curtain);
+    interior*=mix(.49,.84,fract(id*4.673));
+    through=lamp*diffusion*(witness?vec3(.312+.221*edgeGlow+.167*fibre):blind*interior);
   }else{
-    vec3 fabric=mix(vec3(.029,.043,.048),vec3(.152,.144,.118),smoothstep(.06,.94,id));
-    through=mix(vec3(.0027,.0039,.005),fabric*fibre*mix(.132,1.,id),curtain)*diffusion;
+    vec3 fabric=mix(vec3(.044,.064,.053),vec3(.157,.141,.122),smoothstep(.07,.96,id));
+    through=mix(vec3(.004,.007,.008),fabric*fibre*mix(.227,.816,id),curtain)*diffusion;
   }
-  float reflection=.078+.081*id+.46*pow(facing,3.4);
+  float reflection=.087+.076*id+.424*pow(facing,3.4);
   vec3 glass=facingRooms(p,v,n,dust)*reflection;
-  return through*(1.-.33*facing)+glass+vec3(.046,.055,.055)*dirt*border;
+  vec3 tint=mix(vec3(.789,.908,.891),vec3(.937,.991,.969),eye);
+  return tint*(through*(1.-.35*facing)+glass)+vec3(.034,.047,.043)*dirt*border;
 }
 `
