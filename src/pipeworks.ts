@@ -2,10 +2,16 @@ import * as T from 'three'
 import { graphic, fill, type, line } from './print'
 import { type Kit, pi, black, steel, dirX, dirZ, X } from './workshop'
 import type { Plan, V } from './plan'
+import {
+  wallHeights as heights,
+  wallRadii as sizes,
+  mainRadius,
+  pipeStandOff,
+  hangerRise,
+  overheadRuns as runs,
+} from './beads'
 
 type SetPiece = Plan['sets'][number]
-const heights = [0.446, 1.255, 1.873, 2.206]
-const sizes = [0.077, 0.14, 0.089, 0.051]
 const bare = 0x666055,
   tar = 0x292927,
   iron = 0x554739,
@@ -134,15 +140,15 @@ export function cornerMains(k: Kit, item: SetPiece) {
   const [sx, sz, main, branch] = item.tag.split(',').map(Number)
   const { at, pipe, cyl, lathe, box } = k
   for (const [i, y] of heights.entries()) {
-    const a = i === 1 && main ? 0.207 : sizes[i]
-    const b = i === 1 && branch ? 0.207 : sizes[i]
+    const a = i === 1 && main ? mainRadius : sizes[i]
+    const b = i === 1 && branch ? mainRadius : sizes[i]
     const r = Math.min(a, b),
       large = i === 1
     const paint = large ? (main ? 0x507363 : 0x804c38) : topCoat[i]
     const curve = Array.from({ length: 11 }, (_, j): V => [
-      sx * (a + 0.104) * Math.cos((pi * j) / 20),
+      sx * (a + pipeStandOff) * Math.cos((pi * j) / 20),
       y,
-      sz * (b + 0.104) * Math.sin((pi * j) / 20),
+      sz * (b + pipeStandOff) * Math.sin((pi * j) / 20),
     ])
     pipe(curve, r, paint, 75, 18, large ? 28 : 16)
     if (large) {
@@ -219,12 +225,12 @@ export function wallMains(k: Kit, item: SetPiece) {
     feed = tag === 'feed',
     returnWall = p[0] === 56.58
   const pump = p[0] === 39.14
-  const thickness = sizes.map((r, i) => (main && i === 1 ? 0.207 : r))
+  const thickness = sizes.map((r, i) => (main && i === 1 ? mainRadius : r))
   const coat = topCoat.map((c, i) => (i !== 1 ? c : main ? 0x56776b : feed ? 0x874a3a : c))
   k.receive([0, 1.286, 0.00051], s - 0.02, 2.492, X, 43, 0.695, 0.609, 0.213)
   for (const [i, y] of heights.entries()) {
     const r = thickness[i],
-      z = r + 0.104,
+      z = r + pipeStandOff,
       c = coat[i]
     const reduced = i === 1 && p[0] === 51.6 && main
     const inset = returnWall ? z + 0.134 : 0
@@ -268,7 +274,7 @@ export function wallMains(k: Kit, item: SetPiece) {
     for (const y of [0.172, 2.477]) cyl([x, y, 0.11], 0.023, 0.046, bare, 1, dirZ, 0.022, 6)
     for (const [i, y] of heights.entries()) {
       const r = thickness[i],
-        z = r + 0.104,
+        z = r + pipeStandOff,
         depth = z + r + 0.048
       const saddle = y - r - 0.009
       box([x, saddle - 0.023, depth * 0.5], [0.071, 0.046, depth], bare, 7)
@@ -289,16 +295,10 @@ export function ceilingRuns(k: Kit, item: SetPiece) {
   const rise = (d: number) => transverse && (d === 1 || item.p[0] > 40)
   const left = -half + (rise(-1) ? 0.396 : 0),
     right = half - (rise(1) ? 0.396 : 0)
-  const runs = [
-    [-0.873, 0.106, 0x706b5c],
-    [-0.615, 0.071, 0x827967],
-    [0.53, 0.071, 0x959389],
-    [0.735, 0.071, 0x8d493d],
-  ]
   const count = Math.ceil((item.size - 1.31) / 3)
   const stations = Array.from({ length: count + 1 }, (_, i) => (0.701 - half) * (1 - (2 * i) / count))
   for (const [z, r, color] of runs) {
-    const y = 0.037
+    const y = hangerRise
     cyl([(left + right) * 0.5, y, z], r, right - left, color, 72, dirX, r, 18)
     for (const d of [-1, 1]) {
       if (!rise(d)) {
@@ -342,7 +342,7 @@ export function ceilingRuns(k: Kit, item: SetPiece) {
       cyl([x, C - 0.016, d * 1.022], 0.041, 0.034, iron, 7, X, 0.048, 10)
     }
     for (const [z, r] of runs) {
-      cyl([x, 0.037, z], r + 0.009, 0.04, iron, 7, dirX, r + 0.009, 18)
+      cyl([x, hangerRise, z], r + 0.009, 0.04, iron, 7, dirX, r + 0.009, 18)
       if (r < 0.1) box([x, -0.061, z], [0.038, 0.044, 0.062], 0x5a594d, 7)
     }
     if (i === 0 || i === count) {

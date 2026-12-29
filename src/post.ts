@@ -461,13 +461,14 @@ void main(){
  vec2 ca=d*(.93*r+.084)*pitch*dv;
  c.r=mix(c.r,texture2D(source,v+ca).r,.55);
  c.b=mix(c.b,texture2D(source,v-ca*.76).b,.67);
- if(shutter>.001 && quality>.5 && dv>.02){
-   vec4 prev=oldFromNew*vec4(v*2.-1.,texture2D(tDepth,v).r*2.-1.,1.);
+ float focusDepth=dv>.02?texture2D(tDepth,v).r:1.;
+ if(shutter>.001&&dv>.02){
+   vec4 prev=oldFromNew*vec4(v*2.-1.,focusDepth*2.-1.,1.);
    vec2 flow=(.5*prev.xy/max(.001,prev.w)+.5-v)*shutter;
    // Integrate a single moving aperture. A fixed handful of point samples
    // splits thin, overexposed lights into separate bars during a pan.
    float travel=length(flow/pitch);
-   float span=min(travel,quality>1.5?18.:11.);
+   float span=min(travel,quality>1.5?18.:(quality>.5?11.:4.));
    if(span>.55){
      flow*=span/travel;
      int count=int(ceil(span*.5));
@@ -489,11 +490,16 @@ void main(){
    }
  }
  // Small-sensor circle of confusion. At wide angle retain the long depth of field.
- if(dv>.02&&quality>.5&&lensFactor>.0){
-   float d=texture2D(tDepth,v).r;
-   float power=mix(1./clipZ.x,1./clipZ.y,d);
+ vec3 halfSize=texture2D(blur0,v).rgb,quarterSize=texture2D(blur1,v).rgb;
+ if(dv>.02&&lensFactor>.0){
+   float power=mix(1./clipZ.x,1./clipZ.y,focusDepth);
    float coc=min(7.5,abs(power-3.5*metered.b)*lensFactor);
-   if(coc>.53){
+   if(coc>.53&&quality<.5){
+     // The reduced targets carry the same image as the large aperture.
+     // On low budgets reuse those levels for focus and halation together.
+     vec3 disc=mix(halfSize,quarterSize,smoothstep(.96,3.55,coc));
+     c=mix(c,disc,.967*smoothstep(.53,1.76,coc));
+   }else if(coc>.53){
      vec2 ray=vec2(.83,.558);
      vec3 ring=vec3(0.);
      for(int i=0;i<8;i++){
@@ -509,7 +515,7 @@ void main(){
     c=mix(c,veil,min(1.,damp)*.72)*(1.-meniscus)+.017*damp;
  }
  float ev=metered.r*exposure*(1.-roomResponse.z*dv);
- vec3 hot=texture2D(blur0,v).rgb*.21+texture2D(blur1,v).rgb*.18+blur(blur2,v,pitch*5.4)*.204+
+ vec3 hot=halfSize*.21+quarterSize*.18+blur(blur2,v,pitch*5.4)*.204+
            blur(blur3,v,pitch*11.)*.219+blur(blur4,v,pitch*21.)*.187;
  float rad=dot(hot,vec3(.22,.71,.07));
  c+=hot*mix(.009+.028*smoothstep(.4,2.4,rad),.038+.115*smoothstep(.07,1.78,rad),dv)*mix(vec3(1.),vec3(1.12,1.,.88),dv);

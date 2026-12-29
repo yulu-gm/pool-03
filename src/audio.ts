@@ -3,11 +3,14 @@ import carpeted from '../assets/clock.mp3?inline'
 import shore from '../assets/sea.mp3?inline'
 import noises from '../assets/calls.mp3?inline'
 import times from './calls.json'
-import { walls as upperWalls } from './levels'
-import { surroundings } from './transfer'
-import { obscured } from './visibility'
+import { surroundings, fade } from './transfer'
+import { measureRooms, type Ear, type Footing } from './acoustics'
+import { soundPaths } from './soundPath'
+import { contactSound, roomTone } from './roomTone'
+import { beadSites, impact } from './beads'
+import { buildingSound } from './buildingSound'
 import { freshAsset } from './retry'
-import type { AABB } from './plan'
+import type { Plan } from './plan'
 import ambience from '../assets/pool.mp3?inline'
 import ballast from '../assets/office.mp3?inline'
 import drips from '../assets/droplets.mp3?inline'
@@ -24,27 +27,6 @@ function unit() {
   }
 }
 const rand = unit()
-function impulse(ctx: BaseAudioContext) {
-  const duration = 3.45,
-    rate = ctx.sampleRate,
-    n = Math.round(duration * rate)
-  const buffer = ctx.createBuffer(2, n, rate)
-  for (let side = 0; side < 2; side++) {
-    const samples = buffer.getChannelData(side)
-    let slow = 0
-    for (let i = Math.round(rate * 0.012); i < n; i++) {
-      const t = i / rate,
-        a = 2 * rand() - 1
-      slow += 0.206 * (a - slow)
-      samples[i] = (slow + a * 0.285) * Math.exp(-t * 2.27) * Math.min(1, (t - 0.012) * 16)
-    }
-    for (const time of [0.013, 0.023, 0.052, 0.071, 0.095, 0.16, 0.207, 0.319]) {
-      samples[Math.round((time + 0.0037 * rand()) * rate)] =
-        2.3 * (rand() > 0.5 ? -1 : 1) * Math.exp(-time * 6)
-    }
-  }
-  return buffer
-}
 function bytes(url: string) {
   if (!url.startsWith('data:'))
     return fetch(url).then((r) => {
@@ -94,15 +76,30 @@ type Emitter = {
   filter: BiquadFilterNode
   src: AudioBufferSourceNode
   speaker?: BiquadFilterNode
-  unit?: 'tv' | 'lcd' | 'ear' | 'bell'
+  unit?: 'tv' | 'lcd' | 'ear' | 'bell' | 'guest'
 }
-export function soundStage(walls: AABB[] = []) {
+export function soundStage(plan: Plan) {
+  const rooms = measureRooms(plan)
+  const leaks = beadSites(plan)
+  let hits = 0
+  // The sound heard in the passage has already crossed the locked door.
+  const room509 = plan.sets.find((s) => s.kind === 'guestDoor' && s.tag === '509')?.p
+  let paths: ReturnType<typeof soundPaths>,
+    reflections: ReturnType<typeof roomTone>,
+    building: ReturnType<typeof buildingSound>,
+    lastContact: Footing | undefined,
+    past = -1,
+    occupied = 0,
+    nextCall = 18.73,
+    rang = 0,
+    quiet = false
+  let room: ReturnType<typeof rooms.sample> | undefined
+
   let ctx: AudioContext | null = null,
     boot: Promise<void> | undefined
   let indoor: GainNode,
     outdoor: GainNode,
     bus: GainNode,
-    echo: ConvolverNode,
     wetSend: GainNode,
     record: MediaStreamAudioDestinationNode
   let stepsBank: AudioBuffer | undefined,
@@ -117,8 +114,7 @@ export function soundStage(walls: AABB[] = []) {
     ready = false,
     unavailable = 0,
     loaded = 0
-  let listener: { x: number; z: number; y?: number; deck?: number; yaw: number } = { x: 0, z: 0, yaw: 0 },
-    loft = 0,
+  let listener: Ear = { x: 0, z: 0, yaw: 0 },
     industrial = 0,
     hotel = 0,
     ocean = 0,
@@ -130,33 +126,25 @@ export function soundStage(walls: AABB[] = []) {
   let lastSpatial = -5,
     lastZone = -5,
     vapour: Emitter | undefined
-  const ramp = (a: number, b: number, t: number) => {
-    const f = clamp((t - a) / (b - a), 0, 1)
-    return f * f * (3 - 2 * f)
-  }
   function locate(e: Emitter, immediate = false) {
-    const dx = e.x - listener.x,
-      dz = e.z - listener.z,
-      d = Math.hypot(dx, dz, e.y - (listener.y || 0))
-    const angle = listener.yaw
-    const leftRight = (dx * Math.cos(angle) - dz * Math.sin(angle)) / Math.max(d, 1.14)
-    const ahead = (-dz * Math.cos(angle) - dx * Math.sin(angle)) / Math.max(1.14, d)
-    const layer = listener.deck || 0
-    const blocked =
-      e.unit !== 'ear' &&
-      ((layer !== e.deck && Math.abs(e.y - (listener.y || 0)) > 2.61) ||
-        (d > 2.6 && obscured(layer ? upperWalls[layer] : walls, listener.x, listener.z, e.x, e.z, -0.028)))
-    const power = (e.power * (blocked ? 0.265 : 1) * (1 - ramp(18, 29, d))) / (1 + 0.103 * d + 0.0085 * d * d)
-    const cutoff = ((blocked ? 1440 : 9870) * (ahead < 0 ? 1 + 0.473 * ahead : 1)) / (1 + 0.061 * d)
+    const route = paths.trace(listener, e)
+    const { d, ahead, open, direct } = route
+    const length = d + 0.63 * (route.path - d) * (direct || open > 0 ? 1 : 0)
+    const transmission = direct ? 1 : 0.19 + 0.685 * open
+    const distance = 1 + 0.103 * length + 0.0085 * length * length
+    const power = (e.power * transmission * (1 - fade(18, 29, length))) / distance
+    const top = direct ? 9870 : 788 + 3380 * open * open
+    const cutoff =
+      (top * (e.unit === 'guest' ? 0.17 : 1) * (ahead < 0 ? 1 + 0.473 * ahead : 1)) / (1 + 0.061 * d)
     const set = (p: AudioParam, n: number) => {
       if (immediate) p.value = n
       else reach(p, n, 0.067)
     }
-    set(e.pan.pan, e.unit === 'ear' ? -0.28 : clamp(leftRight * 0.917, -0.959, 0.959))
+    set(e.pan.pan, e.unit === 'ear' ? -0.28 : clamp(route.pan * 0.917, -0.959, 0.959))
     set(e.gain.gain, e.unit === 'ear' ? e.power : power)
     set(
       e.filter.frequency,
-      Math.min(cutoff, e.unit === 'tv' ? 5160 : e.unit === 'ear' ? 2810 : e.unit === 'lcd' ? 3910 : 12000)
+      e.unit === 'ear' ? 2810 : Math.min(cutoff, e.unit === 'tv' ? 5160 : e.unit === 'lcd' ? 3910 : 12000)
     )
   }
   function emit(
@@ -167,7 +155,7 @@ export function soundStage(walls: AABB[] = []) {
     rate = 1,
     offset = 0,
     length = 0,
-    source: boolean | 'tv' | 'lcd' | 'ear' | 'bell' = false
+    source: boolean | 'tv' | 'lcd' | 'ear' | 'bell' | 'guest' = false
   ) {
     const loop = source === true,
       unit = typeof source === 'string' ? source : undefined
@@ -182,7 +170,7 @@ export function soundStage(walls: AABB[] = []) {
     filter.Q.value = 0.28
     // The sound on the reel comes through a small mono speaker before
     // it reaches the listener, at the position of the playback device.
-    const speaker = unit && unit !== 'bell' ? ctx.createBiquadFilter() : undefined
+    const speaker = unit && unit !== 'bell' && unit !== 'guest' ? ctx.createBiquadFilter() : undefined
     if (speaker) {
       speaker.type = 'highpass'
       speaker.frequency.value = unit === 'ear' ? 472 : unit === 'lcd' ? 421 : 254
@@ -193,8 +181,8 @@ export function soundStage(walls: AABB[] = []) {
     const e = {
       x,
       z,
-      y: loop ? 0 : listener.y || 0,
-      deck: loop ? 0 : listener.deck || 0,
+      y: loop || unit === 'guest' ? 0 : listener.y || 0,
+      deck: loop || unit === 'guest' ? 0 : listener.deck || 0,
       src,
       pan,
       gain: level,
@@ -223,7 +211,7 @@ export function soundStage(walls: AABB[] = []) {
       src.loopEnd = at + count
       src.start(0, at)
     } else {
-      src.start(0, at, count)
+      src.start(ctx.currentTime, at, count)
       if (length) {
         const fade = ctx.createGain()
         src.disconnect()
@@ -246,31 +234,60 @@ export function soundStage(walls: AABB[] = []) {
     }
     return e
   }
-  function at(
-    pos: { x: number; z: number; y?: number; deck?: number; yaw: number },
-    steam: number,
-    lift: number
-  ) {
+  function incidental(dt: number) {
+    if (!room509 || !moving || !enabled || quiet || closed || offHook || !calls || listener.deck) return
+    const [x, , z] = room509
+    if (listener.z < 26.3 || Math.hypot(listener.x - x, listener.z - z) > 14.7) return
+    occupied += dt
+    if (occupied < nextCall) return
+    if (Array.from(emitters).some((e) => e.unit)) return
+    // A single, curtailed ring inside a guest room. Never use the lobby
+    // phone, never advance the case, never overlap an interview or a reel.
+    const rate = 0.826 + 0.086 * rand()
+    emit('phone', x, z + 0.19, 0.263, rate, 0.042, rang % 2 ? 0.774 : 1.613, 'guest')
+    nextCall = occupied + 91 + rand() * 74
+    rang++
+  }
+  function at(pos: Ear & { water?: number }, steam: number, lift: number, now: number, power: number) {
     listener = pos
-    if (!ctx || !fan) return
+    if (!ctx || !building) return
     const t = ctx.currentTime
+    const dt = past < 0 ? 0 : clamp(now - past, 0, 0.1)
+    past = now
+    incidental(dt)
+    // Catch each physical impact once, even with an uneven render cadence.
+    if (!pos.deck && dt && !quiet)
+      for (const site of leaks) {
+        const { age } = impact(site, now)
+        if (age + 1e-8 >= dt || Math.hypot(pos.x - site.x, pos.z - site.z) > 10.5) continue
+        const leak = paths.trace(pos, site)
+        if (leak.open < 0.38) continue
+        drip(leak.pan, leak.path + 0.51, hits++ % 4, leak.direct ? 0.73 : 0.31)
+      }
     if (t - lastSpatial > 0.042) {
       lastSpatial = t
-      if (vapour) vapour.power = 0.34 * steam
-      for (const e of emitters) locate(e)
+      for (const e of emitters) {
+        if (e === vapour) {
+          const level = steam > 0.001 && Math.hypot(pos.x - e.x, pos.z - e.z) < 30 ? steam * 0.34 : 0
+          if (level === 0 && e.power === 0) continue
+          e.power = level
+        }
+        locate(e)
+      }
+      building.at(pos, now, steam, power, lift, quiet || offHook)
     }
     if (t - lastZone < 0.086) return
     lastZone = t
-    const { factory, hotel: lodge, salt, tail } = surroundings(pos.x, (pos.y || 0) + 1.587, pos.z)
+    room = rooms.sample(pos, pos.water ?? water)
+    reflections.tune(room, lift)
+    const { factory, hotel: lodge, salt } = surroundings(pos.x, (pos.y || 0) + 1.587, pos.z)
     if (
-      Math.abs(tail - loft) +
-        Math.abs(factory - industrial) +
+      Math.abs(factory - industrial) +
         Math.abs(lodge - hotel) +
         Math.abs(ocean - salt) +
         Math.abs(ride - lift) >
       0.002
     ) {
-      loft = tail
       industrial = factory
       hotel = lodge
       ocean = salt
@@ -278,7 +295,7 @@ export function soundStage(walls: AABB[] = []) {
       update()
     }
   }
-  function silenceDeck(only?: 'ear' | 'bell') {
+  function silenceDeck(only?: 'ear' | 'bell' | 'guest') {
     if (!ctx) return
     const t = ctx.currentTime
     for (const e of emitters)
@@ -300,12 +317,11 @@ export function soundStage(walls: AABB[] = []) {
     if (!ctx || !bus) return
     reach(bus.gain, enabled && moving && !closed ? volume : 0, 0.048)
     const other = Math.max(industrial, hotel, ocean)
-    reach(indoor.gain, (0.35 * Math.sqrt(Math.max(0, 1 - wet)) + 0.014) * (1 - 0.92 * other))
+    reach(indoor.gain, (0.312 * Math.sqrt(Math.max(0, 1 - wet)) + 0.014) * (1 - 0.92 * other))
     reach(
       outdoor.gain,
       ((0.704 + 0.166 * water) * Math.sqrt(wet) + 0.014) * (1 - 0.742 * ocean) * (1 - 0.77 * ride)
     )
-    reach(wetSend.gain, 0.042 + 0.655 * wet + 0.263 * industrial + 0.087 * hotel + loft, 0.23)
     if (fan) {
       reach(fan.gain, 0.415 * industrial + 0.636 * ride, 0.241)
       reach(hall.gain, (offHook ? 0.045 : 0.298) * hotel, 0.18)
@@ -330,11 +346,10 @@ export function soundStage(walls: AABB[] = []) {
     indoor.gain.value = outdoor.gain.value = 0
     indoor.connect(bus)
     outdoor.connect(bus)
-    wetSend = ac.createGain()
-    echo = ac.createConvolver()
-    echo.buffer = impulse(ac)
-    wetSend.connect(echo)
-    echo.connect(bus)
+    paths = soundPaths(plan)
+    reflections = roomTone(ac, bus)
+    wetSend = reflections.input
+    building = buildingSound(ac, bus, wetSend, plan, paths)
     fan = ac.createGain()
     hall = ac.createGain()
     sea = ac.createGain()
@@ -454,35 +469,11 @@ export function soundStage(walls: AABB[] = []) {
     if (!splash && idx === heardDry) idx = (idx + 1) % 6
     if (splash) heardWet = idx
     else heardDry = idx
-    const foot = ctx.createBufferSource()
-    foot.buffer = stepsBank
-    foot.playbackRate.value =
-      (splash ? 0.94 : e.office ? 0.742 : 0.87) * (0.946 + 0.12 * rand()) * (1 + 0.034 * (e.pace - 1.6))
-    const filter = ctx.createBiquadFilter()
-    filter.type = 'lowpass'
-    filter.frequency.value = (splash ? 5960 + 1420 * e.water : e.office ? 1250 : 5160) * (1 + e.side * 0.045)
-    filter.Q.value = 0.35
-    const level = ctx.createGain()
-    level.gain.value =
-      (splash ? 0.483 + 0.106 * e.water : e.office ? 0.426 : 0.51) *
-      (0.946 + 0.13 * rand()) *
-      (0.63 + 0.37 * e.impulse)
-    const pan = ctx.createStereoPanner()
-    pan.pan.value = e.side * (0.113 + 0.06 * rand())
-    foot.connect(filter)
-    filter.connect(level)
-    level.connect(pan)
-    pan.connect(bus)
-    pan.connect(wetSend)
-    foot.start(ctx.currentTime, idx * 0.75 + 0.008, splash ? 0.665 : 0.504)
-    foot.onended = () => {
-      foot.disconnect()
-      filter.disconnect()
-      pan.disconnect()
-      level.disconnect()
-    }
+    const hit = rooms.sample({ x: e.x, z: e.z, y: e.floor, deck: e.deck, yaw: e.heading }, e.water)
+    lastContact = hit.foot
+    contactSound(ctx, bus, reflections, stepsBank, idx, hit.foot, hit, e, rand)
   }
-  function drip(stereo: number, distance: number, variant: number) {
+  function drip(stereo: number, distance: number, variant: number, strength = 1) {
     if (!ctx || !drops || !enabled || !moving || ctx.state !== 'running') return
     const cap = ctx.createBufferSource()
     cap.buffer = drops
@@ -491,7 +482,7 @@ export function soundStage(walls: AABB[] = []) {
     band.type = 'lowpass'
     band.frequency.value = 5800 / (1 + distance * 0.081)
     const gain = ctx.createGain()
-    gain.gain.value = 0.211 / (1 + 0.246 * distance)
+    gain.gain.value = (0.211 * strength) / (1 + 0.246 * distance)
     const pan = ctx.createStereoPanner()
     pan.pan.value = clamp(stereo, -0.83, 0.83)
     cap.connect(band)
@@ -532,7 +523,9 @@ export function soundStage(walls: AABB[] = []) {
     emit,
     stopCues,
     silenceDeck,
-    monitor: (receiver: boolean, stop: boolean) => {
+    monitor: (receiver: boolean, stop: boolean, hold = false) => {
+      if (hold && !quiet) silenceDeck('guest')
+      quiet = hold
       if (receiver === offHook && closed === stop) return
       offHook = receiver
       closed = stop
@@ -557,9 +550,10 @@ export function soundStage(walls: AABB[] = []) {
       motorSpeed,
       offHook,
       closed,
+      acoustics: { room, lastContact, rang, hits, quiet, plant: building?.status() },
       signals: Array.from(emitters)
         .map((e) => e.unit)
-        .filter(Boolean),
+        .filter((s) => s && s !== 'guest'),
     }),
   }
 }

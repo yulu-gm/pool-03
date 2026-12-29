@@ -12,6 +12,8 @@ import { tracks } from './tracks'
 import { createOperator, type Operator } from './operator'
 import { decodeDV } from './dv'
 import { createWater } from './water'
+import { condensation } from './condensation'
+import { airCycle } from './airCycle'
 import { particles } from './particles'
 import { bead } from './seep'
 import { makeFittings } from './fittings'
@@ -292,6 +294,8 @@ export async function createRenderer(
     tMirror: val(null),
     flash: val(0),
     ...mounted.uniforms,
+    air: val(0),
+    drift: val(0),
     flicker: val(1),
     quality: val(mobile ? 1 : 2),
     eye: val(camera.position),
@@ -346,6 +350,8 @@ export async function createRenderer(
   })
   const drops = bead(u)
   scene.add(drops.sparks)
+  const dew = condensation(plan, u)
+  scene.add(dew.group)
   const objects = scenery(plan, u)
   objects.studio.copies.compose()
   scene.add(objects.group)
@@ -412,7 +418,13 @@ export async function createRenderer(
     }`
   )
   tail.transparent = true
-  const levels = [target(4, 1, false, type), target(4, 1, false, type)]
+  // A fraction of one code value per frame is significant to the motors.
+  // The camera words need high precision but occupy only a handful of pixels.
+  const levels = Array.from({ length: 2 }, () => {
+    const state = target(4, hdr ? 1 : 2, false, hdr ? T.FloatType : T.UnsignedByteType)
+    state.texture.minFilter = state.texture.magFilter = T.NearestFilter
+    return state
+  })
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial())
   const quadCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2)
   quad.frustumCulled = false
@@ -669,8 +681,11 @@ export async function createRenderer(
     film.uniforms.roomResponse.value.lerp(response, cut ? 1 : 1 - Math.exp(-dt * 2.27))
     u.wet.value += (wet - u.wet.value) * (cut ? 1 : 1 - Math.exp(-dt * 4.65))
     u.flash.value = light
+    const cycle = airCycle(now)
+    u.air.value = cycle.air
+    u.drift.value=cycle.drift
     u.flicker.value =
-      1 +
+      cycle.ballast +
       Math.sin(now * 13.5) * 0.004 +
       Math.sin(now * 97.1) * 0.009 -
       0.045 * Math.pow(Math.max(0, Math.sin(now * 0.71)), 32) * Math.sin(now * 51)
@@ -711,6 +726,7 @@ export async function createRenderer(
     showRoom(camera.position)
     selectReflection(camera.position)
     drops.tick(now, camera.position)
+    dew.tick(now, camera.position)
     objects.casework.orderPose(camera, now)
     objects.tick(now, camera.position)
     marks.tick(now)
@@ -809,9 +825,9 @@ export async function createRenderer(
     }),
     // Readback only on explicit QA requests, never during live metering.
     instrument: () => {
-      const data = hdr ? new Uint16Array(16) : new Uint8Array(16)
+      const data = hdr ? new Float32Array(16) : new Uint8Array(16)
       renderer.readRenderTargetPixels(levels[ping], 0, 0, 4, 1, data)
-      const r = Array.from(data, (x) => (hdr ? T.DataUtils.fromHalfFloat(x) : x / 255))
+      const r = Array.from(data, (x) => (hdr ? x : x / 255))
       return {
         exposure: r[0] * scaleEV.value,
         grey: r[1],

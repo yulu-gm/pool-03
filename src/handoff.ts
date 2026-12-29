@@ -477,7 +477,7 @@ export function nightShift(
     objects.relay.seal(file.stage === 8 || (give && age >= 2.498))
     engine.endOfTape(stopSignal)
     document.body.classList.toggle('tail-out', stopSignal > 0.62)
-    audio.monitor(heard, stopSignal > 0.34)
+    audio.monitor(heard, stopSignal > 0.34, !!detail || looking || file.stage === 3)
     objects.casework.update(
       lift,
       tremor,

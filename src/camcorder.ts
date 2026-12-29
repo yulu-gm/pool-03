@@ -18,12 +18,25 @@ float focusAt(vec2 p){
   float depth=texture2D(tDepth,p).r;
   return min(1.,mix(1./clipZ.x,1./clipZ.y,depth)/3.5);
 }
+// An RGBA8 camera carries its sub-code remainder on a second line.
+// Otherwise slow focus and white-balance movements stall at high frame rates.
+vec4 readControl(int i){
+  vec4 value=texelFetch(history,ivec2(i,0),0);
+  if(scaleEV>1.)value+=(texelFetch(history,ivec2(i,1),0)-128./255.)/254.;
+  return value;
+}
+vec4 writeControl(vec4 value){
+  if(scaleEV<=1.)return value;
+  vec4 code=clamp(value,.0,1.)*255.;
+  vec4 coarse=floor(code+.5);
+  return gl_FragCoord.y<1.?coarse/255.:((code-coarse)*254.+128.)/255.;
+}
 void main(){
   int index=int(gl_FragCoord.x);
-  vec4 memory=texelFetch(history,ivec2(0,0),0);
-  vec4 motor=texelFetch(history,ivec2(1,0),0);
-  vec4 af=texelFetch(history,ivec2(2,0),0);
-  vec4 last=texelFetch(history,ivec2(3,0),0);
+  vec4 memory=readControl(0);
+  vec4 motor=readControl(1);
+  vec4 af=readControl(2);
+  vec4 last=readControl(3);
   bool cut=resetMeter>.5||dt>.45||memory.r<=.0;
   bool dv=video>.5;
   float span=min(.106,dt);
@@ -48,7 +61,7 @@ void main(){
     // Preserve the gallery view, including its exposure curve.
     float k=1.-exp(-dt*(memory.r*scaleEV<ev?1.34:3.14));
     float e=cut?ev:exp2(mix(log2(max(.0001,memory.r*scaleEV)),log2(ev),k));
-    gl_FragColor=vec4(e/scaleEV,grey,.0,wb);
+    gl_FragColor=writeControl(vec4(e/scaleEV,grey,.0,wb));
     return;
   }
   // The sensor integrates first. The iris chases that result, and the
@@ -78,7 +91,7 @@ void main(){
   float stops=clamp(blade.x+gain,-.94,2.43);
   float balance=cut?wb:mix(memory.a,wb,1.-exp(-span*(.27+.65*smoothstep(.4,6.,neutral))));
   if(index==1){
-    gl_FragColor=vec4(.25*(average+1.),.25*(blade.x+1.),.5+blade.y/32.,gain*.5);
+    gl_FragColor=writeControl(vec4(.25*(average+1.),.25*(blade.x+1.),.5+blade.y/32.,gain*.5));
     return;
   }
 
@@ -134,9 +147,9 @@ void main(){
     speed=clamp(focus.y,-5.9,5.9);
     hunt=mix(hunt,.5,1.-exp(-span*5.8));
   }
-  if(index==2)gl_FragColor=vec4(candidate,waitTime,goal,.5+speed/12.);
-  else if(index==3)gl_FragColor=vec4(.25*(requested+1.),target,hunt,quality);
-  else gl_FragColor=vec4(exp2(stops)/scaleEV,grey,lens,balance);
+  if(index==2)gl_FragColor=writeControl(vec4(candidate,waitTime,goal,.5+speed/12.));
+  else if(index==3)gl_FragColor=writeControl(vec4(.25*(requested+1.),target,hunt,quality));
+  else gl_FragColor=writeControl(vec4(exp2(stops)/scaleEV,grey,lens,balance));
 }
 `
 

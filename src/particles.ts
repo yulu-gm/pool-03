@@ -2,9 +2,12 @@ import { roofGlass } from './roofGlass'
 import * as T from 'three'
 
 // Small suspended particles are anchored in world space. Only the shell outside the visible radius wraps.
-const dustVertex = roofGlass + /* glsl */ `
+const dustVertex =
+  roofGlass +
+  /* glsl */ `
 attribute vec4 seed;
-uniform float time,flash,wet,quality;
+uniform float time,flash,wet,drift,air;
+uniform vec3 toSun;
 uniform mat4 sunMatrix;
 uniform highp sampler2DShadow tSun;
 uniform vec3 beamDir;
@@ -12,27 +15,49 @@ uniform vec2 size;
 varying vec4 tint;
 void main(){
  vec3 span=vec3(19.,9.,19.);
- vec3 o=position*span;
- o+=vec3(.082,.026,-.049)*time;
- o+=.204*sin(seed.xyz*168.+seed.w*time*.78);
+ // Shear varies with height. Downward settling and the air handler
+ // advect each mote at different rates, independently of camera motion.
+ float t=time*(.61+.45*seed.z)+drift*.52;
+ vec3 eddy=sin(t*vec3(.34,.47,.26)+seed.xyz*52.+seed.w*3.18);
+ vec3 o=position*span+
+   vec3(.021+.014*seed.x,-.009-.019*seed.z,.013-.027*seed.y)*time+
+   vec3(.051+.064*seed.y,.033*(seed.x-.46),-.038-.029*seed.w)*drift+
+   (.129+.046*air)*eddy+.034*cos(eddy.zxy*2.64+t*.73+seed.w*40.);
  vec3 local=mod(o-cameraPosition+.5*span,span)-.5*span;
  vec3 w=cameraPosition+local;
  vec4 p=modelViewMatrix*vec4(w,1.);
  gl_Position=projectionMatrix*p;
- float d=length(local);
- vec3 l=(sunMatrix*vec4(w,1.)).xyz*.5+.5;
- float sun=texture(tSun,l)*wet;
- if(w.x>10.16&&w.x<20.74&&w.z>29.94&&w.z<40.7)
-   sun+=roofBand(w)*.636;
- float flashLit=flash*pow(max(.0,dot(normalize(local),beamDir)),44.);
- float alpha=(.013+.294*sun+.195*flashLit)*(.25+.76*seed.z);
- alpha*=smoothstep(.22,.73,d)*(1.-smoothstep(4.,9.,d));
- alpha*=1.-smoothstep(.80,.995,abs(local.y)*2./span.y);
- alpha*=smoothstep(-.04,.28,w.y);
- float pixels=(.0018+.0025*seed.x)*size.y/max(d,.16);
- gl_PointSize=clamp(pixels,1.2,6.);
- alpha*=min(1.,pixels);
- tint=vec4(vec3(1.22,1.11,.91),alpha);
+ float d=max(.001,length(local));
+ vec3 ray=local/d;
+ bool court=w.x>10.16&&w.x<20.74&&w.z>29.94&&w.z<40.7;
+ vec3 incident=toSun;
+ float sun=.0;
+ if(court){
+   sun=roofBand(w)*.877;
+   incident=normalize(vec3(redirect.x,1.,redirect.y));
+ }else if(wet>.01){
+   vec3 l=(sunMatrix*vec4(w,1.)).xyz*.5+.5;
+   if(all(lessThan(abs(l-.5),vec3(.5))))sun=texture(tSun,l)*wet;
+ }
+ // Backlit lint becomes visible when its face turns into the light.
+ // The camera lamp reveals a smaller, cooler cone in the unlit rooms.
+ float glancing=.22+.78*pow(.5+.5*dot(ray,incident),2.);
+ float fibre=smoothstep(.76,.994,seed.z);
+ float glint=pow(max(.0,sin(t*(1.9+seed.w)+31.1*seed.y+dot(ray,seed.xyz)*2.1)),6.);
+ float detail=.49+.38*seed.x+fibre*(.14+.78*glint);
+ float flashLit=flash*pow(max(.0,dot(ray,beamDir)),44.)/(1.+.06*d*d);
+ float alpha=(.0032+sun*(.243+.518*glancing)+.246*flashLit)*detail;
+ alpha*=smoothstep(.23,.69,d)*(1.-smoothstep(4.4,9.,d));
+ alpha*=1.-smoothstep(.8,.99,abs(local.y)*2./span.y);
+ alpha*=smoothstep(-.04,.25,w.y);
+ // A nearby particle spreads the same charge over a wider circle.
+ float scale=.65*projectionMatrix[1][1];
+ float pixels=(.00152+.00261*seed.x+.00148*fibre)*scale*size.y/max(d,.19);
+ float scatter=(1.-smoothstep(.56,1.42,d))*min(1.6,scale);
+ gl_PointSize=clamp(pixels+1.72*scatter,1.94,6.84);
+ alpha*=min(1.,pixels)/(1.+scatter*1.33);
+ vec3 hue=mix(vec3(1.22,1.12,.94),vec3(.91,1.08,1.27),flashLit);
+ tint=vec4(hue,alpha);
 }
 `
 const dropsVertex = /* glsl */ `
@@ -89,7 +114,7 @@ export function particles(u: Record<string, T.IUniform>) {
   const positions: number[] = [],
     seeds: number[] = [],
     drops: number[] = []
-  for (let i = 0; i < 2060; i++) {
+  for (let i = 0; i < 3170; i++) {
     positions.push(random(), random(), random())
     seeds.push(random(), random(), random(), random())
   }

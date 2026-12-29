@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#121514" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="戴上耳机，听脚步从客房的地毯走上中庭的水磨石。03 号池的八段实机走拍，可从每一段进入现场。"
+    />
+    <title>夜班走拍 · 03 号池</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' fill='%23121514'/%3E%3Cpath stroke='%23f38b61' stroke-width='2' fill='none' d='M2 8q5-3 10 0t10 0M2 13q5-3 10 0t10 0M2 18q5-3 10 0t10 0'/%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        --paper: #f3f0e6;
+        --muted: #a2aaa5;
+        --dim: #363e3a;
+        --amber: #ff976b;
+        --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+        --gap: clamp(26px, 4vw, 68px);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 0 4.5%;
+        background: #121514;
+        color: var(--paper);
+        font:
+          15px/1.4 'Helvetica Neue',
+          'PingFang SC',
+          'Microsoft Yahei',
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      button,
+      a,
+      input {
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+      }
+      button {
+        background: none;
+        border: 0;
+        padding: 0;
+      }
+      a {
+        text-decoration: none;
+      }
+      a:hover,
+      button:hover {
+        color: var(--amber);
+      }
+      :focus-visible {
+        outline: 2px solid var(--amber);
+        outline-offset: 2px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      svg {
+        display: block;
+        flex-shrink: 0;
+      }
+      .icon {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.65;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .shell {
+        max-width: min(1460px, calc(133svh + 108px));
+        min-width: min(100%, 940px);
+        margin: 0 auto;
+      }
+      header,
+      nav,
+      .brand,
+      nav a,
+      .tag,
+      .track,
+      .head,
+      .entry,
+      .entry button,
+      .entry a,
+      .aux,
+      .notes,
+      .meta {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        height: clamp(68px, 9.5vh, 100px);
+        justify-content: space-between;
+        border-bottom: 1px solid var(--dim);
+      }
+      .brand {
+        font-size: 20px;
+        letter-spacing: 0.11em;
+        font-weight: 670;
+        gap: 13px;
+      }
+      .brand svg {
+        width: 31px;
+        height: 26px;
+        color: var(--amber);
+      }
+      nav {
+        gap: clamp(18px, 2.5vw, 44px);
+      }
+      nav a {
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 500;
+      }
+      nav a:first-child {
+        color: var(--muted);
+      }
+      nav a:first-child:hover {
+        color: white;
+      }
+      nav .start {
+        padding: 9px 15px;
+        border-radius: 4px;
+        background: var(--paper);
+        color: #161817;
+      }
+      nav .start:hover {
+        background: #ffad83;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(292px, 26%, 364px);
+        gap: var(--gap);
+        margin: clamp(24px, 5.4vh, 68px) auto 28px;
+        align-items: stretch;
+      }
+      .film {
+        align-self: start;
+        min-width: 0;
+      }
+      .screen {
+        position: relative;
+        background: #030403;
+        aspect-ratio: 4/3;
+        isolation: isolate;
+        overflow: hidden;
+      }
+      video,
+      .veil,
+      .prompt {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        inset: 0;
+        display: block;
+      }
+      video {
+        object-fit: contain;
+      }
+      .veil {
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        color: #fff;
+        gap: 14px;
+        background: linear-gradient(0deg, #0006, transparent 25%, transparent 75%, #0001);
+      }
+      .prompt {
+        display: grid;
+        place-content: center;
+        color: #fff;
+      }
+      .prompt svg {
+        width: clamp(58px, 6.6vw, 88px);
+        height: auto;
+        border-radius: 50%;
+        background: rgba(15, 19, 19, 0.65);
+        border: 1.6px solid #fff;
+        backdrop-filter: blur(8px);
+        transition: background-color 0.16s;
+      }
+      .prompt:hover svg,
+      .prompt:focus-visible svg {
+        background: rgba(255, 145, 102, 0.92);
+        color: #131514;
+        border-color: transparent;
+      }
+      .prompt:focus-visible {
+        outline-offset: -5px;
+      }
+      .tag {
+        position: absolute;
+        bottom: 4%;
+        left: 4%;
+        font: 600 clamp(12px, 1.1vw, 16px) var(--mono);
+        gap: 10px;
+        text-shadow: 0 1px 5px #000;
+        pointer-events: none;
+      }
+      .tag i {
+        display: block;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #ff643d;
+      }
+      .meta {
+        position: absolute;
+        bottom: 4%;
+        right: 4%;
+        font: 600 14px var(--mono);
+        pointer-events: none;
+        text-shadow: 0 1px 5px #000;
+      }
+      #status {
+        font-weight: 600;
+        position: absolute;
+        top: calc(50% + 56px);
+        background: #151b19dd;
+        border-radius: 2px;
+        padding: 5px 12px;
+      }
+      #status:empty {
+        display: none;
+      }
+      progress {
+        width: 42%;
+        height: 5px;
+        border: none;
+        accent-color: var(--amber);
+        background: #313632;
+      }
+      #loading {
+        background: #101614b3;
+        font-size: 14px;
+        border-radius: 3px;
+        min-width: 150px;
+        padding: 8px;
+      }
+      .track {
+        gap: 16px;
+        margin-top: 12px;
+        color: var(--muted);
+        font: 13px var(--mono);
+      }
+      .wave {
+        flex: 1;
+        height: 40px;
+        position: relative;
+      }
+      .trace {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        inset: 0;
+        stroke-width: 1.75;
+        stroke: #66716b;
+      }
+      .trace.active {
+        stroke: var(--amber);
+        clip-path: inset(0 calc(100% - var(--pos, 0%)) 0 0);
+      }
+      #seek {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+      }
+      .wave:focus-within {
+        outline: 1px solid var(--amber);
+      }
+      .wave::after {
+        content: '';
+        position: absolute;
+        top: 8%;
+        height: 84%;
+        left: var(--pos, 0%);
+        width: 1.5px;
+        background: var(--paper);
+        pointer-events: none;
+      }
+      #elapsed {
+        color: var(--paper);
+      }
+      aside {
+        display: flex;
+        flex-direction: column;
+      }
+      .aux {
+        color: var(--amber);
+        font: 13px var(--mono);
+        letter-spacing: 0.08em;
+        gap: 12px;
+      }
+      .aux::before {
+        content: '';
+        display: block;
+        width: 21px;
+        height: 1px;
+        background: var(--amber);
+      }
+      h1 {
+        font-size: clamp(32px, 3.2vw, 51px);
+        font-weight: 570;
+        letter-spacing: 0.06em;
+        line-height: 1.2;
+        margin: 15px 0 10px;
+      }
+      .notes {
+        margin: 0 0 clamp(22px, 3.4vh, 48px);
+        color: var(--muted);
+        font-size: 14px;
+        gap: 9px;
+        letter-spacing: 0.04em;
+      }
+      .head {
+        color: var(--muted);
+        font-size: 12px;
+        letter-spacing: 0.1em;
+        justify-content: space-between;
+        padding: 0 11px 10px 0;
+      }
+      ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        flex: 1;
+        display: grid;
+        grid-template-rows: repeat(8, 1fr);
+        border-bottom: 1px solid var(--dim);
+      }
+      .entry {
+        border-top: 1px solid var(--dim);
+        min-height: 46px;
+      }
+      .entry button {
+        flex: 1;
+        text-align: left;
+        align-self: stretch;
+        gap: clamp(20px, 2.2vw, 40px);
+        font-size: 16px;
+        letter-spacing: 0.03em;
+      }
+      .entry time {
+        font: 13px var(--mono);
+        color: var(--muted);
+        letter-spacing: 0;
+      }
+      .entry a {
+        height: 100%;
+        width: 48px;
+        justify-content: center;
+        color: #bac4bd;
+      }
+      .entry a:hover {
+        color: var(--amber);
+        background: #242b27;
+      }
+      .entry button:hover time,
+      .entry button[aria-current],
+      .entry button[aria-current] time {
+        color: var(--amber);
+      }
+      .entry button::after {
+        content: '';
+        display: block;
+        margin-left: auto;
+        margin-right: 10px;
+        width: 0;
+        height: 0;
+        border-left: 7px solid var(--amber);
+        border-top: 5px solid transparent;
+        border-bottom: 5px solid transparent;
+        opacity: 0;
+      }
+      .entry button[aria-current]::after {
+        opacity: 1;
+      }
+      @media (max-width: 940px) {
+        :root {
+          --gap: 24px;
+        }
+        main {
+          grid-template-columns: minmax(0, 1fr) 253px;
+        }
+        body {
+          padding: 0 3%;
+        }
+        .notes {
+          margin: 0 0 18px;
+        }
+        .entry button {
+          font-size: 15px;
+        }
+        .entry {
+          min-height: 42px;
+        }
+        h1 {
+          margin: 8px 0;
+        }
+      }
+      @media (max-width: 805px) {
+        .shell {
+          min-width: 0;
+          max-width: 610px;
+        }
+        body {
+          padding: 0 5%;
+        }
+        main {
+          display: flex;
+          flex-direction: column;
+          margin-top: 20px;
+          gap: 26px;
+        }
+        .film {
+          width: 100%;
+        }
+        header {
+          height: 66px;
+        }
+        .brand {
+          font-size: 17px;
+          gap: 8px;
+        }
+        .brand svg {
+          width: 24px;
+        }
+        nav {
+          gap: 16px;
+        }
+        nav a {
+          font-size: 13px;
+          gap: 5px;
+        }
+        nav .start {
+          padding: 8px 10px;
+        }
+        .track {
+          margin-top: 6px;
+          font-size: 12px;
+          gap: 10px;
+        }
+        .wave {
+          height: 35px;
+        }
+        .entry {
+          min-height: 54px;
+        }
+        .entry button {
+          font-size: 16px;
+        }
+        .entry a {
+          width: 52px;
+        }
+        .head {
+          padding-right: 13px;
+        }
+        .notes {
+          margin-bottom: 25px;
+        }
+        h1 {
+          font-size: 31px;
+        }
+        .notes,
+        .aux {
+          font-size: 13px;
+        }
+      }
+      @media (max-width: 380px) {
+        .brand {
+          font-size: 16px;
+        }
+        nav {
+          gap: 12px;
+        }
+        nav .start svg,
+        nav a:first-child svg {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg aria-hidden="true" style="display: none">
+      <symbol id="arrow" viewBox="0 0 20 20"><path d="M4 16 16 4M5.5 4H16v10.5" /></symbol>
+      <path id="bars" d="__WAVE__" />
+    </svg>
+    <div class="shell">
+      <header>
+        <a href="../" class="brand" aria-label="03 号池主页">
+          <svg aria-hidden="true" viewBox="0 0 32 26" fill="none" stroke="currentColor" stroke-width="2.3">
+            <path d="M1 6q7.5-5 15 0t15 0M1 13q7.5-5 15 0t15 0M1 20q7.5-5 15 0t15 0" /></svg
+          >03 号池
+        </a>
+        <nav aria-label="游戏与下载">
+          <a
+            id="download"
+            href="https://github.com/yulu-gm/pool-03/releases/download/v4.2.0/POOL-03-V42.mp4"
+            title="下载 1440 × 1080 MP4，约 102 MiB"
+            ><svg class="icon" viewBox="0 0 20 20"><path d="M10 2v11m-5-5 5 5 5-5M2.5 13.5V17h15v-3.5" /></svg
+            >下载高清版</a
+          >
+          <a href="../" class="start"
+            >开始漫游<svg class="icon"><use href="#arrow" /></svg
+          ></a>
+        </nav>
+      </header>
+      <main>
+        <section class="film" aria-label="一分钟实机走拍">
+          <div class="screen">
+            <video
+              id="video"
+              preload="none"
+              width="960"
+              height="720"
+              poster="__POSTER__"
+              playsinline
+              aria-label="夜班走拍，八段游戏实录，包含立体声环境音，无对白"
+            ></video>
+            <div class="veil" id="veil">
+              <button class="prompt" id="play" aria-label="播放一分钟实机走拍">
+                <svg viewBox="0 0 72 72" aria-hidden="true">
+                  <path d="M29 22 51 36 29 50Z" fill="currentColor" />
+                </svg>
+              </button>
+              <span class="tag"><i></i>1998. 7.18</span><span class="meta">01:00</span>
+              <span id="status" role="status"></span>
+              <span hidden id="loading">正在载入走拍</span>
+              <progress hidden id="progress" aria-label="已读取的短片比例"></progress>
+            </div>
+          </div>
+          <div class="track">
+            <span id="elapsed">00:00</span>
+            <div class="wave" id="wave">
+              <svg class="trace" aria-hidden="true" viewBox="0 0 720 32" preserveAspectRatio="none">
+                <use href="#bars" />
+              </svg>
+              <svg class="trace active" aria-hidden="true" viewBox="0 0 720 32" preserveAspectRatio="none">
+                <use href="#bars" />
+              </svg>
+              <input
+                id="seek"
+                type="range"
+                min="0"
+                max="60"
+                step="0.1"
+                value="0"
+                aria-label="按声音波形跳转"
+              />
+            </div>
+            <span>01:00</span>
+          </div>
+        </section>
+        <aside>
+          <div class="aux">DV 4:3　/　STEREO</div>
+          <h1>夜班走拍</h1>
+          <p class="notes">
+            <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+              <path
+                d="M2 12v-1.75a8 8 0 1 1 16 0V12M2 12q0-1 1-1h2v6H3q-1 0-1-1ZM18 12q0-1-1-1h-2v6h2q1 0 1-1Z"
+              /></svg
+            >实机录制 · 建议佩戴耳机
+          </p>
+          <div class="head"><span>播放片段</span><span>漫游</span></div>
+          <ol id="chapters" aria-label="场景索引"></ol>
+        </aside>
+      </main>
+    </div>
+    <script>
+      const sections = [
+        [0, '188 中庭入口', 'threshold'],
+        [6.5, '办公区通风口', 'vents'],
+        [13.5, '501 门旁壁灯', 'sconce'],
+        [20, '七层连桥', 'bridge'],
+        [27.5, '509 号房', '509'],
+        [36, '南楼梯间', 'stairs'],
+        [42, '泵房回水管', 'risers'],
+        [50.5, '03 号池', ''],
+      ]
+      const get = (id) => document.getElementById(id)
+      const video = get('video'),
+        play = get('play'),
+        seek = get('seek'),
+        veil = get('veil'),
+        meter = get('progress')
+      const clip = '__CLIP__'
+      const bytes = Number('__BYTES__')
+      const Source = window.MediaSource || window.ManagedMediaSource
+      const type = 'video/mp4; codecs="avc1.__AVC__,mp4a.40.2"'
+      let progressive = !!Source?.isTypeSupported(type),
+        request = null,
+        target = null,
+        selected = -1,
+        dragging = false
+      function stamp(t) {
+        return t >= 60 ? '01:00' : '00:' + String(Math.floor(t)).padStart(2, '0')
+      }
+      const cues = sections.map(([at, name, scene]) => {
+        const li = document.createElement('li')
+        li.className = 'entry'
+        li.innerHTML =
+          '<button><time>' +
+          stamp(at) +
+          '</time>' +
+          name +
+          '</button><a><svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>'
+        const a = li.querySelector('a'),
+          button = li.querySelector('button')
+        a.href = scene ? '../?scene=' + scene + '&view=tape' : '../'
+        a.setAttribute('aria-label', (a.title = '进入' + name))
+        button.setAttribute('aria-label', '从' + name + '播放')
+        button.onclick = () => {
+          const frame = video.getBoundingClientRect()
+          if (frame.top < 0 || frame.bottom > innerHeight) video.scrollIntoView({ block: 'center' })
+          watch(at)
+        }
+        get('chapters').append(li)
+        return button
+      })
+      function draw(t) {
+        const time = Math.min(60, Math.max(0, t))
+        get('elapsed').textContent = stamp(time)
+        seek.value = time
+        seek.setAttribute('aria-valuetext', stamp(time))
+        get('wave').style.setProperty('--pos', (time / 60) * 100 + '%')
+        const index = sections.reduce((current, [at], i) => (time >= at ? i : current), 0)
+        if (index !== selected) {
+          cues[selected]?.removeAttribute('aria-current')
+          cues[index].setAttribute('aria-current', 'true')
+          selected = index
+        }
+      }
+      function cue() {
+        if (target === null || video.readyState < 1) return
+        video.currentTime = target
+        target = null
+      }
+      function expose(reason) {
+        video.controls = false
+        veil.hidden = play.hidden = false
+        get('status').textContent = reason
+        get('loading').hidden = meter.hidden = true
+      }
+      function discard() {
+        request?.abort()
+        request = null
+        if (!video.hasAttribute('src')) return
+        video.pause()
+        URL.revokeObjectURL(video.src)
+        video.removeAttribute('src')
+        video.load()
+      }
+      function fail(decoding) {
+        if (decoding) progressive = false
+        discard()
+        expose('未能载入，点击重试')
+      }
+      function resume() {
+        play.hidden = true
+        video.controls = true
+        video.play().catch((e) => {
+          if (e.name === 'NotAllowedError') expose('点击继续播放')
+        })
+      }
+      // Static hosts may ignore Range. Append complete chunks to one native timeline.
+      // Without an MP4 MediaSource, load one seekable Blob instead.
+      function waitFor(node, name, signal) {
+        return new Promise((resolve, reject) => {
+          const cancelled = () => reject(signal.reason)
+          signal.addEventListener('abort', cancelled, { once: true })
+          node.addEventListener(
+            name,
+            () => {
+              signal.removeEventListener('abort', cancelled)
+              resolve()
+            },
+            { signal, once: true }
+          )
+        })
+      }
+      async function watch(at) {
+        if (at !== undefined) {
+          target = Math.min(at, 59.93)
+          draw(target)
+        }
+        if (video.hasAttribute('src')) {
+          cue()
+          resume()
+          return
+        }
+        if (request) return
+        const controller = new AbortController()
+        request = controller
+        const { signal } = controller
+        play.hidden = true
+        get('status').textContent = ''
+        get('loading').hidden = meter.hidden = false
+        meter.max = bytes
+        meter.value = 0
+        try {
+          let stream, buffer
+          if (progressive) {
+            stream = new Source()
+            video.disableRemotePlayback = !window.MediaSource
+            video.preload = 'auto'
+            const open = waitFor(stream, 'sourceopen', signal)
+            video.src = URL.createObjectURL(stream)
+            resume()
+            await open
+            stream.duration = 60
+            buffer = stream.addSourceBuffer(type)
+            buffer.onerror = () => {
+              if (!signal.aborted) fail(true)
+            }
+          }
+          const response = await fetch(clip, { signal })
+          if (!response.ok) throw Error('Missing film')
+          const reader = response.body.getReader()
+          const parts = []
+          let size = 0
+          for (;;) {
+            const { value, done } = await reader.read()
+            if (signal.aborted) return
+            if (done) break
+            size += value.byteLength
+            meter.value = size
+            if (buffer) {
+              buffer.appendBuffer(value)
+              await waitFor(buffer, 'updateend', signal)
+            } else parts.push(value)
+          }
+          if (size !== bytes) throw Error('Interrupted stream')
+          if (stream) stream.endOfStream()
+          else {
+            video.src = URL.createObjectURL(new Blob(parts, { type: 'video/mp4' }))
+            resume()
+          }
+        } catch (err) {
+          if (!signal.aborted) fail(err instanceof DOMException)
+        } finally {
+          if (request === controller) request = null
+        }
+      }
+      video.onloadedmetadata = cue
+      video.onplaying = () => {
+        veil.hidden = true
+      }
+      video.onerror = () => {
+        if (video.hasAttribute('src')) fail(true)
+      }
+      video.ontimeupdate = () => {
+        if (target === null && !dragging) draw(video.currentTime)
+      }
+      video.onended = () => draw(60)
+      play.onclick = () => watch()
+      seek.onpointerdown = () => {
+        dragging = true
+      }
+      seek.onpointercancel =
+        seek.onpointerup =
+        seek.onlostpointercapture =
+        seek.onblur =
+          () => {
+            dragging = false
+          }
+      seek.oninput = () => draw(Number(seek.value))
+      seek.onchange = () => watch(Number(seek.value))
+      draw(0)
+    </script>
+  </body>
+</html>

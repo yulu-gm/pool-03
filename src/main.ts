@@ -32,7 +32,11 @@ async function boot() {
   // Location links work with the single-file build as well. They do not
   // advance the case or change the default view at the main entrance.
   const feature = [
-    { name: 'threshold', caption: '05 层　中庭入口', pose: [13.68, 27.62, -2.524, -0.074, 0] },
+    { name: 'threshold', caption: '05 层　中庭入口', pose: [13.88, 27.14, -2.837, 0.118, 0] },
+    { name: 'risers', caption: '02 层　管道间', pose: [42.44, 21.99, -0.329, 0.006, 0] },
+    { name: 'stairs', caption: '07 层　南梯间', pose: [37.38, 30.82, -1.92, -0.063, 2] },
+    { name: 'vents', caption: '办公区　通风口', pose: [21, -4.6, 0, 0.12, 0] },
+    { name: '509', caption: '05 层　客房连廊东侧', pose: [15.31, 28.014, -1.36, -0.023, 0] },
     { name: 'hotel', caption: '05 层　客房连廊', pose: [11.21, 28.327, -1.503, -0.044, 0] },
     { name: 'sconce', caption: '501　门旁壁灯', pose: [13.351, 27.048, 0.78, 0.451, 0] },
     { name: '188', caption: '188　采光中庭', pose: [15.312, 30.012, -3.231, 0.064, 0] },
@@ -53,16 +57,21 @@ async function boot() {
   // Apply the chosen aspect before WebGL measures the viewfinder for the first time.
   const picture = select('picture')
   const steady = select('steady')
+  const hotelStudy = feature && !['risers', 'stairs', 'vents'].includes(feature.name)
   if (feature) {
-    picture.add(new Option('酒店白模 · B', 'clay'))
-    const view = params.get('view') || (feature.name === 'threshold' ? 'tape' : 'clean')
-    picture.value = ['tape', 'dv', 'clay'].includes(view) ? view : 'clean'
+    if (hotelStudy) picture.add(new Option('酒店白模 · B', 'clay'))
+    const view =
+      params.get('view') || (['hotel', 'sconce', '188', 'bridge'].includes(feature.name) ? 'clean' : 'tape')
+    picture.value = view === 'clay' && hotelStudy ? 'clay' : ['tape', 'dv'].includes(view) ? view : 'clean'
     input('overlay').checked = picture.value === 'tape' || picture.value === 'dv'
   }
   body.dataset.picture = picture.value
+  // The hotel material study is temporary. Remember the selected gate,
+  // leaving the separately controlled viewfinder overlay alone.
+  let previousPicture = picture.value === 'clay' ? 'clean' : picture.value
   let previousHandheld = steady.value === '1' ? '2' : steady.value
   const plan = buildPlan()
-  const sound = soundStage(plan.walls)
+  const sound = soundStage(plan)
   const boards = signsInView(plan)
   const subtitleMode = select('subtitles')
   const subtitleBox = $('subtitle'),
@@ -397,6 +406,7 @@ async function boot() {
   }
   picture.onchange = () => {
     const next = picture.value
+    if (next !== 'clay') previousPicture = next
     body.dataset.picture = next
     engine.setVideoMode(next)
     engine.resize(sizeFactor)
@@ -533,8 +543,8 @@ async function boot() {
       e.preventDefault()
     if (e.repeat) return
     keys.add(c)
-    if (feature && c === 'KeyB') {
-      picture.value = picture.value === 'clay' ? 'clean' : 'clay'
+    if (hotelStudy && c === 'KeyB') {
+      picture.value = picture.value === 'clay' ? previousPicture : 'clay'
       picture.dispatchEvent(new Event('change'))
     }
     if (c === 'KeyF') torch()

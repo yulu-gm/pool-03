@@ -212,7 +212,7 @@ export function afterHours(
     events.night = walker.position().x > 21 && walker.position().x < 36.4 && walker.position().z < -30.48
     walker.car(floor, door)
     props.control(floor, door, steam, valve, candles, phase, now - started)
-    audio.at(walker.position(), steam, events.ride)
+    audio.at(walker.position(), steam, events.ride, now, power)
   }
   function recover(open: boolean, powered: boolean) {
     opening = open ? 0 : -1

@@ -3,11 +3,13 @@ import { furnishings } from './suite.ts'
 // Single schedule for the opening geometry, the radiosity emitters and
 // the opposing windows visible in each reflection. The two rooms used by
 // the witness stay backlit at both elevations.
-let key = 10227
-const draw = () => {
-  key = (Math.imul(key, 1664525) + 1013904223) >>> 0
-  return key / 4294967296
+function series(key: number) {
+  return () => {
+    key = (Math.imul(key, 1664525) + 1013904223) >>> 0
+    return key / 4294967296
+  }
 }
+const draw = series(10227)
 export const rooms = Array.from({ length: 8 }, (_, row) =>
   Array.from({ length: 16 }, (_, slot) => {
     const side = slot >> 2
@@ -18,14 +20,31 @@ export const rooms = Array.from({ length: 8 }, (_, row) =>
     return lit ? (cool ? 2 : 1) : 0
   })
 )
+// The top-hung lights and the draft behind them use one opening
+// schedule. The shallow service panels have no hinged light.
+export const casements = rooms.map((floor, row) =>
+  floor.map((_, slot) => {
+    const side = slot >> 2,
+      bay = slot & 3
+    const roll = series(1039534 + side * 9041 + row * 3829 + bay * 1297)
+    const hue = roll()
+    const shallow = side === 0 && (row === 2 || row === 3)
+    const open = !shallow && (row === 0 ? slot === 5 : roll() < 0.149)
+    return { hue, angle: open ? 0.307 + roll() * 0.327 : 0 }
+  })
+)
+const vents = casements
+  .map((row) => row.reduce((mask, leaf, i) => (leaf.angle ? mask | (1 << i) : mask), 0))
+  .join(',')
 const bits = (mask: number) =>
   rooms.map((floor) => floor.reduce<number>((v, room, j) => v | ((room & mask ? 1 : 0) << j), 0)).join(',')
 
 export const hotelWindows = /* glsl */ `
+uniform float air;
 bool court(vec3 p) {
   return p.x>10.14&&p.x<20.76&&p.z>29.922&&p.z<40.718&&p.y<26.68;
 }
-vec3 windowAt(vec3 p) {
+vec3 windowAt(vec3 p, out float draft) {
   bool across=abs(p.x-15.45)<abs(p.z-35.32)*.9833;
   float along=across?(p.x-10.16)/2.645:(p.z-29.94)/2.69;
   int row=int(clamp(floor(p.y/3.21),0.,7.));
@@ -33,9 +52,17 @@ vec3 windowAt(vec3 p) {
   int slot=4*side+int(clamp(floor(along),0.,3.));
   const int illuminated[8]=int[8](${bits(3)});
   const int cold[8]=int[8](${bits(2)});
+  const int vent[8]=int[8](${vents});
+  // A few occupied circuits also feed the room diffusers.
+  bool fan=(row==3&&slot==6)||(row==2&&slot==4)||(row==1&&slot==15);
+  draft=(vent[row]&(1<<slot))!=0?.51+.58*air:fan?.87*air:0.;
   float hue=(cold[row]&(1<<slot))!=0?2.:1.;
   bool lit=(illuminated[row]&(1<<slot))!=0;
   return vec3((fract(along)-.5)*(across?2.645:2.69),p.y-3.21*float(row)-1.684,lit?hue:0.);
+}
+vec3 windowAt(vec3 p){
+  float draft;
+  return windowAt(p,draft);
 }
 // Reflect the view vector back across the well. Use the real bay and
 // transom positions so glints travel across the glass with the viewer.
@@ -183,26 +210,41 @@ vec3 reveal(vec3 p,vec3 n){
 // several centimetres behind it. No extra pass, feedback or cubemap.
 vec3 sash(vec3 p,vec3 v,vec3 n,vec3 lamp){
   vec2 xy=vec2(abs(n.z)>.5?p.x:p.z,p.y);
-  vec2 pane=windowAt(p).xy;
+  float draft;
+  vec2 pane=windowAt(p,draft).xy;
   float id=hash21(floor(vec2(xy.x-pane.x,p.y-pane.y)) + n.xz*7.34);
   vec2 dust=texture2D(tField,xy*vec2(.98,.076)).rg;
   vec2 speck=texture2D(tField,xy*3.05).rg;
   float eye=sat(dot(v,n));
   vec2 slope=-vec2(abs(n.z)>.5?v.x:v.z,v.y)/max(.084,eye);
+  float type=fract(id*11.743);
+  bool witness=abs(p.z-40.659)<.01&&abs(p.x-14.1275)<.86&&abs(p.y-9.709)<2.5;
+  bool southRoom=p.x>20.68&&p.y<3.21&&p.z>37.9;
+  bool hasBlind=type<.341||southRoom;
   vec2 room=pane+.186*slope;
+  vec2 sheer=pane+.085*slope;
+  if(draft>.0001&&!hasBlind&&!witness){
+    // Pin the rod and the jambs. The lighter sheer sags into the room
+    // first. The lined curtain responds later, with a shorter throw.
+    float free=smoothstep(.0,1.57,.77-pane.y)*(1.-smoothstep(.49,.806,abs(pane.x)));
+    float phase=time*(1.53+.476*id)+45.2*id+.87*pane.x+.66*pane.y;
+    float breath=.68+.32*sin(.738*time+13.42*id);
+    float pulse=free*draft*breath;
+    float foldWave=sin(phase*1.87+3.28*pane.x);
+    float billow=sin(phase)+.18*foldWave;
+    sheer+=pulse*(vec2(.021*billow,.0026*foldWave)+slope*(.009*billow));
+    room+=pulse*(vec2(.0083*sin(phase-.58),.0011*foldWave)+slope*(.003*billow));
+  }
   vec2 fold=cotton(room,id,4.68+1.73*id);
-  vec2 voile=cotton(pane+.085*slope,id+.327,8.18+1.91*id);
+  vec2 voile=cotton(sheer,id+.327,8.18+1.91*id);
   vec2 rim=vec2(.826,.798)-abs(pane);
   float border=.214+.786*smoothstep(-.01,.116,min(rim.x,rim.y));
   float edge=smoothstep(.58,.818,abs(pane.x))+smoothstep(.43,.794,-pane.y);
   float facing=max(.0,1.-eye);
   float dirt=smoothstep(.51,.848,.49*dust.r+.28*speck.g+.164*edge);
   float diffusion=border*(1.-.49*dirt)*(.852+.22*speck.g);
-  float type=fract(id*11.743);
   bool light=lamp.g>.01;
-  bool witness=abs(p.z-40.659)<.01&&abs(p.x-14.1275)<.86&&abs(p.y-9.709)<2.5;
   // Two of the ground-floor rooms have their sheers drawn back.
-  bool southRoom=p.x>20.68&&p.y<3.21&&p.z>37.9;
   bool litStudy=light&&p.z>40.62&&p.y<6.42&&p.x>17.57;
   float gap=.028+.636*fract(id*35.719);
   if(southRoom||litStudy)gap=.626;
@@ -215,7 +257,6 @@ vec3 sash(vec3 p,vec3 v,vec3 n,vec3 lamp){
   vec2 chain=pane+.053*slope;
   float hang=.053+1.592*fract(id*3.291);
   float height=.821-chain.y+chain.x*(id-.57)*.032;
-  bool hasBlind=type<.341||southRoom;
   if(southRoom)hang=.296;
   float blade=abs(fract(height/.042+.5)-.5);
   float footprint=clamp(fwidth(height)/.042,.028,1.);

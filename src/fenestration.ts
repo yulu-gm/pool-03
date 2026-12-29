@@ -1,4 +1,5 @@
-import { type Kit, seeded } from './workshop'
+import type { Kit } from './workshop'
+import { casements } from './hotelWindows'
 import { inset } from './reveals'
 import type { Plan } from './plan'
 import { screw } from './hardware'
@@ -9,13 +10,12 @@ const stone = 0xb2ac98,
 export function windows(k: Kit, o: Plan['sets'][number]) {
   const { box, rod, rect, cyl } = k
   const [floor, side, bay] = o.tag.split('-').map(Number)
-  const roll = seeded(1039534 + side * 9041 + floor * 3829 + bay * 1297)
+  const { hue, angle } = casements[floor][4 * side + bay]
   const low = floor <= 3
   const depth = inset(o.p[1], o.p[2])
-  const hue = roll()
   const bronze = hue < 0.73 ? 0x48504e : hue < 0.91 ? 0x716c5d : 0x8b9085
   const pane = 0.041 - depth
-  const open = depth && (floor === 0 ? bay === 1 && side === 1 : roll() < 0.149)
+  const open = angle > 0
   const rail = 0.422
   // A continuous angled drip, end dams and dim concave bed joint.
   box([0, -0.875, 0.13 - depth * 0.5], [1.967, 0.101, 0.265 + depth], stone, 143)
@@ -82,7 +82,6 @@ export function windows(k: Kit, o: Plan['sets'][number]) {
   }
   if (open) {
     const a = hue > 0.42 ? 1 : -1
-    const angle = 0.307 + roll() * 0.327
     k.at([a * 0.412, 0.761, pane + 0.085], [-angle, 0, 0], () => {
       for (const s of [-1, 1]) {
         box([s * 0.358, -0.152, 0], [0.029, 0.303, 0.036], bronze, 144)

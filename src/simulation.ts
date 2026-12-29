@@ -64,6 +64,8 @@ export type Controls = {
   zoom: boolean
 }
 export type FootContact = {
+  floor: number
+  deck: number
   x: number
   z: number
   water: number
@@ -403,6 +405,8 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
       const office = air().office
       const w = !tower && groundY < SEA ? max(0.42, water) : 0
       onStep({
+        floor: groundY,
+        deck,
         x: footX,
         z: footZ,
         side,
