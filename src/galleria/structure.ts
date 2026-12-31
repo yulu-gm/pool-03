@@ -426,12 +426,16 @@ function perimeter(g: Joinery) {
               [
                 [0.146, 0.315],
                 [0.32, 0.315],
-                [1.72, 0.315],
+                [0.823, 0.315],
+                [1.423, 0.315],
+                [2.093, 0.315],
+                [2.919, 0.315],
+                [3.633, 0.315],
                 [H - 0.28, 0.315],
                 [H, 0.315],
               ],
               0xccc7ba,
-              k.render,
+              k.drum,
               24
             )
           } else {
@@ -471,6 +475,59 @@ function perimeter(g: Joinery) {
         )
       for (let j = -1; j <= 1; j++)
         downlight(g, 19.2 * s, top, j * 4.81, j === s || (!j && s > 0), 0.135, 1.924, 0xffe7c6)
+    }
+}
+
+// Transport one belt section along the entire guide, including the
+// returning semicircles. All adjacent segments share their end vertices,
+// so light cannot show between open-ended cylinders on a tight bend.
+function handrail(g: Joinery, path: V[], moving: boolean) {
+  const ends = path.length - 1
+  const crossSection = (a: number) => Math.sign(a) * Math.abs(a) ** (moving ? 0.655 : 1)
+  const sections = path.map(([x, y, z], i) => {
+    const v = (j: number) => {
+      const dy = path[j + 1][1] - path[j][1],
+        dz = path[j + 1][2] - path[j][2]
+      const d = Math.hypot(dy, dz)
+      return [dy / d, dz / d]
+    }
+    const a = v(Math.max(0, i - 1)),
+      b = v(Math.min(i, ends - 1))
+    const y1 = -a[1] - b[1],
+      z1 = a[0] + b[0]
+    const scale = Math.hypot(y1, z1)
+    const ny = y1 / scale,
+      nz = z1 / scale
+    const radius = moving ? 0.026 : 0.036,
+      width = moving ? 0.041 : 0.036
+    return Array.from({ length: 12 }, (_, j) => {
+      const t = (j * TAU) / 12
+      const h = crossSection(sin(t)) * radius
+      const p: V = [x + crossSection(cos(t)) * width, y + ny * h, z + nz * h]
+      const r = (Math.sign(cos(t)) * Math.abs(cos(t)) ** (moving ? 1.345 : 1)) / width
+      const f = (Math.sign(sin(t)) * Math.abs(sin(t)) ** (moving ? 1.345 : 1)) / radius
+      const d = Math.hypot(r, f)
+      const n: V = [r / d, (ny * f) / d, (nz * f) / d]
+      return { p, n }
+    })
+  })
+  for (let j = 0; j < ends; j++)
+    for (let i = 0; i < 12; i++) {
+      const k1 = (i + 1) % 12
+      const a = sections[j][i],
+        b = sections[j + 1][i],
+        c = sections[j + 1][k1],
+        d = sections[j][k1]
+      const strip = moving && (i === 8 || i === 9)
+      g.panel(
+        a.p,
+        b.p,
+        c.p,
+        d.p,
+        strip ? 0x857e71 : moving ? 0x332f2c : railTop,
+        moving && !strip ? k.belt : k.steel,
+        [a.n, b.n, c.n, d.n]
+      )
     }
 }
 
@@ -544,29 +601,75 @@ function stairwell(g: Joinery) {
       g.box(0, 0.063, -l / 2, w * 2 + 0.037, 0.126, l - 0.033, bronze, k.steel, 31)
       g.box(0, UP * 0.5, -l + 0.08, w * 2, UP, 0.158, 0xb39880, k.tile, 3)
       for (const x of runners) {
-        const r = moving ? 0.063 : 0.039
         const chain: V[] = []
-        const side = Math.sign(x)
         const add = (y: number, z: number) => chain.push([x, y, z])
         if (moving) {
           // Rolled rubber belt, stainless skirt and smoked safety glass.
           const lip0 = 1.044,
             lip1 = UP + 1.044
-          for (let i = 0; i <= 9; i++) {
-            const a = PI * (1 - i / 9)
-            add(lip0 - 0.376 + 0.376 * cos(a), 0.007 + 0.376 * sin(a))
+          for (let i = 0; i <= 18; i++) {
+            const a = PI * (1 - i / 18)
+            add(lip0 - 0.376 + 0.376 * cos(a), 0.376 * sin(a))
           }
-          for (let i = 0; i <= 9; i++) {
-            const a = PI * (i / 9)
+          // Ease onto the 1 in 2 rake. Both ends meet their turn at
+          // horizontal tangency, away from the inclined glass seam.
+          const ramp = 0.436
+          const rise = (u: number) => (((0.5 * u * u) / ramp) * UP) / (l - ramp)
+          for (let j = 1; j <= 6; j++) {
+            const u = (j * ramp) / 6
+            add(lip0 + rise(u), -u)
+          }
+          for (let j = 6; j > 0; j--) {
+            const u = (j * ramp) / 6
+            add(lip1 - rise(u), -l + u)
+          }
+          const upper = chain.length
+          for (let i = 0; i <= 18; i++) {
+            const a = PI * (i / 18)
             add(lip1 - 0.376 + 0.376 * cos(a), -l - 0.376 * sin(a))
           }
-          g.panel([x, 0.18, 0], [x, UP + 0.18, -l], [x, lip1, -l], [x, lip0, 0], 0x99b5b0, k.glass)
-          for (const offset of [0.04, 0.234]) {
-            g.rod([x, h + offset, 0.016], [x, UP + h + offset, -l - 0.016], 0.091, 0xb4ada1, k.steel, 8)
+          const foot = ([u, , v]: V): V => [u, 0.2 - v * 0.5, v]
+          for (let j = 18; j < upper; j++) {
+            const a = chain[j],
+              b = chain[j + 1]
+            g.panel(foot(a), foot(b), b, a, 0x99b5b0, k.glass)
+          }
+          // The glazing follows the end turns down into the steel newels.
+          for (const end of [0, 1]) {
+            const v: V = [x, UP * end + 0.668, -l * end]
+            for (let i = 0; i < 18; i++) {
+              const j = i + end * upper
+              g.panel(v, chain[j], chain[j + 1], chain[j + 1], 0xa3b6ae, k.glass)
+            }
+          }
+          const skirt = Math.abs(x) < 0.2 ? 0.043 : 0.087
+          for (const offset of [0.04, 0.155]) {
+            g.rod([x, h + offset, 0.016], [x, UP + h + offset, -l - 0.016], skirt, 0xb4ada1, k.steel, 8)
+          }
+          for (const face of [-1, 1]) {
+            const u = x + face * skirt * 0.963
+            const p: V[] = [
+              [u, 0.032, 0.031],
+              [u, UP + 0.032, -l - 0.031],
+              [u, UP + 0.36, -l - 0.031],
+              [u, 0.36, 0.031],
+            ]
+            if (face < 0) p.reverse()
+            g.panel(p[0], p[1], p[2], p[3], 0x999489, k.steel)
           }
           for (let j = 0; j <= 10; j++) {
             const frac = j / 10
-            g.box(x, UP * frac + 0.64, -l * frac, 0.038, 0.783, 0.024, 0x746e60, k.brass)
+            const delta = j === 0 || j === 10 ? 0 : (UP * (l * frac - ramp * 0.5)) / (l - ramp) - UP * frac
+            g.box(
+              x,
+              UP * frac + 0.64 + 0.5 * delta,
+              -l * frac,
+              0.038,
+              0.783 + delta,
+              0.024,
+              0x746e60,
+              k.brass
+            )
           }
           for (const edge of [0, 1]) {
             const z = -l * edge + (edge ? -0.048 : 0.048)
@@ -581,8 +684,17 @@ function stairwell(g: Joinery) {
               k.steel,
               31
             )
-            if (absNumber(x) > 0.2)
-              g.box(x - side * 0.03, UP * edge + 0.525, z, 0.133, 0.071, 0.092, 0x8d432d, k.enamel)
+            g.box(x, UP * edge + 0.482, z + (edge ? -1 : 1) * 0.233, 0.092, 0.035, 0.145, 0x3c3c39, k.rubber)
+            if (absNumber(x) > 0.2) {
+              const v = edge ? -1 : 1
+              const y = UP * edge
+              g.place(x, y, z + 0.271 * v, edge ? PI : 0, () => {
+                g.box(0, 0.241, 0, 0.159, 0.304, 0.02, 0x746d5e, k.steel)
+                g.box(0, 0.292, 0.014, 0.103, 0.096, 0.026, bronze, k.rubber)
+                g.rod([0, 0.296, 0.022], [0, 0.296, 0.047], 0.032, 0xa33622, k.enamel, 12, 0.036, true)
+                g.sign('safety', 0, 0.163, 0.014, 0.123, 0.087, 148, 104)
+              })
+            }
           }
         } else {
           add(0.02, 0.28)
@@ -605,18 +717,7 @@ function stairwell(g: Joinery) {
             }
           }
         }
-        for (let j = 1; j < chain.length; j++)
-          g.rod(
-            chain[j - 1],
-            chain[j],
-            r,
-            moving ? 0x252323 : railTop,
-            moving ? k.rubber : k.steel,
-            10,
-            r,
-            false,
-            true
-          )
+        handrail(g, chain, moving)
       }
       if (moving) {
         for (const side of [-1, 1])
@@ -624,7 +725,10 @@ function stairwell(g: Joinery) {
             const u = side * w * 0.5,
               y = top ? UP : 0,
               z = top ? -l - 0.425 : 0.425
-            g.flat(u - 0.673, u + 0.673, z - 0.422, z + 0.422, y + 0.004, 0x917e66, k.tread)
+            g.flat(u - 0.673, u + 0.673, z - 0.422, z + 0.422, y + 0.004, 0x988f7c, k.comb)
+            const t = top ? -1 : 1
+            g.box(u, y + 0.006, z - 0.355 * t, 1.31, 0.009, 0.084, 0xbb8b36, k.tread, 31)
+            g.box(u, y + 0.005, z + 0.413 * t, 1.31, 0.007, 0.02, bronze, k.steel, 31)
             for (const a of [-1, 1]) g.box(u + a * 0.674, y + 0.005, z, 0.034, 0.011, 0.848, gold, k.brass)
           }
       }

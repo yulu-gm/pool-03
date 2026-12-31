@@ -38,13 +38,30 @@ function rectangleIndex() {
 export function mallSurvey() {
   const floors = [],
     roofs = [],
-    index = rectangleIndex()
+    index = rectangleIndex(),
+    ends = new Map()
   const layout = new Joinery((g) => {
     const p = g.pos,
       nn = g.normals
     for (let i = 0; i < p.length; i += 12) {
       index(g, i)
       const m = g.material[(4 * i) / 3 + 3]
+      // A longitudinal rail edge that does not meet its neighbour lets
+      // a sliver of the bright skylight through on the return bend.
+      if (m === k.belt) {
+        for (const [offset, sign] of [
+          [0, 1],
+          [3, -1],
+          [9, 1],
+          [6, -1],
+        ]) {
+          const key = p
+            .slice(i + offset, i + offset + 3)
+            .map((v) => +v.toFixed(6))
+            .join(',')
+          ends.set(key, (ends.get(key) ?? 0) + sign)
+        }
+      }
       const floor = nn[i + 1] > 0.9999 && [k.floor, k.cement, k.tile, k.carpet, k.stone, k.tread].includes(m)
       const roof = m === k.sky || (nn[i + 1] < -0.9999 && (m === k.ceiling || m === k.paint))
       if (!floor && !roof) continue
@@ -58,6 +75,33 @@ export function mallSurvey() {
   })
   buildMall(layout)
   const over = (x, z, [a, b, c, d]) => x >= a - 1e-6 && x <= b + 1e-6 && z >= c - 1e-6 && z <= d + 1e-6
+  assert.ok(layout.print.height <= 4096 && layout.map.height <= 4096, 'Mall atlas overflow')
+  assert.equal([...layout.plates.keys()].filter((k) => /^record\d+$/.test(k)).length, 24)
+  const returns = [new Set(), new Set()]
+  for (const [key, balance] of ends) {
+    if (!balance) continue
+    const [x, y, z] = key.split(',').map(Number)
+    const edge = balance > 0 ? 0 : 1
+    const height = y - edge * UP
+    assert.ok(
+      Math.abs(x + (edge ? 16 : 5.6)) < 0.1 && height > 0 && height < 0.47,
+      'Exposed handrail end ' + key
+    )
+    returns[edge].add(Math.round(z * 10))
+  }
+  assert.ok(ends.size > 100)
+  assert.deepEqual([...returns[0]].sort(), [...returns[1]].sort())
+  assert.ok(returns[0].size >= 4)
+  const solid = (x, z) => mallColliders[0].some((r) => over(CX + x, CZ + z, r))
+  for (const [x, s] of [
+    [8.8, 1],
+    [-8.8, -1],
+    [8.8, -1],
+  ]) {
+    assert.ok(solid(x + 2.1, 14.19 * s) && solid(x - 2.1, 14.19 * s), 'Step through a display window')
+    assert.ok(!solid(x, 14.19 * s), 'Shop entrance blocked')
+  }
+  assert.ok(solid(8.92, 16.23) && solid(8.92, 19.25) && !solid(8.92, 17.73), 'Aisle between pinball tables')
   function probe(x, z, deck) {
     const h = levelAt(x, z, deck)
     assert.ok(

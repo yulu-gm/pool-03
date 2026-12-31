@@ -8,7 +8,12 @@ function button(g: Joinery) {
   g.box(-0.084, 0, 0.051, 0.105, 0.102, 0.033, 0x252622, k.rubber)
   g.rod([-0.084, 0, 0.06], [-0.084, 0, 0.098], 0.041, 0xbe4226, k.enamel, 11, 0.036, true)
   g.sign('push', 0.059, 0.022, 0.045, 0.148, 0.061, 150, 61)
-  g.front(0.062, -0.032, 0.045, 0.036, 0.012, 0xff6732, k.bulb, 2.44)
+  g.front(0.062, -0.032, 0.045, 0.036, 0.012, 0xff6732, k.bulb, 1.83)
+  for (const x of [-0.14, 0.14])
+    for (const y of [-0.074, 0.074]) {
+      g.rod([x, y, 0.041], [x, y, 0.048], 0.008, 0x867460, k.brass, 8, 0.008, true)
+      g.front(x, y, 0.049, 0.011, 0.002, bronze, k.steel)
+    }
 }
 function ticketBooth(g: Joinery) {
   g.place(ticket[0], 0, 0, -PI / 2, () => {
@@ -30,16 +35,73 @@ function ticketBooth(g: Joinery) {
     g.box(0, 1.303, 0.709, 4.86, 0.049, 0.061, gold, k.brass)
     for (const s of [-1, 1]) {
       g.wall(2.414 * s, 1.83, 0, 1.4, 1.474, -PI / 2, 0x779894, k.glass)
-      g.box(s * 1.737, 1.228, 0.226, 0.61, 0.213, 0.518, 0x3e3531, k.enamel)
+      const till = s * 1.737
+      g.box(till, 1.228, 0.226, 0.61, 0.213, 0.518, 0x3e3531, k.enamel)
+      g.box(till, 1.211, 0.484, 0.54, 0.127, 0.019, 0x796d5a, k.steel)
+      g.box(till, 1.211, 0.498, 0.394, 0.031, 0.018, 0x24211f, k.rubber)
+      g.sign('stub', till, 1.179, 0.513, 0.173, 0.072, 208, 90, k.ink)
+      // Two ticket windows with matching coin trays and brass speak-throughs.
+      const x = 1.88 * s
+      g.box(x, 1.123, 0.756, 0.402, 0.014, 0.366, gold, k.brass)
+      g.box(x, 1.132, 0.756, 0.37, 0.006, 0.333, 0x3e3735, k.rubber)
+      for (const a of [-1, 1]) g.box(x + 0.194 * a, 1.14, 0.756, 0.012, 0.032, 0.374, bronze, k.steel)
+      g.rod([x, 1.724, 0.682], [x, 1.724, 0.729], 0.123, gold, k.brass, 20, 0.123, true)
+      g.rod([x, 1.724, 0.727], [x, 1.724, 0.742], 0.106, 0x302823, k.steel, 20, 0.103, true)
+      for (let j = -5; j <= 5; j++)
+        g.box(
+          x,
+          1.724 + j * 0.016,
+          0.744,
+          0.016 * Math.sqrt(151 - 4 * j * j),
+          0.006,
+          0.009,
+          0x897656,
+          k.brass
+        )
+      for (const a of [-1, 1])
+        g.rod([x + 0.149 * a, 2.407, 0.685], [x + 0.149 * a, 2.564, 0.685], 0.008, gold, k.brass)
+      g.box(x, 2.323, 0.705, 0.391, 0.19, 0.076, 0x462823, k.steel)
+      g.sign(s > 0 ? 'window1' : 'window2', x, 2.326, 0.747, 0.349, 0.151, 232, 110)
+      for (let j = 0; j < 4; j++) {
+        g.place(x - 0.118 + 0.037 * j, 1.136 + j * 0.0016, 0.791 + (j % 2) * 0.022, 0.46 * j, () => {
+          g.panel(
+            [-0.075, 0, 0.035],
+            [0.075, 0, 0.035],
+            [0.075, 0, -0.035],
+            [-0.075, 0, -0.035],
+            0xffffff,
+            k.ink,
+            undefined,
+            g.card('stub', 208, 90)
+          )
+        })
+      }
       g.box(s * 1.737, 1.402, 0.012, 0.586, 0.347, 0.188, 0x846652, k.steel)
       g.box(s * 1.737, 1.428, 0.112, 0.523, 0.19, 0.071, 0x302929, k.steel)
       g.sign('fare', s * 1.737, 1.423, 0.153, 0.454, 0.124, 128, 40, k.neon, 0xffffff, 0.317)
       g.box(s * 0.73, 1.788, 0.724, 0.959, 0.592, 0.041, 0xbbaa91, k.wood)
       g.sign(s > 0 ? 'trial' : 'admit', s * 0.73, 1.788, 0.749, 0.91, 0.56, 360, 220)
-      g.flat(1.29 * s - 0.43, 1.29 * s + 0.43, -0.118, 0.123, 2.596, 0xffcc95, k.bulb, true, 1.75)
-      g.lamp(s * 1.29, 2.543, 0, 0xffb46c, 0.602, 0.189)
+      g.flat(1.29 * s - 0.43, 1.29 * s + 0.43, -0.118, 0.123, 2.551, 0xffcc95, k.bulb, true, 1.75)
+      g.lamp(s * 1.29, 2.483, 0, 0xffc795, 0.546, 0.184)
+      g.box(s * 2.479, 2.844, 0, 0.078, 0.233, 1.846, gold, k.brass)
+      g.place(s * 2.524, 2.844, 0, (s * PI) / 2, () =>
+        g.sign('tickets', 0, 0, 0, 1.731, 0.2, 784, 62, k.neon, 0xffffff, 0.54)
+      )
+      g.flat(0.939 * s - 0.533, 0.939 * s + 0.533, 0.815, 0.895, 2.556, 0xffefd6, k.bulb, true, 0.841)
+      g.lamp(s * 0.951, 2.47, 0.926, 0xffd597, 0.48, 0.168)
+      g.box(s * 1.993, 1.008, 0.964, 0.908, 0.06, 0.048, 0x947348, k.brass)
+      // Warm wall sconces face the booth from the promenade side.
+      g.place(s * 3.759, 2.21, 2.063, PI, () => {
+        g.box(0, 0, 0, 0.327, 0.704, 0.051, bronze, k.brass)
+        g.box(0, 0.005, 0.057, 0.273, 0.59, 0.082, 0xf3c38a, k.bulb)
+        for (const a of [-0.293, -0.217, 0.217, 0.293]) g.box(0, a, 0.072, 0.349, 0.032, 0.163, gold, k.brass)
+        g.lamp(0, 0.347, 0.177, 0xffbb78, 0.488, 0.174, 0.14)
+        g.lamp(0, -0.339, 0.232, 0xffcb91, 0.771, 0.223, 0.74)
+      })
     }
-    g.box(0, 1.295, 0.732, 0.39, 0.314, 0.303, 0x432920, k.wood)
+    g.box(0, 1.284, 0.732, 0.39, 0.338, 0.303, 0x432920, k.wood)
+    g.lamp(0, 2.457, 0.958, 0xffcd93, 0.263, 0.123)
+    g.flat(-0.157, 0.157, 0.77, 0.904, 2.554, 0xfad292, k.bulb, true, 1.345)
     g.place(0, 1.337, 0.894, 0, () => button(g))
   })
   for (const s of [-1, 1]) {

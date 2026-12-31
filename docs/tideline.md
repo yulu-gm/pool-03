@@ -13,6 +13,8 @@
 | [喷泉大厅](https://pool-03.roomtone482.chatgpt.site/?scene=mall) | 绕到喷泉与扶梯之间。把镜头压低，看地砖上两条深浅不同的弧线。 |
 | [冲印店](https://pool-03.roomtone482.chatgpt.site/?scene=photo) | 走到柜台前，面向灯箱按 X。三张样片共用一个机位，留意画面里的栏杆。 |
 | [唱片行](https://pool-03.roomtone482.chatgpt.site/?scene=records) | 绕过唱片架，到后墙前放下唱针。听完 B 面再上楼。 |
+| [游艺厅](https://pool-03.roomtone482.chatgpt.site/?scene=arcade) | 从两台弹珠机中间看向门外，对面就是冲印店。 |
+| [白浪百货](https://pool-03.roomtone482.chatgpt.site/?scene=department) | 绕过打折的衣架，去柜台看看收银机吐出的半截纸条。 |
 | [美食庭院](https://pool-03.roomtone482.chatgpt.site/?scene=foodcourt) | 往西走到尽头。听见货梯门响时，先在栏杆边站一会儿。 |
 | [潮汐影院](https://pool-03.roomtone482.chatgpt.site/?scene=cinema) | 面向票房正面的开关按 X，沿两侧过道进入影厅，走到座椅间。影片约 25 秒。 |
 | [收场以后](https://pool-03.roomtone482.chatgpt.site/?scene=lastcall) | 这是独立的实机机位。点开后保持朝向，四五秒后按 F 开机灯。 |
@@ -29,11 +31,19 @@
 
 </details>
 
+## 柜台近景
+
+[![关灯的 041 号灯箱，三张样片上依稀可见同一片中庭](proof-table.jpg)](https://pool-03.roomtone482.chatgpt.site/?scene=photo)
+
+上图关闭了 DV 效果。点开图片进入冲印店，在灯箱前按 **X**，等三张底片透出光。灯箱右手边的取件联上还有一个日期。
+
 ## 如何构造商场
 
 - **平面**　[plan.ts](../src/galleria/plan.ts) 设置一层与二层的墙、楼板边界、踏步和店面。大厅长 44 米、宽 26 米，二层比一层高 5.2 米。中庭有一座八角喷泉，两部停运的扶梯和一座带中间平台的东梯。商场与旧场馆共用一套人物控制。
 - **橱窗**　[fronts.ts](../src/galleria/fronts.ts) 和 [returns.ts](../src/galleria/returns.ts) 生成玻璃、窗框、压条、卷帘、弧形橱窗与拆下灯箱后的墙面。[print.ts](../src/galleria/print.ts) 和 [posters.ts](../src/galleria/posters.ts) 在运行时绘制广告、电影海报、票据和招牌。铁网粗细按像素覆盖率计算，远看仍能透出橱窗里的陈列。
-- **灯光**　[烘焙程序](../bake/galleria.mjs) 用同一份建筑几何和灯位分别计算正常供电和应急照明，每套使用 640 个初始样本、七次漫反射。两路冷暖响应与备用光场合并为 4096 × 2609 的无损 WebP，约 1.47 MiB。[材质着色器](../src/galleria/shader.ts) 逐区混合两种照明。移动巨偶从两层共十四个高度、六个方向采样周围光线。
+- **陈列**　[百货部](../src/galleria/wardrobe.ts) 给衬衫做了衣领、挂钩、袖管和价签。[唱片行](../src/galleria/retail.ts) 的木箱和陈列架共用 24 张原创封套。[游艺厅](../src/galleria/amusements.ts) 的两台弹珠机有独立的坡面、玻璃和计分灯箱。
+- **扶梯**　[structure.ts](../src/galleria/structure.ts) 沿两端回转的导轨生成整条橡胶扶手。相邻两段共用截面，转弯时天窗的亮光不会从缝隙中漏出来。
+- **灯光**　[烘焙程序](../bake/galleria.mjs) 用同一份建筑几何和灯位分别计算正常供电和应急照明，每套使用 640 个初始样本、七次漫反射。两路冷暖响应与备用光场合并为 4096 × 2648 的无损 WebP，约 1.59 MiB。[材质着色器](../src/galleria/shader.ts) 逐区混合两种照明。移动巨偶从两层共十四个高度、六个方向采样周围光线。
 - **巡游巨偶**　[float.ts](../src/galleria/float.ts) 通过截面、扫掠和手工定义的面部起伏生成「报潮人」。卷发由纸条搭接，底架上装有可转向脚轮。重心摆动随加速度变化，提灯和吊牌各有独立惯性。[route.ts](../src/galleria/route.ts) 检查整段移动扫过的区域。货梯会等到门关好再运行，出口有人挡住时会停住。
 - **影像**　[film.ts](../src/galleria/film.ts) 用同一个三维场景拍摄三张样片和三组试映镜头。银幕以每秒 12 帧更新。镜头转开时，放映和返场仍然继续计时。游戏无需另行下载视频。
 - **声音**　[sound.ts](../src/galleria/sound.ts) 在 Web Audio 中合成滚轮、轮叉、货梯、唱针、收场铃和放映机声。轮胎缺口每转一圈敲一下，拐弯和刹停有单独的声音。跨楼板或隔着墙时，直达声会变小并失去高频。

@@ -303,12 +303,237 @@ export function lettering(plates: Iterable<Plate>, height: number, scale = 1) {
         write('CLEARANCE    /    OR   972', 0.5, 0.538, 0.122, black, mono)
         write('↑     THIS   SIDE   UP     ↑', 0.5, 0.789, 0.139, black)
       }
+    } else if (key === 'register') {
+      fill('#cac29f')
+      write('NORTHWEST ELECTRIC', 0.5, 0.186, 0.196, black, mono)
+      write('MODEL   DCR  230', 0.5, 0.453, 0.162, black, mono)
+      for (let j = 0; j < 27; j++) rect(0.137 + j * 0.028, 0.61, 0.007 + r() * 0.017, 0.25, black)
+    } else if (key.startsWith('till')) {
+      const l = t % 8
+      fill(l === 7 ? '#92372c' : l < 3 ? '#a8a292' : '#363231')
+      border(0.024, black, 1.7)
+      write(
+        [
+          'C',
+          '00',
+          '.',
+          '0',
+          '00',
+          '•',
+          '+',
+          'CA',
+          'ST',
+          'PL',
+          'R',
+          '1',
+          '2',
+          '3',
+          '−',
+          'TX',
+          'X',
+          'RF',
+          'N',
+          '4',
+          '5',
+          '6',
+          '/',
+          'CK',
+          'C',
+          '−',
+          '%',
+          '7',
+          '8',
+          '9',
+          '+',
+          'CR',
+        ][t],
+        0.5,
+        0.521,
+        0.467,
+        l < 3 ? black : cream,
+        mono
+      )
+    } else if (key.startsWith('index')) {
+      fill('#deceb0')
+      rect(0.022, 0, 0.039, 1, t % 2 ? navy : red)
+      write(
+        ['BLUES', 'METAL', 'FOLK', 'SOUL', 'FUNK', 'ROCK', 'POP', 'JAZZ', 'LOCAL', 'IMPORT'][t],
+        0.5,
+        0.55,
+        0.54,
+        black,
+        mono
+      )
+    } else if (key === 'zero' || key === 'turntable') {
+      fill('#12191a')
+      if (key === 'zero') write('0.00', 0.638, 0.56, 0.813, '#94d192', mono)
+      else {
+        write('WESTBANK', 0.5, 0.354, 0.468, cream, serif)
+        write('BELT DRIVE  •  PDT 24', 0.5, 0.748, 0.223, cream, mono)
+      }
+    } else if (key === 'ticketPrice') {
+      fill('#dfd3ae')
+      rect(0.018, 0.04, 0.964, 0.2, red)
+      write('CLEARANCE', 0.5, 0.14, 0.11, cream)
+      write('$ 8.97', 0.5, 0.45, 0.18, black, mono)
+      for (let j = 0; j < 22; j++) rect(0.115 + j * 0.036, 0.61, 0.009 + r() * 0.016, 0.189, black)
+      write('318  00  024', 0.5, 0.863, 0.078, black, mono)
+      disk(0.5, 0.034, 0.023, black)
     } else if (key.startsWith('bin')) {
       fill(cream)
       write(['A–F', 'G–L', 'M–P', 'Q–U', 'V–Z'][t], 0.5, 0.545, 0.507, black, mono)
     } else if (key.startsWith('record')) {
       lithograph(c, w, h, key, r)
-    } else if (key.startsWith('video') || key === 'pin') {
+    } else if (key.startsWith('window')) {
+      fill('#492428')
+      border(0.037, cream, 2)
+      write('WINDOW', 0.5, 0.233, 0.22, cream, mono)
+      write('0' + t, 0.5, 0.653, 0.559, cream, serif)
+    } else if (key === 'safety') {
+      fill('#e1c38c')
+      rect(0.011, 0.023, 0.99, 0.318, red)
+      write('STOP', 0.5, 0.191, 0.239, cream)
+      write('EMERGENCY', 0.5, 0.521, 0.163, black, mono)
+      write('USE ONLY', 0.5, 0.764, 0.174, black, mono)
+    } else if (key === 'warning') {
+      fill('#29252a')
+      border(0.02, '#aba28f', 1.5)
+      write('25¢  •  ONE PLAY', 0.5, 0.329, 0.29, cream, mono)
+      write('DEPOSIT COIN BELOW', 0.5, 0.697, 0.197, '#e19259', mono)
+    } else if (key === 'quarter') {
+      fill('#c94a25')
+      border(0.052, cream, 1.5)
+      write('25¢', 0.5, 0.38, 0.421, cream, mono)
+      write('PUSH', 0.5, 0.729, 0.213, cream)
+    } else if (key.startsWith('controls')) {
+      const mark = ['#c57c37', '#688cb3', '#76a19a'][t]
+      fill('#262627')
+      for (let i = 0; i < 8; i++) rect(0.021, 0.749 + i * 0.031, 0.951, 0.013, i === 1 ? cream : mark)
+      for (const player of [0, 1]) {
+        const x = player === 0 ? 0.199 : 0.674
+        disk(x, 0.452, 0.374, mark)
+        disk(x, 0.452, 0.316, black)
+        disk(x + 0.135, 0.452, 0.172, cream)
+        disk(x + 0.218, 0.452, 0.172, cream)
+        write('P' + (player + 1), x, 0.12, 0.101, cream, mono)
+        write('FIRE', x + 0.137, 0.211, 0.094, cream, mono)
+      }
+      write('START', 0.5, 0.199, 0.123, cream, mono)
+      for (let n = 0; n < 1300; n++) rect(r(), r(), r() * 0.011, 0.005, r() < 0.42 ? '#473c32' : '#625045')
+    } else if (key.startsWith('posterCab')) {
+      const col = ['#f19c5d', '#a59dc5', '#62a794'][t]
+      fill(['#652826', '#243348', '#561620'][t])
+      for (let j = 0; j < 9; j++) disk(0.5, 0.5, 0.459 - 0.034 * j, j % 2 ? black : col)
+      for (let j = 0; j < 36; j++) rect(0, 0.367 + 0.019 * j, 1, 0.011, black)
+      c.save()
+      c.translate(w * 0.5, h * 0.485)
+      c.rotate(-0.193)
+      rect(-0.5, -0.087, 1, 0.172, black)
+      write(['R I P T I D E', 'E C L I P S E', 'D R I F T'][t], 0, 0, 0.122, cream, 'Arial', 'italic bold')
+      c.restore()
+      write('PACIFIC   AMUSEMENTS', 0.5, 0.923, 0.036, cream, mono)
+    } else if (key.startsWith('score')) {
+      fill('#21191b')
+      border(0.032, '#9a6039', 2.1)
+      write(t ? '000000' : '085610', 0.5, 0.47, 0.674, t ? '#6f3e34' : '#f17635', mono)
+      write('1 UP        BALL IN PLAY     2 UP', 0.5, 0.876, 0.133, cream, mono)
+    } else if (key.startsWith('backGlass') || key.startsWith('pitch')) {
+      const tone = t ? '#223048' : '#723424',
+        primary = t ? '#e6a850' : '#ee9252',
+        bright = t ? '#9bc7be' : '#f5c26e'
+      const title = t ? 'RE-ENTRY' : 'BREAKWATER'
+      const segment = (x: number, y: number, a: number, b: number, weight: number, color: string) => {
+        c.beginPath()
+        c.moveTo(x * w, y * h)
+        c.lineTo(a * w, b * h)
+        c.lineWidth = weight
+        c.strokeStyle = color
+        c.stroke()
+      }
+      fill(tone)
+      for (let j = 0; j < 26; j++) {
+        const a = (j * Math.PI) / 13
+        segment(0.5, 0.442, 0.5 + Math.cos(a), 0.442 + Math.sin(a), 8, j % 2 ? '#231f27' : primary)
+      }
+      for (let j = 0; j < 4; j++) disk(0.5, 0.441, 0.42 - j * 0.02, [black, bright, red, tone][j])
+      if (key.startsWith('back')) {
+        if (t) {
+          disk(0.5, 0.439, 0.312, '#9b704f')
+          for (let j = 0; j < 148; j++) disk(r(), r(), r() * 0.006, cream)
+          c.save()
+          c.translate(w * 0.49, h * 0.445)
+          c.rotate(-0.361)
+          for (let i = 0; i < 10; i++) {
+            c.beginPath()
+            c.ellipse(0, 0, w * (0.411 - i * 0.004), h * (0.081 - 0.003 * i), 0, 0, Math.PI)
+            c.lineWidth = 1.92
+            c.strokeStyle = i % 2 ? cream : primary
+            c.stroke()
+          }
+          c.restore()
+        } else {
+          disk(0.5, 0.431, 0.308, '#c96836')
+          rect(0.445, 0.228, 0.11, 0.394, cream)
+          rect(0.448, 0.331, 0.104, 0.082, red)
+          rect(0.45, 0.513, 0.1, 0.077, red)
+          rect(0.428, 0.2, 0.145, 0.048, black)
+          rect(0.462, 0.142, 0.076, 0.058, bright)
+          for (let j = 0; j < 5; j++) {
+            for (let x = 0; x < 16; x++)
+              disk(
+                x * 0.066,
+                0.644 + j * 0.063 + Math.sin(x + j) * 0.044,
+                0.076,
+                j % 2 ? '#1b393b' : '#508484'
+              )
+          }
+        }
+        rect(0.02, 0.592, 0.962, 0.286, black)
+        write(title, 0.502, 0.748, 0.189, red, 'Georgia', 'bold')
+        write(title, 0.497, 0.732, 0.189, cream, 'Georgia', 'bold')
+        write('PACIFIC   COIN-OP   •   1989', 0.5, 0.922, 0.043, cream, mono)
+      } else {
+        for (let j = 0; j < 12; j++) {
+          const x = 0.148 + j * 0.062
+          disk(x, 0.363 + 0.039 * Math.sin(j * 0.572), 0.027, black)
+          disk(x, 0.363 + 0.039 * Math.sin(j * 0.572), 0.016, bright)
+        }
+        for (const s of [-1, 1]) {
+          const x = 0.486 + s * 0.249
+          segment(x, 0.325, x, 0.67, 23, black)
+          segment(x, 0.325, x, 0.67, 10, bright)
+          for (let j = 0; j < 5; j++) {
+            disk(x, 0.383 + j * 0.054, 0.032, black)
+            disk(x, 0.383 + j * 0.054, 0.022, primary)
+          }
+          segment(x, 0.69, 0.48 + s * 0.113, 0.819, 31, black)
+          segment(x, 0.69, 0.48 + s * 0.113, 0.819, 20, bright)
+          segment(x, 0.69, 0.48 + s * 0.113, 0.819, 8, red)
+        }
+        for (const [x, y] of [
+          [0.344, 0.214],
+          [0.655, 0.2],
+          [0.509, 0.36],
+          [0.282, 0.511],
+          [0.679, 0.521],
+        ]) {
+          disk(x, y, 0.116, cream)
+          disk(x, y, 0.105, black)
+          disk(x, y, 0.089, red)
+        }
+        write(title, 0.468, 0.621, 0.042, cream, serif)
+        write('5X   3X   2X', 0.476, 0.681, 0.028, cream, mono)
+        rect(0.015, 0.845, 0.975, 0.14, black)
+        for (const x of [0.18, 0.698]) {
+          rect(x - 0.136, 0.868, 0.281, 0.098, cream)
+          write('SPECIAL   BONUS', x, 0.886, 0.014, black, mono)
+          for (let i = 0; i < 6; i++) rect(x - 0.104, 0.904 + 0.009 * i, 0.214 - 0.058 * r(), 0.003, black)
+        }
+        write('25¢', 0.436, 0.91, 0.048, bright, serif)
+      }
+      border(0.019, black, 5)
+      border(0.035, cream, 3)
+    } else if (key.startsWith('video')) {
       fill('#0c1012')
       const col = ['#43bddd', '#d2a75c', '#6bbc9a'][t]
       for (let j = 0; j < 90; j++) rect(r(), r(), 0.004, 0.006, '#929589')

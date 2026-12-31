@@ -1,5 +1,5 @@
 import { Joinery, PI, k } from './kit.ts'
-import { UP, BAY, stallWidth, tenantOpen, shops } from './plan.ts'
+import { UP, BAY, stallWidth, displayDepth, tenantOpen, shops } from './plan.ts'
 import { curvedBay } from './returns.ts'
 import { ivory, gold, shell, bronze, teal, coal, downlight } from './structure.ts'
 
@@ -120,7 +120,24 @@ function shop(g: Joinery, code: number, f: number, open: boolean) {
     g.box(x, 0.231, 0.032, l + 0.013, 0.058, 0.182, frame, k.brass)
     g.front(x, 1.652, 0, l, 2.782, pane, k.glass)
     g.box(x, 2.746, 0.022, l, 0.073, 0.126, frame, k.steel)
-    g.box(x, 0.368, -0.66, l, 0.282, 1.25, code % 2 ? 0x736453 : 0xb59772, wood ? k.wood : k.render)
+    // A recessed kickboard meets the carpet. Keep the same extent on the
+    // open side as the shop collider, including the return into the room.
+    g.box(x, 0.11, -0.66, l - 0.105, 0.22, 1.126, 0x423e39, k.rubber, 15)
+    g.box(x, 0.219, -0.66, l - 0.042, 0.022, 1.208, bronze, k.brass)
+    g.box(
+      x,
+      0.349,
+      -0.66,
+      l,
+      0.244,
+      displayDepth - 0.035,
+      code % 2 ? 0x736453 : 0xb59772,
+      wood ? k.wood : k.render
+    )
+    g.box(x, 0.488, -0.661, l + 0.002, 0.042, 1.246, code % 2 ? 0x8c7e66 : 0xbcaa8c, k.stone)
+    g.box(x, 0.465, -1.284, l - 0.015, 0.014, 0.011, bronze, k.brass)
+    for (const delta of [-1, 1])
+      g.box(x + delta * l * 0.265, 0.348, -1.286, 0.008, 0.234, 0.008, 0x564735, k.wood)
     mullion(g, s * gap, 0, H, frame)
     mullion(g, x, 0, 3.124, frame)
     if (!open) {
@@ -141,6 +158,18 @@ function shop(g: Joinery, code: number, f: number, open: boolean) {
     } else {
       // The shopkeepers left a few framed samples in the light boxes.
       g.box(x, 1.525, -0.75, 1.01, 1.63, 0.063, frame, k.brass)
+      g.box(x, 1.533, -0.788, 0.948, 1.565, 0.018, 0x545044, k.steel)
+      for (const u of [-1, 1]) {
+        const leg = x + u * 0.342
+        g.box(leg, 0.524, -0.733, 0.127, 0.03, 0.405, 0x65594b, k.steel)
+        g.box(leg, 0.637, -0.75, 0.032, 0.231, 0.032, 0x98907c, k.steel)
+        for (const y of [0.799, 2.256]) g.box(x + 0.435 * u, y, -0.799, 0.018, 0.018, 0.01, bronze, k.steel)
+        g.rod([leg, 0.536, -0.855], [leg, 0.737, -0.773], 0.01, frame, k.steel)
+      }
+      if (code === 8) {
+        g.place(x, 1.107, -0.804, PI, () => g.sign('register', 0, 0, 0, 0.186, 0.076, 156, 64))
+        for (let i = -4; i <= 4; i++) g.box(x + i * 0.047, 2.096, -0.798, 0.028, 0.029, 0.009, coal, k.rubber)
+      }
       g.sign(
         'poster' + (code === 1 ? (s === 1 ? 0 : 4) : code === 3 ? (s === 1 ? 2 : 3) : s === 1 ? 8 : 5),
         x,

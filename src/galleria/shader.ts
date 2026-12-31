@@ -178,6 +178,8 @@ void main(){
   if(sculpture&&!gl_FrontFacing)n=-n;
   vec2 q=abs(n.y)>.66?p.xz:vec2(abs(n.x)>.72?p.z:p.x,p.y);
   vec2 u=q+vec2(.147,-.253)*dot(p,abs(n));
+  // Avoid stretching paint around circular columns as the normal turns.
+  if(m==41)u=vec2(dot(p.xz,vec2(.798,.662)),p.y+.206*p.z);
   float facing=sat(dot(v,n)),rim=pow(1.-facing,4.);
   float trim=0.,gloss=0.,coverage=1.;
   vec3 grain=number(u*.234);
@@ -245,7 +247,20 @@ void main(){
     vec3 proof=develop.w>.5?vec3(0.):texture2D(tProof,st).rgb;
     float value=dot(proof,vec3(.29,.6,.11));
     vec3 emulsion=vec3(.99,.781,.593)*pow(sat(value/(value+.336)),1.32);
-    gl_FragColor=vec4(develop.x>.5?emulsion*.902:vec3(.022,.013,.008),1.);
+    vec2 gate=vec2(fract(st.x*3.),st.y);
+    float edgeY=abs(gate.y-.5);
+    float rebate=max(smoothstep(.438,.452,edgeY),smoothstep(.482,.49,abs(gate.x-.5)));
+    float sprocket=aa(abs(edgeY-.472),.013)*aa(abs(fract(gate.x*8.)-.5),.151);
+    vec3 baseFilm=vec3(.012,.006,.003);
+    vec3 light=mix(emulsion*.902,baseFilm,rebate);
+    vec3 dark=(vec3(.0065,.0038,.003)+emulsion*.081)*(.92+.18*base+.18*grit);
+    dark*=1.-.61*rebate;
+    // The switch controls the backlight. A camera lamp can glint on
+    // the emulsion but never reveals the same transmitted image.
+    dark*=mix(1.,.061,loss);
+    dark+=bulb(n)*(.012+emulsion*.097);
+    vec3 frame=mix(dark,light,develop.x);
+    gl_FragColor=vec4(mix(frame,vec3(1.,.862,.633)*mix(.032,.691,develop.x),sprocket),1.);
     return;
   }
   if(m==34 && develop.y>=0. && develop.w<.5){
@@ -421,6 +436,19 @@ void main(){
     float scratch=smoothstep(.089,.37,base-grit*.727+coarse*.57);
     col=mix(col,col*1.311+vec3(.047,.028,.011),scratch*.438);
     gloss=.021*(1.-.783*scratch);
+  } else if(m==40){
+    // Cut yardage follows each garment, including the sleeve and side seam.
+    float style=floor(st.x+.5);
+    vec2 pattern=st+vec2(.0024*base,.0035*grit);
+    vec2 grid=pattern/(style<1.5?.041:style<2.5?.066:.016);
+    vec2 strength=1.-smoothstep(vec2(.058),vec2(.393),fwidth(grid));
+    vec2 line=(1.-smoothstep(vec2(.054),vec2(.141),abs(fract(grid)-.5)))*strength;
+    col*=.945+.117*base+.226*coarse+.335*grit+.162*texture2D(tPile,pattern*1.4).g;
+    if(style<2.5){
+      col*=1.-dot(line,vec2(.26,.217));
+      col+=vec3(.021,.017,.012)*dot(strength,1.-smoothstep(vec2(.025),vec2(.067),abs(fract(grid+.201)-.5)));
+    }else col+=vec3(.078,.066,.052)*line.x;
+    col+=.012*rim;
   } else if(m==8||m==23||m==27){
     col*=texture2D(tPile,q*.37).g*.781+.647+.23*base+.351*coarse;
     if(m==23){
@@ -429,6 +457,29 @@ void main(){
       col*=1.+.118*pattern;
       col*=1.-.342*smoothstep(.091,.347,coarse+grit*.58+base*.91);
     }
+  } else if(m==41){
+    vec2 across=vec2(dot(p.xz,vec2(-.627,.823)),p.y+.174*p.x);
+    vec3 paint=mix(plaster(u),plaster(across),.43);
+    float low=1.-smoothstep(.18,.842,p.y);
+    float stain=smoothstep(.026,.186,base*grit+.083*coarse);
+    float wear=aa(abs(p.y-.753+grit*.08+.04*base),.008);
+    col*=paint*(1.+.28*base+.227*coarse+.23*grit-.27*low-.184*wear*stain);
+    col+=vec3(.071,.05,.025)*stain;
+  } else if(m==42){
+    float t=p.z/.0094;
+    float visible=1.-smoothstep(.072,.62,fwidth(t));
+    float tooth=visible*(.163*cos(t*6.28318)-.46*aa(edge(t),.087));
+    float seam=aa(abs(st.y-.331),.004);
+    vec2 border=min(st,vec2(1.346,.844)-st);
+    float screw=aa(distance(border,vec2(.061,.057)),.012);
+    float rub=smoothstep(.171,.336,.88*grit+.63*base-.18*coarse);
+    col*=.942+tooth+.32*grit+.21*base+.36*coarse-.39*seam-.52*screw-.163*rub;
+    gloss=.042*(1.-.57*rub);
+  } else if(m==43){
+    // Flat, oxidised edges and a satin track where hands used to rest.
+    float wear=abs(n.y);
+    col*=.957+.395*base+.71*coarse+.41*grit+.34*wear;
+    gloss=.0027+.0112*wear;
   } else if(m==12||m==13){
     float t=m==12?p.y/.058:p.z/.0118;
     float visible=1.-smoothstep(.04,.564,fwidth(t));
@@ -564,9 +615,26 @@ void main(){
   lux+=vec3(.0046,.0048,.0057)*(loss*court);
   vec3 lux0=max(vec3(0.),lux);
   lux0+=mix(vec3(.0031,.0033,.0037),vec3(.00168,.00156,.00163),loss);
-  if(develop.x>.5&&p.z< -15.5&&abs(p.x+8.8)<1.741){
-    vec3 delta=p-vec3(-8.8,1.425,-16.336);
-    lux0+=vec3(.562,.491,.378)*sat(1.-dot(delta,delta)*2.31);
+  if(develop.x>.5&&p.z< -15.6&&abs(p.x+8.8)<1.24&&p.y>1.031&&p.y<2.12){
+    // Coordinates of the tilted diffuser in retail.ts. Only the acrylic
+    // and the two slips transmit the lamp. The ballast and the cabinet
+    // below the opaque worktop cannot catch a circular pool of light.
+    vec3 q=p-vec3(-8.8,1.3725,-16.4415);
+    vec2 basis=normalize(vec2(.445,.323));
+    float height=dot(q.yz,basis);
+    vec2 uv=vec2(q.x,dot(q.yz,vec2(basis.y,-basis.x)));
+    vec2 inset=vec2(.485,.275)-abs(uv);
+    vec3 lamp=vec3(.515,.473,.389);
+    if(abs(height)<.009&&min(inset.x,inset.y)>-.0015&&(m==19||m==16)){
+      float edge=smoothstep(.006,.078,min(inset.x,inset.y));
+      float diffuse=.93+.061*cos(uv.y*29.)+.03*grit;
+      lux0+=lamp*diffuse*(.58+.42*edge)*(m==16?.386:1.);
+    }else if(height>0.){
+      vec3 ray=vec3(clamp(uv.x,-.412,.412),vec2(basis.y,-basis.x)*clamp(uv.y,-.218,.218))-q;
+      float d2=max(dot(ray,ray),.001);
+      float view=sat(dot(n,ray)*inversesqrt(d2))*smoothstep(.002,.121,height);
+      lux0+=lamp*(.19*view/(1.+9.*d2));
+    }
   }
   vec3 c=col*(lux0+bulb(n));
   if(m==22) c*=.55;

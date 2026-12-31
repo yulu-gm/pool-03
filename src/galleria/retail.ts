@@ -1,6 +1,8 @@
-import { Joinery, k, PI, cos, sin, random, type V } from './kit.ts'
+import { gamesRoom } from './amusements.ts'
+import { hanging, stacks } from './wardrobe.ts'
+import { Joinery, k, PI, random, type V } from './kit.ts'
 import { ivory, bronze, coal, teal, gold } from './structure.ts'
-import { records, photoDesk, games, arcadeTables, racks } from './plan.ts'
+import { records, photoDesk, racks } from './plan.ts'
 
 const mahogany = 0x79462f,
   grey = 0x817d71,
@@ -17,29 +19,80 @@ function counter(g: Joinery, width: number, depth: number, col: number, m: numbe
   g.box(0, 0.995, 0, width + 0.08, 0.077, depth + 0.043, 0xcab99b, k.stone)
 }
 export function till(g: Joinery) {
-  g.box(0, 0.054, 0, 0.456, 0.108, 0.456, 0xaca490, k.enamel)
-  g.box(0, 0.173, -0.078, 0.396, 0.141, 0.281, ivory, k.enamel)
-  g.box(0, 0.271, -0.142, 0.404, 0.133, 0.152, 0xc1b8a7, k.enamel)
-  g.box(0, 0.268, -0.061, 0.334, 0.101, 0.025, tar, k.rubber)
-  g.sign('fare', 0.03, 0.266, -0.042, 0.201, 0.067, 128, 40, k.neon, 0xffffff, 0.321)
+  // Sloped cash desk with a keyboard mask, drawer lip and VFD under a smoked visor.
+  g.box(0, 0.014, 0, 0.427, 0.028, 0.42, tar, k.rubber)
+  g.box(0, 0.066, 0, 0.456, 0.091, 0.456, 0xaca490, k.enamel)
+  g.box(0, 0.118, -0.007, 0.43, 0.017, 0.42, 0x554e43, k.rubber)
+  g.box(0, 0.191, -0.135, 0.404, 0.133, 0.176, ivory, k.enamel)
+  g.box(0, 0.275, -0.142, 0.404, 0.117, 0.152, 0xc1b8a7, k.enamel)
+  g.box(0, 0.276, -0.061, 0.359, 0.086, 0.025, tar, k.rubber)
+  g.sign('fare', 0.027, 0.271, -0.047, 0.214, 0.059, 128, 40, k.neon, 0xffffff, 0.31)
+  g.box(0, 0.329, -0.057, 0.396, 0.014, 0.052, ivory, k.enamel)
+  const q = (x: number, z: number, t = 0): V => [x, 0.136 + (0.208 - z) * 0.428 + t, z]
+  g.panel(q(-0.204, 0.21), q(0.204, 0.21), q(0.204, -0.059), q(-0.204, -0.059), ivory, k.enamel)
+  g.panel(
+    q(-0.179, 0.184, 0.0012),
+    q(0.179, 0.184, 0.0012),
+    q(0.179, -0.007, 0.0012),
+    q(-0.179, -0.007, 0.0012),
+    dark,
+    k.rubber
+  )
+  g.box(0, 0.128, 0.199, 0.408, 0.015, 0.022, ivory, k.enamel)
+  for (const s of [-1, 1]) {
+    const edge: V[] = [
+      q(0.204 * s, -0.056),
+      q(0.204 * s, 0.21),
+      [0.204 * s, 0.123, 0.21],
+      [0.204 * s, 0.123, -0.056],
+    ]
+    if (s < 0) edge.reverse()
+    g.panel(edge[0], edge[1], edge[2], edge[3], ivory, k.enamel)
+    for (let j = 0; j < 7; j++)
+      g.box(s * 0.203, 0.252, -0.107 - j * 0.013, 0.003, 0.039, 0.004, bronze, k.rubber)
+  }
   for (let j = 0; j < 4; j++)
-    for (let i = 0; i < 8; i++)
-      g.box(
-        (i - 3.5) * 0.042,
-        0.142 + j * 0.022,
-        0.167 - j * 0.037,
-        0.035,
-        0.061,
-        0.033,
-        i === 7 ? 0xa45235 : i < 3 ? grey : coal,
-        k.enamel
+    for (let i = 0; i < 8; i++) {
+      const x = (i - 3.5) * 0.043,
+        z = 0.149 - j * 0.042
+      const c = i === 7 ? 0x944027 : i < 3 ? grey : coal
+      g.box(x, q(x, z)[1] + 0.006, z, 0.038, 0.025, 0.036, c, k.enamel, 15)
+      g.panel(
+        q(x - 0.019, z + 0.018, 0.021),
+        q(x + 0.019, z + 0.018, 0.021),
+        q(x + 0.019, z - 0.018, 0.021),
+        q(x - 0.019, z - 0.018, 0.021),
+        0xffffff,
+        k.ink,
+        undefined,
+        g.card('till' + (j * 8 + i), 38, 38)
       )
-  g.box(0, 0.058, 0.231, 0.425, 0.062, 0.016, grey, k.steel)
-  g.box(0, 0.053, 0.246, 0.143, 0.014, 0.035, dark, k.rubber)
-  g.rod([-0.096, 0.331, -0.21], [-0.096, 0.464, -0.21], 0.018, coal)
-  g.box(-0.096, 0.464, -0.21, 0.248, 0.105, 0.06, grey, k.enamel)
-  g.box(-0.096, 0.464, -0.176, 0.222, 0.076, 0.02, tar, k.rubber)
+    }
+  g.box(0, 0.066, 0.23, 0.427, 0.069, 0.016, tar, k.rubber)
+  g.box(0, 0.067, 0.24, 0.417, 0.059, 0.014, grey, k.steel)
+  g.box(0, 0.062, 0.252, 0.145, 0.018, 0.035, dark, k.rubber)
+  g.rod([0.161, 0.068, 0.241], [0.161, 0.068, 0.251], 0.01, gold, k.brass, 8, 0.01, true)
+  g.rod([-0.099, 0.331, -0.194], [-0.099, 0.464, -0.194], 0.016, coal)
+  g.box(-0.099, 0.464, -0.194, 0.248, 0.105, 0.06, grey, k.enamel)
+  g.box(-0.099, 0.464, -0.161, 0.222, 0.076, 0.02, tar, k.rubber)
+  g.place(0, 0, 0, PI, () => {
+    g.box(0.099, 0.464, 0.227, 0.224, 0.078, 0.012, tar, k.rubber)
+    g.sign('zero', 0.099, 0.463, 0.234, 0.172, 0.048, 118, 36, k.neon, 0xffffff, 0.156)
+    g.sign('register', -0.096, 0.176, 0.226, 0.154, 0.066, 156, 64)
+    for (let n = 0; n < 8; n++) g.box(0.078 + n * 0.013, 0.183, 0.225, 0.006, 0.067, 0.004, bronze, k.enamel)
+  })
+  g.box(0.087, 0.335, -0.15, 0.143, 0.016, 0.076, 0x989277, k.enamel)
+  g.box(0.087, 0.345, -0.15, 0.113, 0.007, 0.016, tar, k.rubber)
+  g.panel(
+    [0.034, 0.345, -0.15],
+    [0.14, 0.345, -0.15],
+    [0.134, 0.401, -0.162],
+    [0.028, 0.397, -0.162],
+    bonePaper,
+    k.cloth
+  )
 }
+const bonePaper = 0xc8bda2
 const tar = 0x292525
 function lab(g: Joinery) {
   const r = random(817)
@@ -48,7 +101,7 @@ function lab(g: Joinery) {
     g.box(0, 0.719, 0.43, 5.89, 0.04, 0.027, gold, k.brass)
     g.box(0, 0.625, 0.432, 5.89, 0.094, 0.033, teal, k.steel)
     for (let j = -2; j <= 2; j++) g.box(1.146 * j, 0.38, 0.423, 0.016, 0.503, 0.02, 0x57362b, k.wood)
-    g.place(1.953, 1.035, 0, -0.384, () => till(g))
+    g.place(1.953, 1.035, 0, -2.724, () => till(g))
     g.box(0, 1.111, 0.164, 1.134, 0.154, 0.552, 0xb2b0a7, k.enamel)
     g.box(0, 1.19, 0.164, 1.063, 0.028, 0.502, 0x3e3933, k.rubber)
     // The hinged proofing plate is tilted toward the eye, not parallel to
@@ -176,36 +229,91 @@ function lab(g: Joinery) {
 }
 function vinyl(g: Joinery) {
   const r = random(193)
+  // Sleeves lean against the backstop of each flip bin. Their bases share
+  // the worktop and the paper edges are thinner than the index tabs.
   for (const [i, [x, z]] of records.entries()) {
     g.place(x, 0, z, 0, () => {
       counter(g, 0.936, 3.347, mahogany, k.wood)
-      for (const s of [-1, 1]) g.box(s * 0.456, 1.094, 0, 0.033, 0.169, 3.37, 0x573724, k.wood)
-      for (let j = 0; j < 5; j++) {
-        const v = 1.574 - j * 0.658
-        g.box(0, 1.133, v, 0.934, 0.22, 0.031, 0x502f25, k.wood)
+      for (const side of [-1, 1]) {
+        g.box(side * 0.456, 1.117, 0, 0.033, 0.172, 3.37, 0x573724, k.wood)
+        g.box(side * 0.456, 1.208, 0, 0.034, 0.012, 3.372, bronze, k.brass)
+        g.box(side * 0.454, 0.551, 0, 0.012, 0.703, 0.013, bronze, k.brass)
+      }
+      g.box(0, 1.114, 0, 0.021, 0.162, 3.32, 0x573724, k.wood)
+      for (let j = 0; j < 6; j++) {
+        const v = 1.587 - j * 0.645
+        g.box(0, 1.137, v, 0.932, 0.215, 0.023, 0x502f25, k.wood)
+        if (j === 5) break
         for (const side of [-1, 1]) {
-          const l = side * 0.226
-          const n = 6 + Math.floor(r() * 5)
+          const l = side * 0.225,
+            slot = 10 * i + 2 * j + (1 + side) / 2
+          const n = 8 + Math.floor(r() * 7),
+            pitch = 0.083 + 0.093 * r()
+          const base = v - 0.485 + r() * 0.17
           for (let t = 0; t < n; t++) {
-            const y = 1.207 + r() * 0.027
-            const d = v - 0.602 + t * 0.049
-            g.box(l, y, d, 0.371, 0.36, 0.023, [0x954931, ivory, 0x393633, 0x535848][t % 4], k.cloth, 31)
-            if (t === n - 1) g.sign('record' + Math.floor(8 * r()), l, y, d + 0.014, 0.363, 0.349, 144, 144)
+            const d = base + t * 0.014,
+              h = 0.316 + r() * 0.009,
+              a = pitch + 0.07 * (1 - t / n),
+              dx = l + 0.013 * (r() - 0.5)
+            const front = t === n - 1
+            const p = (s: number, u: number, w: number): V => [
+              dx + s * 0.163,
+              1.034 + h * u,
+              d - h * a * u + w,
+            ]
+            const c = [0x954931, ivory, 0x393633, 0x535848, 0xac9a74, 0x6a4f45][Math.floor(r() * 6)]
+            g.panel(
+              p(-1, 0, 0.005),
+              p(1, 0, 0.005),
+              p(1, 1, 0.005),
+              p(-1, 1, 0.005),
+              front ? 0xffffff : c,
+              front ? k.ink : k.cloth,
+              undefined,
+              front ? g.card('record' + ((slot * 7 + 4) % 24), 144, 144) : undefined
+            )
+            g.panel(p(1, 0, -0.005), p(-1, 0, -0.005), p(-1, 1, -0.005), p(1, 1, -0.005), c, k.cloth)
+            g.panel(p(-1, 1, 0.005), p(1, 1, 0.005), p(1, 1, -0.005), p(-1, 1, -0.005), c, k.cloth)
+            for (const s of [-1, 1])
+              g.panel(
+                p(s, 0, 0.005 * s),
+                p(s, 0, -0.005 * s),
+                p(s, 1, -0.005 * s),
+                p(s, 1, 0.005 * s),
+                c,
+                k.cloth
+              )
+          }
+          if (slot % 5 !== 3) {
+            g.box(l, 1.216, base - 0.106, 0.332, 0.364, 0.01, 0xc8b586, k.cloth)
+            g.box(l + side * 0.091, 1.41, base - 0.106, 0.139, 0.045, 0.011, bonePaper, k.enamel)
+            g.sign('index' + ((slot * 3) % 10), l + side * 0.091, 1.408, base - 0.098, 0.129, 0.036, 112, 32)
           }
         }
       }
-      g.sign('vinyl' + i, 0, 0.819, 1.664, 0.741, 0.2, 274, 76, k.ink)
+      g.box(0, 0.808, 1.655, 0.794, 0.23, 0.045, bronze, k.steel)
+      g.sign('vinyl' + i, 0, 0.809, 1.679, 0.741, 0.2, 274, 76, k.ink)
     })
   }
   g.place(8.8, 0, -20.563, 0, () => {
     counter(g, 8.48, 0.874, mahogany, k.wood)
-    for (let i = -4; i <= 4; i++)
-      for (let j = 0; j < 3; j++) {
-        const x = i * 0.813,
-          y = 1.225 + j * 0.617
-        g.box(x, y, -0.319, 0.549, 0.549, 0.044, bronze, k.wood)
-        g.sign('record' + ((4 + i * 3 + j * 7 + 16) % 8), x, y, -0.29, 0.535, 0.535, 144, 144)
+    // Slotted uprights and shallow aluminium ledges support a half-cleared LP display.
+    for (const sign of [-1, 1]) g.box(sign * 2.793, 1.936, -0.392, 0.033, 1.873, 0.058, bronze, k.steel)
+    for (let j = 0; j < 3; j++) {
+      const base = 1.044 + 0.611 * j
+      g.box(0, base, -0.313, 6.18, 0.031, 0.213, bronze, k.steel)
+      g.box(0, base + 0.027, -0.206, 6.19, 0.054, 0.021, gold, k.brass)
+      for (let i = 0; i < 9; i++) {
+        const slot = i + 9 * j,
+          x = (i - 4) * 0.676
+        if ([2, 8, 12].includes(slot)) continue
+        const id = slot - Number(slot > 2) - Number(slot > 8) - Number(slot > 12)
+        g.place(x + 0.034 * (r() - 0.5), base + 0.268, -0.274, 0.052 * (r() - 0.5), () => {
+          g.box(0, 0, 0, 0.508, 0.505, 0.023, 0x9d7d58, k.cloth)
+          g.sign('record' + ((id * 11 + 2) % 24), 0, 0.002, 0.013, 0.504, 0.501, 144, 144)
+        })
       }
+    }
     for (const s of [-1, 1]) {
       g.box(3.42 * s, 1.788, 0.056, 0.651, 1.514, 0.626, mahogany, k.wood)
       g.box(3.42 * s, 1.788, 0.37, 0.612, 1.42, 0.031, dark, k.rubber)
@@ -217,12 +325,30 @@ function vinyl(g: Joinery) {
         g.rod([3.42 * s, y, 0.42], [3.42 * s, y, 0.444], R * 0.929, coal, k.rubber, 16, R * 0.493, true, true)
       }
     }
-    g.place(0.93, 1.035, 0.058, 0.193, () => till(g))
-    g.box(-0.97, 1.145, 0.1, 0.742, 0.217, 0.546, dark, k.enamel)
+    g.place(0.93, 1.035, 0.058, -1.103, () => till(g))
+    for (const x of [-1.273, -0.671])
+      for (const z of [-0.112, 0.314])
+        g.rod([x, 1.0335, z], [x, 1.093, z], 0.038, tar, k.rubber, 10, 0.045, true)
+    g.box(-0.97, 1.151, 0.1, 0.738, 0.132, 0.551, 0x704330, k.wood)
+    g.box(-0.97, 1.211, 0.1, 0.756, 0.019, 0.56, bronze, k.steel)
+    g.box(-0.97, 1.238, 0.1, 0.752, 0.032, 0.558, 0x655f54, k.enamel)
+    g.box(-0.97, 1.219, 0.1, 0.727, 0.016, 0.549, tar, k.rubber)
+    g.sign('turntable', -0.971, 1.157, 0.377, 0.285, 0.065, 216, 48)
+    for (const x of [-1.245, -0.713]) {
+      g.rod([x, 1.15, 0.368], [x, 1.15, 0.411], 0.034, dark, k.rubber, 12, 0.034, true)
+      g.rod([x, 1.15, 0.409], [x, 1.15, 0.425], 0.031, grey, k.steel, 12, 0.028, true)
+      g.front(x + 0.009, 1.168, 0.426, 0.004, 0.013, ivory, k.enamel)
+    }
+    g.front(-1.164, 1.154, 0.378, 0.014, 0.014, 0xa52c1f, k.bulb, 0.18)
+    for (let j = 0; j < 32; j++) {
+      const a = (j * PI) / 16
+      g.place(-0.993, 0, 0.1, a, () => g.box(0, 1.267, 0.237, 0.017, 0.007, 0.013, 0xc4bc9c, k.steel, 17))
+    }
     for (const [y, R, c] of [
       [1.26, 0.249, grey],
-      [1.271, 0.227, tar],
-      [1.284, 0.063, 0xa54a25],
+      [1.271, 0.239, tar],
+      [1.28, 0.228, coal],
+      [1.284, 0.227, 0x17191a],
     ])
       g.rod([-0.993, y - 0.01, 0.1], [-0.993, y, 0.1], R, c, k.enamel, 24, R, true)
     // The moving platter carries the terminal's closing cue. The
@@ -255,101 +381,7 @@ function vinyl(g: Joinery) {
   })
 }
 
-function gamesRoom(g: Joinery) {
-  const colors = [0x6b3128, 0x314050, 0x853c28]
-  for (const [i, [x, z]] of games.entries())
-    g.place(x, 0, z, x > 9 ? -PI / 2 : PI / 2, () => {
-      const live = i === 0 || i === 3 || i === 5
-      const shade = colors[i % 3]
-      g.box(0, 0.432, 0, 0.764, 0.864, 0.826, shade, k.wood)
-      g.box(0, 1.28, -0.159, 0.739, 0.887, 0.52, tar, k.rubber)
-      g.box(0, 0.897, 0.031, 0.743, 0.092, 0.901, 0x262326, k.enamel)
-      g.box(0, 1.738, -0.035, 0.783, 0.27, 0.756, shade, k.enamel)
-      g.sign('game' + (i % 3), 0, 1.74, 0.349, 0.73, 0.219, 336, 100, live ? k.neon : k.ink, 0xffffff, 0.857)
-      g.box(0, 0.572, 0.433, 0.361, 0.439, 0.052, 0x1e1d21, k.rubber)
-      for (const s of [-1, 1]) {
-        g.box(0.096 * s, 0.643, 0.473, 0.082, 0.14, 0.043, 0x494139, k.steel)
-        g.box(0.096 * s, 0.681, 0.498, 0.051, 0.034, 0.019, 0xb0412d, k.enamel)
-        g.box(0.096 * s, 0.438, 0.467, 0.051, 0.029, 0.019, grey, k.steel)
-        g.box(0.358 * s, 1.304, -0.031, 0.049, 0.785, 0.655, shade, k.wood)
-        g.box(0.36 * s, 1.318, 0.299, 0.038, 0.711, 0.028, 0xa06636, k.steel)
-        g.rod([s * 0.178, 0.934, 0.293], [s * 0.178, 1.057, 0.293], 0.012, gold, k.steel)
-        g.lathe(
-          s * 0.178,
-          0.293,
-          [
-            [1.032, 0.006],
-            [1.043, 0.028],
-            [1.061, 0.032],
-            [1.079, 0.026],
-            [1.089, 0.004],
-          ],
-          0x95261b,
-          k.enamel,
-          8
-        )
-        for (let j = 0; j < 2; j++)
-          g.rod(
-            [s * 0.169 + 0.078 + j * 0.044, 0.942, 0.31],
-            [s * 0.169 + 0.078 + j * 0.044, 0.952, 0.31],
-            0.018,
-            j ? 0xc69b47 : 0x913423,
-            k.enamel,
-            8,
-            0.018,
-            true
-          )
-      }
-      g.panel(
-        [-0.295, 1.112, 0.263],
-        [0.295, 1.112, 0.263],
-        [0.295, 1.54, 0.121],
-        [-0.295, 1.54, 0.121],
-        live ? 0xffffff : 0x292a2c,
-        live ? k.crt : k.mirror,
-        undefined,
-        g.card('video' + (i % 3), 280, 212),
-        live ? 1.026 : 1
-      )
-      if (live) g.lamp(0, 1.447, 0.443, 0x6acadc, 0.092, 0.12, 0.212)
-    })
-  for (const [j, [x, z]] of arcadeTables.entries())
-    g.place(x, 0, z, j ? 0.039 : -0.073, () => {
-      for (const i of [-1, 1])
-        for (const s of [-1, 1]) {
-          g.rod([0.445 * s, 0.01, 0.763 * i], [0.382 * s, 0.711, 0.643 * i], 0.041, grey, k.steel)
-        }
-      g.box(0, 0.812, 0, 1.089, 0.265, 1.83, 0x823327, k.wood)
-      g.panel(
-        [-0.482, 0.966, 0.886],
-        [0.482, 0.966, 0.886],
-        [0.482, 0.966, -0.866],
-        [-0.482, 0.966, -0.866],
-        0xffffff,
-        k.ink,
-        undefined,
-        g.card('pin', 224, 368)
-      )
-      g.box(0, 1.342, -0.841, 1.06, 0.834, 0.237, tar, k.enamel)
-      g.box(0, 1.338, -0.964, 0.938, 0.703, 0.021, 0x3b3431, k.wood)
-      for (let i = -4; i <= 4; i++)
-        g.box(0, 1.459 + i * 0.032, -0.978, 0.663, 0.014, 0.017, 0x181613, k.rubber)
-      g.box(0, 1.061, -0.981, 0.237, 0.066, 0.024, grey, k.steel)
-      for (const s of [-1, 1]) {
-        g.box(s * 0.539, 0.824, 0.526, 0.027, 0.135, 0.271, bronze, k.steel)
-        g.rod([s * 0.544, 0.83, 0.573], [s * 0.566, 0.83, 0.573], 0.041, 0x983829, k.enamel, 9, 0.039, true)
-      }
-      g.sign('video' + (j + 1), 0, 1.421, -0.712, 0.831, 0.571, 280, 212)
-      for (const s of [-1, 1]) g.box(s * 0.511, 0.968, 0, 0.051, 0.042, 1.829, grey, k.steel)
-    })
-  g.place(8.8, 0, 20.982, PI, () => {
-    g.sign('play', 0, 2.092, 0, 5.993, 0.665, 658, 86, k.neon, 0xffffff, 0.64)
-    g.lamp(0, 2.313, 0.131, 0xe65548, 0.078, 0.209, 0.428)
-  })
-}
 function department(g: Joinery) {
-  const r = random(324)
-  const clothes = [0x493d31, 0x9f694d, 0x847965, 0x485a53, 0x643233, 0x333c46, 0xb79a6e, 0x978b79]
   for (const [i, [x, z]] of racks.entries())
     g.place(x, 0, z, PI / 2, () => {
       for (const u of [-1, 1]) {
@@ -367,34 +399,8 @@ function department(g: Joinery) {
             true
           )
       }
-      g.rod([-1.31, 1.671, 0], [1.31, 1.671, 0], 0.023, buff, k.brass)
-      const n = i === 1 ? 0 : i === 3 ? 15 : 5
-      for (let j = 0; j < n; j++) {
-        const u = -1.159 + j * 0.115
-        g.place(u, 0, 0, 0.134 * r(), () => {
-          g.rod([0, 1.659, 0], [0, 1.548, 0], 0.008, grey)
-          for (const s of [-1, 1]) g.rod([0, 1.548, 0], [0, 1.419, 0.307 * s], 0.016, oak, k.wood)
-          if (j === 1 && i !== 3) return
-          const c = clothes[Math.floor(r() * clothes.length)],
-            l = 0.477 + r() * 0.287
-          for (let b = 0; b < 8; b++) {
-            const a = (b * PI) / 4,
-              d = a + PI / 4
-            const p = (y: number, t: number, s: number): V => [
-              cos(t) * 0.043 + 0.031 * sin(y * 6.41 + b),
-              y,
-              sin(t) * s,
-            ]
-            for (const [v, w, s, h] of [
-              [l, 1.19, 0.344, 0.274],
-              [1.19, 1.4, 0.274, 0.323],
-              [1.4, 1.51, 0.323, 0.081],
-            ]) {
-              g.panel(p(v, a, s), p(w, a, h), p(w, d, h), p(v, d, s), c, k.cloth)
-            }
-          }
-        })
-      }
+      g.rod([-1.31, 1.671, 0], [1.31, 1.671, 0], 0.023, buff, k.brass, 12, 0.023, true, true)
+      hanging(g, i)
       if (i === 0 || i === 3 || i === 4)
         g.place(0, 0, 0, PI / 2, () => {
           g.rod([0, 1.656, 0], [0, 1.883, 0], 0.014, grey)
@@ -405,21 +411,8 @@ function department(g: Joinery) {
   g.place(35.818, 0, 0, -PI / 2, () => {
     counter(g, 13.614, 1.119, mahogany, k.wood)
     for (let j = -6; j <= 6; j++) inset(g, j * 0.991, 0.532, 0.538, 0.919, 0.653, buff)
-    for (const u of [-4.29, 4.29]) g.place(u, 1.035, 0.18, 0.11, () => till(g))
-    // A few loosely folded shirts, with creases along the cuffs.
-    for (let j = 0; j < 7; j++) {
-      const x = 0.842 * (j - 3) + 0.088 * r(),
-        z = r() * 0.527 - 0.268
-      const count = j === 3 ? 1 : 2 + Math.floor(r() * 4)
-      for (let n = 0; n < count; n++) {
-        const c = clothes[Math.floor(r() * clothes.length)]
-        g.place(x + 0.036 * r(), 1.0335 + n * 0.071, z + 0.026 * r(), 0.15 * (r() - 0.5), () => {
-          g.box(0, 0.0355, 0, 0.382, 0.071, 0.316, c, k.cloth, 31)
-          g.rod([-0.191, 0.036, 0.155], [0.191, 0.036, 0.155], 0.035, c, k.cloth, 7, 0.035, true, true)
-          if (n === count - 1) g.box(-0.099, 0.073, -0.049, 0.063, 0.004, 0.072, ivory, k.cloth)
-        })
-      }
-    }
+    for (const u of [-4.29, 4.29]) g.place(u, 1.035, 0.18, PI + 0.128 * Math.sign(u), () => till(g))
+    stacks(g)
   })
   g.place(37.962, 0, 0, -PI / 2, () => {
     g.sign('goods', 0, 2.657, 0.041, 10.186, 0.977, 1100, 116, k.neon, 0xffffff, 0.812)
@@ -433,7 +426,6 @@ function department(g: Joinery) {
     }
   })
 }
-const oak = 0x694f38
 export function retail(g: Joinery) {
   for (const [name, draw] of [
     ['lab', lab],

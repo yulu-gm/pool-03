@@ -99,8 +99,8 @@ try {
       quality: 93,
     })
   const wait = (cb, timeout = 15000) => p.waitForFunction(cb, null, { timeout })
-  const at = (x, z, yaw, pitch = 0, f = 0) =>
-    p.evaluate((a) => window.walker.moveTo(...a), [CX + x, CZ + z, yaw, pitch, f])
+  const moveTo = (pose) => p.evaluate((a) => window.walker.moveTo(...a), pose)
+  const at = (x, z, yaw, pitch = 0, f = 0) => moveTo([CX + x, CZ + z, yaw, pitch, f])
   const click = (loc) => (mobile ? loc.tap() : loc.click())
   const use = async () => (mobile ? click(p.locator('#use')) : p.keyboard.press('x'))
   const choose = async (id, val) =>
@@ -205,7 +205,10 @@ try {
   const position = { x: ((489 - 8.8 * 10.5) * box.width) / 918, y: ((355 - 17 * 10.5) * box.height) / 1260 }
   if (mobile) await map.tap({ position })
   else await map.click({ position })
-  await wait(() => info().mode === 'live' && Math.abs(info().pos.x - 96.763) < 0.3)
+  await wait(() => info().mode === 'live' && info().pos.zone === '潮汐广场 · 冲印店')
+  const photo = await p.evaluate(() => info().pos)
+  assert.ok(Math.hypot(photo.x - mallShots[3][0], photo.z - mallShots[3][1]) < 0.03, 'Map missed photo desk')
+  await wait(() => tidal.label() === '打开看样灯箱')
   const stage = await p.evaluate(() => handoff.current().stage)
   await at(-4.366, -1.938, -Math.PI / 2, 0.073)
   await wait(() => tidal.framed())
@@ -214,7 +217,9 @@ try {
     () => JSON.parse(localStorage.getItem('pool03.reel.2')).entries.filter(Boolean).length
   )
   assert.equal(storage, 0, 'Supplement used a main-story slot')
-  await at(-8.8, -15.31, 0, -0.212)
+  // Direct entry to the contact sheet and the ticket booth must frame
+  // each switch closely enough to operate without a corrective step.
+  await moveTo(mallShots[3])
   await wait(() => tidal.label() === '打开看样灯箱')
   await use()
   await wait(() => tidal.state().proof && document.getElementById('subtitle').textContent.includes('默瑟'))
@@ -242,7 +247,7 @@ try {
   await use()
   await wait(() => tidal.state().record < 0 && tidal.state().outage < 0.004)
   await choose('residents', '1')
-  await at(22.978, 0, -Math.PI / 2, -0.224, 1)
+  await moveTo(mallShots[2])
   await wait(() => tidal.label() === '启动放映机')
   await snap('switch')
   await use()

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { CX, CZ, returnRun } from './plan'
+import { CX, CZ, photoDesk, returnRun } from './plan'
 import type { Joinery } from './kit'
 import type { procession } from './float'
 import type { sunOcclusion } from './shadow'
@@ -127,7 +127,9 @@ export function booth(
   }
   function advance(p: T.Vector3) {
     const { x: on, y: age } = uniforms.develop.value
-    if (on && !proofs) {
+    // The slides have density even without the backlight. Expose the
+    // contact sheet only once, as the player approaches the lab.
+    if (!proofs && (on || (p.y < 4 && p.z < CZ - 12.5 && Math.abs(p.x - CX - photoDesk[0]) < 4.7))) {
       expose(true, 0)
       proofs = true
     }

@@ -218,15 +218,259 @@ export function lithograph(c: CanvasRenderingContext2D, w: number, h: number, id
         )
     }
     if (i === 7) iris()
-    type(
-      labels[i],
-      0.486,
-      0.121,
-      0.116,
-      0.868,
-      i === 6 || i === 0 ? ink : cream,
-      i % 2 ? 'italic 100px Georgia' : 'bold 100px Arial'
-    )
+    if (i >= 8) {
+      const slate = '#334357',
+        fade = '#d7bd89',
+        mauve = '#8b4961'
+      const titles = [
+        'P I E R S',
+        'BEDROCK',
+        'WEATHER STATION',
+        'DRY  COUNTY',
+        'MOTEL',
+        'NOTATIONS',
+        'GREY  ROOM',
+        'BACK  BEAT',
+        'O R B I T A L',
+        'PACIFIC  NORTH',
+        'TAXI  FARE',
+        'Tonight at the Copa',
+        'COAST TO COAST',
+        'PORT OF CALL',
+        'K I L N',
+        'S E A M S',
+      ]
+      switch (i) {
+        case 8:
+          wash('#bfc8b9', '#4e6d75')
+          water(0.48, '#4f737e', cream)
+          for (let j = 0; j < 10; j++) {
+            const k = j * 0.097
+            box(0.04 + k, 0.61 - 0.029 * j, 0.027, 0.39 - j * 0.052, ink)
+            box(0.03 + k, 0.604 - 0.029 * j, 0.047, 0.009, cream)
+          }
+          path('M0 .194 L1 .292 V.327 L0 .347Z M0 .32 L1 .3 V.357 L0 .385Z', ink)
+          break
+        case 9:
+          fill('#bb5137')
+          for (let n = 0; n < 7; n++) {
+            let d = 'M0 1'
+            for (let j = 0; j <= 36; j++)
+              d +=
+                'L' + j / 36 + ' ' + (0.23 + 0.084 * n + Math.sin(j * 0.25 + n * 0.54) * 0.094 + 0.053 * r())
+            path(d + 'V1Z', [fade, '#cc8958', '#ce5c33', red, '#723e34', '#583439', ink][n])
+          }
+          break
+        case 10:
+          fill('#c5c9bc')
+          for (let l = 0; l < 17; l++) box(0.06, l * 0.051 + 0.082, 0.87, 0.0025, ink)
+          ellipse(0.345, 0.576, 0.26, red)
+          for (let l = 0; l < 19; l++) {
+            const x = 0.086 + l * 0.044,
+              y = 0.385 + 0.262 * r()
+            box(x, y, 0.016, 0.898 - y, ink)
+            ellipse(x + 0.008, y, 0.017, cream)
+          }
+          break
+        case 11:
+          wash('#1b3f4c', '#af895f')
+          ellipse(0.392, 0.284, 0.085, cream)
+          path('M0 .653 L.392 .592 L.675 .65 L1 .555 V1 H0Z', ink)
+          for (const x of [0.2, 0.626, 0.87]) {
+            box(x, 0.354, 0.018, 0.41, ink)
+            box(x - 0.044, 0.38, 0.11, 0.019, ink)
+            box(x - 0.035, 0.407, 0.087, 0.011, ink)
+          }
+          c.beginPath()
+          c.moveTo(-0.18, 0.38)
+          c.quadraticCurveTo(0, 0.676, 0.2, 0.378)
+          c.quadraticCurveTo(0.42, 0.576, 0.64, 0.378)
+          c.quadraticCurveTo(0.77, 0.55, 0.881, 0.378)
+          c.quadraticCurveTo(1, 0.503, 1.12, 0.378)
+          c.strokeStyle = ink
+          c.lineWidth = 0.005
+          c.stroke()
+          break
+        case 12:
+          fill('#231524')
+          for (let j = 0; j < 6; j++) {
+            box(0.063 + j * 0.15, 0.265, 0.114, 0.574, '#723343')
+            box(0.072 + j * 0.15, 0.278, 0.097, 0.55, ink)
+            type('VACANT'[j], 0.116 + j * 0.15, 0.5, 0.251, 0.098, '#ee926a', 'bold 100px monospace')
+            ellipse(0.117 + j * 0.15, 0.775, 0.018, gold)
+          }
+          break
+        case 13:
+          fill('#82999a')
+          for (let j = 0; j < 65; j++) {
+            const x = r(),
+              y = r()
+            box(x, y, 0.003, 0.153, j % 4 === 0 ? cream : ink)
+            if (j % 2) ellipse(x, y + 0.144, 0.017, j % 3 ? ink : red, 0.008)
+          }
+          box(0, 0.052, 1, 0.163, cream)
+          break
+        case 14:
+          fill('#c2bab0')
+          path('M0 0 L.46 .24 V.9 L0 1Z', '#454447')
+          path('M1 0 L.61 .24 V.9 L1 1Z', '#998f89')
+          path('M0 .245 L.343 .35 V.683 L0 .912Z', cream)
+          box(0.12, 0.245, 0.018, 0.638, '#6c6c69')
+          box(0.51, 0.571, 0.128, 0.346, red)
+          box(0.516, 0.584, 0.109, 0.342, ink)
+          break
+        case 15:
+          fill(mauve)
+          for (let j = 0; j < 9; j++) {
+            c.save()
+            c.translate(0.524, 0.577)
+            c.rotate(0.385 * j)
+            box(-0.386, -0.229, 0.671, 0.232, [ink, cream, gold, ink, gold, cream, gold, ink, cream][j])
+            c.restore()
+          }
+          ellipse(0.516, 0.582, 0.083, red)
+          break
+        case 16:
+          fill('#173d38')
+          for (let n = 0; n < 17; n++) {
+            c.beginPath()
+            c.ellipse(0.55, 0.565, 0.453 - 0.021 * n, 0.221, -0.662 + 0.071 * n, 0, Math.PI * 2)
+            c.strokeStyle = n % 4 ? cream : gold
+            c.lineWidth = 0.005
+            c.stroke()
+          }
+          ellipse(0.509, 0.573, 0.131, ink)
+          ellipse(0.491, 0.537, 0.069, cream)
+          break
+        case 17:
+          wash('#73829b', '#c8afa5')
+          for (let j = 0; j < 11; j++) {
+            c.globalAlpha = 0.27
+            ellipse(0.823 * r(), 0.546 * r(), 0.267, '#d9cfbb', 0.033)
+          }
+          c.globalAlpha = 1
+          for (let j = 0; j < 55; j++) {
+            const x = r(),
+              y = 0.253 + 0.519 * r()
+            path(
+              'M' + x + ' ' + y + 'l-.059 .261h.034l-.051 .272h.046V1h.041V.843h.059Z',
+              j < 20 ? slate : ink
+            )
+          }
+          break
+        case 18:
+          fill(gold)
+          for (let j = 0; j < 9; j++) {
+            const y = 0.89 - r() * 0.447
+            box(j * 0.12, y, 0.12, 1 - y, ink)
+            for (let m = 0; m < 10; m++)
+              if (r() > 0.5) box(j * 0.12 + 0.031, y + 0.032 + m * 0.047, 0.026, 0.013, cream)
+          }
+          for (let j = 0; j < 24; j++) box(j / 24, 0.211 + (j % 2) * 0.042, 0.042, 0.042, ink)
+          break
+        case 19:
+          fill('#512438')
+          for (let n = 0; n < 70; n++) ellipse(r(), r(), r() * 0.006, cream)
+          path('M.387 .489 L.794 1 H.093 L.402 .46Z', '#c98553')
+          ellipse(0.399, 0.465, 0.106, cream)
+          path('M.12 .856 Q.6 .762 .99 .95 V1 H.12Z', ink)
+          break
+        case 20:
+          fill('#ddcc95')
+          for (let j = 0; j < 22; j++) {
+            c.save()
+            c.translate(0.486, 0.701)
+            c.rotate(j * 0.283)
+            box(-0.02, -0.45, 0.05, 0.411, j % 2 ? '#a45248' : sea)
+            c.restore()
+          }
+          ellipse(0.48, 0.696, 0.171, ink)
+          type('45', 0.474, 0.717, 0.207, 0.301, cream)
+          break
+        case 21:
+          wash('#484163', '#af6279')
+          ellipse(0.739, 0.495, 0.202, '#ec954e')
+          water(0.642, '#352f50', red, 0.73)
+          path(
+            'M.072 .535 H.817 L.66 .691 H.23Z M.18 .542 V.474 H.337 V.421 H.414 V.54Z M.242 .33 H.291 V.533 H.242Z',
+            ink
+          )
+          for (let n = 0; n < 8; n++) ellipse(0.277 + 0.05 * n, 0.593, 0.011, cream)
+          break
+        case 22:
+          fill('#b04b32')
+          for (let x = 0; x < 5; x++)
+            for (let y = 0; y < 4; y++) {
+              const l = 0.036 + 0.189 * x,
+                k = 0.224 + 0.187 * y
+              box(l, k, 0.158, 0.163, [gold, cream, red, '#bfa36e'][Math.floor(r() * 4)])
+              if (r() < 0.4) ellipse(l + 0.079, k + 0.08, 0.053, ink)
+            }
+          break
+        default:
+          wash('#182331', slate)
+          for (let n = 0; n < 18; n++) {
+            const y = 0.223 + n * 0.044
+            path(
+              'M0 ' +
+                y +
+                ' C.33 ' +
+                (0.1 + 0.01 * n) +
+                ' .533 ' +
+                (0.106 + n * 0.059) +
+                ' 1 ' +
+                y +
+                ' v.013 C.551 ' +
+                (0.222 + n * 0.055) +
+                ' .42 ' +
+                (0.112 + 0.01 * n) +
+                ' 0 ' +
+                (y + 0.012) +
+                'Z',
+              n % 5 ? '#95c1b0' : '#e1c59a'
+            )
+          }
+      }
+      const text = [10, 13, 14, 18, 20].includes(i) ? ink : cream
+      type(
+        titles[i - 8],
+        0.503,
+        0.129,
+        i % 2 ? 0.113 : 0.081,
+        0.867,
+        text,
+        i % 3 === 0 ? 'italic 100px Georgia' : i % 3 === 1 ? 'bold 100px Arial' : 'bold 100px monospace'
+      )
+    }
+    if (i < 8)
+      type(
+        labels[i],
+        0.486,
+        0.121,
+        0.116,
+        0.868,
+        i === 6 || i === 0 ? ink : cream,
+        i % 2 ? 'italic 100px Georgia' : 'bold 100px Arial'
+      )
+    // Worn laminated edges, publisher number and retailer price stickers.
+    c.globalAlpha = 0.33
+    for (let n = 0; n < 21; n++) {
+      const t = r()
+      box(t, 0.992 - r() * 0.006, r() * 0.211, 0.004, cream)
+      box(0.003 + r() * 0.012, t, 0.003, r() * 0.168, cream)
+    }
+    c.globalAlpha = 1
+    box(0.036, 0.899, 0.3, 0.066, ink)
+    type('SF  ' + (5617 + i * 13) + '  •  LP', 0.187, 0.936, 0.029, 0.27, cream, 'bold 100px monospace')
+    if (i % 4 === 1 || i % 5 === 2) {
+      c.save()
+      c.translate(0.831, 0.783)
+      c.rotate(-0.15 + r() * 0.28)
+      box(-0.115, -0.074, 0.23, 0.143, '#ddd5b6')
+      box(-0.115, -0.074, 0.23, 0.044, '#a44535')
+      type(i % 2 ? '$3.97' : '$6.99', 0, 0.019, 0.052, 0.197, ink, 'bold 100px monospace')
+      c.restore()
+    }
   } else if (id.startsWith('film')) {
     if (i === 0) peaks()
     if (i === 1) {

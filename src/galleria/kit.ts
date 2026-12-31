@@ -45,6 +45,10 @@ export const k = {
   fibre: 37,
   gesso: 38,
   wick: 39,
+  twill: 40,
+  drum: 41,
+  comb: 42,
+  belt: 43,
 } as const
 export type Kind = number
 export const plus = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
