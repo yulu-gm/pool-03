@@ -54,6 +54,7 @@ bool visible(float3 p, float3 direction, float range, primitive_acceleration_str
   return hit.type == intersection_type::none;
 }
 // COURT_SUN
+#ifndef TIDELINE
 // Normalised radiance at a finite patch. The outline and emitting
 // area are generated from the same lathe as the visible lamp. Hardware
 // stays in the acceleration structure all the way up to the patch.
@@ -271,6 +272,7 @@ float3 skylight(Surface s, Job work, uint seed, primitive_acceleration_structure
   }
   return sum * ((10.58f * 10.76f / M_PI_F) / float(n));
 }
+#endif
 // Each two-sided sheet is one surface in the acceleration structure.
 // Read the two independently lit sides in a fixed order.
 float3 sheet(texture2d<float> field, float2 pairUV, bool front) {
@@ -300,11 +302,16 @@ float3 gather(Surface s, Job work, uint seed, primitive_acceleration_structure w
     float3 direction = uv.x * X + uv.y * Y + sqrt(1.f - r.x) * s.n;
     auto hit = tester.intersect(ray(s.p, direction, .00021f, 70.f), world);
     if (hit.type == intersection_type::none) {
+#ifdef TIDELINE
+      if (first && direction.y > 0.f && throughVault(s.p, direction))
+        total += roofLight(direction);
+#else
       if (first && direction.y > 0.f && s.p.y > 19.f) {
         float3 q = s.p + direction * ((26.67f - s.p.y) / direction.y);
         if (well(q))
           total += sky(q.xz, direction.y);
       }
+#endif
       continue;
     }
     Tri m = materials[hit.primitive_id];
@@ -350,9 +357,17 @@ kernel void transport(primitive_acceleration_structure world [[buffer(0)]],
   if (work.pass == 0)
     light = lamps(s, lights, work, index, world) + beam(s, work, index, world);
   else {
+#ifdef TIDELINE
+    if (s.p.x > 96.f) {
+      dest.write(float4(0), px);
+      return;
+    }
+#endif
     light = gather(s, work, index, world, materials, field);
+#ifndef TIDELINE
     if (work.pass == 1)
       light += skylight(s, work, index, world) + courtFill(s, work, index, world);
+#endif
   }
   dest.write(float4(min(float3(32.f), light), 1), px);
 }

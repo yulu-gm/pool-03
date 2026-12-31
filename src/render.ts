@@ -1,3 +1,6 @@
+import { gallery } from './galleria/gallery'
+import { garageInView } from './galleria/plan'
+import tideline from '../assets/tideline.webp?inline'
 import { lowerBody } from './lensBody'
 import { shiftShadows } from './shiftShadows'
 import { silver } from './silver'
@@ -168,6 +171,7 @@ export async function createRenderer(
     [contacts],
     [guestLight],
     [finishes, preview.craft],
+    [tideline],
   ]
   const recovering = new Set<string>()
   let done = 0,
@@ -227,7 +231,7 @@ export async function createRenderer(
     progress?.(++done, maps.length)
     return image
   }
-  const [lm, pile, paint, ceramic, damage, sheen, lm2, probes, oak, steel, occlusion, inn, craft] =
+  const [lm, pile, paint, ceramic, damage, sheen, lm2, probes, oak, steel, occlusion, inn, craft, mallLight] =
     await Promise.all(maps.map(read))
   for (const tex of [pile, paint, ceramic, damage, sheen, oak, steel]) {
     tex.wrapS = tex.wrapT = T.RepeatWrapping
@@ -239,6 +243,9 @@ export async function createRenderer(
   damage.format = T.RGFormat
   craft.flipY = false
   craft.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+  mallLight.flipY = false
+  mallLight.generateMipmaps = false
+  mallLight.minFilter = mallLight.magFilter = T.LinearFilter
   inn.flipY = false
   inn.generateMipmaps = false
   inn.minFilter = inn.magFilter = T.LinearFilter
@@ -286,6 +293,8 @@ export async function createRenderer(
     tSteel: val(steel),
     tPaint: val(paint),
     tField: val(field),
+    gateLight: val(0),
+    houseLoss: val(0),
     tWave: val(waves),
     tSun: val(null),
     sunMatrix: val(new T.Matrix4()),
@@ -369,7 +378,15 @@ export async function createRenderer(
   const monitor = securityMonitor(renderer, scene, objects, shadowBody, u)
   const airFX = particles(u)
   scene.add(airFX)
+  const mall = gallery(renderer, u, mallLight, mobile, type)
+  scene.add(mall.scene)
   function showRoom(p: T.Vector3) {
+    mall.view(p)
+    annex.root.visible = objects.group.visible = garageInView(p.x, p.z)
+    if (!annex.root.visible) {
+      dry.root.visible = sky.visible = fittings.visible = false
+      return
+    }
     const night = p.x > 21 && p.x < 36.4 && p.z < -30.43
     dry.root.visible = sky.visible = fittings.visible = !night
     dry.tick(p)
@@ -590,6 +607,7 @@ export async function createRenderer(
     return { obj, box }
   })
   function drawRoom(lens: T.Camera, volume: T.Frustum) {
+    mall.cull(volume, hidden)
     for (const { obj, box } of limits) {
       if (obj.visible && !volume.intersectsBox(box)) {
         obj.visible = false
@@ -873,6 +891,7 @@ export async function createRenderer(
         lens: film.uniforms.lensFactor.value,
       }
     },
+    mall,
     materialStatus: () => ({ pending: recovering.size, restored }),
     footprint: marks.step,
     setLook,

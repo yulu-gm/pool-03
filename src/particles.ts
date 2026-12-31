@@ -6,7 +6,7 @@ const dustVertex =
   roofGlass +
   /* glsl */ `
 attribute vec4 seed;
-uniform float time,flash,wet,drift,air;
+uniform float time,flash,wet,drift,air,gateLight,houseLoss;
 uniform vec3 toSun;
 uniform mat4 sunMatrix;
 uniform highp sampler2DShadow tSun;
@@ -32,7 +32,22 @@ void main(){
  bool court=w.x>10.16&&w.x<20.74&&w.z>29.94&&w.z<40.7;
  vec3 incident=toSun;
  float sun=.0;
- if(court){
+ if(w.x>83.9&&w.x<128.&&abs(w.z+9.)<13.){
+   incident=normalize(vec3(.408,1.,-.488));
+   vec2 u=w.xz-vec2(106.,-9.)+incident.xz/incident.y*(11.32-w.y);
+   float aperture=(1.-smoothstep(14.9,15.8,abs(u.x)))*(1.-smoothstep(6.44,7.35,abs(u.y)));
+   float grate=smoothstep(.014,.054,abs(fract(u.x*.25+.5)-.5));
+   float inside=1.-smoothstep(7.3,7.68,abs(w.z+9.));
+   sun=.274*(1.-.985*houseLoss)*aperture*grate*mix(inside,1.,smoothstep(4.4,5.,w.y));
+ }else if(w.x>132.45&&w.x<143.56&&w.y>5.2&&abs(w.z+9.)<8.&&gateLight>.001){
+   // Dust in the running projector's frustum. The gate sits over the
+   // rear aisle, where the beam is narrower than a single seat.
+   vec3 q=w-vec3(132.451,8.69,-9.);
+   float opening=q.x/11.109;
+   vec2 mask=abs(q.zy+vec2(.0,1.03*opening))/(vec2(4.15,1.803)*opening+.079);
+   incident=normalize(-q);
+   sun=(1.-smoothstep(.84,1.147,max(mask.x,mask.y)))*gateLight*(1.47-.96*opening);
+ }else if(court){
    sun=roofBand(w)*.877;
    incident=normalize(vec3(redirect.x,1.,redirect.y));
  }else if(wet>.01){

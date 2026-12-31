@@ -1,5 +1,7 @@
-import { type Plan, type AABB, type V } from './plan'
+import { type Plan, type AABB } from './plan'
 import { LOBBY, MOON } from './annex'
+import { drawMall, hitMall, mallMapX, mallMapY } from './galleria/map'
+import { inMall } from './galleria/plan'
 import { reel } from './cast'
 import type { Walker } from './simulation'
 import { fieldTranslations } from './subtitles'
@@ -30,12 +32,15 @@ const stops: Landing[] = [
   [47.16, -31.991, '06', '停电通道', 16],
   [48.36, -45.47, 'END', '资料室', 17],
   [55.92, -22.56, 'B1', '装卸坡道', 18],
+  [59.13, -8.52, 'M', '商场入口', 32],
 ]
-const indexStops = [4, 7, 8, 10, 11, 1]
+const indexStops = [4, 7, 8, 10, 11, 1, 28]
+const extra = ['报潮人', '潮汐广场', '商场加卷　／　喷泉与二层回廊'] as const
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const key = 'pool03.reel.2'
 type Entry = { stamp: string; jpg: string; location?: number }
 function locationLabel(entry: Entry, i: number) {
+  if (i === reel.length) return '潮汐广场 · 加卷'
   const destination = entry.location ?? indexStops[i]
   return destination === 12
     ? '疏散长廊'
@@ -75,6 +80,7 @@ export function guide(
     frame = get('print'),
     full = get<HTMLImageElement>('still')
   const entries: (Entry | null)[] = Array.from({ length: reel.length }, () => null)
+  let supplement: Entry | null = null
   let secret = false,
     count = 0,
     active = -1,
@@ -97,6 +103,14 @@ export function guide(
             location: [indexStops[i], 12, 13, 0, 9].includes(e.location) ? e.location : indexStops[i],
           }
       }
+      const more = data.supplement
+      if (
+        typeof more?.stamp === 'string' &&
+        /^\d\d:\d\d:\d\d$/.test(more.stamp) &&
+        typeof more.jpg === 'string' &&
+        more.jpg.startsWith('data:image/jpeg;base64,')
+      )
+        supplement = { jpg: more.jpg, stamp: more.stamp, location: 28 }
       secret = !!data.secret
     }
   } catch {}
@@ -105,14 +119,14 @@ export function guide(
     count = entries.filter(Boolean).length
     ix.textContent = count + ' / ' + entries.length
     get('tape-count').textContent = '　' + ix.textContent
-    get('erase').hidden = !count
+    get('erase').hidden = !count && !supplement
     get('sheet').hidden = count < entries.length
     const jump = get<HTMLSelectElement>('jump')
     if (secret && !jump.querySelector('[value="13"]')) jump.add(new Option('00 · 月池', '13'))
   }
   function store() {
     try {
-      localStorage.setItem(key, JSON.stringify({ version: 2, secret, entries }))
+      localStorage.setItem(key, JSON.stringify({ version: 2, secret, entries, supplement }))
     } catch {
       get('storage').textContent = '当前浏览器仅能在本次漫游中保留索引。'
     }
@@ -125,7 +139,7 @@ export function guide(
       store()
     }
     if (seconds - lastMessage > 2.34) counter.hidden = true
-    if (subject < 0 || entries[subject]) {
+    if (subject < 0 || entries[subject] || (subject === reel.length && supplement)) {
       rest = Math.max(0, rest - dt * 2.6)
       if (rest === 0) active = -1
       return
@@ -157,12 +171,18 @@ export function guide(
             : zone === '旅馆客房层'
               ? 9
               : indexStops[subject]
-    entries[subject] = { stamp: timecode(seconds), jpg, location }
+    const capture = { stamp: timecode(seconds), jpg, location }
+    if (subject === reel.length) supplement = capture
+    else entries[subject] = capture
     rest = 0
     store()
     lastMessage = seconds
     counter.textContent =
-      count === entries.length ? 'END SEARCH  06/06' : 'INDEX  0' + (subject + 1) + '   ' + two(count) + '/06'
+      subject === reel.length
+        ? 'TIDELINE   /   01'
+        : count === entries.length
+          ? 'END SEARCH  06/06'
+          : 'INDEX  0' + (subject + 1) + '   ' + two(count) + '/06'
     counter.hidden = document.body.dataset.hints !== 'full'
   }
   const folder = get('file-view')
@@ -202,8 +222,9 @@ export function guide(
   )
   function layoutTape() {
     slots.replaceChildren()
-    reel.forEach(([name, place, hint], i) => {
-      const entry = entries[i]
+    const pages = supplement ? [...reel, extra] : reel
+    pages.forEach(([name, place, hint], i) => {
+      const entry = i === reel.length ? supplement : entries[i]
       const unit = document.createElement('article')
       const photo = document.createElement('button')
       photo.className = 'thumbnail'
@@ -267,23 +288,29 @@ export function guide(
     oz = 697,
     deck = 0
   const decks = Array.from(get('deck-tabs').querySelectorAll('button'))
-  const marks = () => (deck ? upperLabels[deck] : stops)
+  const onPlan = () => {
+    const p = walker.position()
+    return inMall(p.x) ? 3 : p.deck
+  }
+  const marks = () => (deck === 3 ? [] : deck ? upperLabels[deck] : stops)
   function level(i: number) {
     deck = i
     ;[zoom, ox, oz] = [
       [12, 146, 697],
       [18, -380, 485],
       [21, -147, 68],
+      [10.5, 0, 0],
     ][deck]
     decks.forEach((button, index) => button.setAttribute('aria-pressed', String(deck === index)))
-    get('upstairs').hidden = !deck
+    get('upstairs').hidden = !deck || deck === 3
+    get('mall-notes').hidden = deck !== 3
     get('ground-notes').hidden = !!deck
     magnify(false)
     layoutPlan()
   }
   decks.forEach((button, i) => (button.onclick = () => level(i)))
-  const ux = (x: number) => ox + zoom * x,
-    uz = (z: number) => oz + zoom * z
+  const ux = (x: number) => (deck === 3 ? mallMapX(x) : ox + zoom * x),
+    uz = (z: number) => (deck === 3 ? mallMapY(z, walker.position().deck) : oz + zoom * z)
   function layoutPlan() {
     const g = context
     const showRoute = deck === 0 && trace.getAttribute('aria-pressed') === 'true'
@@ -296,7 +323,8 @@ export function guide(
       g.fillStyle = fill
       g.fillRect(ux(a), uz(c), Math.max(1.9, (b - a) * zoom), Math.max(1.9, (d - c) * zoom))
     }
-    if (deck) {
+    if (deck === 3) drawMall(g)
+    else if (deck) {
       servicePlan(deck, box, ['#354c49', '#324f5b', '#675135', '#b5c3bd', '#aa9873', '#152427'])
       g.fillStyle = '#9db6b1'
       g.font = '500 22px monospace'
@@ -327,7 +355,7 @@ export function guide(
         if (!secret && a[0] > 20.9 && a[0] < 36.5 && a[2] < -30.4) continue
         box(a, Math.min(a[1] - a[0], a[3] - a[2]) < 1.42 ? '#98aaa7' : '#0b1417')
       }
-      for (const [a, b, c, d, h] of plan.steps) {
+      for (const [a, b, c, d] of plan.steps) {
         if (a > 39.2 && b < 47.01 && Math.abs(d - c - 0.44) < 0.02) box([a, b, c, c + 0.065], '#ad9168')
       }
       box([32.62, 35.64, LOBBY - 1.36, LOBBY + 1.36], '#deb967')
@@ -356,7 +384,7 @@ export function guide(
         g.restore()
       }
     }
-    for (const [x, z, id, title, i] of marks()) {
+    for (const [x, z, , title, i] of marks()) {
       if (
         showRoute &&
         leg(handoff.current())?.some(([px, pz]) => Math.abs(px - x) < 3.2 && Math.abs(pz - z) < 1.7)
@@ -412,10 +440,10 @@ export function guide(
     const p = walker.position()
     get('here').textContent = p.zone
     get('map-key').textContent =
-      p.deck === deck
+      onPlan() === deck
         ? '红色箭头表示你的位置和方向。放大后可拖动地图。'
-        : '你在' + ['下层总图', '06 层', '07 层'][p.deck] + '。切回该图可查看拍摄位置。'
-    if (p.deck !== deck) return
+        : '你在' + ['下层总图', '06 层', '07 层', '潮汐广场'][onPlan()] + '。切回该图可查看拍摄位置。'
+    if (onPlan() !== deck) return
     g.save()
     g.translate(ux(p.x), uz(p.z))
     g.rotate(-p.yaw)
@@ -454,10 +482,11 @@ export function guide(
     pane.classList.toggle('detail', enlarge)
     const p = walker.position()
     pane.scrollLeft = enlarge
-      ? ((deck === p.deck ? ux(p.x) : map.width * 0.5) * map.clientWidth) / map.width - pane.clientWidth * 0.5
+      ? ((deck === onPlan() ? ux(p.x) : map.width * 0.5) * map.clientWidth) / map.width -
+        pane.clientWidth * 0.5
       : 0
     pane.scrollTop = enlarge
-      ? ((deck === p.deck ? uz(p.z) : map.height * 0.5) * map.clientHeight) / map.height -
+      ? ((deck === onPlan() ? uz(p.z) : map.height * 0.5) * map.clientHeight) / map.height -
         pane.clientHeight * 0.5
       : 0
   }
@@ -499,6 +528,11 @@ export function guide(
     const b = map.getBoundingClientRect(),
       x = ((e.clientX - b.left) * map.width) / b.width,
       z = ((e.clientY - b.top) * map.height) / b.height
+    if (deck === 3) {
+      const jump = hitMall(x, z)
+      if (jump !== undefined) leaveFor(jump)
+      return
+    }
     const d = destination(handoff.current())
     if (!deck && d && Math.hypot(x - ux(d.x), z - uz(d.z)) < 22) {
       near()
@@ -522,7 +556,7 @@ export function guide(
     get('map-tab').setAttribute('aria-pressed', String(blueprint))
     get('index-label').setAttribute('aria-pressed', String(!blueprint && !casebook))
     if (blueprint) {
-      level(walker.position().deck)
+      level(onPlan())
     } else if (casebook) layFile()
     else layoutTape()
     dialog.scrollTop = 0
@@ -575,6 +609,7 @@ export function guide(
   get('erase').onclick = () => {
     if (!confirm('要删除这台设备上保存的实体画面吗？已发现的月池仍可前往。')) return
     entries.fill(null)
+    supplement = null
     store()
     layoutTape()
   }

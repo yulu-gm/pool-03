@@ -1,3 +1,4 @@
+import { floorSound, type MallFoley } from './galleria/sound'
 import airshaft from '../assets/plant.mp3?inline'
 import carpeted from '../assets/clock.mp3?inline'
 import shore from '../assets/sea.mp3?inline'
@@ -91,6 +92,7 @@ export function soundStage(plan: Plan) {
         bytes(url, 'low').catch(() => null)
       )
   }
+  let mall: ReturnType<typeof floorSound> | undefined
   const rooms = measureRooms(plan)
   const leaks = beadSites(plan)
   let hits = 0
@@ -395,6 +397,7 @@ export function soundStage(plan: Plan) {
     paths = soundPaths(plan)
     reflections = roomTone(ac, bus)
     wetSend = reflections.input
+    mall = floorSound(ac, bus, wetSend)
     building = buildingSound(ac, bus, wetSend, plan, paths)
     // Keep synthesis out of the frame that starts the in-camera encounter.
     castor = contactNoise(ac, 'castor')
@@ -590,6 +593,7 @@ export function soundStage(plan: Plan) {
     scuff,
     drip,
     motor,
+    mall: (f: MallFoley) => mall?.(listener, f),
     at,
     emit,
     stopCues,

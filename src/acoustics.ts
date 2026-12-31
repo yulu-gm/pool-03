@@ -1,3 +1,5 @@
+import { mallRoom } from './galleria/sound.ts'
+import { inMall } from './galleria/plan.ts'
 import { M, type Plan } from './plan.ts'
 import { atriumFloor, stairFloor } from './towers.ts'
 import { fade } from './transfer.ts'
@@ -119,6 +121,7 @@ export function measureRooms(plan: Plan) {
   // Probe outward at ear height, through doorways and between columns.
   // Paired rays give free spans instead of distance to the nearest wall.
   function sample(ear: Ear, water = 0) {
+    if (inMall(ear.x)) return mallRoom(ear)
     const { x, z, yaw } = ear,
       y = ear.y || 0,
       h = y + 1.44

@@ -1,3 +1,14 @@
+import {
+  mallShots,
+  inMall,
+  mallZone,
+  levelAt,
+  UP,
+  stairAt,
+  widthOf,
+  mallBounds,
+  mallColliders,
+} from './galleria/plan'
 import { placeFoot, soleAt, type Sole } from './inStep'
 import { seatAt } from './officeState'
 import { atriumFloor, stairFloor, STOREY } from './towers'
@@ -55,6 +66,7 @@ export const shots = [
   [36.74, 28.07, 1.607, -0.044, 2],
   [40.23, 31.46, -2.893, 0.06, 2],
   [56.26, -5.114, 0.056, -0.25, 1],
+  ...mallShots,
 ] as const
 export type Controls = {
   forward: number
@@ -85,6 +97,7 @@ const inside = (x: number, z: number, [a, b, c, d]: AABB) => x >= a && x <= b &&
 
 // The acoustic boundary extends into each passage. Low-pass air and reverb transition before the floor changes.
 export function atmosphere(x: number, z: number) {
+  if (inMall(x)) return { wet: 0, office: false, zone: mallZone(x, z, 0) }
   if (inLibrary(x, z)) return { wet: 0, office: true, zone: '录像资料室' }
   if (inService(x, z)) return { wet: 0, office: false, zone: '停电通道' }
   if (stairFloor(x, z)) return { wet: 0, office: false, zone: '循环楼梯' }
@@ -156,6 +169,14 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
       addWall([36.38, 36.59, 29.79, 29.94], f)
     }
   })
+  mallColliders.forEach((walls, f) => walls.forEach((w) => addWall(w, f)))
+  const float = world.createCollider(RAPIER.ColliderDesc.cylinder(1.8, 0.938).setTranslation(-100, 1, -100))
+  function exhibit(cx: number, cz: number, layer = 0) {
+    const p = float.translation()
+    if (Math.abs(p.x - cx) + Math.abs(p.z - cz) + Math.abs(p.y - 1 - 6 * layer) < 0.0001) return
+    float.setTranslation({ x: cx, y: 1 + 6 * layer, z: cz })
+    world.step()
+  }
   const parked = seatAt(0)
   const chair = world.createCollider(
     RAPIER.ColliderDesc.cylinder(0.58, 0.315).setTranslation(parked.x, 0.45, parked.z)
@@ -264,9 +285,11 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     world.step()
   }
   const air = () =>
-    stairFloor(x, z) || (!deck && !onRamp(x, z, 0))
-      ? atmosphere(x, z)
-      : { wet: 0, office: false, zone: deckName(x, z, deck) }
+    inMall(x)
+      ? { wet: 0, office: false, zone: mallZone(x, z, deck) }
+      : stairFloor(x, z) || (!deck && !onRamp(x, z, 0))
+        ? atmosphere(x, z)
+        : { wet: 0, office: false, zone: deckName(x, z, deck) }
   const position = () => ({ x, z, y: floor, deck, water, yaw, pitch, travel, laps, ...air() })
   function moveTo(nx: number, nz: number, nyaw: number, npitch: number, level: number = 0) {
     deck = clamp(Math.round(level), 0, 2)
@@ -285,11 +308,13 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     rig.reset()
     planted.length = feet.length = 0
     lastTread = ground(plan, x, z)
-    floor = onRamp(x, z, deck)
-      ? rampHeight(z)
-      : onFlight(x, z, deck)
-        ? flightHeight(z)
-        : (deck && !stairFloor(x, z) ? 0 : lastTread) + deck * STOREY
+    floor = inMall(x)
+      ? levelAt(x, z, deck)
+      : onRamp(x, z, deck)
+        ? rampHeight(z)
+        : onFlight(x, z, deck)
+          ? flightHeight(z)
+          : (deck && !stairFloor(x, z) ? 0 : lastTread) + deck * STOREY
     water = blend(0.0, 0.36, SEA - floor)
     player.setTranslation({ x, y: 0.85 + 6 * deck, z })
     world.step()
@@ -334,6 +359,12 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
           eastbound = cross
         }
       }
+    const runInMall = stairAt(x, z, 0.22)
+    if (runInMall) {
+      stairAhead = 1
+      runOfTread = widthOf(runInMall)
+      eastbound = true
+    }
     stairs = smooth(stairs, stairAhead, 14, dt)
     const slower = input.crouch ? 0.627 : 1
     const speed =
@@ -359,7 +390,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
         tx = clear[0]
         tz = clear[1]
       }
-      if (inside(tx, tz, [-9.8, 61.92, -55.76, 44.12])) {
+      if (inside(tx, tz, [-9.8, 61.92, -55.76, 44.12]) || mallBounds(tx, tz)) {
         dx = (tx - x) / dt
         dz = (tz - z) / dt
         delta = hypot(tx - x, tz - z)
@@ -370,7 +401,10 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     const previous = deck
     const tower = stairFloor(x, z)
     let groundY: number
-    if (tower) {
+    if (inMall(x)) {
+      groundY = levelAt(x, z, deck)
+      deck = +(groundY > UP / 2)
+    } else if (tower) {
       const tread = ground(plan, x, z)
       if (lastTread - tread > 3.8) laps++
       else if (tread - lastTread > 3.8) laps--
@@ -546,6 +580,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     settleLook,
     moveTo,
     locker,
+    exhibit,
     rollSeat,
     hatch,
     car,

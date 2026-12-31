@@ -1,3 +1,4 @@
+import { serviceWall, CZ, PORT, LINTEL } from './galleria/plan'
 import { wearSpots, paperCut } from './paperCut'
 import * as T from 'three'
 import type { Plan, V } from './plan'
@@ -98,7 +99,17 @@ export function architecture(plan: Plan, glass: boolean, night = false) {
         base.dispose()
       }
     }
-    if (f.m === M.facade) {
+    if (f.m === M.cement && serviceWall(p[0], p[2]) && n[0] < -0.99 && u[2] === 35) {
+      const a = (CZ - PORT - p[2]) / U,
+        b = (CZ + PORT - p[2]) / U,
+        h = LINTEL / V
+      for (const [l, r, bottom] of [
+        [0, a, 0],
+        [a, b, h],
+        [b, 1, 0],
+      ])
+        quad(point(l, bottom), point(r, bottom), point(r, 1), point(l, 1))
+    } else if (f.m === M.facade) {
       for (const [a, b, c, d] of masonry(plan, f)) quad(point(a, b), point(c, b), point(c, d), point(a, d))
     } else if (f.hole) {
       let lo = point(0, 0),

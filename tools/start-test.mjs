@@ -121,7 +121,7 @@ try {
     assert.ok(statSync(dest).size > 28000)
   }
   await p.goto(base + '/?qa', { waitUntil: 'domcontentloaded' })
-  await p.waitForFunction(() => document.querySelector('#load-count').textContent === '12 / 13')
+  await p.waitForFunction(() => document.querySelector('#load-count').textContent === '13 / 14')
   await p.waitForTimeout(350)
   assert.equal(await p.locator('body').getAttribute('data-mode'), 'loading')
   assert.equal(await p.locator('#boot img').evaluate((e) => e.naturalWidth), 768)

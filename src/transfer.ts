@@ -1,3 +1,4 @@
+import { UP, JOIN } from './galleria/plan.ts'
 import { STOREY } from './towers.ts'
 import { well } from './levels.ts'
 
@@ -38,11 +39,34 @@ export function surroundings(x: number, y: number, z: number) {
   const factory = plant * (1 - 0.424 * deck - 0.561 * high) * (1 - 0.871 * sky)
   const hotel = lodging * (1 - 0.344 * high - 0.324 * court) + 0.493 * tape
   const tail = Math.max(0.381 * sky, 0.431 * court, 0.119 * tower, 0.142 * pit)
+  const mall = fade(JOIN, JOIN + 15, x)
+  const courtLight = fade(75, 88, x) * fade(21, 6, Math.abs(z + 9)) * fade(137, 123, x)
+  if (mall)
+    return {
+      tower: 0,
+      court: 0,
+      high: 0,
+      plant: plant * (1 - mall),
+      deck,
+      sky: 0,
+      exchange: 0,
+      cool: cool * (1 - mall) + 0.017 * courtLight,
+      haze: 0.045 * courtLight,
+      shoulder: 0.024 * courtLight,
+      factory: factory * (1 - mall),
+      hotel: 0,
+      salt: 0,
+      tail: 0.21 * mall + 0.27 * courtLight,
+    }
   return { tower, court, high, plant, deck, sky, exchange, cool, haze, shoulder, factory, hotel, salt, tail }
 }
 // Rough floor reflections follow the current slab. Sloping runs and the
 // void itself have no reflective plane. Fade before changing plane.
 export function floorAt(x: number, y: number, z: number) {
+  if (x > JOIN) {
+    const floor = y > UP * 0.74 ? UP : 0
+    return { floor, power: fade(0.24, 0.97, y - floor) * fade(3.21, 2.1, y - floor) }
+  }
   const upper = (x > 32.1 && z > -25.5 && z < 30.1) || (x > 10.1 && x < 41 && z > 26.1 && z < 30)
   const level = upper ? (y > 7.37 ? 2 : y > 3.55 ? 1 : 0) : 0
   const floor = STOREY * level

@@ -373,7 +373,101 @@ for (const [idx, places] of routes) {
     'm'
   )
 }
-assert.equal(shots.length, 28)
+
+// Walk all the way from the old garage. No viewpoint jump or vertical
+// teleport may stand in for an open doorway, stair or landing.
+walker.moveTo(...shots[32])
+continuous = true
+const loop = [
+  [-44.6, 0],
+  [-43, 0],
+  [-35.73, 0],
+  [-35.73, 3.97],
+  [-30, 4],
+  [-21, 4],
+  [-17.32, 4],
+  [-17.32, -3.45],
+  [-20.63, -4],
+  [-20.63, -11.58],
+  [-14.4, -11.63],
+  [-8.8, -11.23],
+  [-8.8, -15.5],
+  [-8.8, -11.51],
+  [8.8, -11.51],
+  [8.8, -14.59],
+  [8.8, -10.86],
+  [-6.16, -10.86],
+  [-6.16, -7.76],
+  [-4.71, -7.76],
+  [-4.71, -4.41],
+  [-7, -4.41],
+  [-11, -4.41],
+  [-15, -4.41],
+  [-17.78, -4.41, 1],
+  [-17.78, -10.98],
+  [-6, -10.98],
+  [-5.47, -13.52],
+  [-5.47, -10.66],
+  [19.125, -10.58],
+  [19.125, -8.55],
+  [24, -8.55],
+  [22.94, -3.5],
+  [22.94, 0],
+  [22.94, -5],
+  [24, -9.08],
+  [26.74, -9.08],
+  [26.74, 0],
+  [35.573, 0],
+  [26.769, 0],
+  [26.769, 9.16],
+  [19.3, 9.16],
+  [17.82, 8.97],
+  [17.82, 5.22],
+  [15.1, 5.22],
+  [11.28, 5.22],
+  [6.15, 5.22],
+  [4.29, 5.22, 0],
+  [4.29, 7.69],
+  [6.317, 7.69],
+  [6.317, 10.56],
+  [8.73, 10.56],
+  [8.79, 14.45],
+  [8.81, 10.53],
+  [16.33, 11.46],
+  [20.54, 11.42],
+  [20.54, 8.32],
+  [23.26, 8.32],
+  [26.55, 8.32],
+  [26.55, 0],
+  [23.46, 0],
+  [23.46, -8.18],
+  [20.52, -8.18],
+  [18.32, -8.18],
+  [18.32, 0],
+  [17.812, 6.58],
+  [17.812, 8.19],
+  [15.49, 8.93],
+  [15.49, 10.9],
+  [0.12, 10.9],
+  [-5.84, 10.9],
+  [-6.28, 5.32],
+  [-5.28, 2.586],
+  [-15.35, 2.592],
+  [-16.98, 4],
+  [-22, 4],
+  [-35.71, 4],
+  [-35.71, 0.02],
+  [-44.55, 0, 0],
+]
+for (const [x, z, deck] of loop) {
+  reach([106 + x, -9 + z])
+  if (deck !== undefined) assert.equal(walker.position().deck, deck, 'Wrong mall deck')
+}
+assert.equal(walker.position().zone, '地下停车层')
+console.log('Garage / gallery / return', walker.position().travel.toFixed(1), 'm,', loop.length, 'waypoints')
+continuous = false
+
+assert.equal(shots.length, 37)
 // Each public viewpoint needs a clear first step on its own slab. From
 // the bottom of the loading ramp, walking straight must reach the top.
 for (const [index, shot] of shots.entries()) {
@@ -391,7 +485,7 @@ for (const [index, shot] of shots.entries()) {
     assert.ok(walker.position().y > start.y + 0.17, 'Stairs not in front of view ' + index)
   }
 }
-console.log('All 28 viewpoints clear, ramp and upper stair approaches passed')
+console.log('All 37 viewpoints clear, ramp and upper stair approaches passed')
 assert.ok(highest > 2.68 && lowest < -0.848)
 assert.ok(log.some((e) => e.water > 0) && log.some((e) => e.office && !e.water))
 walker.moveTo(37.46, 28, 0, 0)

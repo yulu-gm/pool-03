@@ -212,7 +212,8 @@ export function encounters(
     pz = p.z
     heading = p.yaw
     let next = ''
-    if (p.zone === '188 中庭' || p.zone === '188 连桥') next = 'court'
+    if (px > 62.12) next = ''
+    else if (p.zone === '188 中庭' || p.zone === '188 连桥') next = 'court'
     else if (p.zone === '循环楼梯') next = 'stair'
     else if (p.deck) next = 'gallery'
     else if (events.night && px < 32.73) next = 'moon'

@@ -1,3 +1,5 @@
+import { nightAtMall } from './galleria/watch'
+import { closingTake, mallShots, JOIN } from './galleria/plan'
 import { jetX, jetZ, seep } from './seep'
 import { encounters } from './encounters'
 import { nightShift } from './handoff'
@@ -51,6 +53,17 @@ async function boot() {
     { name: 'sconce', caption: '501　门旁壁灯', pose: [13.351, 27.048, 0.78, 0.451, 0] },
     { name: '188', caption: '188　采光中庭', pose: [15.312, 30.012, -3.231, 0.064, 0] },
     { name: 'bridge', caption: '07 层　中庭连桥', pose: [18.241, 35.414, 1.555, 0.071, 2] },
+    { name: 'mall', caption: '潮汐广场　喷泉大厅', pose: mallShots[0] },
+    { name: 'blackout', caption: '潮汐广场　应急照明', pose: mallShots[1] },
+    { name: 'lastcall', caption: '潮汐广场　收场以后', pose: closingTake.camera },
+    { name: 'galleria', caption: '潮汐广场　二层回廊', pose: mallShots[1] },
+    { name: 'cinema', caption: '潮汐影院　售票厅', pose: mallShots[2] },
+    { name: 'photo', caption: '潮汐广场　冲印店', pose: mallShots[3] },
+    { name: 'passage', caption: 'B1　商场联络道', pose: mallShots[4] },
+    { name: 'foodcourt', caption: '潮汐广场　美食庭院', pose: mallShots[5] },
+    { name: 'arcade', caption: '潮汐广场　游艺厅', pose: mallShots[6] },
+    { name: 'records', caption: '潮汐广场　唱片行', pose: mallShots[8] },
+    { name: 'department', caption: '潮汐广场　百货部', pose: mallShots[7] },
   ].find((entry) => entry.name === params.get('scene'))
   let time = 0,
     duration = 0,
@@ -145,6 +158,7 @@ async function boot() {
     }),
   ])
   const { camera } = engine
+  const tidal = nightAtMall(walker, engine.mall, sound, camera)
   const estate = afterHours(walker, engine.objects, sound)
   const residents = encounters(plan, engine.objects, walker, (...args) => sound.emit(...args), engine.ripple)
   const handoff = nightShift(
@@ -171,11 +185,17 @@ async function boot() {
   const use = $<HTMLButtonElement>('use')
   use.onclick = () => {
     if (mode === 'live') {
-      handoff.act()
+      if (!tidal.act()) handoff.act()
       syncAction()
     }
   }
   const nouns: Record<string, string> = {
+    放下唱针: '唱针',
+    抬起唱针: '唱针',
+    打开看样灯箱: '看样灯箱',
+    关闭看样灯箱: '看样灯箱',
+    启动放映机: '放映机',
+    停止放映: '放映机',
     查看检修牌: '检修牌',
     查看总机纸带: '纸带',
     按响前台铃: '铜铃',
@@ -211,7 +231,7 @@ async function boot() {
     重新点燃: '火柴',
   }
   function syncAction() {
-    const label = handoff.label()
+    const label = tidal.label() || handoff.label()
     use.hidden = !label
     if ($('interaction').textContent !== label) {
       $('interaction').textContent = label
@@ -256,6 +276,7 @@ async function boot() {
     body.classList.toggle('clean', !input('overlay').checked)
     if (steady.value !== '1') previousHandheld = steady.value
     residents.configure(+select('residents').value)
+    tidal.configure(+select('residents').value)
     engine.objects.reader.allowVisitors(+select('residents').value !== 0)
     walker.configure(steady.value === '1', +input('sensitivity').value / 100, steady.value === '2' ? 0.45 : 1)
     sound.set(!muted, +input('volume').value / 100)
@@ -367,7 +388,9 @@ async function boot() {
   }
   function go(i: number, near = false, spot?: readonly number[]) {
     const t = spot || (near ? handoff.approach() || shots[i] : shots[i] || shots[0])
+    const before = walker.position()
     walker.moveTo(t[0], t[1], t[2], t[3], t[4] || 0)
+    if (before.x < JOIN || t[0] < JOIN) tidal.reset()
     estate.reset()
     residents.reset()
     boards.clear()
@@ -578,7 +601,7 @@ async function boot() {
     }
     if (c === 'KeyF') torch()
     if (c === 'KeyX') {
-      handoff.act()
+      if (!tidal.act()) handoff.act()
       syncAction()
     }
     if (c === 'KeyH') {
@@ -778,11 +801,13 @@ async function boot() {
     if (mode === 'live' && subtitleMode.value !== 'off') {
       const cue = handoff.translation(subtitleMode.value === 'speech')
       if (cue !== null) boards.clear()
-      screenText(cue ?? boards.read(camera, walker.position().deck, dt))
+      const place = walker.position()
+      const mallText = place.x > JOIN - 5.3 ? tidal.subtitle() : ''
+      screenText(cue ?? (mallText || (place.x <= JOIN ? boards.read(camera, place.deck, dt) : '')))
     } else screenText('')
     if (mode === 'live' && !override) {
       const subject = residents.subject(camera)
-      notebook.record(subject, duration, dt, walker.zoomLevel(), estate.events.night)
+      notebook.record(tidal.framed() ? 6 : subject, duration, dt, walker.zoomLevel(), estate.events.night)
       handoff.witness(subject)
     }
     record.afterFrame()
@@ -863,6 +888,7 @@ async function boot() {
       walker.step(dt, motion)
       estate.tick(time, dt)
       handoff.tick(time, dt, duration, Math.hypot(motion.right, motion.forward) > 0.09)
+      tidal.tick(dt)
       syncAction()
       residents.tick(time, dt, light, estate.events)
       sound.motor(walker.motor())
@@ -888,6 +914,7 @@ async function boot() {
       }
     }
     drawView(dt)
+    if (mode === 'intro' && frame > 6) engine.mall.preflight()
     requestAnimationFrame(loop)
   }
   if (testing) {
@@ -925,12 +952,19 @@ async function boot() {
       audioStage: sound,
       estate,
       residents,
+      tidal,
       notebook,
       handoff,
     })
   }
   if (feature) {
     go(0, false, feature.pose)
+    if (feature.name === 'lastcall') tidal.upperTake()
+    if (feature.name === 'blackout') {
+      tidal.afterDark()
+      torch()
+      light = 1
+    }
     $('intro-clue').textContent = feature.caption
   }
   drawView(1 / 60)

@@ -1,3 +1,4 @@
+import { inMall, levelAt, mallColliders } from './galleria/plan'
 import { ground, type Plan, type AABB } from './plan'
 import { stairFloor, STOREY } from './towers'
 import { flightHeight, onFlight, onRamp, rampHeight, walls } from './levels'
@@ -23,6 +24,7 @@ export type Sole = {
 // Plant on the measured tread, not the damped vertical camera trajectory.
 export function floorUnder(plan: Plan, p: Operator, x: number, z: number) {
   const level = p.deck || 0
+  if (inMall(x)) return levelAt(x, z, level)
   if (stairFloor(x, z)) {
     const y = ground(plan, x, z)
     return y + STOREY * Math.round((p.floor - y) / STOREY)
@@ -66,6 +68,7 @@ function support(plan: Plan, p: Operator, x: number, z: number, angle: number) {
   const pt = { x, z }
   if (!p.deck || stairFloor(x, z)) separate(plan.walls, pt, fx, fz)
   separate(walls[p.deck || 0], pt, fx, fz)
+  if (inMall(x)) separate(mallColliders[p.deck || 0], pt, fx, fz)
   x = pt.x
   z = pt.z
   const ramp = onRamp(x, z, p.deck || 0)

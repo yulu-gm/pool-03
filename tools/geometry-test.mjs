@@ -7,6 +7,8 @@ import { visibleThroughDeck, spatialBatches } from '../src/batches.ts'
 import { rooms } from '../src/hotelWindows.ts'
 import { STOREY } from '../src/towers.ts'
 import { surroundings, floorAt } from '../src/transfer.ts'
+import { mallSurvey } from './mall-geometry.mjs'
+import { mallColliders, JOIN, mallShots } from '../src/galleria/plan.ts'
 const plan = buildPlan()
 // The baked emitters, window frames and glass shader must describe one
 // building. Preserve the baked light atlas when regenerating the room table.
@@ -112,13 +114,14 @@ let missing = 0,
 const places = []
 // Test every reachable tenth of a metre, including both elevator landings.
 // Rasterise the same minimum capsule clearance used for wall junctions.
-const width = 760,
+const checkMall = mallSurvey()
+const width = 1580,
   height = 1040
 const clear = new Uint8Array(width * height)
 const sx = -11.317,
   sz = -57.551
 const queue = []
-for (const [x0, x1, z0, z1] of plan.walls) {
+for (const [x0, x1, z0, z1] of [...plan.walls, ...mallColliders[0]]) {
   for (let j = Math.ceil((z0 - 0.19 - sz) * 10); j <= (z1 + 0.19 - sz) * 10; j++)
     for (let i = Math.ceil((x0 - 0.19 - sx) * 10); i <= (x1 + 0.19 - sx) * 10; i++) clear[i + j * width] = 1
 }
@@ -135,6 +138,11 @@ for (let i = 0; i < queue.length; i++) {
     z = sz + zz * 0.1
   clear[id] = 2
   for (const next of [id - 1, id + 1, id - width, id + width]) if (!clear[next]) queue.push(next)
+  if (x >= JOIN) {
+    checkMall(x, z, 0)
+    seen++
+    continue
+  }
   let h = ground(plan, x, z)
   if (!floors.some((f) => Math.abs(f[4] - h) < 0.013 && inside(x, z, f, 1e-6))) {
     if (missing < 14) places.push(['floor', x, z, h])
@@ -146,6 +154,13 @@ for (let i = 0; i < queue.length; i++) {
   }
   seen++
 }
+for (const [x, z, , , deck] of mallShots)
+  if (!deck)
+    assert.equal(
+      clear[Math.round((x - sx) * 10) + Math.round((z - sz) * 10) * width],
+      2,
+      'Sealed mall room at ' + [x, z]
+    )
 console.log('Walkable floor samples', seen, 'unsupported', missing, 'exposed', roof, places)
 // The ground flood fill cannot see the airspace above the car park. Use
 // independent headroom probes on the two slab unions, ramp and skylit run.

@@ -1,4 +1,5 @@
 import { stalls, bayCentre, plantLights, feeds } from './fixtures.ts'
+import { JOIN, CZ, PORT } from './galleria/plan.ts'
 import { ductRuns, well, ramp } from './levels.ts'
 import { archive } from './archive.ts'
 import { towers } from './towers.ts'
@@ -116,7 +117,10 @@ export function buildAnnex({
   roof(well[1], 62.12, well[2], well[3], H, M.cement)
   roof(32.12, 62.12, well[3], 5, H, M.cement)
   archive({ flat, roof, side, block, arch, light, basin, stairs, fixture, steps, walls })
-  barrier('z', 62.12, -30, 5, H, -1, M.cement)
+  // Leave the historical bake chart intact. geometry.ts clips the three
+  // returns in metric coordinates around the new B1 pedestrian passage.
+  side('z', JOIN, -30, 5, 0, H, -1, M.cement)
+  walls.push([JOIN, JOIN + 0.23, -30, CZ - PORT], [JOIN, JOIN + 0.23, CZ + PORT, 5])
   partition(
     'x',
     5.16,

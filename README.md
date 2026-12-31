@@ -4,7 +4,7 @@
 
 市政安全调查员丹尼尔·默瑟次日晚进馆核查，一夜未归。18 日清晨六点四十，搜救组去了海堤。你是录像组的接班人 C. Hsu。门卫从窗口递来一张派工单，右上角别着一把钥匙。
 
-[**在线漫游**](https://pool-03.roomtone482.chatgpt.site) · [下载单文件离线版](https://github.com/yulu-gm/pool-03/releases/latest/download/POOL-03.html) · [一分钟实机走拍《停泵之后》](https://pool-03.roomtone482.chatgpt.site/v5/) · [新旧画面与白模](https://pool-03.roomtone482.chatgpt.site/v4/) · [场馆地图](docs/plan.svg)
+[**在线漫游**](https://pool-03.roomtone482.chatgpt.site) · [**潮汐广场**](https://pool-03.roomtone482.chatgpt.site/?scene=mall) · [下载单文件离线版](https://github.com/yulu-gm/pool-03/releases/latest/download/POOL-03.html) · [一分钟实机走拍《停泵之后》](https://pool-03.roomtone482.chatgpt.site/v5/) · [新旧画面与白模](https://pool-03.roomtone482.chatgpt.site/v4/) · [场馆地图](docs/plan.svg)
 
 ![03 号池，阳光穿过长拱廊落在浅水和瓷砖上](docs/pool.jpg)
 
@@ -12,9 +12,27 @@
 
 点击画面开启环境音。在水边站一会儿，先看看手里那张派工单。**WASD** 移动，鼠标环视，**X** 与附近的物件互动。按 **J** 翻看交班单，按 **Tab** 查看馆内地图。触屏可点画面上的互动提示，从右上角暂停菜单查看交班单、地图和磁带。
 
-六种原创实体会被脚步、灯光或特定动作吸引。它们可以靠近、观察或跟随你。没有伤害、死亡或限时通关。按 **Esc → 实体** 可选「偶遇」「活跃」或「关闭 · 安静漫游」。关闭实体也能完成整个夜班。
+馆内和商场共有七种原创实体。脚步、灯光和现场的动静都会引起它们的注意。它们可以靠近、观察或跟随你。没有伤害、死亡或限时通关。按 **Esc → 实体** 可选「偶遇」「活跃」或「关闭 · 安静漫游」。关闭实体也能完成整个夜班。
 
 如果想离线游玩，从 [Releases](https://github.com/yulu-gm/pool-03/releases/latest) 下载 **POOL-03.html**，用开启硬件加速、支持 WebGL 2 的浏览器打开。文件内含引擎、物理模块、贴图和声音。如果手机文件管理器禁止执行本地脚本，可以直接打开在线版。
+
+## 潮汐广场 · 6.0
+
+冲印单上有两个日期。默瑟 7 月 17 日拍的照片，冲印店在 16 日就已经洗好了。
+
+[**从 B1 步行进商场**](https://pool-03.roomtone482.chatgpt.site/?scene=passage) · [喷泉大厅](https://pool-03.roomtone482.chatgpt.site/?scene=mall) · [二层回廊](https://pool-03.roomtone482.chatgpt.site/?scene=galleria) · [停电后](https://pool-03.roomtone482.chatgpt.site/?scene=blackout) · [收场以后](https://pool-03.roomtone482.chatgpt.site/?scene=lastcall)
+
+| 站在扶梯口 | 美食庭院的巡游巨偶 |
+|:--:|:--:|
+| [![旧影院、干涸的喷泉和停运的扶梯](docs/tideline.jpg)](https://pool-03.roomtone482.chatgpt.site/?scene=galleria) | [![约四米四高的报潮人，手里提着风灯](docs/last-call.jpg)](https://pool-03.roomtone482.chatgpt.site/?scene=lastcall) |
+
+两张均为实机画面。点右图进入，保持相机朝向约五秒，听轮子压过砖缝的声音。按 **F** 打开机灯。你随时可以走开。
+
+第一次来，建议走 [B1 东门](https://pool-03.roomtone482.chatgpt.site/?scene=passage)。穿过联络道，走到喷泉前等三路顶灯依次亮起。沿北侧橱窗找到 [一小时冲印](https://pool-03.roomtone482.chatgpt.site/?scene=photo)，在柜台前对准灯箱按 **X**。隔壁的 [唱片行](https://pool-03.roomtone482.chatgpt.site/?scene=records) 有一张试音压片。商场的两部扶梯都停了，可以步行上楼。从二层尽头的灯牌下绕进 [影院](https://pool-03.roomtone482.chatgpt.site/?scene=cinema)，按下票房的放映开关再入场。
+
+这是交班调查之外的独立线索。想把几件事连起来，请在同一次漫游里走完。上方链接会从指定机位重新进入，返回停车层后商场也会复位。**Tab → 潮汐广场** 可以看两层平面图。另有 [游艺厅](https://pool-03.roomtone482.chatgpt.site/?scene=arcade)、[白浪百货](https://pool-03.roomtone482.chatgpt.site/?scene=department) 和 [美食庭院](https://pool-03.roomtone482.chatgpt.site/?scene=foodcourt) 可自由探索。
+
+巡游巨偶「报潮人」是为奥尔德港创作的纸塑人像。商铺、旧广告、灯具、风灯、轮架、试映片与冲印照片都由程序生成。[查看场景、声音和验证方法](docs/tideline.md)
 
 ## 访客登记处 · 5.0
 
@@ -203,7 +221,7 @@ DV 会留下最多 17 张现场附照。点照片可以放大和单独保存，�
 
 在线版会核对 WebP 数据长度，并在下载或解码失败后重新请求。木纹、地毯等表面材质连续两次读取失败时，会先用内置的小图进入场馆，再在后台尝试换回原图。五张照明和阴影图需要完整数据，若重试后仍然无法读取，可用右上角「重新加载」。缺少某一种声音时，其余声音和拍摄功能仍可使用。
 
-5.0.0 离线 HTML 约 **27.01 MiB**。在线版的 13 张场景贴图、9 份声音、页面、样式与引擎原始大小合计约 **21.03 MiB**，另有约 302 KiB 的预览封面。进场前会先低优先级读取泳池底噪、脚步、滴水和变焦马达声，点击后复用同一批请求。短片、对照页与源码独立下载。进入放映页后，点击播放或选择章节才会读取视频。
+6.0.0 离线 HTML 约 **29.11 MiB**。在线版的 14 张场景贴图、9 份声音、页面、样式与引擎原始大小合计约 **22.64 MiB**，另有约 302 KiB 的预览封面。进场前会先低优先级读取泳池底噪、脚步、滴水和变焦马达声，点击后复用同一批请求。短片、对照页与源码独立下载。进入放映页后，点击播放或选择章节才会读取视频。
 
 [观看 47 秒实机短片《17 号带》](https://github.com/yulu-gm/pool-03/releases/download/v3.1.0/POOL-03-Tape-17.mp4) · 3.1 版，保留早期人物设定。
 
@@ -248,12 +266,12 @@ B1 车库北墙多了一道 **06** 号卷帘门。走近按 **X** 升起，进�
 
 ### 磁带索引
 
-按 **I** 看拍摄线索。把实体放在取景框中央约一秒，DV 会自动留下一张画面，记下地点和时间码。每种只保留第一张。点照片可单独保存，集齐后可以导出带时间码的六格合照。
+按 **I** 看拍摄线索。把实体放在取景框中央约一秒，DV 会自动留下一张画面，记下地点和时间码。每种只保留第一张。点照片可单独保存。原有的六种实体集齐后可以导出带时间码的六格合照。商场里的「报潮人」另存为加卷，独立于原来的六格计数。
 
 索引照片和月池解锁状态保存在当前浏览器的本地存储中。在线版、离线文件和其他设备不互通。清除索引照片会保留月池入口，清除浏览器站点数据则会全部移除。隐私模式下，关闭窗口后记录可能丢失。
 
 <details>
-<summary>六种实体的拍摄提示（剧透）</summary>
+<summary>实体的拍摄提示（剧透）</summary>
 
 | 实体 | 如何靠近 |
 |---|---|
@@ -263,6 +281,7 @@ B1 车库北墙多了一道 **06** 号卷帘门。走近按 **X** 升起，进�
 | 值夜人 | 按一下前台铃，稍等片刻。 |
 | 第八位 | 吹灭蜡烛，转向生日舞台。 |
 | 潜游者 | 观察天井下逆行的水纹，强光会让它下潜。 |
+| 报潮人 · 加卷 | 站在潮汐广场二层，隔着栏杆往下看。听到货梯响时，留意同层的另一端。 |
 
 </details>
 
@@ -334,6 +353,7 @@ npm run build
 |---|---|
 | `src/plan.ts` | 平面尺寸、门洞、墙体、台阶、水池、灯具和物件位置。单位为米，Y 轴向上 |
 | `src/annex.ts`、`src/towers.ts` | 车库、管道间、疏散长廊、旅馆、宴会厅、月池、中庭与循环楼梯 |
+| `src/galleria/`、`bake/galleria.mjs` | 潮汐广场两层、程序化店面、巡游巨偶、货梯调度、光照、试映和收场铃 |
 | `src/archive.ts`、`src/stacks.ts` | 卷帘门、配电箱、双向停电通道、录像资料室、磁带架和机器外壳 |
 | `src/disconnect.ts`、`src/bindery.ts`、`src/analogue.ts`、`src/workstation.ts` | 电闸机构、书架和装帧、模拟电视与录像机、值班工作站 |
 | `src/levels.ts`、`src/architecture.ts`、`src/gallery.ts`、`src/floorplan.ts` | 三个楼层的平面边界、门洞、坡道、连桥、栏杆和分层导览 |
@@ -416,6 +436,8 @@ npm run build
 
 物件近处的柔和阴影保存在 `assets/contact.webp`。移动模型、调整几何形状或改变接收阴影的表面后，运行 `npm run bake:contacts` 即可更新这张贴图。快速预览可加 `-- --draft`，每点采样 14 次，正式版为 112 次。生成代码位于 `bake/extract.ts` 与 `bake/contacts.cpp`，可使用与建筑烘焙相同的 C++20 工具链。
 
+商场单独烘焙。修改商场几何、灯位、巨偶或遮挡关系后，请在支持 Metal 光线追踪的 Mac 上执行 `npm run bake:mall`，更新 `assets/tideline.webp`。可以用 `npm run bake:mall -- --inspect` 检查图集布局。常规安装直接使用仓库内的无损图集。
+
 如果换掉八张表面材质中的任何一张，请运行 `npm run bake:previews`。FFmpeg 会在 `assets/material-mips.json` 里保存一张 256 × 256 的酒店备用图和七张 96 × 96 的基础备用图。正常加载时直接使用原图。
 
 镜头参数、混音和取景器样式改动不需要重新烘焙。改变门窗和空间布局时，还应同步检查 `src/surfaces.ts` 中的日照区域、`src/water.ts` 中的水域分配与反射接收面、`src/simulation.ts` 中的声学分区，以及 `src/main.ts` 中的落水点。
@@ -439,6 +461,8 @@ npm run build
 先运行 `npm run build`，再用 `npm run test:surfaces` 在 1120 × 840 和 640 × 480 下检查 06 入口地砖的反光、两排柜门和线槽的明暗、坡道蛛网的覆盖范围、卷门漏光随距离的变化，以及 B3 绿漆的周期性。同一组测试还会复拍 07 层门牌、188 检修走道内墙和浸水东梯的浅角度反光。对照帧与统计量保存在 `checks/surfaces-chrome/`。运行 `node tools/surface-test.mjs --webkit` 可用 WebKit 复测。
 
 `npm run test:details` 检查电闸、磁带进出、电视指示灯、前台铜铃、仪表、电梯楼层、蜡烛和淋浴滴水的状态变化，并验证局部阴影和印刷图集。
+
+`npm run test:mall` 检查巨偶与货梯各阶段的净空和连续运动，再用键盘和模拟触屏检查商场入口、分区送电、冲印、唱片、放映、停电、电话、加卷与独立入口。
 
 `npm run test:service` 在键盘与模拟触屏下测试物件、轿厢门碰撞、月池往返与解锁持久化。`npm run test:sightings` 用取景器拍完六种实体，测试单张与六格照片导出、刷新恢复、逐张回放、地图跳转、安静模式与清除索引。
 

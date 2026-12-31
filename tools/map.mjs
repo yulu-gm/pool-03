@@ -1,4 +1,19 @@
 // Export an optional floor plan from the same walls and camera bookmarks as the experience.
+import {
+  entry,
+  mallWalls,
+  flights,
+  palms,
+  trees,
+  widthOf,
+  startX,
+  CZ,
+  JOIN,
+  PORT,
+  BAY,
+  tenantOpen,
+} from '../src/galleria/plan.ts'
+import { mallMarks } from '../src/galleria/map.ts'
 import { buildPlan } from '../src/plan.ts'
 import { servicePlan, upperLabels, notes } from '../src/floorplan.ts'
 import { ramp, walls } from '../src/levels.ts'
@@ -32,7 +47,7 @@ const garage = '#bac5c2',
   rose = '#e9c7c6',
   gold = '#ebbc4c'
 const W = 1760,
-  H = 3566,
+  H = 4583,
   S = 17.02
 const X = (x) => +(80 + (x + 10) * S).toFixed(2)
 const Y = (z) => +(221 + (z + 55.96) * S).toFixed(2)
@@ -94,7 +109,7 @@ push(
     W +
     ' ' +
     H +
-    '" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif"><title>03 号池 · 夜班交接</title><desc>上方为北。A 至 S 为下层机位。楼上九个机位分列在下方两张平面图。装卸坡道与南楼梯可以步行往返。</desc>'
+    '" font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif"><title>03 号池 · 夜班交接</title><desc>上方为北。A 至 S 为下层机位。楼上九个机位分列在下方两张平面图。装卸坡道与南楼梯可以步行往返。下方附潮汐广场两层平面图。</desc>'
 )
 push(
   '<defs><pattern id="grid" width="85.1" height="85.1" x="80" y="221" patternUnits="userSpaceOnUse"><path d="M85.1 0H0V85.1" fill="none" stroke="#264d49" stroke-opacity=".14" stroke-width="1.2"/></pattern><pattern id="high" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#d9e2e1"/><path fill="none" stroke="#a5b8b6" stroke-width="1.2" d="M0 9L9 0"/></pattern><pattern id="plant" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#344547"/><path d="M0 7L7 0" stroke="#516867" stroke-width="1.15"/></pattern></defs>'
@@ -181,6 +196,10 @@ for (const [x, z] of [
   line(X(x) + dx * 10, Y(z), X(x) + dx * 23, Y(z), dim)
   line(X(x), Y(z) + 10 * dz, X(x), Y(z) + 23 * dz, dim)
 }
+// B1 east wall, same clear width as the pair of swinging doors.
+area([JOIN - 0.34, JOIN + 0.54, CZ - PORT, CZ + PORT], garage)
+line(X(JOIN - 0.72), Y(CZ), X(JOIN + 1.28), Y(CZ), hot, 5.2)
+push('<path d="M' + X(JOIN + 1.31) + ' ' + Y(CZ) + 'l-10 -10v20z" fill="' + hot + '"/>')
 // Keep the scale clear of the north-east stacks.
 t(869, 91, 'N', 20, ink, 690, mid)
 push('<path fill="' + ink + '" d="M869 98l-14 42 14-8 14 8z"/>')
@@ -201,7 +220,7 @@ const labels = [
   ['办公区 · 长廊', '听到拖拽声，先停下来。'],
   ['01 号池 · 高台', '尽头的台阶可以走上去。'],
   ['浸水办公区', '沿着水里的柱廊走。'],
-  ['B1 · 地下停车层', '留意停车位旁的方柱。'],
+  ['B1 · 地下停车层', '东墙通往潮汐广场，详见末页。'],
   ['02 · 管道间', 'P–02 回流泵在蒸汽阀旁。'],
   ['05 · 客房走廊', '看清门牌，再找出去的路。'],
   ['05 · 旅馆大堂', '前台对面是电梯，按 X 叫梯。'],
@@ -308,8 +327,102 @@ t(785, 3301, '沿 188 中庭返回', 25, ink, 670)
 t(785, 3346, '设备走廊的西端有两道门，隔着中庭能看到另一侧的窗户。', 22, dim)
 t(785, 3386, '从连桥回到走廊，向东走到南楼梯。下两层即是 05 层客房。', 22, dim)
 line(77, 3468, 1682, 3468, ink, 1.8)
-t(77, 3510, 'PORT ALDER    /    POOL 03', 18, dim, 610, 'letter-spacing="3"')
-t(1682, 3510, '场馆导览     03.20', 18, dim, 600, right + ' letter-spacing="3"')
+t(77, 3526, '潮汐广场', 37, ink, 670)
+t(1682, 3523, 'B1   /   EAST      •      TIDELINE   MALL', 20, dim, 610, right + ' letter-spacing="3"')
+line(77, 3555, 1682, 3555, ink, 1.4)
+line(871, 3581, 871, 4270, '#a4b5af', 1.3)
+for (const f of [0, 1]) {
+  const left = f ? 909 : 77,
+    rightEdge = f ? 1682 : 833
+  const first = f ? -22 : startX,
+    s = (rightEdge - left) / (38 - first)
+  const u = (x) => +(left + (x - first) * s).toFixed(2)
+  const v = (z) => +(3942 + z * s).toFixed(2)
+  const fill = ([x, X, z, Z], c) =>
+    rect(u(x), v(z), Math.max(1.7, +((X - x) * s).toFixed(2)), Math.max(1.7, +((Z - z) * s).toFixed(2)), c)
+  const label = (x, z, name, color = ink, size = 18) => {
+    const w = name.length * size + 16
+    rect(u(x) - w * 0.5, v(z) - 14, w, 28, page, 'rx="2"')
+    t(u(x), v(z) + 6, name, size, color, 660, mid)
+  }
+  t(left, 3615, f ? '二层　回廊与影院' : '一层　喷泉大厅', 29, ink, 680)
+  t(rightEdge, 3615, f ? '+ 5.20 m' : '± 0.00 m', 22, dim, 610, right)
+  if (!f) for (const r of entry) fill(r, garage)
+  for (const s of [-1, 1])
+    for (let i = -2; i <= 2; i++) {
+      if (tenantOpen(f, s, i)) continue
+      const x = (i - 0.5) * BAY
+      rect(
+        u(x),
+        v(s === 1 ? 13 : -21),
+        u(x + BAY) - u(x),
+        v(8) - v(0),
+        '#e6e4dc',
+        'stroke="#b7b8ae" stroke-width="1.6"'
+      )
+      line(u(x + 0.9), v(s * 14), u(x + BAY - 0.9), v(s * 20), '#c7c5bc', 1.5)
+    }
+  fill([-22, 22, -13, 13], tile)
+  fill([22, 38, -13, 13], f ? rose : paper)
+  if (f) {
+    fill([-13.2, 13.2, -21, -13], velvet)
+    fill([-16, 16, -7.4, 7.4], 'url(#high)')
+    label(0.2, 0, '中庭上空', dim)
+  } else {
+    fill([-13.2, -4.4, -21, -13], velvet)
+    fill([4.4, 13.2, -21, -13], velvet)
+    fill([4.4, 13.2, 13, 21], paper)
+  }
+  for (const r of mallWalls[f]) fill(r, stone)
+  for (const r of flights) {
+    const x = r.side > 0 ? r.lo : -r.hi
+    fill([x, x + r.hi - r.lo, r.v - r.half, r.v + r.half], '#bc8655')
+    for (let i = 0; i < r.steps; i++) {
+      const at = x + i * widthOf(r) + (i >= r.steps / 2 ? r.landing : 0)
+      line(u(at), v(r.v - r.half), u(at), v(r.v + r.half), page, 1)
+    }
+    if (r.side > 0) label(10.8, r.v, '东梯', ink, 16)
+    else if (!f) label(-10.8, r.v, '扶梯', ink, 16)
+  }
+  for (const [x, z] of f ? trees : palms) circle(u(x), v(z), s * 0.82, '#62856e')
+  if (!f) {
+    circle(u(0), v(0), s * 2.8, '#578283')
+    circle(u(0), v(0), s * 1.1, tile)
+    line(u(-36.5), v(4), u(-36.5), v(9.6), dim, 1.62)
+    circle(u(-36.5), v(4), 4.7, hot)
+    label(-36.5, 11, '西门电话', dim, 17)
+  }
+  for (const [x, z, level, name] of mallMarks) {
+    if (level === f) label(name === '喷泉大厅' ? -7.46 : x, z, name)
+  }
+  for (const [x, z, mark] of f
+    ? [[23.38, 0, '映']]
+    : [
+        [-8.8, -14.02, '灯'],
+        [8.1, -19.52, '针'],
+      ]) {
+    circle(u(x), v(z), 12, gold, 'stroke="' + ink + '" stroke-width="1.5"')
+    t(u(x), v(z) + 5.1, mark, 14.3, ink, 690, mid)
+  }
+  rect(left, 4240, s * 5, 6, ink)
+  rect(left + s * 5, 4240, s * 5, 6, garage)
+  t(left + 10 * s + 15, 4250, '10 m', 17, dim, 610)
+  t(rightEdge, 4251, f ? '此层货梯仅供运货' : '灰色斜线标出停业店面', 18, dim, 530, right)
+}
+line(77, 4301, 1682, 4301, '#a4b5af', 1.5)
+for (const [i, [title, first, second]] of [
+  ['停车层东门', '从 H 点向东，穿过双扇门。', '沿联络道拐两次弯，等大厅来电。'],
+  ['北侧店铺', '冲印店的灯箱和唱片行的唱针', '都可以按 X 操作。沿扶梯上二楼。'],
+  ['影院试映', '从灯牌两侧进入，留意票房的开关。', '沿东梯下楼，回到西门的公用电话旁。'],
+].entries()) {
+  const x = 77 + i * 555
+  t(x, 4354, title, 24, ink, 670)
+  t(x, 4396, first, 20, dim)
+  t(x, 4430, second, 20, dim)
+}
+line(77, 4485, 1682, 4485, ink, 1.8)
+t(77, 4527, 'PORT ALDER    /    POOL 03', 18, dim, 610, 'letter-spacing="3"')
+t(1682, 4527, '场馆导览     06.00', 18, dim, 600, right + ' letter-spacing="3"')
 push('</svg>')
 mkdirSync('docs', { recursive: true })
 mkdirSync('dist', { recursive: true })
