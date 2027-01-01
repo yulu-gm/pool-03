@@ -159,7 +159,7 @@ vec3 reflection(vec3 p,vec3 v,float mip){
     vec3 span=(sign(dir)*shopHalf-q)/dir;
     vec3 offset=vec3(shopAt.x==8.8?-1.364:0.,0.,shopAt.x==24.?4.29:0.);
     vec3 bounce=q+v*max(.0,min(span.x,min(span.y,span.z)))-offset;
-    return textureCube(tShop,bounce,max(.0,mip-.75)).rgb;
+    return textureLod(tShop,bounce,max(.0,mip-.75)).rgb;
   }
   if(p.x< -22.)return vec3(.039,.041,.032);
   vec3 hit=(mix(vec3(-22.,0.,-13.),vec3(22.,10.45,13.),step(vec3(0.),v))-p)/dir;
@@ -168,7 +168,7 @@ vec3 reflection(vec3 p,vec3 v,float mip){
   if(v.y>0. && projected.x<15.28 && projected.y<6.67) hit.y=(17.76-p.y)/dir.y;
   float inside=min(hit.x,min(hit.y,hit.z));
   vec3 fromProbe=p+v*max(.0,inside)-vec3(0.,3.31,0.);
-  return textureCube(tCourt,fromProbe,mip).rgb;
+  return textureLod(tCourt,fromProbe,mip).rgb;
 }
 float shadowGather(highp sampler2DShadow depth,vec3 q,float r) {
   if(any(greaterThan(abs(q-.5),vec3(.495))))return 1.;
@@ -221,7 +221,7 @@ void main(){
   vec3 lux=lit.z<-.5?vec3(0.):lit;
   if(lit.z<-.5&&lit.x>0.){
     vec2 xy=lit.xy/vec2(textureSize(tMallLight,0));
-    lux=(exp2(texture2D(tMallLight,xy).rgb*9.)-1.)*.03125;
+    lux=(exp2(textureLod(tMallLight,xy,0.).rgb*9.)-1.)*.03125;
   }
   float loss=offGrid();
   float powered=1.-loss;
@@ -658,12 +658,19 @@ ${planting}
   }
   vec3 c=col*(lux0+bulb(n))+varnish+veneer;
   if(m==22) c*=.731;
-  if(gloss>0. && probeBake<.5){
-    vec3 incoming=reflection(p,reflect(-v,n),m==3||m==32?1.78:2.85);
-    if(m==69)incoming/=1.+.74*incoming;
-    if(m==65||m==42)incoming/=1.+8.61*incoming;
-    float ambient=clamp(dot(lux0,vec3(.33))*.92+.045,.03,1.);
-    c+=incoming*mix(1.,.012+backup*.278,loss)*(gloss*(.64+rim*2.41)*sqrt(ambient))*mix(vec3(1.),sqrt(col),m==3?.72:.21);
+  // Floor wax and glossy objects use the same projected ray. Keep a single
+  // probe lookup site so the driver need not inline both projection trees.
+${floorVeil}
+  if((gloss>0. || probeWeight>0.) && probeBake<.5){
+    float mip=probeWeight>0.?3.12+1.65*finish:(m==3||m==32?1.78:2.85);
+    vec3 incoming=reflection(p,reflect(-v,n),mip);
+    if(probeWeight>0.) c+=min(incoming,vec3(.587))*probeWeight;
+    else {
+      if(m==69)incoming/=1.+.74*incoming;
+      if(m==65||m==42)incoming/=1.+8.61*incoming;
+      float ambient=clamp(dot(lux0,vec3(.33))*.92+.045,.03,1.);
+      c+=incoming*mix(1.,.012+backup*.278,loss)*(gloss*(.64+rim*2.41)*sqrt(ambient))*mix(vec3(1.),sqrt(col),m==3?.72:.21);
+    }
   }
   if(m==69)c*=finish;
   if(develop.y>0.&&develop.w<.5&&p.x>26.13&&p.y>5.2&&abs(p.z)<10.63){
@@ -671,7 +678,6 @@ ${planting}
     c+=col*vec3(.721,.813,.787)*spill*sat(n.x+.27)*(.92+.103*sin(time*43.53));
   }
 ${marketVeil}
-${floorVeil}
   gl_FragColor=vec4(transmission(max(c,vec3(0.)),dist,p),coverage);
 }
 `

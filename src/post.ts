@@ -75,7 +75,7 @@ void main(){
     vec3 point=a+spacing*jitter;
     for(int i=0;i<39;i++){
       if(i>=steps)break;
-      fog+=texture(tSun,point);
+      fog+=textureLod(tSun,point,0.);
       point+=spacing;
     }
     fog*=L*length(ray)*wet*mist*(1.-smoothstep(18.8,22.1,eye.x))/float(steps);
@@ -125,7 +125,7 @@ vec2 atmosphere(vec2 st,float z,vec2 px){
   float w=1.;
   for(int j=0;j<4;j++){
     vec2 dir=vec2((j==0||j==1)?-1.:1.,(j==0||j==3)?1.:-1.);
-    vec3 nearby=texture2D(tAir,st+dir*px*1.51).rgb;
+    vec3 nearby=textureLod(tAir,st+dir*px*1.51,0.).rgb;
     float k=.98/(1.+abs(nearby.z*64.-z)*8.);
     val+=nearby.xy*k;
     w+=k;
@@ -464,8 +464,8 @@ void main(){
        if(i>count)break;
        float r=(float(i)-.45)/float(count);
        vec2 stepUV=flow*(r*.5);
-       vec3 a=texture2D(source,v+stepUV).rgb;
-       vec3 b=texture2D(source,v-stepUV).rgb;
+       vec3 a=textureLod(source,v+stepUV,0.).rgb;
+       vec3 b=textureLod(source,v-stepUV,0.).rgb;
        float profile=1.-.94*r*r;
        vec3 sensitivity=vec3(.096,.285,.043);
        float wa=profile/(1.+dot(sensitivity,a)),wb=profile/(1.+dot(sensitivity,b));
@@ -490,7 +490,7 @@ void main(){
      vec3 ring=vec3(0.);
      for(int i=0;i<8;i++){
        vec2 o=ray*pitch*coc*sqrt((float(i)+.48)*.125);
-       ring+=texture2D(blur0,v+o).rgb;
+       ring+=textureLod(blur0,v+o,0.).rgb;
        ray=mat2(-.73737,.67549,-.67549,-.73737)*ray;
      }
      c=mix(c,ring*.125,.966*smoothstep(.53,2.,coc));

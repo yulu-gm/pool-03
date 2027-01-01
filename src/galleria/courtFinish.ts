@@ -349,9 +349,9 @@ export const courtFloor = /* glsl */ `
       water*=1.-.732*cracked*sat(fissure);
       vec2 wave=.0019*granules.xy+.0031*normalMap;
       if(probeBake<.5&&min(offsets.x,offsets.y)<.573){
-        int spot=offsets.y<offsets.x?1:0;
-        vec2 offset=xz-roofDrops[spot].xy;
-        float radius=offsets[spot],age=roofDrops[spot].z;
+        vec3 drop=offsets.y<offsets.x?roofDrops[1]:roofDrops[0];
+        vec2 offset=xz-drop.xy;
+        float radius=min(offsets.x,offsets.y),age=drop.z;
         float ds=radius-.504*age;
         float start=smoothstep(.0,.039,age),atten=1.-smoothstep(.034,.829,age);
         float crest=exp(-278.*ds*ds)*start*atten*atten;
@@ -369,6 +369,7 @@ export const courtFloor = /* glsl */ `
 // across the void, switch continuously to the projected court probe.
 // Its wide kernel describes the haze in the wax, not a second mirror.
 export const floorVeil = /* glsl */ `
+  float probeWeight=0.;
   if(mirror<.5 && probeBake<.5 && trim>0. && develop.w<.5){
     float live=abs(mirrorHeight-P.y)<.013 ? floorMirror : 0.;
     vec3 image=vec3(0.);
@@ -393,13 +394,12 @@ export const floorVeil = /* glsl */ `
     }
     if(live<.999 && m==2){
       vec3 bounce=reflect(-v,n);
-      vec3 room=reflection(p,bounce,3.12+1.65*finish);
       vec2 landing=p.xz+(4.742-p.y)*bounce.xz/max(.05,bounce.y);
       float clipped=smoothstep(7.16,7.81,abs(landing.y))+
                     smoothstep(15.7,16.42,abs(landing.x));
       float aperture=p.y<1.?mix(1.,.17,sat(clipped)):1.;
       float standby=mix(1.,.038,loss);
-      c+=min(room,vec3(.587))*trim*(1.-live)*aperture*standby;
+      probeWeight=trim*(1.-live)*aperture*standby;
     }
   }
 `

@@ -19,10 +19,10 @@ export function gallery(
   mobile: boolean,
   type: T.TextureDataType
 ) {
-  const source = light.image as HTMLImageElement
+  const source = light.image as HTMLImageElement | ImageBitmap
   // Data URIs can signal load before the compressed pixels are ready.
   // Start decoding now, well ahead of a walk through the connecting doors.
-  if (typeof source.decode === 'function') void source.decode().catch(() => {})
+  if ('decode' in source) void source.decode().catch(() => {})
   const scene = new T.Scene()
   const model = new T.Group()
   model.position.set(CX, 0, CZ)
@@ -122,6 +122,7 @@ export function gallery(
   Object.assign(uniforms, { drape: { value: actor.drape.offset }, patches: { value: actor.patches } })
   let shadows: ReturnType<typeof sunOcclusion>
   let pendingUpload = false
+  let synchronous = false
   let cinema: ReturnType<typeof booth> | undefined
   const gate: { light: boolean; age: number; queued: boolean } = { light: false, age: -1, queued: false }
   function playback(light: boolean, age: number, queued: boolean, record = -1, outage = 0, arrival = 12) {
@@ -144,6 +145,44 @@ export function gallery(
     uniforms.sculptureY.value = lift.height
     const p = actor.base.position
     uniforms.tide.value.set(p.x, p.z, actor.base.rotation.y, +actor.base.visible)
+  }
+  // Allocate just once. A single full WebP upload can stall the render thread
+  // for several frames. Keep the original texture as the restoration source.
+  let generation = 0
+  function* uploadLight() {
+    const band = document.createElement('canvas')
+    band.width = source.width
+    band.height = 256
+    const ctx = band.getContext('2d', { alpha: false })
+    if (!ctx) {
+      renderer.initTexture(light)
+      return
+    }
+    const strip = new T.CanvasTexture(band)
+    const dest = new T.Vector2()
+    try {
+      for (;;) {
+        const current = generation
+        light.source.dataReady = false
+        try {
+          renderer.initTexture(light)
+        } finally {
+          light.source.dataReady = true
+        }
+        yield
+        for (let y = 0; y < source.height && current === generation; y += 256) {
+          const h = Math.min(256, source.height - y)
+          if (band.height !== h) band.height = h
+          ctx.drawImage(source, 0, y, source.width, h, 0, 0, source.width, h)
+          renderer.copyTextureToTexture(strip, light, null, dest.set(0, y))
+          yield
+        }
+        if (generation === current) break
+      }
+    } finally {
+      strip.dispose()
+      band.width = band.height = 1
+    }
   }
   function* prepare() {
     target = model
@@ -168,10 +207,32 @@ export function gallery(
     // Keep the mall's GPU allocations out of the pool pre-roll.
     pendingUpload = true
     yield
+    yield* uploadLight()
     renderer.initTexture(paper)
     yield
-    renderer.initTexture(light)
-    yield
+    const preview = new T.PerspectiveCamera()
+    let pending = 0
+    const started = performance.now()
+    const device = generation
+    for (const variant of [solid, foliage, glass]) {
+      const sample = order.find(({ mesh }) => mesh.material === variant)
+      if (!sample) continue
+      const saved = renderer.getRenderTarget()
+      try {
+        renderer.setRenderTarget(probe)
+        pending++
+        const finish = () => {
+          pending--
+        }
+        void renderer.compileAsync(sample.mesh, preview, scene).then(finish, finish)
+      } finally {
+        renderer.setRenderTarget(saved)
+      }
+      yield
+    }
+    // Poll indirectly through Three's KHR_parallel_shader_compile support.
+    // A lost device or a driver that never signals completion cannot hold boot.
+    while (!synchronous && pending && generation === device && performance.now() - started < 8000) yield
     scene.visible = true
     shadows = sunOcclusion(renderer, scene, model, actor, mobile)
     Object.assign(uniforms, shadows.uniforms)
@@ -206,6 +267,7 @@ export function gallery(
   // textures need another exposure. Defer this until the court is visible.
   let dirty = false
   function invalidate() {
+    generation++
     if (!cinema) return
     selectShop.invalidate()
     cinema.invalidate()
@@ -240,7 +302,14 @@ export function gallery(
       // From the offices there are several rooms before the first sight
       // of this wing. For direct scene links, finish before the first frame.
       if (open) {
-        while (!sequence.next().done) {}
+        // Only an out-of-band camera cut (e.g. the offline frame exporter)
+        // can arrive here without passing through the entry scheduler.
+        synchronous = true
+        try {
+          while (!sequence.next().done) {}
+        } finally {
+          synchronous = false
+        }
       } else if (p.x > 17.3 && p.z < 22) sequence.next()
     }
     scene.visible = open
@@ -327,5 +396,19 @@ export function gallery(
   function preflight() {
     if (!cinema && !pendingUpload) sequence.next()
   }
-  return { scene, view, actor, playback, cull, preflight, hoist, invalidate, polish: silver.reflect }
+  function prepareEntry() {
+    return !!cinema || sequence.next().done
+  }
+  return {
+    scene,
+    view,
+    actor,
+    playback,
+    cull,
+    preflight,
+    prepareEntry,
+    hoist,
+    invalidate,
+    polish: silver.reflect,
+  }
 }

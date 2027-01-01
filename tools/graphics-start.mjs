@@ -10,6 +10,34 @@ async function visit(scenario) {
     scenario === 'high' ? { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0' } : {}
   )
   await p.addInitScript((scenario) => {
+    if (scenario === 'strip') {
+      // Drop the device midway through the mall light chart, before the first view.
+      const proto = WebGL2RenderingContext.prototype
+      const copy = proto.texSubImage2D
+      window.bands = []
+      proto.texSubImage2D = function (...args) {
+        const result = copy.apply(this, args)
+        const source = args.at(-1)
+        if (
+          this.canvas.id === 'view' &&
+          source instanceof HTMLCanvasElement &&
+          source.width === 4096 &&
+          source.height <= 256
+        ) {
+          bands.push([args[3], source.height])
+          if (bands.length === 4) {
+            const ext = this.getExtension('WEBGL_lose_context')
+            this.canvas.addEventListener(
+              'webglcontextlost',
+              () => setTimeout(() => ext.restoreContext(), 300),
+              { once: true }
+            )
+            ext.loseContext()
+          }
+        }
+        return result
+      }
+    }
     if (scenario === 'overlap') {
       const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')
       Object.defineProperty(HTMLImageElement.prototype, 'src', {
@@ -65,6 +93,17 @@ try {
   assert.match(await overlap.locator('#load-text').textContent(), /场馆材质下载或解码失败/)
   await overlap.locator('#boot.failed #reload').waitFor()
   await overlap.close()
+  const strip = await visit('strip')
+  await intro(strip)
+  const bands = await strip.evaluate(() => window.bands)
+  assert.equal(bands.length, 16)
+  assert.deepEqual(
+    bands.slice(4),
+    Array.from({ length: 12 }, (_, i) => [i * 256, Math.min(256, 3018 - i * 256)])
+  )
+  assert.equal(await strip.evaluate(() => engine.renderer.getContext().getError()), 0)
+  await strip.close()
+  console.log('Partial light upload discarded and rebuilt after context loss')
   const p = await visit('high')
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))

@@ -238,12 +238,32 @@ async function boot() {
         )
     }),
   ])
-  if (lost) {
-    // No player to resume yet. Do not abandon boot if loss happened while fetching.
-    await new Promise<void>((resolve) => {
-      restoreView = resolve
-    })
-    restoreView = undefined
+  const interrupted = interruptedTake()
+  const entry = interrupted?.pose ?? feature?.pose
+  const needsMall = (x: number, z: number, deck = 0) =>
+    x > JOIN - 0.25 || (x > 31 && z < 5.7 && z > -30.46 && !deck)
+  const directMall = entry && needsMall(entry[0], entry[1], entry[4])
+  const programs = engine.prepareCamera()
+  let step = 0
+  let preparedAt = lossId
+  // No gameplay or input handlers until every required startup pass is ready.
+  for (;;) {
+    if (lost || engine.renderer.getContext().isContextLost()) {
+      await new Promise<void>((resolve) => {
+        restoreView = resolve
+      })
+      restoreView = undefined
+    }
+    if (preparedAt !== lossId) {
+      engine.restoreGraphics()
+      preparedAt = lossId
+    }
+    if (!programs.next().done) {
+      $('load-text').textContent = '正在准备摄像机　' + ++step + ' / 5'
+    } else if (directMall && !engine.mall.prepareEntry()) {
+      $('load-text').textContent = '正在准备商场光照…'
+    } else break
+    await new Promise(requestAnimationFrame)
   }
   phase = '初始化场景'
   const { camera } = engine
@@ -387,8 +407,21 @@ async function boot() {
     times = []
     grace = performance.now() + 2000
   }
+  let overloaded = 0
   function monitor(s: number) {
     if (!auto || mode !== 'live' || performance.now() < grace || record.live() || testing) return
+    // The normal median needs 125 frames. At very low FPS react sooner,
+    // but never resize the recorder for a single late frame or a tab switch.
+    overloaded = s > 0.082 ? overloaded + 1 : 0
+    if (overloaded >= 6 && quality > 0) {
+      overloaded = 0
+      quality--
+      sizeFactor = [0.61, 0.815][quality]
+      engine.setQuality(quality, sizeFactor)
+      times = []
+      grace = performance.now() + 4000
+      return
+    }
     times.push(s)
     if (times.length < 125) return
     times.sort((a, b) => a - b)
@@ -479,9 +512,12 @@ async function boot() {
     walker.clearZoom()
     $('zoom-button').innerText = '1×'
   }
+  let enteringMall = false
+  let waitingForMall = false
   function go(i: number, near = false, spot?: readonly number[]) {
     const t = spot || (near ? handoff.approach() || shots[i] : shots[i] || shots[0])
     const before = walker.position()
+    enteringMall = needsMall(t[0], t[1], t[4])
     walker.moveTo(t[0], t[1], t[2], t[3], t[4] || 0)
     if (before.x < JOIN || t[0] < JOIN) tidal.reset()
     estate.reset()
@@ -616,14 +652,19 @@ async function boot() {
     if (document.hidden) pause()
     last = 0
   })
+  let resizeTimer = 0
   window.addEventListener('resize', () => {
     if (lost) return
     mouse.reset()
     mouseGrip = false
     aimId = -1
-    engine.resize(sizeFactor)
+    clearTimeout(resizeTimer)
     grace = performance.now() + 2000
-    if (mode === 'paused') drawView(0)
+    resizeTimer = window.setTimeout(() => {
+      if (lost || engine.renderer.getContext().isContextLost()) return
+      engine.resize(sizeFactor)
+      if (mode === 'paused') drawView(0)
+    }, 100)
   })
   window.addEventListener('keydown', (e) => {
     if (lost || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
@@ -1020,6 +1061,16 @@ async function boot() {
     const raw = last === 0 ? 1 / 60 : Math.max(0, (ms - last) / 1000),
       dt = Math.min(0.094, raw)
     last = ms
+    if (enteringMall) {
+      if (!engine.mall.prepareEntry()) {
+        if (!waitingForMall) text('正在准备商场画面…')
+        waitingForMall = true
+        return
+      }
+      enteringMall = false
+      if (waitingForMall) $('status').classList.remove('up')
+      waitingForMall = false
+    }
     time += dt
     if (mode === 'live') {
       monitor(raw)
@@ -1103,7 +1154,6 @@ async function boot() {
       handoff,
     })
   }
-  const interrupted = interruptedTake()
   if (interrupted) {
     go(0, false, interrupted.pose)
     duration = interrupted.duration

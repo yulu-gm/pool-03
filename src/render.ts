@@ -163,13 +163,17 @@ export async function createRenderer(
   }
   async function bitmap(path: string): Promise<T.Texture> {
     return withDeadline(async (signal, arm) => {
-      if (path.startsWith('data:')) return loader.loadAsync(path)
-      const file = await downloadTexture(path, signal, arm, received)
+      const chart = path === tideline && typeof createImageBitmap === 'function'
+      const inline = path.startsWith('data:')
+      if (inline && !chart) return loader.loadAsync(path)
+      const file = inline
+        ? await (await fetch(path, { signal })).blob()
+        : await downloadTexture(path, signal, arm, received)
       arm(15000)
-      return decodeWebP(file, signal)
+      return decodeWebP(file, signal, chart)
     })
   }
-  async function decodeWebP(file: Blob, signal: AbortSignal) {
+  async function decodeWebP(file: Blob, signal: AbortSignal, chart: boolean) {
     if (file.size < 20) throw new TextureLoadError()
     const head = new DataView(await file.slice(0, 12).arrayBuffer())
     if (
@@ -179,6 +183,23 @@ export async function createRenderer(
     )
       throw new TextureLoadError()
     if (signal.aborted) throw new TextureLoadError()
+    // Decode the light chart directly from compressed bytes. Converting a
+    // cached HTMLImageElement at the doorway can synchronously decode it again.
+    if (chart) {
+      try {
+        const image = await createImageBitmap(file)
+        if (signal.aborted) {
+          image.close()
+          throw new TextureLoadError()
+        }
+        const texture = new T.Texture(image)
+        texture.needsUpdate = true
+        return texture
+      } catch (error) {
+        if (signal.aborted) throw error
+        // Older browsers can still decode WebP through the DOM loader.
+      }
+    }
     const local = URL.createObjectURL(file)
     const release = () => URL.revokeObjectURL(local)
     signal.addEventListener('abort', release, { once: true })
@@ -909,6 +930,23 @@ export async function createRenderer(
   }
   // Three recreates its GL state and uploads CPU-backed resources on demand.
   // Render targets have no CPU pixels. Re-expose only their static contents.
+  // Use a tiny offscreen target for the same linear output variant as
+  // the main passes. Let parallel drivers link between animation frames.
+  function* prepareCamera() {
+    for (const m of [fog, mix, meter, film, decode]) {
+      const saved = renderer.getRenderTarget()
+      const material = quad.material
+      try {
+        renderer.setRenderTarget(m === decode || (m === film && !video.value) ? null : levels[0])
+        quad.material = m
+        renderer.compile(quad, quadCam)
+      } finally {
+        quad.material = material
+        renderer.setRenderTarget(saved)
+      }
+      yield
+    }
+  }
   function restoreGraphics() {
     renderer.resetState()
     renderer.setRenderTarget(null)
@@ -937,6 +975,7 @@ export async function createRenderer(
     }
   }
   return {
+    prepareCamera,
     restoreGraphics,
     camera,
     renderer,
