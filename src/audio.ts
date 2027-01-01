@@ -2,6 +2,7 @@ import { floorSound, type MallFoley } from './galleria/sound'
 import airshaft from '../assets/plant.mp3?inline'
 import carpeted from '../assets/clock.mp3?inline'
 import shore from '../assets/sea.mp3?inline'
+import trolley from '../assets/casters.mp3?inline'
 import noises from '../assets/calls.mp3?inline'
 import times from './calls.json'
 import { surroundings, fade } from './transfer'
@@ -465,6 +466,7 @@ export function soundStage(plan: Plan) {
       connect(airshaft, loop(fan)),
       connect(carpeted, loop(hall)),
       connect(shore, loop(sea)),
+      connect(trolley, (b) => mall?.install(b)),
       connect(noises, (b) => {
         calls = b
         vapour = emit('steam', 40.29, 17.73, 0, 0.78, 0.3, 4.68, true)

@@ -49,6 +49,8 @@ const js = (await packText(result.outputFiles[0].text)).replaceAll(/<\/script/gi
 const credits = [
   '03 号池   /   POOL 03',
   'Environment, light transport solver and shaders created for this project.',
+  'The Rolling Giant is a procedural adaptation of the puppet seen in Kane Pixels’ The Oldest View.',
+  'No frames, models or audio from the films are included.',
   'Location sound effects, ambience and the fictional investigator’s synthetic voice created with Sound.',
   'The inspector, city, facility and incident are fictional. No camera or microphone input is used.',
   'CC0 material maps supplied by Poly Haven',

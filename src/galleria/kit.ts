@@ -44,11 +44,24 @@ export const k = {
   crt: 36,
   fibre: 37,
   gesso: 38,
-  wick: 39,
+  vitreous: 39,
   twill: 40,
   drum: 41,
   comb: 42,
   belt: 43,
+  foil: 44,
+  flower: 45,
+  badge: 46,
+  lid: 47,
+  mouth: 48,
+  chickenWire: 49,
+  mulch: 50,
+  sword: 51,
+  palm: 52,
+  fig: 53,
+  skirt: 54,
+  backup: 55,
+  laminate: 56,
 } as const
 export type Kind = number
 export const plus = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
@@ -209,9 +222,9 @@ export class Joinery {
     let n = unit(cross(u, v))
     if (!dot(n, n)) n = unit(cross(sub(c1, p), v))
     const transparent = m === k.glass
-    // Security lattice is open to light and composited after the
-    // window. The metal strands still get their own irradiance chart.
-    const q = transparent || m === k.grille ? this.glass : this.q
+    // Light passes through the lattice and the shallow puddles, so both
+    // share the glass batch. Each still has its own irradiance chart.
+    const q = transparent || m === k.grille || m === k.water ? this.glass : this.q
     const i = q.pos.length / 3
     const [r, g, h] = scale(colour(col), energy)
     const U = hypot(...u),

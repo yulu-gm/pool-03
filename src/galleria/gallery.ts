@@ -112,6 +112,7 @@ export function gallery(
     return target
   })
   rig.add(actor.base)
+  Object.assign(uniforms, { drape: { value: actor.drape.offset }, patches: { value: actor.patches } })
   let shadows: ReturnType<typeof sunOcclusion>
   let cinema: ReturnType<typeof booth> | undefined
   const gate: { light: boolean; age: number; queued: boolean } = { light: false, age: -1, queued: false }
@@ -131,6 +132,7 @@ export function gallery(
     Object.assign(lift, { height, gap, level, transfer })
   }
   function motion() {
+    actor.contact()
     uniforms.sculptureY.value = lift.height
     const p = actor.base.position
     uniforms.tide.value.set(p.x, p.z, actor.base.rotation.y, +actor.base.visible)
@@ -161,7 +163,7 @@ export function gallery(
     renderer.initTexture(light)
     yield
     scene.visible = true
-    shadows = sunOcclusion(renderer, scene, model, actor.base, mobile)
+    shadows = sunOcclusion(renderer, scene, model, actor, mobile)
     Object.assign(uniforms, shadows.uniforms)
     cinema = booth(renderer, scene, actor, shadows, uniforms, mobile, type)
     motion()

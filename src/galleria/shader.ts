@@ -1,5 +1,18 @@
+import { axle, wheelX } from './parade/shroud'
+import { paperMotion } from './parade/motion'
+import { figureFinish } from './parade/finish'
 import { lampVisibility } from '../fieldlight'
 import { returnRun } from './plan'
+import {
+  courtAir,
+  diffuser,
+  courtFloor,
+  floorVeil,
+  displayGlass,
+  basinSurface,
+  floatStone,
+  planting,
+} from './courtFinish'
 const tracks = returnRun
   .slice(1)
   .map(([x, z], i) => {
@@ -13,6 +26,7 @@ const tracks = returnRun
 export const mallVert = /* glsl */ `
 attribute vec4 paper;
 attribute vec2 chart;
+${paperMotion}
 uniform sampler2D tMallLight;
 varying vec4 paint;
 centroid varying vec3 P,N,lit;
@@ -39,7 +53,7 @@ vec3 volume(vec3 p,vec3 n){
 }
 vec3 fetchLux(ivec2 xy){return (exp2(texelFetch(tMallLight,xy,0).rgb*9.)-1.)*.03125;}
 void main(){
-  vec4 p=modelMatrix*vec4(position,1.);
+  vec4 p=modelMatrix*vec4(lag(position,uv,paper.w),1.);
   P=p.xyz;
   N=mat3(modelMatrix)*normal;
   paint=paper;st=uv;original=position;
@@ -51,6 +65,11 @@ void main(){
   }
   lit=chart.x<0.?fetchLux(ivec2(abs(chart))):vec3(chart,-1.);
   gl_Position=projectionMatrix*viewMatrix*p;
+  // A few mm of relief on painted sign faces fall below the camera's
+  // depth precision across the court. Bias just these applique layers,
+  // fading to physical depth at reading distance.
+  if(paper.w==16.||paper.w==17.||paper.w==28.)
+    gl_Position.z-=.00000056*gl_Position.w*smoothstep(5.,23.,gl_Position.w);
 }
 `
 
@@ -58,7 +77,7 @@ export const mallFrag =
   /* glsl */ `
 uniform float banks,sculptureY,flash,time,quality,mirror,mirrorHeight,floorMirror,probeBake,groove,houseLoss;
 uniform vec3 beamOrigin,beamDir;
-uniform vec4 tide,develop,firstCard,lastCard;
+uniform vec4 tide,develop,firstCard,lastCard,badgeCard,patches[2];
 
 uniform sampler2D tProof,tFilm;
 uniform sampler2D tMallLight,tLetter,tMirror,tField,tWalnut,tPaint,tSteel,tPile,tDamage;
@@ -102,8 +121,8 @@ float casterMark(vec2 p,vec2 a,vec2 b,float phase){
   vec2 up=v/len;
   float x=dot(p-a,up),y=dot(p-a,vec2(up.y,-up.x));
   float fade=smoothstep(0.,.38,min(x,len-x));
-  float groove=abs(abs(y+.027*sin(1.32*x+phase))-.62);
-  float tread=.64+.28*cos(8.065*x+phase);
+  float groove=abs(abs(y+.027*sin(1.32*x+phase))-${wheelX.toFixed(3)});
+  float tread=.64+.28*cos(${(1 / axle).toFixed(3)}*x+phase);
   return fade*tread*(.42*aa(groove,.034)+.36*aa(abs(groove-.023),.009)+.21*aa(groove,.093));
 }
 float edge(float x){return abs(fract(x+.5)-.5);}
@@ -122,13 +141,7 @@ vec3 bulb(vec3 n){
   float pat=1.6*exp(-r*10.)+5.8*exp(-r*79.)+.7*exp(-sq((r-.034)*46.));
   return vec3(1.05,1.,.825)*pat*max(0.,dot(n,l))*flash*lampShade(P,n,l,d)/(1.+.35*d*d);
 }
-vec3 transmission(vec3 color, float dist,vec3 local){
-  float d=max(0.,dist-.36);
-  float mist=(1.-exp(-.00006*d*d))*smoothstep(-36.,-16.,local.x);
-  vec3 tint=mix(vec3(.061,.063,.063),vec3(.016,.012,.01),smoothstep(21.,26.,local.x));
-  tint*=1.-offGrid()*.954;
-  return mix(color,tint,mist);
-}
+${courtAir}
 vec3 reflection(vec3 p,vec3 v,float mip){
   if(probeBake>.5) return vec3(.082);
   vec3 dir=mix(vec3(-1.),vec3(1.),step(vec3(0.),v))*max(vec3(.0001),abs(v));
@@ -178,10 +191,16 @@ void main(){
   if(sculpture&&!gl_FrontFacing)n=-n;
   vec2 q=abs(n.y)>.66?p.xz:vec2(abs(n.x)>.72?p.z:p.x,p.y);
   vec2 u=q+vec2(.147,-.253)*dot(p,abs(n));
+  // Wheels, sleeves and wood share finishes with the building. Keep
+  // the weave and scratches attached to each moving part.
+  if(sculpture){
+    q=original.xy+original.z*vec2(.635,-.477);
+    u=q;
+  }
   // Avoid stretching paint around circular columns as the normal turns.
   if(m==41)u=vec2(dot(p.xz,vec2(.798,.662)),p.y+.206*p.z);
   float facing=sat(dot(v,n)),rim=pow(1.-facing,4.);
-  float trim=0.,gloss=0.,coverage=1.;
+  float trim=0.,gloss=0.,coverage=1.,finish=.65;
   vec3 grain=number(u*.234);
   vec3 stain=number(u*.0527+vec2(.039,.54));
   float base=grain.x-.5,coarse=stain.x-.5;
@@ -197,17 +216,34 @@ void main(){
   float powered=1.-loss;
   bool theatre=p.x>22.18&&p.y>5.2;
   float backup=(p.x< -22.)?.803:theatre?.55:0.;
-  if(p.x< -18.7&&p.z>3.8&&p.y<5.)backup=.38;
-  if(p.x>18.7&&p.z>3.8&&p.y>5.)backup=.283;
+  if(p.x< -18.7&&p.z>3.8&&p.z<6.&&p.y<5.&&m!=17)backup=.38;
+  if(abs(p.x+16.503)<.18&&abs(p.z+11.716)<.18&&p.y>10.2)backup=.113;
+  if(abs(p.x+19.2)<.18&&abs(p.z+4.81)<.18&&p.y>10.2)backup=.372;
+  if(abs(p.x-21.171)<.17&&abs(p.z+3.11)<.17&&p.y<3.2)backup=.247;
+  if(abs(p.x-19.2)<.17&&abs(p.z)<.17&&p.y<5.)backup=.308;
+  if(abs(p.x+12.63)<.19&&abs(abs(p.z)-10.5)<.16&&p.y>10.2)backup=.241;
+  if(abs(abs(p.x)-8.4)<.17&&abs(abs(p.z)-7.451)<.134&&p.y>7.719)backup=.341;
+  if(p.x< -21.&&p.x>-22.&&m==17&&p.y<5.)backup=.38;
+  if(p.x>18.7&&p.x<22.18&&p.z>3.8&&p.y>9.45)backup=.283;
   if(abs(abs(p.x)-8.42)<.142&&abs(abs(p.z)-10.5)<.142&&p.x*p.z<0.)backup=.082;
   if(abs(p.z)>18.&&p.y<3.4&&p.x< -7.8&&p.z< -18.)backup=.216;
   bool inShop=abs(p.z)>13.1||p.x>22.18;
   vec3 standby=vec3(.918,.951,1.041);
   standby=mix(standby,vec3(1.169,.963,.649),smoothstep(18.,24.,p.x));
   if(p.x< -22.)standby=mix(standby,vec3(1.056,.992,.79),1.-smoothstep(-25.,-22.,p.x));
+  // The emergency solution is stored as luma. Restore the warmer
+  // temperature near the sealed-beam heads and the surviving sconces.
+  if(p.y>5.18){
+    float gang=1.-smoothstep(2.06,6.434,distance(p.xz,vec2(-.55,-10.47)));
+    vec2 wall=vec2(-9.52,8.916);
+    float jamb=1.-smoothstep(2.47,5.44,distance(vec2(p.x,abs(p.z)),wall));
+    float east=1.-smoothstep(.9,3.76,distance(p.xz,vec2(8.4,7.45)));
+    standby=mix(standby,vec3(1.565,.937,.484),max(gang,max(jamb,east)));
+  }
   // Red and blue are the two ends of the mains spectrum. Standby is
   // an independent, more finely quantized solution of the same room.
   vec3 day=vec3(lux.r,mix(lux.r,lux.g,.554),lux.g);
+  if(p.y<4.19&&p.x>22.)day.g*=1.+.064*smoothstep(22.,26.,p.x);
   // The roof grids still admit cold sky light when the ballasts trip.
   // Apply the extra gain to that solution alone, before the banks fade up.
   float court=smoothstep(-23.,-20.41,p.x)*(1.-smoothstep(20.72,22.35,p.x))*
@@ -215,15 +251,20 @@ void main(){
   standby*=1.+3.314*court;
   lux=mix(day,standby*(lux.b*.158),loss);
   if(m==18){
-    vec2 cell=fract((p.xz+vec2(.541,1.129))/vec2(.8948,1.082));
-    float panes=hash(floor((p.xz+vec2(.541,1.129))/vec2(.8948,1.082)));
-    float sky=(.907+panes*.103+base*.42+coarse*.376+.111*grit);
-    sky*=.832+.168*smoothstep(.01,.116,min(min(cell.x,cell.y),min(1.-cell.x,1.-cell.y)));
-    gl_FragColor=vec4(mix(vec3(.857,.827,.646),vec3(.0268,.0324,.0412),loss)*sky,1.);
+${diffuser}
+  }
+  if(m==55){
+    gl_FragColor=vec4(transmission(mix(col*lux,vec3(1.781,1.189,.654),loss),dist,p),1.);
     return;
   }
   if(m==15) {
     float on=mix(inShop?.46:.872,backup,loss);
+    if(p.x>22. && abs(p.y-4.156)<.002) {
+      vec2 local=fract(p.xz/vec2(1.213,.608))-.5;
+      float tube=.901-.136*cos(local.y*25.133);
+      float end=1.-smoothstep(.35,.471,abs(local.x));
+      on*=tube*(.691+.309*end+.107*grit);
+    }
     if(abs(p.x-26.451)<.005&&p.y>8.6&&abs(p.z)<.085)on=develop.y<0.?.013:1.2+.1*sin(time*75.);
     if(abs(p.y-6.505)<.013&&abs(p.z)<.133&&p.x>23.21&&p.x<26.45)on=max(develop.z,step(.0,develop.y))+.025;
     if(p.z< -16.1&&p.z> -16.28&&abs(p.y-1.109)<.018)on=develop.x+.06;
@@ -231,17 +272,7 @@ void main(){
     return;
   }
   if(m==10){
-    if(probeBake>.5)discard;
-    vec3 Nf=gl_FrontFacing?n:-n;
-    float f=abs(dot(v,Nf));
-    vec3 ref=reflection(p,reflect(-v,Nf),.68)*mix(1.,.011,loss);
-    // Thin float glass. Most opacity comes from oblique reflections.
-    vec3 wet=vec3(.013,.018,.016)*(.816+base*.52+grit*.208)+ref*.334;
-    float swabs=smoothstep(.235,.457,base+grit*.52+coarse*.53);
-    float haze=swabs*(1.-smoothstep(.0,1.7,p.y-floorY));
-    wet+=vec3(.028,.021,.014)*haze;
-    float alpha=clamp(.091+pow(1.-f,4.)*.482+base*.014+coarse*.023+.067*haze,.057,.59);
-    gl_FragColor=vec4(wet*mix(1.,.052,loss)+bulb(Nf)*.041,alpha);return;
+${displayGlass}
   }
   if(m==30){
     vec3 proof=develop.w>.5?vec3(0.):texture2D(tProof,st).rgb;
@@ -318,6 +349,19 @@ void main(){
     if(m==17){
       float edge=1.-.082*sat((dist-3.)*.07);
       float fixture=mix(p.x< -22.?1.:.663,backup+.008,loss);
+      if(abs(p.x+18.94)<.23 && abs(p.z-1.71)<1.03 && p.y<2.12){
+        vec2 local=vec2((p.z-1.71)/.909,(p.y-1.28)/.685);
+        float sleeve=.907+.067*cos(local.x*12.566)+.038*cos(local.y*7.854);
+        vec2 mount=smoothstep(vec2(.77),vec2(1.),abs(local));
+        col*=sleeve*(1.-.171*mount.x-.156*mount.y);
+      }
+      if(p.z< -17.93&&p.z> -18.04&&p.y>7.45&&p.y<8.43){
+        float cell=fract((p.x+8.8*floor(.5-p.x/8.8))/2.663+.5);
+        float vertical=(p.y-7.95)/.8;
+        float glow=.938+.083*cos(3.14159*vertical*4.);
+        glow*=smoothstep(.0,.05,min(cell,1.-cell))*.27+.73;
+        col*=glow*(1.-.368*sq(vertical));
+      }
       gl_FragColor=vec4(transmission(col*edge*(fixture+.32*bulb(n)),dist,p),1.);
       return;
     }
@@ -338,50 +382,11 @@ void main(){
   }
   if(m==2){
     vec2 xz=p.xz;
-    vec2 grid=xz+vec2(.1525);
-    vec2 pitch=vec2(.305);
-    vec2 tile=floor(grid/pitch);
-    float rand=hash(tile);
-    float mottle=number(grid*.317+rand*.27).r-.5;
-    float seam=seams(grid,pitch,.00228);
-    float width=max(abs(xz.y)-8.36,abs(xz.x)-16.77);
-    float under=step(.01,width);
-    // A half-size brown inset every fifth tile in the court. The
-    // perimeter switches to cut diagonals, interrupted at each door.
-    float dark=step(max(abs(mod(tile.x+2.,5.)-2.),abs(mod(tile.y+2.,5.)-2.)),.122);
-    float diagonal=abs(fract(xz.x/2.44+.5)-.5)+abs(fract(xz.y/2.44+.5)-.5);
-    float band=aa(abs(width-1.11),.857)*under*mix(.62,.18,step(5.,P.y));
-    float handle=(aa(abs(width-.176),.043)+aa(abs(width-2.01),.031))*(1.-.31*step(5.,P.y));
     float marks=0.;
     if(P.y<.01)marks=${tracks};
-    float inlay=mix(dark*.742,1.-smoothstep(.458,.467,diagonal),band);
-    vec3 aged=mix(vec3(1.),vec3(.396,.316,.269),sat(max(inlay,handle)));
-    col*=aged;
-    vec3 variation=vec3(.928,.897,.859)+.109*rand;
-    vec2 normalMap=texture2D(tDamage,u*.227).xy-.5;
-    col*=variation*(1.+base*.41+grit*.252+coarse*.389+.398*mottle);
-    float scum=clamp(.748-stain.y-grain.z*.677-coarse*.7-grain.x*.51,.0,.72);
-    float condition=coarse*.439+base*.746+grit*.351+.32*(mottle+rand*.37);
-    float residue=smoothstep(.174,.312,condition);
-    float etch=.573*residue+.375*aa(abs(condition-.192),.019);
-    vec2 fleck=number(u*1.29).xy-.5;
-    float dirt=smoothstep(.164,.336,fleck.x+.65*fleck.y-.13*rand);
-    float worn=sat(scum+etch*.72+dirt*.43+marks*.52);
-    col*=1.-.324*seam-.202*scum;
-    col*=mix(vec3(1.),vec3(.693,.628,.541),etch);
-    col*=1.-.42*dirt-.61*marks*sat(.624+2.24*base+2.04*fleck.x);
-    col*=1.-.352*seam*smoothstep(.008,.26,.12-mottle+.22*grit);
-    n=normalize(vec3(.0038*(rand-.5)+.012*normalMap.x+.0045*grit,1.,.0048*(hash(tile-7.)-.5)+.012*normalMap.y));
-    trim=(.093+.355*rim)*(1.-.79*seam)*(1.12-.778*worn+grit*.245-.226*rand);
+${courtFloor}
   } else if(m==22){
-    float cover=stain.r+base*.39+.164*grain.b+.126*grit;
-    if(cover>.676||cover<.182)discard;
-    float salt=seams(q,vec2(.049),.00151);
-    col*=1.+grit*.282+.091*hash(floor(q/.049))-.286*salt;
-    float crust=smoothstep(.549,.681,cover);
-    col=mix(col,vec3(.129,.156,.103),.64*crust);
-    n=normalize(vec3(.009*base+.006*grit,1.,.008*coarse+.004*grit));
-    gloss=(.081+.215*rim)*(1.-.68*crust);
+${basinSurface}
   } else if(m==24){
     col*=.84+base*.512+coarse*.61+.234*grit+.094*grain.z;
     col*=1.-.36*seams(q,vec2(1.68),.004);
@@ -389,6 +394,26 @@ void main(){
     float perimeter=smoothstep(1.24,1.64,abs(p.z-(p.x< -35.?0.:4.)));
     col*=1.-(.263+.252*perimeter)*grime;
     trim=(.008+.021*rim)*(1.-grime);
+  } else if((m==5||m==4) && max(abs(p.x),abs(p.z))<2.89 && p.y<1.){
+${floatStone}
+  } else if(m==4 && p.x>22. && p.y<.02){
+    // Different from the glazed field outside, a glue-down vinyl floor.
+    // Scattered replacement squares and an old contrasting perimeter.
+    vec2 field=p.xz-vec2(22.,.1525);
+    vec2 key=floor(field/.305);
+    float row=abs(key.y+1.);
+    float run=max(row-37.,abs(key.x-26.)-20.);
+    float tape=1.-step(.5,abs(run));
+    float id=hash(key);
+    float bond=seams(field,vec2(.305),.00129);
+    vec2 layup=id>.5?u:u.yx;
+    float fibre=number(layup*vec2(.76,2.79)).g-.5;
+    vec2 spot=number(u*.653).rg-.5;
+    float wax=smoothstep(.149,.357,spot.g+.42*base+.56*grit);
+    col*=mix(vec3(1.07,1.147,1.285),vec3(.428,.536,.555),tape);
+    col*=1.+.38*base+.287*grit+.517*coarse+.54*fibre-.29*bond-.17*wax;
+    col*=.927+id*.122-.142*step(.975,id);
+    gloss=.013*(1.-.617*wax)*(1.-.831*bond);
   } else if(m==1||m==4||m==5||m==25){
     vec2 size=m==1?vec2(.049):m==4?vec2(.192,.099):m==25?vec2(.417,.199):vec2(.79,1.09);
     vec2 tiled=q;
@@ -485,10 +510,36 @@ void main(){
     float visible=1.-smoothstep(.04,.564,fwidth(t));
     float roll=cos(t*6.28318);
     col*=.826+.4*base+.377*coarse+.26*grit+visible*(.22*roll-.326*aa(edge(t),.069));
-    gloss=.024;
+    gloss=.022;
+    if(m==12 && abs(n.y)<.1){
+      vec2 film=number(u*vec2(.719,.074)).xz-.5;
+      float rust=smoothstep(.14,.36,film.x+.58*base+.163*coarse);
+      float low=1.-smoothstep(.08,.611,p.y-floorY);
+      float path=1.-smoothstep(.0,.044,abs(fract(t*.2)-.811));
+      float oil=sat(rust*(.41+.639*low)+.211*path+.337*low*abs(grit));
+      col*=mix(vec3(1.),vec3(.579,.414,.31),oil);
+      n=normalize(n+vec3(.0,.172*visible*sin(t*6.28318),0.));
+      gloss=.038*(1.-.68*oil);
+    }
+    if(m==13){
+      float track=abs(abs(p.z+5.2)-.814);
+      col*=1.12-.19*smoothstep(.24,.67,track);
+    }
+  } else if(m==56){
+    float table=floor(st.x*.25+.5);
+    vec2 local=st-vec2(table*4.,0.);
+    vec2 off=vec2(hash(vec2(table,8.42)),hash(vec2(8.42,table)))-.5;
+    vec2 ring=local-.656*off;
+    float wet=aa(abs(length(ring)-.038+.002*grit),.0031)*smoothstep(-.14,.121,base+coarse);
+    float crumbs=smoothstep(.447,.616,grit+number(u*1.967).b*.619);
+    float salt=number(u*2.768).g-.5;
+    col*=1.+.239*base+.204*grit+.167*coarse+.36*salt-.173*crumbs;
+    col*=mix(vec3(1.),vec3(.811,.675,.431),wet);
+    gloss=.023+.011*base;
   } else if(m==20){
     col*=.91+.42*base+.415*grit;
     gloss=.011;
+${planting}
   } else if(m==14){
     lux+=(vec3(.025,.041,.018)+.084*abs(n.y)*vec3(.8,.85,.43))*mix(1.,.005,loss);
     col*=.98+base*.42+grit*.26;
@@ -497,114 +548,22 @@ void main(){
   vec3 solar=normalize(vec3(.408,1.,-.488));
   float deckY=sculptureY*(1.-develop.w);
   float distanceAbove=p.y-deckY;
+  vec3 varnish=vec3(.0);
   if(sculpture){
-    vec2 skin=vec2(original.x+.57*original.z,original.y);
-    vec3 pores=number(skin*1.43);
-    vec3 soil=number(skin*vec2(.53,.148)+.172);
-    float rank=sat(.433-soil.r+.54*soil.b+.492*pores.b);
-    float oxidation=smoothstep(.34,.778,rank);
-    if(m==33||m==38) {
-      float creases=abs(sin(skin.y*14.1+skin.x*29.+.49*pores.x+soil.x*5.6));
-      float chip=aa(creases,.031)*smoothstep(.41,.56,soil.x);
-      float holes=smoothstep(.732,.846,.6*pores.b+.45*soil.g);
-      col*=.719+pores.y*.319-.448*oxidation-.622*chip;
-      if(m==38)col*=.75;
-      col=mix(col,vec3(.225,.175,.091),holes*.812);
-      if(m==33&&abs(st.x)<.51) {
-        // Features are on the sculpt's own sections so the paint moves
-        // with its surface, including during play through the projector.
-        vec2 face=vec2(abs(st.x),st.y-.041*st.x);
-        float a=face.x-.176;
-        float eyeY=face.y-.061+.087*a;
-        vec2 socket=vec2(a,eyeY);
-        float sag=.129*exp(-sq((st.x+.182)/.082));
-        float eye=length(socket/vec2(.091,.041-.034*sag))+.174*abs(a)/.091+.119*abs(eyeY)/.041;
-        float orbit=length(socket/vec2(.131,.086));
-        float brow=eyeY-.118+2.04*sq(a)+.009*sin(16.*st.x);
-        float edge=brow/(.026-.012*smoothstep(.022,.106,abs(a)));
-        float hair=length(vec2(a/.141,edge));
-        float nostril=length((face-vec2(.052,-.156))/vec2(.026,.011));
-        vec2 cheek=(face-vec2(.273,-.102))/vec2(.097,.073);
-        float lip=face.y+.281-.122*face.x+.014*exp(-sq(st.x/.034))-.004*sin(19.*st.x);
-        float mouth=length(vec2(st.x/.129,lip/.015));
-        float rose=length(vec2(st.x/.146,(lip+.007)/.047));
-        float dirt=1.-smoothstep(.003,.016,abs(face.x-.13+.51*(face.y+.22)));
-        col*=1.-dirt*.266*exp(-sq((face.y+.243)/.112));
-        col*=1.-.879*(1.-smoothstep(.32,1.593,orbit+pores.g*.064));
-        col*=1.-.854*(1.-smoothstep(.53,1.094,nostril+.092*pores.g));
-        col*=mix(vec3(1.),vec3(.77,.654,.587),exp(-dot(cheek,cheek)));
-        col*=1.-.398*exp(-sq((eyeY+.082-1.47*sq(a))/.007)-sq(a/.113));
-        col=mix(col,vec3(.032,.015,.01),.925*(1.-smoothstep(.619,1.18,hair+.142*grit)));
-        col=mix(col,vec3(.092,.021,.018),.815*(1.-smoothstep(.64,1.053,rose+.096*pores.x)));
-        col*=.093+.907*smoothstep(.636,1.156,mouth);
-        col*=1.-.89*(1.-smoothstep(.83,1.47,eye));
-        vec2 centre=vec2(a-.001+.071*st.x,eyeY+.005+.004*sin(st.x*14.));
-        float iris=length(centre)/.031;
-        float brush=.122*cos(37.*atan(centre.x,centre.y))+.139*pores.b;
-        vec3 brown=vec3(.083,.051,.026)*(.815+brush);
-        brown*=.142+.858*smoothstep(.57,.83,iris);
-        vec3 bead=mix(brown,vec3(.277,.203,.139),smoothstep(.984,1.141,iris));
-        bead*=.27+.59*smoothstep(-.024,.008,-eyeY);
-        float dotLight=length(centre-vec2(.005*sign(st.x),.009));
-        bead+=vec3(.325,.289,.229)*(1.-smoothstep(.001,.0063,dotLight));
-        col=mix(col,bead,1.-smoothstep(.818,.999,eye+.098*grit));
-        // Flaked distemper exposes sepia scraps at the temple and beneath the jaw.
-        vec2 scrape=st-vec2(-.318,-.142);
-        scrape.x+=scrape.y*.191;
-        vec3 chips=number(st*1.744);
-        float patchiness=length(scrape/vec2(.048,.109))-.319*pores.g-.381*soil.x;
-        patchiness+=1.746*(chips.g-.5)+.927*(chips.r-.5);
-        float pulp=smoothstep(.474,.54,.54-patchiness+.19*pores.b);
-        col=mix(col,vec3( .137,.078,.035)*(.53+pores.x*1.07),pulp);
-        col*=1.-.455*aa(abs(patchiness-.167),.031);
-        // A lifting plaster seam, with paper still showing at its foot.
-        vec2 flaw=st-vec2(.288,.117);
-        float seam=flaw.x-.152*flaw.y+.0075*sin(45.*flaw.y)+.034*flaw.y*flaw.y+.027*(chips.r-.5);
-        float lift=smoothstep(-.279,-.222,flaw.y)*(1.-smoothstep(.113,.209,flaw.y));
-        col*=1.+lift*(.112*aa(abs(seam-.004),.0035)-.43*aa(abs(seam),.0026));
-        float stain=exp(-sq((a+.018+.025*(pores.x-.6))/.011));
-        col*=1.-.39*stain*smoothstep(-.365,-.048,st.y)*(1.-smoothstep(.012,.029,st.y));
-        gloss=.006+.036*(1.-smoothstep(.76,1.064,eye));
-      }
-      n=normalize(n+.09*(pores-.48));
-    } else if(m==37){
-      float fibre=cos(133.*st.x+4.*sin(5.*st.y));
-      col*=.599+.422*pores.y+.24*fibre+.163*soil.x-.281*oxidation;
-      col*=.53+.47*pow(max(.01,sin(3.14159*st.x)),.461);
-      gloss=.002;
-    } else if(m==39){
-      col*=.65+pores.r*.46-.353*oxidation;
-      gloss=.151;
-    } else if(m==27||m==8){
-      float folds=cos(41.*atan(original.x,original.z)+.96*original.y+soil.x);
-      col*=.694+.262*pores.y+.138*folds+.223*soil.x-.362*oxidation;
-      col*=.669+.331*smoothstep(.43,1.54,original.y+.51*soil.x);
-    } else {
-      col*=.643+pores.r*.5-.331*oxidation;
-      if(m==3||m==6)col=mix(col,vec3(.054,.078,.061),oxidation*.64);
-    }
-    float shaft=1.-smoothstep(-23.8,-21.9,p.x);
-    float under=.239+.761*smoothstep(.03,.762,distanceAbove);
-    float self=shade(P+n*.016+solar*.012,.0031);
-    vec3 room=vec3(incident.r,mix(incident.r,incident.g,.554),incident.g);
-    lux=mix(room*1.436,standby*incident.b*.151,loss)*under;
-    if(m==33||m==38)lux*=1.264;
-    lux*=.737+.263*self;
-    lux*=.897+.103*vault(P+solar*.032);
-    lux+=vec3(.036,.024,.012)*shaft*under*(.31+.69*sat(-n.x));
-    gloss*=.54;
+    ${figureFinish}
   } else if(tide.w>.5&&probeBake<.5&&distanceAbove>=-.061&&distanceAbove<4.6&&length(p.xz-tide.xy)<5.43){
     vec2 d=p.xz-tide.xy;
     vec2 local=mat2(cos(tide.z),sin(tide.z),-sin(tide.z),cos(tide.z))*d;
-    vec2 wheel=abs(local)-vec2(.62,.48);
+    vec4 a=local.xyxy-patches[0],b=local.xyxy-patches[1];
+    float nearWheel=min(min(dot(a.xy,a.xy),dot(a.zw,a.zw)),min(dot(b.xy,b.xy),dot(b.zw,b.zw)));
     // A bank of fluorescent tubes behaves like an area source. The
     // chassis occludes it over a much wider solid angle than any one tyre.
-    vec2 edge=max(abs(local)-vec2(.519,.413),0.);
+    vec2 edge=max(abs(local)-vec2(.29,.271),0.);
     vec2 offset=vec2(.113*tide.xy);
     if(deckY>4.)offset=vec2(.05*tide.x,.46*sign(tide.y));
     offset*=.67/max(1.,length(offset));
     vec2 body=d-offset;
-    float contact=.756*exp(-dot(edge,edge)*6.472)+.767*exp(-dot(wheel,wheel)*43.);
+    float contact=.756*exp(-dot(edge,edge)*10.72)+.792*exp(-nearWheel*101.);
     contact+=.125*exp(-.47*dot(d,d))+.276*exp(-.717*dot(body,body));
     float block=1.-shade(P,.012);
     lux*=1.-block*.135;
@@ -636,8 +595,8 @@ void main(){
       lux0+=lamp*(.19*view/(1.+9.*d2));
     }
   }
-  vec3 c=col*(lux0+bulb(n));
-  if(m==22) c*=.55;
+  vec3 c=col*(lux0+bulb(n))+varnish;
+  if(m==22) c*=.731;
   if(gloss>0. && probeBake<.5){
     vec3 incoming=reflection(p,reflect(-v,n),m==3||m==32?1.78:2.85);
     float ambient=clamp(dot(lux0,vec3(.33))*.92+.045,.03,1.);
@@ -647,22 +606,7 @@ void main(){
     float spill=smoothstep(26.,38.,p.x)*.115*(1.-smoothstep(3.9,10.6,abs(p.z)));
     c+=col*vec3(.721,.813,.787)*spill*sat(n.x+.27)*(.92+.103*sin(time*43.53));
   }
-  if(mirror<.5&&trim>0.&&floorMirror>.002&&abs(mirrorHeight-P.y)<.013){
-    vec4 clip=mirrorVP*vec4(P,1.);
-    vec2 uv=clip.xy/clip.w*.5+.5;
-    float border=smoothstep(.0,.071,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
-    float mip=m==2?2.51+1.06*smoothstep(1.,21.,dist)+grit*.733+base*.81:4.69;
-    vec3 image=textureLod(tMirror,uv+n.xz*.172,mip).rgb;
-    // Scatter the reflection along the view direction. Small ceiling
-    // cans become broad broken strokes on worn wax at grazing angles.
-    if(m==2) {
-      vec2 span=vec2(.001,.0069+.0157*pow(1.-facing,3.));
-      vec3 coat=textureLod(tMirror,uv+span,mip+.916).rgb+
-                textureLod(tMirror,uv-span,mip+.916).rgb;
-      image=mix(image,.5*coat,.362+.288*rim);
-    }
-    c+=min(image,vec3(1.17))*trim*floorMirror*border;
-  }
+${floorVeil}
   gl_FragColor=vec4(transmission(max(c,vec3(0.)),dist,p),coverage);
 }
 `

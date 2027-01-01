@@ -163,7 +163,7 @@ try {
   await p.waitForTimeout(351)
   assert.equal(await p.evaluate(() => engine.renderer.getContext().getError()), 0)
   console.log('Recovered all', surfaces.length, 'damaged HTTP 200 textures during uninterrupted recording')
-  assert.deepEqual(await p.evaluate(() => [info().sound.loaded, info().sound.unavailable]), [9, 0])
+  assert.deepEqual(await p.evaluate(() => [info().sound.loaded, info().sound.unavailable]), [10, 0])
   assert.equal(transport, 2)
   assert.deepEqual(audioRequests.toSorted(), [...data.keys(), transient].sort())
   console.log('Each MP3 requested once, with one retry for the failed servo sample')
@@ -186,7 +186,7 @@ try {
   await p.waitForFunction(() => window.info?.().count > 2)
   await key('w')
   await p.waitForFunction(() => info().sound.ready)
-  assert.deepEqual(await p.evaluate(() => [info().sound.loaded, info().sound.unavailable]), [8, 1])
+  assert.deepEqual(await p.evaluate(() => [info().sound.loaded, info().sound.unavailable]), [9, 1])
   assert.deepEqual(errors, [])
   console.log('Recoverable texture failure and partial audio playback passed')
 } finally {

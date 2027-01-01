@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { CX, CZ } from './plan'
+import { paperMotion } from './parade/motion'
+import type { procession } from './float'
 
 // The long shutter can catch a moving shadow under the trusses. Keep the
 // roof depth separate so only the float is redrawn when the wheels turn.
@@ -15,16 +17,19 @@ export function sunOcclusion(
   renderer: T.WebGLRenderer,
   scene: T.Scene,
   model: T.Group,
-  actor: T.Group,
-  mobile: boolean
+  castModel: ReturnType<typeof procession>,
+  mobile: boolean,
 ) {
+  const { base: actor, crown, hinges, drape } = castModel
   const vault = depthMap(mobile ? 1024 : 2048, 23),
     cast = depthMap(mobile ? 384 : 640, 3.58)
   const sun = new T.Vector3(0.408, 1, -0.488).normalize()
   const block = new T.ShaderMaterial({
     side: T.DoubleSide,
+    uniforms: { drape: { value: drape.offset } },
     vertexShader: `attribute vec4 paper;
-    void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    ${paperMotion}
+    void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(lag(position,uv,paper.w),1.);
       if(abs(paper.w-18.)<.4 || abs(paper.w-10.)<.4 || abs(paper.w-31.)<.4)
         gl_Position=vec4(2.,2.,2.,1.);}`,
     fragmentShader: 'void main(){gl_FragColor=vec4(1.);}',
@@ -59,12 +64,27 @@ export function sunOcclusion(
     lastZ = -100,
     lastY = -4,
     lastA = -34
+  const lastDrape = new T.Vector4(0, 0, 0, 0)
+  const lastPose = new T.Vector4(),
+    pose = new T.Vector4()
   function update(force = false) {
     const a = actor.rotation.y
+    pose.set(crown.rotation.x * 4, crown.rotation.z * 4, hinges[0].rotation.z, hinges[1].rotation.z)
     const { x, y, z } = actor.position
+    const { x: u, y: v, z: w, w: r } = drape.offset
     if (
       !force &&
-      Math.abs(x - lastX) + Math.abs(z - lastZ) + Math.abs(y - lastY) + Math.abs(a - lastA) < 0.008
+      Math.abs(u - lastDrape.x) +
+        Math.abs(v - lastDrape.y) +
+        Math.abs(w - lastDrape.z) +
+        Math.abs(r - lastDrape.w) <
+        0.012 &&
+      Math.abs(x - lastX) + Math.abs(z - lastZ) + Math.abs(y - lastY) + Math.abs(a - lastA) < 0.008 &&
+      Math.abs(pose.x - lastPose.x) +
+        Math.abs(pose.y - lastPose.y) +
+        Math.abs(pose.z - lastPose.z) +
+        Math.abs(pose.w - lastPose.w) <
+        0.007
     )
       return
     const old = model.visible
@@ -75,6 +95,8 @@ export function sunOcclusion(
     lastZ = z
     lastY = y
     lastA = a
+    lastPose.copy(pose)
+    lastDrape.copy(drape.offset)
   }
   update()
   return { uniforms, update }

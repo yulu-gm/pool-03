@@ -104,7 +104,7 @@ try {
   })
   const s = observations
   assert.deepEqual(errors, [])
-  assert.equal(audio.loaded, 9)
+  assert.equal(audio.loaded, 10)
   assert.equal(audio.unavailable, 0)
   assert.ok(s[4].hits >= 1)
   assert.ok(s[7].plant.vent < 0.005 && s[14].plant.vent > 0.025)

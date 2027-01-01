@@ -35,7 +35,7 @@ const stops: Landing[] = [
   [59.13, -8.52, 'M', '商场入口', 32],
 ]
 const indexStops = [4, 7, 8, 10, 11, 1, 28]
-const extra = ['报潮人', '潮汐广场', '商场加卷　／　喷泉与二层回廊'] as const
+const extra = ['滚轮巨人', '潮汐广场', '商场加卷　／　喷泉与二层回廊'] as const
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const key = 'pool03.reel.2'
 type Entry = { stamp: string; jpg: string; location?: number }

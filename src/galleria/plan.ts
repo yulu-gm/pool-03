@@ -94,10 +94,16 @@ export const recordBells = [1.743, 4.624, 7.914]
 // The upper-deck take starts on the same traffic lane as a natural
 // arrival by lift. Neither it nor the view links advance the case.
 export const closingTake = {
-  camera: [CX + 11.52, CZ - 10.289, 1.5546, 0.113, 1],
-  float: [-2.647, -10.518],
+  camera: [CX + 11.52, CZ - 10.259, 1.5708, 0.113, 1],
+  float: [-2.647, -10.246],
 } as const
-export const home: [number, number] = [12.32, -1.815]
+// A walk-in view at the rim of the basin, outside the route of the
+// returning float. This is a camera entrance only, not a cinematic.
+export const floorTake = {
+  camera: [CX - 4.41, CZ - 0.23, 1.978, 0.128, 0],
+  float: [-17.49, 3.82],
+} as const
+export const home: [number, number] = [12.32, -1.126]
 // The vanished stage crew's chalk marks. The projection, the tread
 // stains and the actual return trip use this same line, in metres.
 export const returnRun: [number, number][] = [

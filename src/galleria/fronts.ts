@@ -1,6 +1,8 @@
 import { Joinery, PI, k } from './kit.ts'
 import { UP, BAY, stallWidth, displayDepth, tenantOpen, shops } from './plan.ts'
 import { curvedBay } from './returns.ts'
+import { canopy, lightbox } from './fascia.ts'
+import { hatch, roller, vacant } from './shuttered.ts'
 import { ivory, gold, shell, bronze, teal, coal, downlight } from './structure.ts'
 
 const shopColours = [
@@ -23,6 +25,30 @@ function shop(g: Joinery, code: number, f: number, open: boolean) {
     wood = !stripped && (code % 5 === 0 || code === 7)
   const frame = code % 3 === 0 ? 0x383637 : code % 3 === 1 ? 0x807e73 : 0x524d49
   const trim = wood ? k.wood : stripped ? k.render : k.enamel
+  // Adjustable downlights set back from the lease line. Some are still
+  // pointed at empty windows or at the hoarding where the shop used to be.
+  const wash: Record<number, number> = {
+    0: 0.359,
+    2: -0.937,
+    5: 2.514,
+    7: 1.627,
+    10: 1.097,
+    14: -1.123,
+    17: -0.758,
+    18: -2.653,
+  }
+  const cool = code === 2 || code === 10 || code === 18
+  downlight(
+    g,
+    wash[code] ?? 0,
+    h,
+    1.284,
+    code in wash,
+    0.091,
+    cool ? 6.142 : 6.921,
+    cool ? 0xc3dcdf : 0xffca8e,
+    true
+  )
   const depth = open ? 8 : 1.73
   const back = open ? 0xa9aa8e : 0x3f3d39
   g.flat(
@@ -79,9 +105,9 @@ function shop(g: Joinery, code: number, f: number, open: boolean) {
     )
   } else {
     // The outlines left by the old cabinet, fixing holes and severed feeder.
-    g.front(0, y, 0.168, width - 0.061, height - 0.078, code % 2 ? 0xc5c1b3 : 0xa4a29c, k.render)
+    g.front(0, y, 0.173, width - 0.061, height - 0.078, code % 2 ? 0xc5c1b3 : 0xa4a29c, k.render)
     for (const j of [-1, 1])
-      for (const k0 of [-2, 0, 2]) g.front(k0, y + j * 0.277, 0.172, 0.025, 0.026, 0x4d4b45, k.rubber)
+      for (const k0 of [-2, 0, 2]) g.front(k0, y + j * 0.277, 0.18, 0.025, 0.026, 0x4d4b45, k.rubber)
     const x = (code % 4) - 2
     g.rod([x, y + 0.071, 0.168], [x + 0.057, y - 0.086, 0.301], 0.011, coal, k.rubber)
     g.rod([x + 0.057, y - 0.086, 0.301], [x + 0.104, y - 0.329, 0.299], 0.011, coal, k.rubber)
@@ -96,9 +122,15 @@ function shop(g: Joinery, code: number, f: number, open: boolean) {
         -0.681,
         (code === 4 && s > 0) || (code === 18 && s < 0),
         0.088,
-        code === 4 ? 0.723 : 0.474,
+        code === 4 ? 1.041 : 0.831,
         code === 4 ? 0xfedfb1 : 0xc9ded6
       )
+    if (code === 18) {
+      // A single low display tube still catches the dark faces of the CRTs.
+      g.box(2.734, 2.764, -0.127, 1.492, 0.061, 0.119, bronze, k.steel)
+      g.flat(2.038, 3.43, -0.171, -0.088, 2.728, 0xffe7b2, k.bulb, true, 0.959)
+      g.lamp(2.734, 2.695, -0.118, 0xffe8bb, 0.34, 0.677, -1)
+    }
     return
   }
   if (partition) {
@@ -108,8 +140,8 @@ function shop(g: Joinery, code: number, f: number, open: boolean) {
       const u = (span / 7) * (j - 3)
       g.box(u, H * 0.5, 0.071, span / 7 - 0.004, H, 0.124, j === code % 7 ? 0xb6b1a6 : 0xc6c2b6, k.render, 15)
     }
-    g.box(0, 0.074, 0.151, span, 0.148, 0.041, 0x635951, k.rubber, 31)
-    if (code !== 10) g.sign('lease', code % 2 ? 2.133 : -2.17, 1.714, 0.136, 0.869, 0.592, 310, 218)
+    hatch(g, code, span)
+    if (code !== 10) g.sign('lease', code % 2 ? 2.133 : -2.17, 1.714, 0.143, 0.869, 0.592, 310, 218)
     return
   }
   const gap = stallWidth * 0.5
@@ -143,10 +175,12 @@ function shop(g: Joinery, code: number, f: number, open: boolean) {
     if (!open) {
       g.box(x, 1.71, -1.404, l, 2.366, 0.044, 0x615749, k.wood)
       if (stripped) {
-        if (s > 0 && code === 0) g.sign('lease', x, 1.467, 0.023, 0.973, 0.681, 310, 218)
+        vacant(g, x, code, s)
+        if (s > 0 && code === 0) g.sign('lease', x - 0.679, 1.467, 0.023, 0.973, 0.681, 310, 218)
       } else if (s === 1 || code % 2 === 0) {
         g.box(x, 1.513, -0.783, 1.22, 1.92, 0.081, bronze, k.wood)
-        g.sign('poster' + ((code * 7 + (s === 1 ? 3 : 0)) % 11), x, 1.513, -0.737, 1.164, 1.842, 208, 320)
+        for (const d of [-1, 1]) g.box(x + d * 0.421, 0.532, -0.783, 0.136, 0.057, 0.329, frame, k.steel)
+        g.sign('poster' + ((code * 7 + (s === 1 ? 3 : 0)) % 11), x, 1.513, -0.728, 1.164, 1.842, 208, 320)
       } else {
         for (let j = 0; j < 3; j++) {
           const v = x + (j - 1) * 0.76
@@ -184,13 +218,14 @@ function shop(g: Joinery, code: number, f: number, open: boolean) {
         code === 8 ? 0.6 : 1
       )
     }
-    downlight(g, x, H - 0.004, -0.85, open && code !== 8 && s > 0, 0.099, 0.285)
+    const pilot = (code === 0 && s < 0) || (code === 6 && s > 0) || (code === 7 && s < 0)
+    const live = (open && code !== 8 && s > 0) || pilot
+    const color = code === 0 || code === 1 ? 0xcceef1 : code === 7 ? 0xd2e0cd : 0xffd4a1
+    downlight(g, x, H - 0.004, open ? -0.398 : -0.474, live, 0.099, pilot ? 0.849 : 0.518, color)
   }
   if (!open) {
     g.front(0, 1.525, -0.062, stallWidth, 3.05, code % 2 === 0 ? 0x6c6b64 : 0x4a4844, k.shutter)
-    g.box(0, 0.056, -0.026, stallWidth, 0.112, 0.089, frame, k.steel, 31)
-    g.box(0, 0.259, 0.014, 0.246, 0.172, 0.044, bronze, k.steel)
-    if (code % 3 === 0) g.sign('closed', 0.71, 1.62, 0.004, 0.658, 0.479, 288, 210)
+    roller(g, code, frame)
   } else {
     g.box(0, 0.009, 0, stallWidth, 0.018, 0.367, frame, k.steel, 31)
     for (const v of [-2.86, -6.84])
@@ -255,6 +290,7 @@ function anchor(g: Joinery, f: number) {
     for (let i = -1; i <= 1; i++) {
       const x = i * (f ? 3.8 : 3.11)
       g.box(x, 1.682, 0.236, 1.62, 2.42, 0.072, gold, k.brass)
+      lightbox(g, x, !!f)
       g.sign(
         f ? 'film' + (i + 1) : 'poster' + (i < 0 ? 7 : i + 5),
         x,
@@ -274,13 +310,13 @@ function anchor(g: Joinery, f: number) {
       for (const x of [L * 0.5 - 0.13, 10.468]) g.box(x * s, 1.6, 0.097, 0.257, 3.2, 0.422, gold, k.brass, 31)
       g.box(s * (5.17 + L / 4), 0.008, 0, 10.34 - L / 2, 0.016, 0.34, gold, k.brass, 31)
     }
-    g.box(0, 3.393, 0.425, 24.72, 0.421, 1.34, clr, k.enamel)
+    g.box(0, 3.393, 0.386, 24.72, 0.421, 1.266, clr, k.enamel)
     g.box(0, 3.19, 0.442, 24.82, 0.067, 1.385, gold, k.brass)
-    g.box(0, 4.13, 0.69, 11.28, 1.12, 0.546, bronze, k.brass)
+    g.box(0, 4.101, 0.69, 11.28, 1.12, 0.546, bronze, k.brass)
     g.sign(
       f ? 'cinema' : 'goods',
       0,
-      4.13,
+      4.101,
       0.974,
       11.17,
       1.04,
@@ -288,22 +324,9 @@ function anchor(g: Joinery, f: number) {
       116,
       f ? k.neon : k.ink,
       0xffffff,
-      f ? 0.248 : 1
+      f ? 0.201 : 1
     )
-    if (f)
-      for (let i = -57; i <= 57; i++) {
-        const x = i * 0.204
-        g.front(
-          x,
-          3.404,
-          1.105,
-          0.082,
-          0.082,
-          0xffba66,
-          Math.abs(i % 17) < 7 || i < -27 || i === 23 ? k.rubber : k.bulb,
-          1.84
-        )
-      }
+    canopy(g, !!f, L)
   })
 }
 export function shopfronts(g: Joinery) {

@@ -1,6 +1,7 @@
 import { Joinery, PI, k } from './kit.ts'
 import { downlight, ivory } from './structure.ts'
 import { UP } from './plan.ts'
+import { apparel } from './storelight.ts'
 export function rooms(g: Joinery) {
   g.group('food')
   g.flat(-13.2, 13.2, -21, -13, UP, 0xb3977e, k.tile)
@@ -21,13 +22,9 @@ export function rooms(g: Joinery) {
     }
     g.wall(38, y + H * 0.5, 0, 26, H, -PI / 2, f ? 0x412526 : 0xc1b398, k.wall)
     g.wall(22, y + (H + 3.165) / 2, 0, 26, H - 3.165, PI / 2, f ? 0x6d4241 : 0x928374, k.render)
-    for (let i = 0; i < (f ? 1 : 4); i++)
-      for (let j = -2; j <= 2; j++) {
-        const x = 24.13 + 3.78 * i,
-          z = j * 5.24
-        downlight(g, x, y + H, z, (i + j) % 3 !== 1, 0.18, f ? 1.45 : 2.66, f ? 0xffb778 : 0xfcf1d9)
-      }
-    if (f) {
+    if (!f) apparel(g)
+    else {
+      for (let j = -2; j <= 2; j++) downlight(g, 24.13, y + H, j * 5.24, j % 3 !== 1, 0.18, 1.45, 0xffb778)
       g.box(26, UP + H * 0.5, 0, 0.269, H, 15.7, 0x5a3934, k.cloth)
       for (const s of [-1, 1]) g.box(26, UP + 3.62, s * 9.275, 0.269, 1.84, 2.85, 0x5a3934, k.cloth, 44)
       for (let i = 0; i < 4; i++)

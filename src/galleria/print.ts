@@ -227,15 +227,22 @@ export function lettering(plates: Iterable<Plate>, height: number, scale = 1) {
       c.save()
       c.translate(0.48 * w, 0.762 * h)
       c.rotate(-0.083)
-      write('No joints. One piece.', 0, 0, 0.071, '#343c49', serif, 'italic', 0.84)
+      write('The frame is one piece.', 0, 0, 0.071, '#343c49', serif, 'italic', 0.84)
       write('How did it get in?    D.M.', 0, 0.102, 0.062, '#343c49', serif, 'italic', 0.84)
       c.restore()
+    } else if (key === 'workshop') {
+      fill('#efe9dd')
+      border(0.046, '#aba28d', 1.15)
+      for (let i = 0; i < 5; i++) rect(0.066, 0.329 + i * 0.026, 0.066, 0.013, '#574634')
+      write('STUDIO OREGON', 0.551, 0.413, 0.458, '#241f1b', 'Arial, sans-serif', 'bold', 0.817)
+      rect(0.091, 0.641, 0.818, 0.013, '#514436')
+      write('PORT ALDER   /   PARADE UNIT', 0.5, 0.767, 0.125, '#433c2f', mono)
     } else if (key === 'leader' || key === 'endLeader') {
       fill('#181e1d')
       border(0.045, '#aab09e', 2)
       const end = key === 'endLeader'
       write('P O R T    A L D E R     /     1 6  M M', 0.5, 0.182, 0.058)
-      write(end ? 'WEST EXIT' : 'THE TIDE KEEPER', 0.5, 0.427, 0.157, cream, serif)
+      write(end ? 'WEST EXIT' : 'THE ROLLING GIANT', 0.5, 0.427, 0.157, cream, serif)
       write(end ? 'ON THE THIRD BELL' : 'PARADE    •    RETURN TEST', 0.5, 0.64, 0.08, cream, mono)
       write(end ? 'RETURN FLOAT TO POOL 03' : 'JUL 18 1994    /    REEL   3', 0.5, 0.821, 0.093, cream, mono)
     } else if (key === 'sleeve' || key === 'hand') {
@@ -270,7 +277,7 @@ export function lettering(plates: Iterable<Plate>, height: number, scale = 1) {
               : 'T H E A T R E   1'
       const words =
         key === 'trial'
-          ? ['REEL   3   /   THE TIDE KEEPER', 'PUSH   RED   SWITCH', 'STARTS ON ENTRY']
+          ? ['REEL   3   /   THE ROLLING GIANT', 'PUSH   RED   SWITCH', 'STARTS ON ENTRY']
           : key === 'admit'
             ? ['ALL SHOWS   $ 3.25', 'FINAL   SCREENING', 'SOLD  OUT']
             : key === 'order'

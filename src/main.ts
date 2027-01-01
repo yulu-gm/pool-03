@@ -1,5 +1,5 @@
 import { nightAtMall } from './galleria/watch'
-import { closingTake, mallShots, JOIN } from './galleria/plan'
+import { closingTake, floorTake, mallShots, JOIN } from './galleria/plan'
 import { jetX, jetZ, seep } from './seep'
 import { encounters } from './encounters'
 import { nightShift } from './handoff'
@@ -55,6 +55,7 @@ async function boot() {
     { name: 'bridge', caption: '07 层　中庭连桥', pose: [18.241, 35.414, 1.555, 0.071, 2] },
     { name: 'mall', caption: '潮汐广场　喷泉大厅', pose: mallShots[0] },
     { name: 'blackout', caption: '潮汐广场　应急照明', pose: mallShots[1] },
+    { name: 'giant', caption: '潮汐广场　巡游路线', pose: floorTake.camera },
     { name: 'lastcall', caption: '潮汐广场　收场以后', pose: closingTake.camera },
     { name: 'galleria', caption: '潮汐广场　二层回廊', pose: mallShots[1] },
     { name: 'cinema', caption: '潮汐影院　售票厅', pose: mallShots[2] },
@@ -959,7 +960,7 @@ async function boot() {
   }
   if (feature) {
     go(0, false, feature.pose)
-    if (feature.name === 'lastcall') tidal.upperTake()
+    if (feature.name === 'lastcall' || feature.name === 'giant') tidal.arrange(feature.name === 'lastcall')
     if (feature.name === 'blackout') {
       tidal.afterDark()
       torch()

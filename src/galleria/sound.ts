@@ -1,3 +1,4 @@
+import { axle as wheelRadius, wheelX, wheelZ, trail } from './parade/shroud.ts'
 import { type Ear, type Footing, type Return } from '../acoustics.ts'
 import { CX, CZ, UP, stairAt, recordBells, liftZ } from './plan.ts'
 import { fade } from '../transfer.ts'
@@ -61,6 +62,9 @@ export type MallFoley = {
   x: number
   z: number
   distance: number
+  angle: number
+  swivel?: number
+  spin?: number
   velocity: number
   turn: number
   brake: number
@@ -82,19 +86,77 @@ export function floorSound(ac: AudioContext, bus: GainNode, room: AudioNode) {
     for (let i = 0; i < v.length; i++) v[i] = fn(i / rate, i)
     return a
   }
-  let brown = 0,
-    pink = 0,
-    fast = 0
   const noise = () => rng() * 2 - 1
+  // White noise on a hard floor sounds like escaping air. Drive pairs
+  // of damped resonators in the rubber and frame with the same grit.
+  function mode(hz: number, decay: number) {
+    const r = exp(-1 / (rate * decay))
+    const w = (TAU * hz) / rate,
+      a = 2 * r * cos(w),
+      b = r * r
+    const level = 2 * sin(w) * Math.sqrt(1 - r)
+    let p = 0,
+      q = 0
+    return (force: number) => {
+      const v = level * force + a * p - b * q
+      q = p
+      p = v
+      return v
+    }
+  }
+  const rumble = mode(66, 0.016),
+    chatter = mode(143, 0.007),
+    rim = mode(322, 0.0061),
+    bearingRace = mode(628, 0.0024)
+  let slow = 0,
+    grit = 0,
+    rough = 0
   const tyre = buffer(4.533, (t) => {
     const w = noise()
-    brown += 0.021 * (w - brown)
-    pink += 0.133 * (w - pink)
-    fast += 0.34 * (w - fast)
-    const tread = 0.83 + 0.127 * sin(TAU * 3.31 * t) + 0.047 * sin(TAU * 9.71 * t)
+    slow += 0.0017 * (w - slow)
+    grit += 0.109 * (w - grit)
+    rough = rough * 0.954 + (rng() > 0.998 ? 0.468 + 0.891 * rng() : 0)
+    const force = w * (1 + rough + min(0.5, 16 * abs(slow)))
+    const load = 0.81 + 0.09 * sin(TAU * 3.31 * t) + 0.067 * sin(TAU * 5.43 * t)
     const grain =
-      0.18 * fast + 0.43 * pink + 0.91 * brown + 0.029 * sin(TAU * t * 72.1 + 2.1 * sin(7 * t) + 0.67 * pink)
-    return grain * tread * (1 - exp(-t * 72)) * (1 - exp(-(4.533 - t) * 67))
+      0.077 * rumble(force) +
+      0.074 * chatter(force) +
+      0.043 * rim(force) +
+      0.017 * bearingRace(force) +
+      0.095 * grit
+    return grain * load * (1 - exp(-t * 72)) * (1 - exp(-(4.533 - t) * 67))
+  })
+  // The loaded front caster dips at a grout joint, then strikes the far
+  // edge. The second wheel arrives on a slightly different line.
+  const joint = buffer(0.103, (t) => {
+    const a = TAU * t,
+      h = Math.max(0, t - 0.0129)
+    return (
+      0.328 * exp(-71 * t) * sin(176 * a) +
+      0.163 * exp(-182 * t) * noise() +
+      0.21 * exp(-86 * h) * sin(TAU * h * 242) +
+      0.151 * exp(-109 * h) * sin(TAU * h * 658)
+    )
+  })
+  // Backlash in the yoke. The heavy, low impact precedes the loose
+  // steel pieces inside the fork and the quieter return of the stop.
+  const recoil = buffer(0.48, (t) => {
+    const hit = (at: number, hz: number, fall: number) => {
+      const u = max(0, t - at),
+        w = u * TAU
+      return (
+        (1 - exp(-u * 1561)) * exp(-u * fall) * (sin(w * hz) + 0.59 * sin(w * hz * 1.893) + 0.26 * noise())
+      )
+    }
+    return (
+      0.395 * hit(0, 86, 27) +
+      0.148 * hit(0.015, 257, 47) +
+      0.092 * hit(0.029, 972, 48) +
+      0.08 * hit(0.037, 1662, 37) +
+      0.17 * hit(0.094, 159, 31) +
+      0.061 * hit(0.101, 757, 35) +
+      0.052 * hit(0.15, 488, 45)
+    )
   })
   const axle = buffer(0.34, (t) => {
     const h = t * TAU
@@ -106,14 +168,19 @@ export function floorSound(ac: AudioContext, bus: GainNode, room: AudioNode) {
       0.036 * exp(-12 * t) * sin(h * 1028)
     )
   })
-  const strained = buffer(0.83, (t) => {
-    const a = TAU * (306 * t + 34 * sin(4.74 * t) + 0.17 * sin(61 * t))
-    const stick = 0.492 + 0.508 * sin(t * 83 + sin(t * 9.61) * 3.57)
-    return (
-      (0.18 * sin(a) + 0.048 * sin(2.02 * a) + 0.044 * noise()) *
-      stick *
-      Math.pow(sin((t / 0.83) * Math.PI), 2)
-    )
+  let phase = 0,
+    slip = 0,
+    strain = 0
+  const drag = mode(1829, 0.0035)
+  const strained = buffer(0.462, (t) => {
+    const w = noise()
+    slip += 0.025 * (w - slip)
+    strain += 0.003 * (w - strain)
+    const bend = 0.69 + 0.22 * sin(33 * t) + 0.11 * sin(91.32 * t)
+    const load = min(1, max(0.047, 0.43 + 6.18 * strain + 0.36 * sin(60 * t + 24 * strain)))
+    phase += (TAU * (870 + 429 * bend + 1379 * slip + 1200 * strain)) / rate
+    const edge = 0.211 * sin(phase) + 0.064 * sin(2.014 * phase) + 0.213 * drag(w)
+    return (edge * load * load + 0.064 * w) * bend * sin((t / 0.462) * Math.PI) ** 2
   })
   const bell = buffer(1.91, (t) => {
     const a = t * TAU
@@ -215,14 +282,50 @@ export function floorSound(ac: AudioContext, bus: GainNode, room: AudioNode) {
     gate = 0
   const wheels = cast.play(tyre, 0, 1, true),
     projector = movie.play(mechanism, 0, 1, true)
-  let index = -1,
+  let index = NaN,
+    cellX = NaN,
+    cellZ = NaN,
     braking = false,
     swivel = 0,
     radio = false,
     moving = false,
     quiet = false,
     previous = -1
-  return (p: Ear, f: MallFoley) => {
+  // Cut the three transients out of one close-mic take. Only the
+  // rolling middle loops. The two guard regions overlap with equal
+  // power, so a change in playback speed cannot expose a tape splice.
+  function mount(clip: AudioBuffer) {
+    const sr = clip.sampleRate,
+      data = clip.getChannelData(0)
+    function cut(from: number, to: number, loop = false) {
+      const start = Math.round(from * sr)
+      const len = Math.round((to - from) * sr)
+      const edge = Math.round((loop ? 0.109 : 0.008) * sr)
+      const sample = ac.createBuffer(1, len, sr)
+      const pcm = sample.getChannelData(0)
+      pcm.set(data.subarray(start, start + len))
+      for (let i = 0; i < edge; i++) {
+        const t = (i + 0.5) / edge
+        if (loop) pcm[i] = pcm[i] * sin((t * TAU) / 4) + data[start + len + i] * cos((t * TAU) / 4)
+        else {
+          pcm[i] *= t
+          pcm[len - 1 - i] *= t
+        }
+      }
+      return sample
+    }
+    return {
+      roll: cast.play(cut(1.627, 5.929, true), 0, 1, true),
+      catch: cut(0.375, 0.829),
+      swivel: cut(0.939, 1.574),
+      stop: cut(6.178, 7.42),
+    }
+  }
+  let cart: ReturnType<typeof mount> | undefined
+  function install(clip: AudioBuffer) {
+    if (!cart && clip.duration > 7.44) cart = mount(clip)
+  }
+  const tick = (p: Ear, f: MallFoley) => {
     const x = p.x - CX,
       z = p.z - CZ,
       y = (p.y || 0) + 1.54
@@ -233,10 +336,11 @@ export function floorSound(ac: AudioContext, bus: GainNode, room: AudioNode) {
         target(freight.gain.gain, 0)
         gate = 0
         target(wheels.g.gain, 0)
+        if (cart) target(cart.roll.g.gain, 0)
         target(projector.g.gain, 0)
         for (const channel of cabinets) target(channel.gain.gain, 0)
         for (const disc of discs) target(disc.g.gain, 0)
-        index = -1
+        index = cellX = cellZ = NaN
         vinyl = previous = -1
         moving = braking = radio = false
       }
@@ -258,27 +362,50 @@ export function floorSound(ac: AudioContext, bus: GainNode, room: AudioNode) {
       }
       gate = f.transfer
     }
-    target(wheels.g.gain, min(0.694, 0.132 * v + Math.sqrt(v) * 0.194), 0.047)
-    target(wheels.src.playbackRate, 0.422 + v * 0.312, 0.031)
-    const n = Math.floor(f.distance / (Math.PI * 0.248))
-    if (index !== -1 && n > index && v > 0.069) {
-      cast.play(axle, 0.165 + min(0.54, v * 0.177), 0.79 + rng() * 0.176)
-      if (n % 4 === 1) cast.play(strained, 0.287, 0.74 + 0.091 * rng())
+    const weight = min(0.7, 0.132 * v + Math.sqrt(v) * 0.194)
+    // The steelwork keeps its resonant frequencies while the wheels
+    // accelerate. Most of the change in tempo comes from discrete hits.
+    target(wheels.g.gain, weight * (cart ? 0.38 : 0.8), 0.047)
+    target(wheels.src.playbackRate, 0.922 + v * 0.052, 0.031)
+    if (cart) {
+      target(cart.roll.g.gain, weight * 1.731, 0.049)
+      target(cart.roll.src.playbackRate, 0.691 + v * 0.162, 0.044)
     }
+    const n = Math.floor((f.spin ?? f.distance / wheelRadius) / TAU)
+    if (Number.isFinite(index) && n !== index && v > 0.069) {
+      cast.play(axle, (0.072 + min(0.176, v * 0.089)) * (0.76 + 0.36 * rng()), 0.65 + rng() * 0.168)
+    }
+    // Same offset and pitch as the mall terrazzo grid. Work in world
+    // space after the fork has swivelled under the turning chassis.
+    const angle = f.angle,
+      bearing = angle + (f.swivel ?? 0)
+    const x0 = f.x + wheelX * cos(angle) + wheelZ * sin(angle) - trail * sin(bearing)
+    const z0 = f.z + wheelZ * cos(angle) - wheelX * sin(angle) - trail * cos(bearing)
+    const tx = Math.round(x0 / 0.305),
+      tz = Math.round(z0 / 0.305)
+    if (v > 0.166 && abs(x0) < 21.84 && !f.transfer && (abs(tx - cellX) === 1 || abs(tz - cellZ) === 1)) {
+      const worn = 0.5 + 0.5 * sin(9.467 * tx + 67.73 * tz)
+      cast.play(joint, (0.055 + 0.058 * v) * (0.31 + 0.74 * worn), 0.739 + 0.403 * rng())
+    }
+    cellX = tx
+    cellZ = tz
     if (v > 0.126 && !moving) {
-      cast.play(axle, 0.359, 0.51)
-      cast.play(strained, 0.273, 0.587)
+      if (cart) cast.play(cart.catch, 1.76, 0.779 + 0.21 * rng())
+      else cast.play(recoil, 0.36, 1.12 + 0.089 * rng())
+      if (!cart) cast.play(strained, 0.196, 0.664 + 0.219 * rng())
     }
     moving = v > 0.126
     if (f.brake > 0 && !braking) {
-      cast.play(axle, 0.663, 0.712)
-      cast.play(bell, 0.241, 0.834)
+      cast.play(recoil, cart ? 0.291 : 0.516, 0.788 + 0.073 * rng())
+      if (cart) cast.play(cart.stop, 1.433, 0.86 + 0.216 * rng())
+      else cast.play(strained, 0.21, 1.25 + 0.376 * rng())
     }
     braking = f.brake > 0
     index = n
-    if (Math.abs(f.turn) > 1.02 && ac.currentTime > swivel) {
+    if (abs(f.turn) > 1.02 && ac.currentTime > swivel) {
       swivel = ac.currentTime + 1.87
-      cast.play(strained, 0.16, 0.46 + 0.166 * rng())
+      if (cart) cast.play(cart.swivel, 1.534, 0.63 + 0.288 * rng())
+      else cast.play(strained, 0.236, 0.923 + 0.194 * rng())
     }
     const running = f.film >= 0 && f.film < 24.5
     if (running || radio) {
@@ -305,4 +432,5 @@ export function floorSound(ac: AudioContext, bus: GainNode, room: AudioNode) {
     previous = f.film
     radio = running
   }
+  return Object.assign(tick, { install })
 }

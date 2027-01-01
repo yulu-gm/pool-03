@@ -1,10 +1,25 @@
+import { bridle } from './parade/clearance'
+import { axle } from './parade/shroud'
 import * as T from 'three'
 import type { Walker } from '../simulation'
 import type { gallery } from './gallery'
 import type { soundStage } from '../audio'
 import { fallDelay } from '../incident'
 import { parade, obscured } from './route'
-import { CX, CZ, UP, JOIN, directory, home, pickup, recordBells, payphone, liftZ, closingTake } from './plan'
+import {
+  CX,
+  CZ,
+  UP,
+  JOIN,
+  directory,
+  home,
+  pickup,
+  recordBells,
+  payphone,
+  liftZ,
+  closingTake,
+  floorTake,
+} from './plan'
 
 const { hypot, abs, cos, sin, min, max } = Math
 type Ear = ReturnType<Walker['position']>
@@ -16,7 +31,7 @@ const signs: Subtitle[] = [
   [-35, 1.47, 5.59, 4.86, '←　商场入口'],
   [-25.9, 1.42, 2.4, 2.8, '1994 年 7 月 18 日停业　末场巡游影像在二楼放映。'],
   [-22, 2.84, 4, 6.714, 'B1 停车层　·　市立游泳馆'],
-  [-23.981, 1.51, 5.576, 3.22, '西门净高 2.18 米，返场前须拆解。\n“没有接缝。它怎么进来的？”　D.M.'],
+  [-23.981, 1.51, 5.576, 3.22, '西门净高 2.18 米，返场前须拆解。\n“主架是一整件。它怎么进来的？”　D.M.'],
   [-22, 1.878, 9.03, 3.53, '1994 年 7 月 18 日，最后一天。谢谢你，奥尔德港。'],
   [
     directory[0],
@@ -34,7 +49,7 @@ const signs: Subtitle[] = [
   [21.12, UP + 4.07, 0, 12, '潮汐影院'],
   [-21.9, UP + 2.66, 6.94, 6, '潮汐广场　·　奥尔德港'],
   ...[0, 1].map(
-    (f) => [-21.9, UP * f + 1.881, liftZ - 1.956, 3.72, '西货梯　限重 4,500 磅，严禁载人。'] as Subtitle
+    (f) => [-21.9, UP * f + 1.881, liftZ - 1.956, 3.72, '西货梯　限重 4,500 磅，严禁载人。'] as Subtitle,
   ),
   [-7.63, 1.045, -16.476, 2.48, '冲印单 041　D. 默瑟　1998 年 7 月\n拍摄于 17 日　冲印于 16 日'],
   [23.32, UP + 1.28, 0, 2.7, '试映开关　按下后，进入影厅自动开机。'],
@@ -49,7 +64,7 @@ export function nightAtMall(
   walker: Walker,
   mall: ReturnType<typeof gallery>,
   sound: ReturnType<typeof soundStage>,
-  camera: T.PerspectiveCamera
+  camera: T.PerspectiveCamera,
 ) {
   const follow = parade(),
     s = follow.state,
@@ -172,7 +187,7 @@ export function nightAtMall(
     if (film >= 0 && p.deck && u > 25.99 && abs(w) < 10.56 && head(p, 37.55, 0, 20, 0.31)) {
       current =
         film < 3.6
-          ? '奥尔德港　1994 年 7 月 18 日\n巡游花车「报潮人」退场试片'
+          ? '奥尔德港　1994 年 7 月 18 日\n巡游花车「滚轮巨人」退场试片'
           : film > 19.9 && film < 23.94
             ? '“第三声后，把它从西门送回 03 号池。”　／　场务记录'
             : ''
@@ -187,10 +202,34 @@ export function nightAtMall(
       lost = 0
     } else if (!current && (lost += dt) > 0.38) caption = ''
   }
-  function upperTake() {
-    const [x, z] = closingTake.float
-    Object.assign(s, { x, z, angle: Math.PI / 2, heading: Math.PI / 2, deck: 1, height: UP })
-    lead = 1.948
+  const tension = [0, 0]
+  // Cords take up slack before a corner. On leaving an obstruction the
+  // weight of the hands pulls the sleeves back out more slowly. There
+  // is no independent gesture, breathing or procedural head-tracking.
+  function gather(dt: number) {
+    const now = bridle(s.x, s.z, s.angle, s.deck)
+    const lookAhead =
+      dt > 0 && s.velocity > 0.1
+        ? bridle(
+            s.x + sin(s.heading) * s.velocity * 0.3,
+            s.z + cos(s.heading) * s.velocity * 0.3,
+            s.angle + s.turn * 0.231,
+            s.deck,
+          )
+        : now
+    for (let i = 0; i < 2; i++) {
+      const target = max(now[i], lookAhead[i])
+      const gain = 1 - Math.exp(-dt * (tension[i] < target ? 6.51 : 1.123))
+      tension[i] = dt ? max(now[i], tension[i] + (target - tension[i]) * gain) : now[i]
+    }
+    mall.actor.close(tension[0], tension[1])
+  }
+  function arrange(upper: boolean) {
+    const [x, z] = (upper ? closingTake : floorTake).float
+    const angle = upper ? Math.PI / 2 : 0.879
+    Object.assign(s, { x, z, angle, heading: angle, deck: +upper, height: upper ? UP : 0 })
+    lead = upper ? 1.948 : 1.686
+    gather(0)
     paint()
   }
   function afterDark() {
@@ -218,10 +257,12 @@ export function nightAtMall(
     text = caption = focus = ''
     crown.rotation.set(0, 0, 0)
     forward = sideways = 0
+    mall.actor.drape.reset()
     lead = -1
     bob.fill(0)
     spin.fill(0)
     for (const piece of [...castors, ...tyres, ...pendants]) piece.rotation.set(0, 0, 0)
+    gather(0)
     paint()
   }
   function configure(next: number) {
@@ -234,6 +275,7 @@ export function nightAtMall(
       }
     }
     mode = next
+    gather(0)
     paint()
   }
   function tick(dt: number) {
@@ -311,13 +353,18 @@ export function nightAtMall(
       // At the third bell it rolls to its old mark below the theatre.
       // Keep the crossing in view when the operator leaves the dark.
       if (closing && (!p.deck || x < 15.74 || (x < 18.34 && visible))) released = true
+      const previous = s.distance
       const move = follow.tick(dt, x, p.y + 1.566, z, visible, mode, closing, !released, queued || film >= 0)
       if (move) {
+        gather(dt)
         crown.rotation.x = move.pitch
         crown.rotation.z = move.roll
         const yaw = s.heading - s.angle
-        const across = s.velocity * sin(yaw),
-          along = s.velocity * cos(yaw)
+        // Measure the distance covered. Braking and the final partial
+        // step onto the lift can shorten the motion within a fixed tick.
+        const speed = (s.distance - previous) / dt
+        const across = speed * sin(yaw),
+          along = speed * cos(yaw)
         for (const [i, w] of castors.entries()) {
           const dx = across + w.position.z * s.turn,
             dz = along - w.position.x * s.turn
@@ -325,7 +372,7 @@ export function nightAtMall(
             const angle = Math.atan2(dx, dz)
             const diff = Math.atan2(sin(angle - w.rotation.y), cos(angle - w.rotation.y))
             w.rotation.y += diff * min(1, dt * 8.7)
-            tyres[i].rotation.x += (dt * (dx * sin(w.rotation.y) + dz * cos(w.rotation.y))) / 0.124
+            tyres[i].rotation.x += (dt * (dx * sin(w.rotation.y) + dz * cos(w.rotation.y))) / axle
           }
         }
         for (const [i, pendant] of pendants.entries()) {
@@ -337,6 +384,7 @@ export function nightAtMall(
           pendant.rotation.x = max(-0.133, min(0.133, pendant.rotation.x + bob[i] * dt))
           pendant.rotation.z = max(-0.101, min(0.101, pendant.rotation.z + spin[i] * dt))
         }
+        mall.actor.drape.step(dt, across - sideways, along - forward, across, along)
         forward = along
         sideways = across
       }
@@ -377,6 +425,8 @@ export function nightAtMall(
       awake: !!mode || film >= 0 || record >= 0,
       film,
       record,
+      spin: tyres[3].rotation.x,
+      swivel: castors[3].rotation.y,
       velocity: mode ? s.velocity : 0,
       turn: mode ? s.turn : 0,
       brake: mode ? s.brake : 0,
@@ -400,7 +450,7 @@ export function nightAtMall(
     reset,
     framed,
     afterDark,
-    upperTake,
+    arrange,
     subtitle: () => (duration > 0 ? text : caption),
     state: () => ({
       ...s,

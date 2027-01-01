@@ -1,12 +1,14 @@
+import { axle } from './parade/shroud.ts'
 import { flights, home, returnRun, mallWalls, columns, UP, liftZ, palms, trees, seats } from './plan.ts'
+import { highGap, overhead } from './parade/clearance.ts'
 import type { AABB } from '../plan.ts'
 
 type Point = [number, number]
 const { abs, min, max, hypot, atan2, sin, cos, PI } = Math
-// A swept envelope for the 1.64 x 1.4 m float. Clearance covers wheel
-// swivel and the free edge of the sleeves, even during a pivot.
+// Overlapping swept envelopes for the low trolley and the folded display.
+// Keep the lower radius small enough for the rear handles to clear benches.
 function network(deck: number) {
-  const blocks = [
+  const low = [
     ...mallWalls[deck],
     // Include the hole, not just the rail, and allow for the two marquees
     // and the hanging lamps in the food court.
@@ -42,10 +44,11 @@ function network(deck: number) {
           t.v + t.half,
         ] as AABB
     ),
-  ].map(([a, b, c, d]) => {
+  ]
+  const blocks = [...low, ...overhead[deck]].map(([a, b, c, d], i) => {
     // A circumscribed octagon preserves the turning aperture between the
     // granite fountain and the rounded returns of the escalators.
-    const r = 1.13,
+    const r = i < low.length ? 1.13 : highGap,
       e = r * Math.SQRT2
     return [a - r, b + r, c - r, d + r, a + c - e, b + d + e, a - d - e, b - c + e]
   })
@@ -82,7 +85,9 @@ function network(deck: number) {
   // from the nearest accessible point, never through a closed storefront.
   const points: Point[] = deck ? [] : returnRun.slice()
   for (let x = -20; x <= 20; x += 2)
-    for (const z of [-11.08, -10.51, -9.82, -6.28, -4.48, -2.17, 0, 2.17, 4.48, 6.28, 9.82, 10.51, 11.08])
+    for (const z of [
+      -11.03, -10.51, -10.18, -9.82, -6.28, -4.48, -2.17, 0, 2.17, 4.48, 6.28, 9.82, 10.18, 10.51, 11.03,
+    ])
       if (routeFree(x, z)) points.push([x, z])
   for (const s of [-1, 1])
     for (const [x, z] of [
@@ -446,7 +451,10 @@ export function parade() {
     s.lean = min(0.024, max(-0.021, s.lean + tilt * dt))
     const side = s.velocity * s.turn
     pan += (side * 0.004 - pan) * min(1, dt * 4.3)
-    return { pitch: s.lean + 0.00126 * sin(s.distance * 8.16), roll: pan + 0.0014 * sin(17 * s.distance) }
+    return {
+      pitch: s.lean + 0.00126 * sin(s.distance / axle),
+      roll: pan + 0.0014 * sin((2 * s.distance) / axle + 0.314),
+    }
   }
   return { state, tick, reset, call, summon }
 }

@@ -1,6 +1,7 @@
 import { Joinery, PI, TAU, sin, cos, random, k, type V, plus, scale, sub } from './kit.ts'
 import { UP, seats, palms, trees, directory, marquees } from './plan.ts'
 import { ivory, bronze, gold, teal, coal } from './structure.ts'
+import { bench, understory } from './amenities.ts'
 
 function octagon(g: Joinery, profile: number[][], sides = 8) {
   const t = PI / sides
@@ -18,6 +19,25 @@ function octagon(g: Joinery, profile: number[][], sides = 8) {
     }
   }
 }
+// The light mapper indexes a patch along its first and last edges. A
+// fan of trapezoids projected every corner of the basin onto a different
+// part of the floor. Four right triangles and three rectangles keep all
+// samples (including those under the shallow water) at their true sites.
+function octagonalFloor(g: Joinery, r: number, y: number, paint: number, m: number) {
+  const w = r * (Math.SQRT2 - 1)
+  g.flat(-r, r, -w, w, y, paint, m)
+  for (const s of [-1, 1]) {
+    g.flat(-w, w, s < 0 ? -r : w, s < 0 ? -w : r, y, paint, m)
+    for (const d of [-1, 1]) {
+      const a: V = [s * w, y, d * w],
+        b: V = [s * r, y, d * w],
+        c: V = [s * w, y, d * r]
+      if (s === d) g.panel(a, c, b, b, paint, m)
+      else g.panel(a, b, c, c, paint, m)
+    }
+  }
+}
+
 function fountain(g: Joinery) {
   g.group('basin')
   const ceramic = 0x648078,
@@ -39,14 +59,11 @@ function fountain(g: Joinery) {
       [0.476, 2.51, cap, k.stone],
       [0.476, 2.53, bronze, k.brass],
       [0.09, 2.53, ceramic, k.mosaic],
-      [0.09, 0.036, 0x669998, k.mosaic],
     ])
+    octagonalFloor(g, 2.53, 0.09, 0x73968a, k.mosaic)
     // The pump has been disconnected. The stained mineral line sits
     // above the last film of rainwater in the sunken tile pan.
-    octagon(g, [
-      [0.107, 2.527],
-      [0.107, 0.381, 0x3b7370, k.water],
-    ])
+    octagonalFloor(g, 2.527, 0.107, 0x63887a, k.water)
     octagon(g, [
       [0.089, 0.672],
       [0.17, 0.672, 0x817266, k.stone],
@@ -65,16 +82,34 @@ function fountain(g: Joinery) {
   g.detail(4, () => {
     for (let i = 0; i < 8; i++)
       g.place(0, 0, 0, (TAU * i) / 8, () => {
-        for (const s of [-1, 1]) {
-          g.box(s * 0.574, 0.5594, 2.681, 0.003, 0.001, 0.332, 0x7c6a58, k.cement)
-          g.box(s * 0.575, 0.541, 2.865, 0.003, 0.037, 0.002, 0x674e40, k.cement)
+        // Flush drain covers in alternate bays. Two screws and an
+        // oxidised retaining lip remain above the evaporating water.
+        if (i % 2) {
+          g.box(0, 0.101, 2.083, 0.476, 0.024, 0.174, 0x37342e, k.steel, 31)
+          for (const s of [-1, 1]) {
+            g.box(0, 0.116, 2.083 + s * 0.078, 0.479, 0.008, 0.022, copper, k.brass, 31)
+            g.box(s * 0.212, 0.116, 2.083, 0.051, 0.008, 0.133, copper, k.brass, 31)
+            g.rod(
+              [s * 0.211, 0.119, 2.083],
+              [s * 0.211, 0.122, 2.083],
+              0.009,
+              bronze,
+              k.steel,
+              6,
+              0.008,
+              true
+            )
+          }
+          for (let j = -9; j <= 9; j++)
+            g.flat(j * 0.019 - 0.005, j * 0.019 + 0.005, 2.017, 2.149, 0.116, 0x887b63, k.brass)
         }
         const r = 1.542
         g.rod([0, 0.186, r], [r * sin(PI / 4), 0.186, r * cos(PI / 4)], 0.021, copper, k.brass)
-        g.rod([0, 0.1, r], [0, 0.225, r], 0.042, copper, k.brass, 9)
+        g.rod([0, 0.088, r], [0, 0.225, r], 0.042, copper, k.brass, 9)
         g.rod([0, 0.222, r], [0, 0.333, r - 0.052], 0.026, gold, k.brass, 7, 0.014, true)
+        g.rod([0, 0.31, r - 0.041], [0, 0.334, r - 0.053], 0.021, 0x737c65, k.steel, 6, 0.016, true)
         g.rod([0, 0.23, r], [0, 0.246, r - 0.01], 0.047, bronze, k.steel, 8, 0.047, true)
-        g.rod([0, 0.235, 2.51], [0, 0.26, 2.422], 0.082, copper, k.steel, 12, 0.093, true)
+        g.rod([0, 0.235, 2.559], [0, 0.26, 2.422], 0.082, copper, k.steel, 12, 0.093, true)
         g.rod([0, 0.263, 2.421], [0, 0.269, 2.415], 0.067, 0x8fa595, k.enamel, 12, 0.065, true)
         if (i % 2) g.rod([0, 0.266, 2.4], [0, 0.09, 2.27], 0.012, bronze)
       })
@@ -119,6 +154,29 @@ function fountain(g: Joinery) {
       k.brass
     )
     g.rod([0, 1.97, 0], [0, 2.054, 0], 0.089, bronze, k.steel, 16, 0.068, true)
+    g.lathe(
+      0,
+      0,
+      [
+        [1.748, 0.132],
+        [1.785, 0.135],
+        [1.798, 0.119],
+      ],
+      0x927853,
+      k.brass
+    )
+    g.lathe(
+      0,
+      0,
+      [
+        [1.899, 0.19],
+        [1.92, 0.211],
+        [1.958, 0.211],
+      ],
+      0xb59f70,
+      k.brass
+    )
+    g.rod([0, 2.051, 0], [0, 2.058, 0], 0.042, 0x413c31, k.rubber, 12, 0.044, true)
     const r = random(761)
     for (let j = 0; j < 82; j++) {
       const rad = 1.17 + 1.32 * r(),
@@ -148,33 +206,39 @@ function planter(g: Joinery, i: number, high: boolean) {
     g.box(0, y, s * (w / 2 - 0.073), w, 0.114, 0.146, ivory, k.stone)
     g.box(s * (w / 2 - 0.073), y, 0, 0.146, 0.114, w - 0.292, ivory, k.stone)
   }
-  g.flat(-w / 2 + 0.146, w / 2 - 0.146, -w / 2 + 0.146, w / 2 - 0.146, y + 0.002, 0x463324, k.cement)
+  g.flat(-w / 2 + 0.146, w / 2 - 0.146, -w / 2 + 0.146, w / 2 - 0.146, y + 0.002, 0x684c34, k.mulch)
   const r = random(2115 + i * 3587 + (high ? 244 : 0))
-  // The nursery took the living trees when the last leases ended.
+  // Bark chippings are irregular even in the wells cleared by the nursery.
+  const bits = random(151 + i * 303 + Number(high) * 93)
+  g.detail(1, () => {
+    for (let j = 0; j < (high ? 48 : 108); j++) {
+      const x = (bits() - 0.5) * (w - 0.48),
+        z = (bits() - 0.5) * (w - 0.48)
+      const size = 0.01 + 0.069 * bits() ** 2,
+        width = 0.008 + 0.014 * bits()
+      const c = bits() > 0.5 ? 0x71533a : 0x523d28
+      g.place(x, y + 0.002 + bits() * 0.003, z, bits() * TAU, () => {
+        g.panel(
+          [-size, 0, width * 0.5],
+          [size * 0.79, 0, width],
+          [size, 0.003, -width * 0.68],
+          [-size * 0.62, 0.014, -width],
+          c,
+          k.palm
+        )
+      })
+    }
+  })
   if (high && (i === 1 || i === 3)) {
     g.group('foliage')
     g.detail(1, () => fig(g, y, r))
     return
   }
   if (high || i !== 1) {
-    for (let j = 0; j < (i === 2 ? 4 : 17); j++) {
-      const x = (r() - 0.5) * (w - 0.42),
-        z = (r() - 0.5) * (w - 0.42)
-      g.box(
-        x,
-        y + 0.012 + j * 0.00017,
-        z,
-        0.031 + r() * 0.053,
-        0.022,
-        0.028 + r() * 0.037,
-        0x62523b,
-        k.cement,
-        31
-      )
-    }
     if ((i === 0 || i === 3) && !high) {
-      g.rod([0.084, y, -0.06], [0.075, y + 0.223, -0.03], 0.137, 0x594738, k.wood, 13, 0.118, true)
+      g.rod([0.084, y, -0.06], [0.075, y + 0.223, -0.03], 0.137, 0x594738, k.palm, 13, 0.118, true)
       g.rod([-0.41, y, 0.183], [-0.386, y + 0.398, 0.142], 0.012, 0x71513b, k.steel, 7)
+      understory(g, y, i)
     }
     return
   }
@@ -190,7 +254,33 @@ function planter(g: Joinery, i: number, high: boolean) {
       const p = at(j / count),
         q = at((j + 1) / count)
       const rad = (0.115 + 0.053 * Math.pow(1 - j / count, 3) + 0.061 * Math.pow(j / count, 4)) * size
-      g.rod(p, q, rad + 0.017, 0x785438, k.wood, 9, rad * 0.94)
+      const point = (row: number, k: number): V => {
+        const t = row / count
+        const a = ((k % 11) * TAU) / 11 + t * 0.521
+        const r = 0.115 + 0.053 * (1 - t) ** 3 + 0.061 * t ** 4 + 0.008 * sin(a * 3 + row * 1.571)
+        return plus(at(t), [r * sin(a), 0.014 * sin(a * 2 - row * 0.61), r * cos(a)])
+      }
+      for (let v = 0; v < 11; v++) {
+        const a = v / 11,
+          b = (v + 1) / 11,
+          c = j / count,
+          d = (j + 1) / count
+        const radial = (turn: number, t: number): V => [
+          sin(TAU * turn + t * 0.521),
+          0,
+          cos(TAU * turn + t * 0.521),
+        ]
+        g.panel(
+          point(j, v),
+          point(j, v + 1),
+          point(j + 1, v + 1),
+          point(j + 1, v),
+          0x88735a,
+          k.palm,
+          [radial(a, c), radial(b, c), radial(b, d), radial(a, d)],
+          [a, c * 3, b, c * 3, b, d * 3, a, d * 3]
+        )
+      }
       if (j > count * 0.74)
         for (let b = 0; b < 3; b++) {
           const a = j * 4.1 + b * 2.1
@@ -265,60 +355,66 @@ function planter(g: Joinery, i: number, high: boolean) {
         }
       }
     }
-    // Cast-iron plants left around the tree well, drying from the tips.
-    for (let j = 0; j < 17; j++) {
-      const a = r() * TAU,
-        b = 0.454 * w * r(),
-        base: V = [sin(a) * b, y, cos(a) * b]
-      const dx = sin(a + j * 0.36),
-        dz = cos(a + j * 0.36),
-        l = 0.22 + r() * 0.546
-      const left: V = [dz * 0.079, 0, -dx * 0.079],
-        mid = plus(base, [dx * 0.142, l * 0.843, dz * 0.142])
-      const tip = plus(base, [dx * l * 0.771, l * (0.722 + 0.43 * r()), dz * l * 0.771])
-      const color = j % 4 === 0 ? 0x86542c : j % 3 === 1 ? 0x434f2e : 0x354221
-      g.panel(base, sub(mid, left), tip, plus(mid, left), color, k.leaf)
-    }
   })
-}
-function bench(g: Joinery) {
-  const wood = 0x814f34
-  for (const x of [-1.022, 1.022]) {
-    g.box(x, 0.184, 0, 0.158, 0.368, 0.487, teal, k.enamel)
-    g.box(x, 0.044, 0, 0.247, 0.086, 0.583, bronze, k.steel)
-    g.box(x, 0.352, 0, 0.231, 0.052, 0.642, teal, k.steel)
-    g.rod([x, 0.365, -0.258], [x, 0.86, -0.331], 0.041, teal, k.steel)
-    g.rod([x, 0.365, 0.211], [x, 0.603, 0.231], 0.033, teal, k.steel)
-    g.rod([x, 0.605, 0.235], [x, 0.605, -0.289], 0.041, teal, k.steel)
-  }
-  for (let j = 0; j < 6; j++) {
-    g.box(0, 0.407, -0.263 + 0.104 * j, 2.784, 0.058, 0.091, wood, k.wood)
-    if (j < 4) g.box(0, 0.501 + 0.097 * j, -0.24 - j * 0.016, 2.793, 0.079, 0.058, wood, k.wood)
-    for (const x of [-1.033, 1.033])
-      g.rod(
-        [x, 0.432, -0.263 + 0.104 * j],
-        [x, 0.437, -0.263 + 0.104 * j],
-        0.008,
-        bronze,
-        k.brass,
-        6,
-        0.008,
-        true
-      )
-  }
+  understory(g, y, i)
 }
 function mapStand(g: Joinery) {
   g.box(0, 0.081, 0, 2.124, 0.162, 0.464, bronze, k.steel)
   g.box(0, 1.096, 0, 2.04, 1.924, 0.261, teal, k.enamel)
   g.box(0, 2.108, 0, 2.118, 0.099, 0.312, gold, k.brass)
-  for (const i of [-1, 1])
-    g.place(0, 0, 0, i > 0 ? 0 : PI, () => {
-      g.box(0, 1.28, 0.142, 1.881, 1.427, 0.063, bronze, k.steel)
-      g.sign('directory', 0, 1.28, 0.177, 1.805, 1.36, 738, 555, k.neon, 0xffffff, 0.574)
-      g.box(0, 0.442, 0.144, 1.847, 0.051, 0.029, gold, k.brass)
-      g.box(0, 0.372, 0.144, 1.847, 0.013, 0.029, gold, k.brass)
-      for (const j of [-1, 1]) g.box(j * 0.98, 1.099, 0.141, 0.021, 1.91, 0.033, gold, k.brass)
-    })
+  g.detail(9, () => {
+    // Hinged directory cabinet. There are two shallow access doors on
+    // the ends, over the ballasts, and hinges along the two lower stiles.
+    g.box(0, 0.036, 0, 2.129, 0.064, 0.471, 0x463f37, k.rubber, 15)
+    g.box(0, 0.151, 0, 2.129, 0.017, 0.473, 0x807767, k.steel, 15)
+    g.box(0, 2.055, 0, 2.114, 0.014, 0.333, 0x403832, k.rubber)
+    g.box(0, 2.158, 0, 2.126, 0.016, 0.327, 0x908166, k.steel)
+    for (const s of [-1, 1]) {
+      g.place(s * 1.02, 0, 0, s * PI * 0.5, () => {
+        g.box(0, 1.115, 0.007, 0.206, 1.648, 0.013, 0x382f2a, k.rubber)
+        g.box(0, 1.115, 0.015, 0.195, 1.634, 0.009, 0x45615a, k.enamel)
+        for (const t of [-1, 1]) {
+          for (let n = 0; n < 7; n++) {
+            const y = 1.115 + t * (0.536 + n * 0.027)
+            g.front(0, y, 0.021, 0.132, 0.013, 0x211f1c, k.rubber)
+            g.box(0, y + 0.009, 0.025, 0.133, 0.009, 0.012, 0x778277, k.enamel)
+          }
+          for (const y of [0.331, 0.933, 1.912])
+            g.rod([t * 0.074, y, 0.018], [t * 0.074, y, 0.025], 0.006, 0xa89876, k.steel, 6, 0.005, true)
+        }
+        g.rod([0, 1.113, 0.019], [0, 1.113, 0.032], 0.022, 0xb09768, k.brass, 9, 0.019, true)
+        g.front(0, 1.113, 0.033, 0.006, 0.022, coal, k.rubber)
+      })
+      g.place(0, 0, 0, s > 0 ? 0 : PI, () => {
+        g.box(0, 1.28, 0.142, 1.881, 1.427, 0.063, bronze, k.steel)
+        g.sign('directory', 0, 1.28, 0.177, 1.805, 1.36, 738, 555, k.neon, 0xffffff, 0.483)
+        g.front(0, 1.28, 0.197, 1.819, 1.379, 0x6b7476, k.glass)
+        g.box(0, 0.442, 0.144, 1.847, 0.051, 0.029, gold, k.brass)
+        g.box(0, 0.372, 0.144, 1.847, 0.013, 0.029, gold, k.brass)
+        for (const j of [-1, 1]) {
+          g.box(j * 0.98, 1.099, 0.141, 0.021, 1.91, 0.033, gold, k.brass)
+          g.box(j * 0.921, 1.28, 0.189, 0.038, 1.414, 0.042, 0x998872, k.steel)
+          g.box(0, 1.28 + j * 0.696, 0.186, 1.802, 0.033, 0.044, 0x857059, k.steel)
+          g.box(0, 1.28 + j * 0.669, 0.186, 1.798, 0.008, 0.027, coal, k.rubber)
+          for (const y of [0.624, 1.343, 1.94])
+            g.rod([j * 0.921, y, 0.207], [j * 0.921, y, 0.213], 0.007, bronze, k.steel, 6, 0.006, true)
+          g.rod(
+            [j * 0.673, 0.568, 0.196],
+            [j * 0.673 + 0.094, 0.568, 0.196],
+            0.015,
+            gold,
+            k.brass,
+            9,
+            0.015,
+            true
+          )
+        }
+        // A horizontal fluorescent sleeve on each face spills a little
+        // light onto the tile. The long axis is world Z on both faces.
+        g.lamp(0, 1.051, 0.258, 0xffecd3, 0.071, 0.821, -2)
+      })
+    }
+  })
 }
 export function court(g: Joinery) {
   fountain(g)
@@ -354,7 +450,7 @@ export function court(g: Joinery) {
           }
         })
     })
-  for (const [x, z] of seats) g.place(x, 0, z, z > 0 ? PI : 0, () => bench(g))
+  for (const [i, [x, z]] of seats.entries()) g.place(x, 0, z, z > 0 ? PI : 0, () => bench(g, i))
   g.place(directory[0], 0, directory[1], -PI / 2, () => mapStand(g))
 }
 
@@ -364,13 +460,38 @@ function fig(g: Joinery, y: number, r: () => number) {
   const leaf = (p: V, theta: number, lean: number, l: number) => {
     const a = sin(theta),
       b = cos(theta)
-    const centre = plus(p, [l * 0.49 * a, lean * 0.54 * l + 0.029, b * l * 0.49])
-    const tip = plus(p, [l * 0.97 * a, lean * l - 0.023, b * l * 0.97])
-    const side: V = [-b * 0.229 * l, 0.012, a * 0.229 * l]
-    const mid = plus(centre, [0, 0.021, 0])
-    const tint = [0x293620, 0x353d1d, 0x383b21, 0x474d29, 0x595637, 0x4f472b][Math.floor(r() * 6)]
-    g.panel(p, sub(centre, side), tip, mid, tint, k.leaf)
-    g.panel(p, mid, tip, plus(centre, side), tint, k.leaf)
+    const tint = [0x36452d, 0x43442b, 0x3e4c30, 0x535337, 0x595637, 0x4f472b][Math.floor(r() * 6)]
+    const point = (j: number, d: number): V => {
+      const t = j * 0.5
+      const reach = l * t * 0.891
+      const width = l * d * (j === 1 ? 0.218 : 0.153)
+      const lift = 0.023 * sin(Math.PI * t) - 0.02 * t + 0.394 * width * sin(theta + lean)
+      return plus(p, [
+        a * reach - b * width,
+        lean * l * t + lift - Math.abs(width) * 0.332,
+        b * reach + a * width,
+      ])
+    }
+    for (const i of [0, 1]) {
+      const u = i * 0.5,
+        v = u + 0.5
+      for (const j of [-1, 1]) {
+        const left = j < 0 ? -1 : 0,
+          right = left + 1
+        const w = i === 0 ? 0.701 : 1,
+          z = i === 1 ? 0.701 : 1
+        g.panel(
+          point(i, left),
+          point(i, right),
+          point(i + 1, right),
+          point(i + 1, left),
+          tint,
+          k.fig,
+          undefined,
+          [w * left, u, w * right, u, z * right, v, z * left, v]
+        )
+      }
+    }
   }
   for (let i = 0; i < 3; i++) {
     const t = (TAU * i) / 3 + r() * 0.46,

@@ -1,5 +1,6 @@
 // Render the real Web Audio graph at a deterministic pace. Keep the
 // return bus separate so that reflections do not skew the panning tests.
+import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { build } from 'esbuild'
 import assert from 'node:assert/strict'
@@ -15,7 +16,7 @@ const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--m
 try {
   const page = await b.newPage()
   await page.addScriptTag({ content: bundle.outputFiles[0].text })
-  const take = await page.evaluate(async () => {
+  const take = await page.evaluate(async (sample) => {
     let clock = 0
     const sampleRate = 24000
     class Desk extends OfflineAudioContext {
@@ -34,10 +35,13 @@ try {
       reverb = ac.createGain()
     direct.connect(ac.destination)
     const tick = foley.floorSound(ac, direct, reverb)
+    const foleyTape = Uint8Array.from(atob(sample), (c) => c.charCodeAt(0))
+    tick.install(await ac.decodeAudioData(foleyTape.buffer))
     const signals = {
       x: 0,
       z: -4.42,
       velocity: 0,
+      angle: 0,
       turn: 0,
       brake: 0,
       film: -1,
@@ -116,7 +120,7 @@ try {
       mute = rms(50.74, 50.97)
     const complete = rms(0, 51)
     return { left, right, below, bells, elevator, mute, complete, peak }
-  })
+  }, readFileSync('assets/casters.mp3').toString('base64'))
   console.log(JSON.stringify(take))
   assert.ok(take.left[0] - take.left[1] > 5 && take.right[1] - take.right[0] > 5)
   assert.ok(Math.max(...take.below) < Math.max(...take.right) - 6)

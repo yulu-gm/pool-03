@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { axle } from './parade/shroud'
+import { bridle } from './parade/clearance'
 import { CX, CZ, photoDesk, returnRun } from './plan'
 import type { Joinery } from './kit'
 import type { procession } from './float'
@@ -7,8 +9,8 @@ import type { sunOcclusion } from './shadow'
 type Uniforms = Record<string, T.IUniform>
 export const reelDuration = 24.52
 export const reelLight = (g: Joinery) => {
-  function title(id: string) {
-    const [x, b, r, , , y] = g.card(id, 672, 290)
+  function title(id: string, width = 672, height = 290) {
+    const [x, b, r, , , y] = g.card(id, width, height)
     return { value: new T.Vector4(x, y, r - x, b - y) }
   }
   return {
@@ -17,6 +19,7 @@ export const reelLight = (g: Joinery) => {
     develop: { value: new T.Vector4(0, -1, 0, 0) },
     firstCard: title('leader'),
     lastCard: title('endLeader'),
+    badgeCard: title('workshop', 276, 96),
   }
 }
 // Both 35 mm strips and the short film are exposed in the actual building.
@@ -29,7 +32,7 @@ export function booth(
   shadow: ReturnType<typeof sunOcclusion>,
   uniforms: Uniforms,
   mobile: boolean,
-  type: T.TextureDataType
+  type: T.TextureDataType,
 ) {
   const w = mobile ? 208 : 320,
     h = Math.floor(w * 0.678)
@@ -43,7 +46,17 @@ export function booth(
   const transform = new T.Vector3()
   const angle = new T.Euler(),
     tilt = new T.Euler()
-  const curl = new T.Vector4()
+  const curl = new T.Vector4(),
+    lastDrape = new T.Vector4()
+  // Exposing a historical frame must not change the live machine.
+  const fittings = [...actor.castors, ...actor.tyres, ...actor.pendants]
+  const prior = fittings.map(() => new T.Euler())
+  const routeDistance: number[] = [0]
+  for (let i = 1; i < returnRun.length; i++) {
+    const [x, z] = returnRun[i - 1],
+      [u, v] = returnRun[i]
+    routeDistance.push(routeDistance[i - 1] + Math.hypot(x - u, z - v))
+  }
   function expose(stills: boolean, age: number) {
     const dest = stills ? contact : film
     const time = uniforms.time.value,
@@ -55,6 +68,13 @@ export function booth(
     transform.copy(base.position)
     angle.copy(base.rotation)
     tilt.copy(crown.rotation)
+    const [high, low] = actor.tension
+    lastDrape.copy(actor.drape.offset)
+    actor.drape.offset.set(0, 0, 0, 0)
+    fittings.forEach((part, i) => {
+      prior[i].copy(part.rotation)
+      part.rotation.set(0, 0, 0)
+    })
     curl.copy(uniforms.tide.value)
     const source = stills ? uniforms.tProof : uniforms.tFilm
     source.value = null
@@ -65,6 +85,8 @@ export function booth(
     const take = (x: number, z: number, yaw: number, eye: number[], to: number[], fov: number) => {
       base.position.set(x, 0.001, z)
       base.rotation.y = yaw
+      actor.close(...bridle(x, z, yaw, 0))
+      actor.contact()
       uniforms.tide.value.set(x, z, yaw, 1)
       shadow.update()
       lens.position.set(CX + eye[0], eye[1], CZ + eye[2])
@@ -82,6 +104,7 @@ export function booth(
         for (let i = 0; i < 3; i++) {
           dest.viewport.set(i * w, 0, w, h)
           dest.scissor.copy(dest.viewport)
+          for (const tyre of actor.tyres) tyre.rotation.x = (i * Math.hypot(4.29, 1.377)) / axle
           take(-5.1 - i * 4.29, 0.175 + i * 1.377, -1.248, [-17.33, 1.52, 4.01], [-6.44, 2.16, 0.47], 47)
         }
         dest.scissorTest = false
@@ -90,6 +113,15 @@ export function booth(
         const roll = (i: number, t: number, yaw: number, eye: number[], to: number[], fov: number) => {
           const [x, z] = returnRun[i],
             [X, Z] = returnRun[i + 1]
+          const heading = Math.atan2(X - x, Z - z)
+          const distance = routeDistance[i] + t * (routeDistance[i + 1] - routeDistance[i])
+          for (const mount of actor.castors) mount.rotation.y = heading - yaw
+          for (const tyre of actor.tyres) tyre.rotation.x = distance / axle
+          crown.rotation.set(
+            0.00126 * Math.sin(distance / axle),
+            0,
+            0.0014 * Math.sin((2 * distance) / axle + 0.314),
+          )
           take(x + t * (X - x), z + t * (Z - z), yaw, eye, to, fov)
         }
         if (age < 8.119) {
@@ -106,7 +138,7 @@ export function booth(
             -1.268,
             [-17.293, 1.541, 4.011],
             [-6.51, 2.465, 0.593],
-            42
+            42,
           )
         }
       }
@@ -120,6 +152,10 @@ export function booth(
       base.position.copy(transform)
       base.rotation.copy(angle)
       crown.rotation.copy(tilt)
+      actor.close(high, low)
+      actor.drape.offset.copy(lastDrape)
+      fittings.forEach((part, i) => part.rotation.copy(prior[i]))
+      actor.contact()
       base.visible = modelLamp
       uniforms.tide.value.copy(curl)
       shadow.update(true)

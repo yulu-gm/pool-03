@@ -2,6 +2,7 @@ import { Joinery, k, PI, random } from './kit.ts'
 import { UP, tables, counters } from './plan.ts'
 import { teal, gold, ivory, bronze, coal } from './structure.ts'
 import { till } from './retail.ts'
+import { back, slab, soda, tray } from './snackbar.ts'
 
 function chair(g: Joinery, tint: number) {
   for (const x of [-0.197, 0.197]) {
@@ -10,9 +11,8 @@ function chair(g: Joinery, tint: number) {
     g.rod([x, 0.389, -0.133], [x, 0.769, -0.204], 0.017, bronze, k.steel)
     for (const z of [-0.218, 0.189]) g.rod([x, 0, z], [x, 0.033, z], 0.021, coal, k.rubber)
   }
-  g.box(0, 0.438, 0, 0.44, 0.056, 0.427, tint, k.enamel)
-  g.box(0, 0.746, -0.187, 0.46, 0.182, 0.044, tint, k.enamel)
-  g.box(0, 0.823, -0.204, 0.46, 0.025, 0.051, bronze, k.steel)
+  slab(g, -1, tint)
+  back(g, tint)
 }
 function service(g: Joinery, i: number) {
   const tint = [0x33615b, 0x914638, 0xc47b35][i]
@@ -29,6 +29,10 @@ function service(g: Joinery, i: number) {
   // Knee height shutter and dish pass. One counter is closed entirely.
   g.box(0, 3.761, -0.436, 8.694, 1.078, 1.14, tint, k.enamel, 47)
   g.box(0, 3.337, 0.126, 8.636, 0.038, 0.062, gold, k.brass)
+  for (const s of [-1, 1]) {
+    g.box(2.938 * s, 3.795, 0.146, 0.068, 0.793, 0.041, bronze, k.brass)
+    g.box(0, 3.791 + s * 0.371, 0.146, 5.819, 0.041, 0.037, gold, k.brass)
+  }
   g.sign(
     'logo' + (i + 11),
     0,
@@ -40,7 +44,7 @@ function service(g: Joinery, i: number) {
     122,
     i === 2 ? k.ink : k.neon,
     0xffffff,
-    0.815
+    0.627
   )
   if (i === 2) {
     g.front(0, 2.153, -0.312, 8.59, 2.178, 0x87857c, k.shutter)
@@ -61,9 +65,28 @@ function service(g: Joinery, i: number) {
       156,
       j === 1 && !i ? k.ink : k.neon,
       0xffffff,
-      0.613
+      0.463 - 0.051 * j
     )
-    g.lamp(2.485 * j, 2.291, -0.367, i ? 0xffbb76 : 0xb7e9e4, 1.13, 0.324)
+    const warm = i ? 0xffca86 : 0xc0dfdf
+    const x = 2.663 * j
+    g.box(x, 2.296, -0.325, 2.597, 0.042, 0.327, bronze, k.steel)
+    for (const s of [-1, 1]) {
+      g.box(x + s * 1.308, 2.746, -0.139, 0.031, 0.863, 0.048, 0x8c8679, k.steel)
+      g.box(x, 2.747 + s * 0.411, -0.139, 2.597, 0.026, 0.047, 0x786e63, k.steel)
+    }
+    const active = i !== 0 || j < 1
+    g.flat(
+      x - 1.15,
+      x + 1.15,
+      -0.388,
+      -0.215,
+      2.273,
+      active ? warm : 0x989687,
+      active ? k.bulb : k.enamel,
+      true,
+      1.133
+    )
+    if (active) g.lamp(x, 2.247, -0.341, warm, 0.339, 1.129, -1)
     g.box(j * 2.767, 1.712, -2.911, 2.602, 1.42, 0.361, 0x685e50, k.steel)
     g.box(j * 2.767, 1.468, -2.644, 2.416, 0.711, 0.224, 0x232323, k.steel)
     for (let y = 0; y < 4; y++)
@@ -79,7 +102,8 @@ function service(g: Joinery, i: number) {
   // Soda fountain and disconnected nozzles.
   g.box(3.21, 1.467, -0.41, 1.142, 0.824, 0.601, 0x434342, k.steel)
   g.box(3.21, 1.736, -0.211, 1.163, 0.378, 0.422, 0x9b773e, k.steel)
-  g.sign('cola', 3.21, 1.74, 0.005, 1.122, 0.319, 318, 93, k.neon, 0xffffff, 0.721)
+  g.sign('cola', 3.21, 1.74, 0.009, 1.122, 0.319, 318, 93, k.neon, 0xffffff, 0.531)
+  soda(g)
   for (let j = -2; j <= 2; j++) {
     g.box(3.21 + j * 0.209, 1.515, -0.074, 0.074, 0.126, 0.096, coal, k.rubber)
     g.box(3.21 + j * 0.209, 1.378, -0.089, 0.042, 0.195, 0.027, bronze, k.steel)
@@ -87,6 +111,7 @@ function service(g: Joinery, i: number) {
 }
 export function food(g: Joinery) {
   g.group('food')
+  g.box(0, UP + 0.006, -13.013, 26.313, 0.013, 0.032, bronze, k.brass, 31)
   const r = random(73)
   g.detail(7, () => {
     for (const [i, x] of counters.entries()) g.place(x, UP, -17.83, 0, () => service(g, i))
@@ -106,34 +131,13 @@ export function food(g: Joinery) {
           k.steel,
           12
         )
-        g.box(0, 0.732, 0, 0.912, 0.066, 0.881, 0xc5aa83, k.stone)
-        g.box(0, 0.709, 0, 0.924, 0.023, 0.892, 0x704436, k.wood)
+        slab(g, i, i % 3 ? 0xbda989 : 0xac987a)
         for (const s of [-1, 1])
           g.place(s * (0.633 + r() * 0.168), 0, -0.166 + r() * 0.39, (-s * PI) / 2 + 0.73 * (r() - 0.5), () =>
-            chair(g, i % 2 ? 0x875633 : teal)
+            chair(g, i % 2 ? 0x74483a : 0x385c54)
           )
         if (i % 3 === 0 || i === 5) {
-          g.place(0.03, 0.775, 0.066, r(), () => {
-            g.box(0, 0, 0, 0.462, 0.018, 0.338, 0x793024, k.rubber)
-            for (const s of [-1, 1]) {
-              g.box(s * 0.223, 0.019, 0, 0.01, 0.034, 0.338, 0x803320, k.rubber)
-              g.box(0, 0.019, s * 0.166, 0.456, 0.034, 0.009, 0x803320, k.rubber)
-            }
-            g.lathe(
-              0.123,
-              -0.086,
-              [
-                [0.009, 0.033],
-                [0.143, 0.048],
-                [0.147, 0.052],
-                [0.153, 0],
-              ],
-              ivory,
-              k.enamel,
-              10
-            )
-            g.rod([0.123, 0.141, -0.086], [0.14, 0.208, -0.075], 0.004, 0xbf6d31, k.enamel)
-          })
+          g.place(0.03, 0.775, 0.066, r(), () => tray(g, i))
         }
       })
     for (let i = -2; i <= 2; i++) {
@@ -165,7 +169,21 @@ export function food(g: Joinery) {
         i === 1 ? k.enamel : k.bulb,
         16
       )
-      if (i !== 1) g.lamp(x, UP + 2.583, z, 0xffc591, 1.062, 0.22, 0.764)
+      g.lathe(
+        x,
+        z,
+        [
+          [UP + 2.681, 0.29],
+          [UP + 2.702, 0.313],
+          [UP + 2.714, 0.306],
+        ],
+        0x9d7a53,
+        k.brass,
+        18
+      )
+      g.rod([x, UP + 2.995, z], [x, UP + 3.093, z], 0.05, bronze, k.steel, 8, 0.031)
+      g.rod([x, 10.371, z], [x, 10.449, z], 0.072, bronze, k.steel, 8, 0.09, true)
+      if (i !== 1) g.lamp(x, UP + 2.583, z, 0xffc591, 1.129, 0.22, 0.764)
     }
   })
 }

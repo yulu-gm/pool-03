@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import { chromium, webkit } from 'playwright-core'
 import { parade, routeFree } from '../src/galleria/route.ts'
-import { CX, CZ, mallShots, closingTake } from '../src/galleria/plan.ts'
+import { CX, CZ, mallShots, closingTake, floorTake } from '../src/galleria/plan.ts'
 
 const mobile = process.argv.includes('--mobile')
 const safari = process.argv.includes('--webkit')
@@ -75,7 +75,7 @@ const browser = await (safari ? webkit : chromium).launch(
           '--enable-unsafe-swiftshader',
           '--mute-audio',
         ],
-      }
+      },
 )
 const errors = []
 let p
@@ -110,7 +110,7 @@ try {
         s.value = v
         s.dispatchEvent(new Event('change'))
       },
-      [id, val]
+      [id, val],
     )
   await p.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 95000 })
   await wait(() => window.info?.().count > 2, 66000)
@@ -158,7 +158,7 @@ try {
       [CX + 8.18, CZ - 17.07, 2.84, -0.037, 1],
       [CX + 26.8, CZ, -1.57, 0.05, 1],
       [CX - 34.97, CZ + 1.44, Math.PI, 0, 0],
-    ]
+    ],
   )
   await p.evaluate(() => resumeFrames())
   for (const point of survey)
@@ -196,8 +196,8 @@ try {
   assert.ok(
     await p.evaluate(
       () =>
-        document.getElementById('journal').scrollWidth <= document.getElementById('journal').clientWidth + 2
-    )
+        document.getElementById('journal').scrollWidth <= document.getElementById('journal').clientWidth + 2,
+    ),
   )
   await snap('map')
   const map = p.locator('#blueprint')
@@ -214,7 +214,7 @@ try {
   await wait(() => tidal.framed())
   await wait(() => JSON.parse(localStorage.getItem('pool03.reel.2') || '{}')?.supplement?.location === 28)
   const storage = await p.evaluate(
-    () => JSON.parse(localStorage.getItem('pool03.reel.2')).entries.filter(Boolean).length
+    () => JSON.parse(localStorage.getItem('pool03.reel.2')).entries.filter(Boolean).length,
   )
   assert.equal(storage, 0, 'Supplement used a main-story slot')
   // Direct entry to the contact sheet and the ticket booth must frame
@@ -261,7 +261,7 @@ try {
   await wait(() => tidal.state().film > 9.6, 38000)
   const fps = await p.evaluate(
     ([ms, n]) => Math.round((1000 * (info().count - n)) / (performance.now() - ms)),
-    f
+    f,
   )
   await wait(() => tidal.state().closing, 45000)
   await snap('end')
@@ -291,7 +291,7 @@ try {
   assert.equal(await p.evaluate(() => handoff.current().stage), stage)
   // The shareable take starts paused, then the figure rolls on its
   // own wheels. The camera belongs to the user throughout the shot.
-  for (const scene of ['lastcall', 'blackout']) {
+  for (const scene of ['giant', 'lastcall', 'blackout']) {
     url.searchParams.set('scene', scene)
     await p.goto(url.href, { waitUntil: 'domcontentloaded', timeout: 95000 })
     await wait(() => window.info?.().count > 4, 66000)
@@ -299,14 +299,27 @@ try {
     if (mobile) await p.touchscreen.tap(184, 414)
     else await p.mouse.click(380, 358)
     await wait(() => info().mode === 'live')
-    if (scene === 'lastcall') {
+    if (scene === 'lastcall' || scene === 'giant') {
+      const entry = scene === 'lastcall' ? closingTake.camera : floorTake.camera
       await wait(() => tidal.state().distance > 3.2, 30000)
       await wait(() => tidal.state().distance > 7.42 && tidal.state().velocity < 0.001, 22000)
       const [float, operator] = await p.evaluate(() => [tidal.state(), walker.position()])
-      assert.equal(float.deck, 1)
-      assert.equal(operator.deck, 1)
-      assert.ok(operator.travel < 0.01 && Math.abs(operator.yaw - closingTake.camera[2]) < 0.03)
-      assert.ok(!float.closing && float.height === 5.2 && float.distance < 10.31)
+      assert.equal(float.deck, entry[4])
+      assert.equal(operator.deck, entry[4])
+      assert.ok(operator.travel < 0.01 && Math.abs(operator.yaw - entry[2]) < 0.03)
+      assert.ok(!float.closing && float.height === entry[4] * 5.2 && float.distance < 10.31)
+      const [wheels, offset] = await p.evaluate(() => {
+        const { tyres, drape } = engine.mall.actor
+        return [tyres.map((w) => w.rotation.x), drape.offset.toArray()]
+      })
+      assert.ok(
+        wheels.every((n) => Number.isFinite(n) && Math.abs(n) > 55),
+        'Castors did not roll',
+      )
+      assert.ok(
+        offset.every((n) => Number.isFinite(n) && Math.abs(n) < 0.045),
+        'Unstable paper motion',
+      )
     } else {
       await wait(() => tidal.state().outage > 0.997)
       assert.equal(await p.evaluate(() => tidal.state().closing), false)
@@ -321,7 +334,7 @@ try {
     fps,
     'first travel',
     move.distance.toFixed(2),
-    'm, archive and return verified'
+    'm, archive and return verified',
   )
 } catch (e) {
   if (p) {
@@ -332,7 +345,7 @@ try {
         s: window.tidal?.state(),
         label: window.tidal?.label(),
         sub: document.getElementById('subtitle')?.textContent,
-      }))
+      })),
     )
     if (out) await p.screenshot({ path: resolve(out, 'failed' + (mobile ? 'm' : '') + '.jpg') })
   }

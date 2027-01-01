@@ -1,3 +1,5 @@
+import { collars, pier, raceways, wallPlate, emergency } from './concourse.ts'
+import { intake, stringer } from './service.ts'
 import { type V, Joinery, PI, TAU, sin, cos, k } from './kit.ts'
 import {
   PORT,
@@ -34,7 +36,8 @@ export function downlight(
   on = true,
   r = 0.145,
   power = 0.985,
-  color = lamp
+  color = lamp,
+  wallWash = false
 ) {
   g.detail(2, () => {
     g.rod([x, y - 0.026, z], [x, y - 0.002, z], r + 0.024, bronze, k.brass, 10)
@@ -53,7 +56,7 @@ export function downlight(
         undefined,
         on ? 5.4 : 1
       )
-    if (on) g.lamp(x, y - 0.084, z, color, power, r * 0.91)
+    if (on) g.lamp(x, y - 0.084, z, color, power, r * 0.91, wallWash ? 2 : 1)
   })
 }
 function approach(g: Joinery) {
@@ -228,16 +231,31 @@ function ceiling(g: Joinery) {
         // A narrow black reveal under the soffit, and the lip hiding the uplight.
         for (const [y, w, h, col] of [
           [10.42, 0.038, 0.059, 0x605952],
-          [10.517, 0.343, 0.134, wall],
-          [10.674, 0.074, 0.18, wall],
+          [10.509, 0.498, 0.118, wall],
           [12.26, 0.082, 0.212, rail],
         ]) {
           g.box(0, y, j * (b - w * 0.5), a * 2, h, w, col, k.render, 51)
           g.box(j * (a - w * 0.5), y, 0, w, h, 2 * b - 2 * w, col, k.render, 60)
         }
-        for (const x of [-3.75, -2.26, -0.74, 0.74, 2.26, 3.75]) {
-          if (i === -1 && x < 0 && j < 0) continue
-          g.lamp(x, 10.747, j * 5.17, 0xffe2b7, 0.397, 0.169, 0)
+        // Concealed warm strips, a different circuit to the white grid.
+        // One run over the west service door is missing. A replaced tube
+        // at the opposite end has the green tint of cool white phosphor.
+        // Both rises start on the ledge at 10.568, leaving its face clear.
+        g.box(0, 10.638, j * (b - 0.46), 2 * a - 0.844, 0.14, 0.076, wall, k.render, 51)
+        g.box(j * (a - 0.46), 10.638, 0, 0.076, 0.14, 2 * b - 0.999, wall, k.render, 60)
+        for (const t of [-1, 1]) {
+          const cool = i === 1 && j === -1 && t === 1
+          if (i !== -1 || t > 0 || j > 0)
+            g.lamp(
+              2.13 * t,
+              10.658,
+              j * (b - 0.233),
+              cool ? 0xc2e4ef : 0xffd48c,
+              cool ? 0.042 : 0.126,
+              2.11,
+              -1
+            )
+          if (i === 0 || i === j) g.lamp(j * (a - 0.226), 10.661, t * 2.543, 0xffdf9b, 0.085, 2.519, -2)
         }
         // The distribution duct runs around each well and the cover
         // grille sags a little between the joists.
@@ -329,14 +347,20 @@ function ceiling(g: Joinery) {
   for (const s of [-1, 1]) {
     g.box(s * 16.246, 10.316, 0, 0.492, 0.262, 2 * EDGE, wall, k.render, 47)
     g.box(0, 10.316, s * 7.646, 32, 0.262, 0.492, wall, k.render, 47)
-    for (const x of [-16, -5.3333, 5.3333, 16]) {
-      g.box(x, 9.97, s * 7.184, 0.673, 0.879, 0.396, 0xc8c6bc, k.render)
-    }
   }
+  raceways(g)
+  emergency(g)
 }
 const powder = 0xc6c7c0,
   railTop = 0x99968b
 function perimeter(g: Joinery) {
+  // The second row at the west entrance grazes the directory and the
+  // outside of the tree well. The rear pair lost their ballast.
+  g.group('west')
+  for (const s of [-1, 1]) {
+    downlight(g, -16.452, lip, s * 1.654, s > 0, 0.156, 0.57, 0xd6e6e2)
+    downlight(g, -16.452, lip, s * 6.373, s > 0, 0.156, 1.373, 0xffdeb1)
+  }
   g.group('court')
   g.detail(25, () => g.flat(-W, W, -D, D, 0, 0xc1b9ac, k.floor))
   for (const s of [-1, 1]) {
@@ -389,6 +413,7 @@ function perimeter(g: Joinery) {
         for (let i = 0; i <= n; i++) {
           const u = L * (i / n - 0.5)
           if (!((atSouth && !i) || (atNorth && i === n))) {
+            collars(g, u, i)
             g.box(u, 0.538, 0, 0.047, 0.974, 0.047, powder, k.enamel)
             g.box(u, 0.076, 0, 0.098, 0.031, 0.096, 0x9c9586, k.steel)
           }
@@ -408,6 +433,7 @@ function perimeter(g: Joinery) {
         const v = s * 7.98
         g.place(x, f * UP, v, 0, () => {
           if (!f) {
+            pier(g, x, s)
             g.lathe(
               0,
               0,
@@ -420,29 +446,11 @@ function perimeter(g: Joinery) {
               k.steel,
               18
             )
-            g.lathe(
-              0,
-              0,
-              [
-                [0.146, 0.315],
-                [0.32, 0.315],
-                [0.823, 0.315],
-                [1.423, 0.315],
-                [2.093, 0.315],
-                [2.919, 0.315],
-                [3.633, 0.315],
-                [H - 0.28, 0.315],
-                [H, 0.315],
-              ],
-              0xccc7ba,
-              k.drum,
-              24
-            )
           } else {
-            g.box(0, H * 0.5, 0, 0.662, H, 0.662, 0xd2cfc2, k.render, 15)
+            g.box(0, H * 0.5, 0, 0.662, H, 0.662, Math.abs(x) === 8.4 ? 0x753528 : 0xd2cfc2, k.render, 15)
             g.box(0, 0.083, 0, 0.682, 0.166, 0.683, 0x988c7c, k.steel, 31)
             for (const t of [-1, 1]) g.box(t * 0.21, 2.782, -0.337 * s, 0.027, 1.426, 0.026, bronze, k.steel)
-            g.box(0, 3.5, -0.396 * s, 0.54, 0.065, 0.22, 0x7d7768, k.steel)
+            g.box(0, 3.5, -0.452 * s, 0.54, 0.065, 0.245, 0x7d7768, k.steel)
             g.box(0, 3.063, -0.472 * s, 0.237, 0.81, 0.108, 0xb5ac98, k.enamel)
             const glow = (x === 8.4 && s > 0) || (x === -8.4 && s < 0) || (x === -16.52 && s > 0)
             g.box(
@@ -457,7 +465,8 @@ function perimeter(g: Joinery) {
             )
             for (let i = -2; i <= 2; i++)
               g.box(0, 3.083 + 0.168 * i, -0.566 * s, 0.228, 0.014, 0.018, bronze, k.steel)
-            if (glow) g.lamp(0, 3.053, -0.623 * s, 0xffc786, 0.246, 0.132, 0)
+            wallPlate(g, s, glow)
+            if (glow) g.lamp(0, 3.053, -0.623 * s, 0xffca84, 0.277, 0.132, 0)
           }
         })
       }
@@ -557,11 +566,7 @@ function stairwell(g: Joinery) {
           moving ? 0xc49136 : bronze,
           moving ? k.enamel : k.rubber
         )
-        if (!moving) {
-          g.flat(-w + 0.021, w - 0.021, z - 0.09, z - 0.064, y + 0.002, 0x675851, k.rubber)
-          for (const s of [-1, 1])
-            g.box(s * (w - 0.098), y + 0.034, (z + a) / 2, 0.189, 0.068, z - a, 0xbdb8ad, k.stone)
-        }
+        if (!moving) g.flat(-w + 0.192, w - 0.192, z - 0.09, z - 0.064, y + 0.002, 0x675851, k.rubber)
       }
       const runners = moving ? [-w + 0.09, -0.048, 0.048, w - 0.09] : [-w + 0.083, w - 0.083]
       const line: Array<[number, number]> = moving
@@ -579,9 +584,27 @@ function stairwell(g: Joinery) {
       // independently weathered enamel panels.
       for (const s of [-1, 1]) {
         const u = s * w
+        if (moving) intake(g, s, w, (l * (s < 0 ? 7.5 : 5.5)) / 9)
+        else {
+          for (const t of [0, 1]) {
+            const end = t ? -l - 0.014 : 0.014
+            g.box(
+              s * (w - 0.087),
+              t * UP + (h + 0.018) * 0.5,
+              end,
+              0.201,
+              h + 0.018,
+              0.034,
+              0xb9b3a6,
+              k.stone,
+              31
+            )
+          }
+        }
         for (let j = 0; j < line.length - 1; j++) {
           const [a, b] = line[j],
             [c, e] = line[j + 1]
+          if (!moving) stringer(g, s, w, a, b, c, e)
           const n = Math.ceil((c - a) / 1.16)
           for (let i = 0; i < n; i++) {
             const x = a + ((c - a) * i) / n,
@@ -591,10 +614,25 @@ function stairwell(g: Joinery) {
             const A: V = [u, 0, -x],
               B: V = [u, 0, -q],
               C: V = [u, z - 0.002, -q],
-              D: V = [u, y - 0.002, -x]
-            if (s === 1) g.panel(A, B, C, D, moving ? 0x8c948c : 0xc6c2b7, moving ? k.steel : k.render)
-            else g.panel(B, A, D, C, moving ? 0x8c948c : 0xc6c2b7, moving ? k.steel : k.render)
-            g.box(u + s * 0.009, y / 2, -x, 0.017, y, 0.023, moving ? 0x5a5652 : 0xa47568, k.steel)
+              D: V = [u, y - 0.002, -x],
+              F: V = [u, y - 0.002, -q]
+            const tint = moving ? 0x8c948c : 0xc6c2b7
+            const kind = moving ? k.skirt : k.render
+            // One rectangular chart and one right triangle, so the
+            // sloping reveal receives the same sun as the panel below.
+            if (s === 1) {
+              g.panel(A, B, F, D, tint, kind)
+              if (z > y) g.panel(F, C, D, D, tint, kind)
+            } else {
+              g.panel(B, A, D, F, tint, kind)
+              if (z > y) g.panel(F, D, C, C, tint, kind)
+            }
+            g.box(u + s * 0.009, y / 2, -x, 0.017, y, 0.023, moving ? 0x5a5652 : 0x857264, k.steel)
+            if (moving)
+              for (const v of [0.206, y - 0.153]) {
+                if (v < 0.132 || v > y - 0.093) continue
+                g.wall(u + s * 0.006, v, -x - 0.071, 0.017, 0.017, (s * PI) / 2, 0x61615a, k.steel)
+              }
           }
         }
       }
@@ -714,8 +752,10 @@ function stairwell(g: Joinery) {
               const z = a + (i / n) * (c - a),
                 y = b + (i / n) * (e - b)
               g.rod([x, y - 0.175, -z], [x, y + 0.911, -z], 0.032, powder, k.enamel)
+              if (i) g.rod([x, y - 0.019, -z], [x, y + 0.068, -z], 0.051, 0x8e8271, k.steel, 8, 0.046, true)
             }
           }
+          g.rod([x, UP + 0.067, -l + 0.039], [x, UP + 1.064, -l + 0.039], 0.032, powder, k.enamel)
         }
         handrail(g, chain, moving)
       }
