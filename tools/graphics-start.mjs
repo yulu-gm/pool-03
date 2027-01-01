@@ -6,8 +6,35 @@ import { pathToFileURL } from 'node:url'
 const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
 const url = pathToFileURL('dist/POOL-03.html').href + '?scene=market&qa=1'
 async function visit(scenario) {
-  const p = await browser.newPage()
+  const p = await browser.newPage(
+    scenario === 'high' ? { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0' } : {}
+  )
   await p.addInitScript((scenario) => {
+    if (scenario === 'overlap') {
+      const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src')
+      Object.defineProperty(HTMLImageElement.prototype, 'src', {
+        ...src,
+        set(url) {
+          if (!url.startsWith('data:image/webp') || window.failedImage || !document.querySelector('#view'))
+            return src.set.call(this, url)
+          window.failedImage = true
+          const canvas = document.querySelector('#view')
+          const ext = canvas.getContext('webgl2').getExtension('WEBGL_lose_context')
+          canvas.addEventListener(
+            'webglcontextlost',
+            () => {
+              setTimeout(() => this.dispatchEvent(new Event('error')), 50)
+              setTimeout(() => ext.restoreContext(), 600)
+            },
+            { once: true }
+          )
+          canvas.addEventListener('webglcontextrestored', () => {
+            window.returned = true
+          })
+          ext.loseContext()
+        },
+      })
+    }
     const original = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = function (type, opts) {
       if (this.id === 'view' && type === 'webgl2') {
@@ -32,6 +59,12 @@ try {
     console.log(scenario, msg)
     await p.close()
   }
+  const overlap = await visit('overlap')
+  await overlap.waitForFunction(() => window.returned)
+  await overlap.waitForTimeout(200)
+  assert.match(await overlap.locator('#load-text').textContent(), /场馆材质下载或解码失败/)
+  await overlap.locator('#boot.failed #reload').waitFor()
+  await overlap.close()
   const p = await visit('high')
   const errors = []
   p.on('pageerror', (e) => errors.push(e.message))
@@ -40,16 +73,23 @@ try {
       const { x, z, deck, yaw, pitch } = info().pos
       return [x, z, deck, yaw, pitch]
     })
-  async function lose() {
-    await p.evaluate(() => {
+  async function lose(duringDraw = false) {
+    await p.evaluate((duringDraw) => {
       const ext = document.querySelector('#view').getContext('webgl2').getExtension('WEBGL_lose_context')
       window.restore = () => ext.restoreContext()
-      ext.loseContext()
-    })
+      if (!duringDraw) return ext.loseContext()
+      const draw = engine.draw
+      engine.draw = () => {
+        engine.draw = draw
+        ext.loseContext()
+        throw new Error('Lost during draw')
+      }
+    }, duringDraw)
     await p.locator('#boot.interrupted').waitFor()
     return pose()
   }
   await intro(p)
+  assert.equal(await p.evaluate(() => info().quality), 1)
   await p.locator('#start').click()
   await p.waitForFunction(() => info().mode === 'live')
   await p.keyboard.down('w')
@@ -60,7 +100,7 @@ try {
   await p.waitForTimeout(1200)
   const saved = p.waitForEvent('download')
   for (let i = 0; i < 2; i++) {
-    const before = await lose()
+    const before = await lose(i === 1)
     if (i === 0) assert.ok(statSync(await (await saved).path()).size > 1000)
     await p.waitForTimeout(350)
     await p.evaluate(() => window.restore())
@@ -70,7 +110,9 @@ try {
     assert.equal(await p.locator('#detail').inputValue(), '0')
     await p.locator('#resume').click()
     await p.waitForFunction(() => info().mode === 'live')
-    await p.waitForTimeout(500)
+    await p.waitForFunction((n) => info().count > n + 3, await p.evaluate(() => info().count), {
+      timeout: 5000,
+    })
     assert.equal(await p.evaluate(() => engine.renderer.getContext().getError()), 0)
   }
   const before = await lose()

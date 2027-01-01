@@ -33,6 +33,7 @@ let phase = '准备场景'
 let pauseOnLoss: (() => boolean) | undefined
 let restoreView: (() => void) | undefined
 let lossId = 0
+let startupFailed = false
 const reload = $<HTMLAnchorElement>('reload')
 const curtain = $('boot')
 function showStandby() {
@@ -43,7 +44,9 @@ function showStandby() {
 }
 
 function fail(e: unknown) {
-  if (lost) return
+  startupFailed = true
+  ++lossId
+  showStandby()
   console.error('Startup', phase, e)
   body.dataset.mode = 'loading'
   $('boot').classList.add('failed')
@@ -58,7 +61,7 @@ function fail(e: unknown) {
 // The graphics context can disappear before the textures finish arriving.
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault()
-  if (lost) return
+  if (lost || startupFailed) return
   lost = true
   const id = ++lossId
   body.dataset.mode = 'loading'
@@ -75,7 +78,7 @@ canvas.addEventListener('webglcontextlost', (e) => {
   }, 8000)
 })
 canvas.addEventListener('webglcontextrestored', () => {
-  if (!lost) return
+  if (!lost || startupFailed) return
   const id = ++lossId
   $('load-text').textContent = '正在恢复画面…'
   // Three resets its GL bookkeeping in its own listener on the same event.
@@ -202,6 +205,8 @@ async function boot() {
     statusTimer = window.setTimeout(() => $('status').classList.remove('up'), 1650)
   }
   const coarse = matchMedia('(pointer: coarse)').matches
+  // High FPS does not measure spare GPU memory for a multisampled HDR target.
+  const windowsAuto = /Windows NT/i.test(navigator.userAgent)
   body.classList.toggle('coarse', coarse)
   let footCount = 0
   phase = '初始化图形'
@@ -376,7 +381,7 @@ async function boot() {
     grace = performance.now() + 2800
   function resolution(level = select('detail').value) {
     auto = level === '-1'
-    quality = auto ? (coarse ? 1 : 2) : Number(level)
+    quality = auto ? (coarse || windowsAuto ? 1 : 2) : Number(level)
     sizeFactor = [0.61, 0.815, 1][quality]
     engine.setQuality(quality, sizeFactor)
     times = []
@@ -392,8 +397,8 @@ async function boot() {
     if (p > 0.027 && sizeFactor > 0.595) {
       sizeFactor = Math.max(0.58, sizeFactor * 0.835)
       quality = sizeFactor < 0.74 ? 0 : 1
-    } else if (p < 0.018 && sizeFactor < 0.99 && !coarse) {
-      sizeFactor = Math.min(1, sizeFactor + 0.059)
+    } else if (p < 0.018 && sizeFactor < (windowsAuto ? 0.815 : 0.99) && !coarse) {
+      sizeFactor = Math.min(windowsAuto ? 0.815 : 1, sizeFactor + 0.059)
       quality = sizeFactor < 0.75 ? 0 : sizeFactor < 0.91 ? 1 : 2
     } else return
     grace = performance.now() + 4000
@@ -872,6 +877,7 @@ async function boot() {
     // Never navigate to the entry point on a graphics event.
     select('detail').value = '0'
     resolution('0')
+    frameErrors = 0
     engine.restoreGraphics()
     mode = beforeLoss === 'intro' ? 'intro' : 'paused'
     drawView(0)
@@ -978,16 +984,39 @@ async function boot() {
     engine.ripple(x, z, inFlight.at, 0.265)
   }
   let stamp = -1
+  let frameErrors = 0
   function loop(ms: number) {
-    if (lost || mode === 'paused' || document.hidden || freeze) {
+    // A draw can throw before the browser delivers webglcontextlost.
+    // Keep exactly one callback alive across both loss and restoration.
+    requestAnimationFrame(loop)
+    if (
+      lost ||
+      mode === 'paused' ||
+      document.hidden ||
+      freeze ||
+      engine.renderer.getContext().isContextLost()
+    ) {
       last = ms
-      requestAnimationFrame(loop)
       return
     }
-    if (mode === 'intro' && !testing && last && ms - last < 30) {
-      requestAnimationFrame(loop)
-      return
+    if (mode === 'intro' && !testing && last && ms - last < 30) return
+    try {
+      advance(ms)
+      frameErrors = 0
+    } catch (error) {
+      if (engine.renderer.getContext().isContextLost()) return
+      console.error('Frame interrupted', error)
+      if (++frameErrors < 2) return
+      const saved = pauseOnLoss?.()
+      body.dataset.mode = 'loading'
+      curtain.classList.add('failed')
+      fallback.hidden = true
+      reload.href = lowMemory.href
+      reload.textContent = saved ? '从中断位置重新载入' : '以低显存模式重试'
+      $('load-text').textContent = '画面连续绘制失败，请重新载入。'
     }
+  }
+  function advance(ms: number) {
     const raw = last === 0 ? 1 / 60 : Math.max(0, (ms - last) / 1000),
       dt = Math.min(0.094, raw)
     last = ms
@@ -1033,7 +1062,6 @@ async function boot() {
     }
     drawView(dt)
     if (mode === 'intro' && frame > 6) engine.mall.preflight()
-    requestAnimationFrame(loop)
   }
   if (testing) {
     Object.assign(window, {

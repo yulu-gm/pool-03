@@ -1,6 +1,6 @@
 {
   "name": "stillwater-03",
-  "version": "6.2.2",
+  "version": "6.2.3",
   "description": "03 • 游泳馆 | A first-person architectural film in Three.js",
   "scripts": {
     "dev": "vite",
