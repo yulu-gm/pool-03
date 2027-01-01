@@ -466,6 +466,7 @@ export function historian(
   }
   return {
     update,
+    invalidate: () => { firstFrame = finalFrame = -1 },
     passing(t: number) {
       if(t<0) originalRoll?.hide()
       else {

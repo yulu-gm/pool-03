@@ -98,14 +98,15 @@ export function elevations(
       u.flash.value = light
       u.elevationReady.value = cursor === tasks.length ? 1 : 0
     }
-    if (cursor === tasks.length) {
-      u.tElevations.value = sheet.texture
-      studio.clear()
-      tasks.length = 0
-      cursor = 0
-    }
+    if (cursor === tasks.length) u.tElevations.value = sheet.texture
   }
-  return prepare
+  return Object.assign(prepare, {
+    invalidate() {
+      cursor = 0
+      u.elevationReady.value = 0
+      u.tElevations.value = null
+    },
+  })
 }
 
 export const roomRays = /* glsl */ `

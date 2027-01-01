@@ -86,6 +86,7 @@ export function securityMonitor(
   }
   return {
     update,
+    invalidate: () => { last = -10 },
     state: () => ({
       frames: frameCount,
       guest: reader.monitor().live && guest,

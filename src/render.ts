@@ -120,9 +120,24 @@ export async function createRenderer(
     (!compatible && canvas.getContext('webgl2', { alpha: true, powerPreference: 'high-performance' })) ||
     canvas.getContext('webgl2', { alpha: true })
   if (!context) throw new WebGLUnavailable()
-  const renderer = new T.WebGLRenderer({ canvas, context, alpha: false })
-  renderer.setClearColor(0x000000, 1)
-  renderer.info.autoReset = false
+  function device() {
+    const gl = new T.WebGLRenderer({ canvas, context: context!, alpha: false })
+    gl.setClearColor(0x000000, 1)
+    gl.info.autoReset = false
+    return gl
+  }
+  // Passes hold a renderer for their entire lifetime. Detach the previous
+  // device's dispose listeners while its context is lost, before resizing
+  // or reusing any render target on a different generation of GL objects.
+  let active = device()
+  const renderer = new Proxy({} as T.WebGLRenderer, {
+    get: (_, key) => Reflect.get(active, key),
+    set: (_, key, value) => Reflect.set(active, key, value),
+  })
+  canvas.addEventListener('webglcontextlost', () => active.dispose())
+  canvas.addEventListener('webglcontextrestored', () => {
+    active = device()
+  })
   const mobile = compatible || matchMedia('(pointer: coarse)').matches
   const hdr = !compatible && renderer.extensions.has('EXT_color_buffer_float')
   const type = hdr ? T.HalfFloatType : T.UnsignedByteType
@@ -279,6 +294,11 @@ export async function createRenderer(
     ...maps.flatMap(([path], i) => (path.startsWith('data:') ? [load(i)] : [])),
     ...Array.from({ length: Math.min(6, remote.length) }, worker),
   ])
+  if (context.isContextLost()) {
+    await new Promise<void>((resolve) =>
+      canvas.addEventListener('webglcontextrestored', () => resolve(), { once: true })
+    )
+  }
   const [lm, pile, paint, ceramic, damage, sheen, lm2, probes, oak, steel, occlusion, inn, craft, mallLight] =
     textures
   for (const tex of [pile, paint, ceramic, damage, sheen, oak, steel]) {
@@ -392,7 +412,8 @@ export async function createRenderer(
   const furniture = spatialBatches(makeFittings(plan, u, lights), plan)
   const fittings = furniture.root
   scene.add(fittings)
-  const shadow = makeShadow(renderer, scene, u.toSun.value, u.sunMatrix.value, depthSize)
+  const architectureRoots = new Set(scene.children)
+  let shadow = makeShadow(renderer, scene, u.toSun.value, u.sunMatrix.value, depthSize)
   u.tSun.value = shadow.depthTexture
   const probeTex = new T.WebGLCubeRenderTarget(mobile ? 128 : 256, {
     type,
@@ -401,12 +422,22 @@ export async function createRenderer(
   })
   const probe = new T.CubeCamera(0.045, 68, probeTex)
   probe.position.set(-1.6, 1.36, 4.6)
-  fittings.visible = false
-  u.mirror.value = 1
-  probe.update(renderer, scene)
-  u.mirror.value = 0
-  u.tEnv.value = probeTex.texture
-  fittings.visible = true
+  function exposePool() {
+    const direct = u.flash.value
+    fittings.visible = false
+    u.tEnv.value = null
+    u.flash.value = 0
+    u.mirror.value = 1
+    try {
+      probe.update(renderer, scene)
+      u.tEnv.value = probeTex.texture
+    } finally {
+      u.flash.value = direct
+      u.mirror.value = 0
+      fittings.visible = true
+    }
+  }
+  exposePool()
   Object.assign(u, {
     indoor: val(null),
     reflectRegion: val(0),
@@ -876,7 +907,37 @@ export async function createRenderer(
     film.uniforms.grade.value = grade
     film.uniforms.exposure.value = exposure
   }
+  // Three recreates its GL state and uploads CPU-backed resources on demand.
+  // Render targets have no CPU pixels. Re-expose only their static contents.
+  function restoreGraphics() {
+    renderer.resetState()
+    renderer.setRenderTarget(null)
+    renderer.setClearColor(0x000000, 1)
+    sampleReady = lensReady = false
+    water.clear()
+    prepareElevation.invalidate()
+    selectReflection.invalidate()
+    mall.invalidate()
+    monitor.invalidate()
+    review.invalidate()
+    u.floorMirror.value = 0
+    const visibility = scene.children.map((o) => o.visible)
+    for (const child of scene.children) child.visible = architectureRoots.has(child)
+    for (const parts of [dry, annex, furniture]) for (const mesh of parts.subsets) mesh.visible = true
+    try {
+      shadow.dispose()
+      shadow = makeShadow(renderer, scene, u.toSun.value, u.sunMatrix.value, Math.min(depthSize, 2048))
+      u.tSun.value = shadow.depthTexture
+      exposePool()
+    } finally {
+      scene.children.forEach((o, i) => {
+        o.visible = visibility[i]
+      })
+      renderer.setRenderTarget(null)
+    }
+  }
   return {
+    restoreGraphics,
     camera,
     renderer,
     objects,

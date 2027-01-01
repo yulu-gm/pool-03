@@ -100,7 +100,14 @@ export function indoorProbes(
     u.reflectRoomMax.value.copy(s.max)
     u.reflectRegion.value = blend
   }
-  return select
+  return Object.assign(select, {
+    invalidate() {
+      active = -1
+      u.indoor.value = null
+      u.reflectRegion.value = 0
+      for (const s of stations) s.cube = null
+    },
+  })
 }
 export const indoorLight = /* glsl */ `
 uniform samplerCube indoor;

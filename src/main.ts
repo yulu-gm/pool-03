@@ -15,6 +15,7 @@ import { createWalker, shots, clamp, smooth, type Controls, type Pose } from './
 import { soundStage } from './audio'
 import { cameraCapture } from './capture'
 import { mouseLook } from './mouse'
+import { bookmark, clearBookmark, interruptedTake } from './interruption'
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const input = (id: string) => $<HTMLInputElement>(id)
 const select = (id: string) => $<HTMLSelectElement>(id)
@@ -29,7 +30,18 @@ const fallback = $<HTMLAnchorElement>('compat')
 fallback.href = lowMemory.href
 let lost = false
 let phase = '准备场景'
-let pauseOnLoss: (() => void) | undefined
+let pauseOnLoss: (() => boolean) | undefined
+let restoreView: (() => void) | undefined
+let lossId = 0
+const reload = $<HTMLAnchorElement>('reload')
+const curtain = $('boot')
+function showStandby() {
+  curtain.classList.remove('interrupted', 'failed')
+  fallback.hidden = true
+  reload.textContent = '重新加载'
+  reload.setAttribute('href', '')
+}
+
 function fail(e: unknown) {
   if (lost) return
   console.error('Startup', phase, e)
@@ -46,15 +58,43 @@ function fail(e: unknown) {
 // The graphics context can disappear before the textures finish arriving.
 canvas.addEventListener('webglcontextlost', (e) => {
   e.preventDefault()
+  if (lost) return
   lost = true
+  const id = ++lossId
   body.dataset.mode = 'loading'
-  $('boot').classList.add('failed')
-  $('load-text').textContent = '图形上下文已中断。请关闭多余的游戏标签页，再重新加载。'
-  fallback.hidden = compatible
-  pauseOnLoss?.()
+  curtain.classList.add('interrupted')
+  fallback.hidden = true
+  $('load-text').textContent = '画面中断，正在等待浏览器恢复…'
+  reload.href = lowMemory.href
+  reload.textContent = pauseOnLoss?.() ? '从中断位置重新载入' : '以低显存模式重试'
+  window.setTimeout(() => {
+    if (lost && id === lossId) {
+      $('load-text').textContent = '仍在等待图形设备。可继续等待，或手动重新载入。'
+      curtain.classList.add('failed')
+    }
+  }, 8000)
 })
 canvas.addEventListener('webglcontextrestored', () => {
-  if (lost && !compatible) location.replace(lowMemory.href)
+  if (!lost) return
+  const id = ++lossId
+  $('load-text').textContent = '正在恢复画面…'
+  // Three resets its GL bookkeeping in its own listener on the same event.
+  // Rebuild our render targets on the next frame, after that listener.
+  requestAnimationFrame(() => {
+    if (!lost || id !== lossId) return
+    try {
+      lost = false
+      showStandby()
+      restoreView?.()
+    } catch (err) {
+      console.error('Graphics recovery', err)
+      lost = true
+      curtain.classList.add('failed', 'interrupted')
+      reload.href = lowMemory.href
+      reload.textContent = '以低显存模式重试'
+      $('load-text').textContent = '无法恢复画面，请手动重新载入。'
+    }
+  })
 })
 async function boot() {
   const params = new URLSearchParams(location.search)
@@ -167,7 +207,7 @@ async function boot() {
   phase = '初始化图形'
   const progress = (done: number, total: number, bytes: number, retrying: boolean) => {
     const page = $('boot')
-    if (page.classList.contains('failed')) return
+    if (lost || page.classList.contains('failed')) return
     page.classList.add('measured')
     page.style.setProperty('--loaded', (100 * done) / total + '%')
     $('load-count').textContent = done + ' / ' + total
@@ -193,7 +233,13 @@ async function boot() {
         )
     }),
   ])
-  if (lost) return
+  if (lost) {
+    // No player to resume yet. Do not abandon boot if loss happened while fetching.
+    await new Promise<void>((resolve) => {
+      restoreView = resolve
+    })
+    restoreView = undefined
+  }
   phase = '初始化场景'
   const { camera } = engine
   const tidal = nightAtMall(walker, engine.mall, sound, camera)
@@ -374,7 +420,8 @@ async function boot() {
     }
   }
   function play(pointer = true) {
-    if (mode === 'live') return
+    if (lost || mode === 'live') return
+    $('head').textContent = '拍摄暂停'
     if (mode === 'intro') introTime = time * 0.54
     if (panel.open) panel.close()
     setMode('live')
@@ -413,6 +460,9 @@ async function boot() {
     // A release requested here must never pause the next walk.
     hadLock = false
     if (follow()) document.exitPointerLock()
+    openPause()
+  }
+  function openPause() {
     showArea()
     $('fullscreen').textContent = document.fullscreenElement ? '退出全屏' : '全屏'
     select('jump').selectedIndex = 0
@@ -562,6 +612,7 @@ async function boot() {
     last = 0
   })
   window.addEventListener('resize', () => {
+    if (lost) return
     mouse.reset()
     mouseGrip = false
     aimId = -1
@@ -570,7 +621,7 @@ async function boot() {
     if (mode === 'paused') drawView(0)
   })
   window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
+    if (lost || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return
     const c = e.code
     if (mode === 'paused') {
       if (c === 'KeyJ' && !e.repeat) {
@@ -800,16 +851,39 @@ async function boot() {
     { passive: false }
   )
   canvas.oncontextmenu = (e) => e.preventDefault()
+  let beforeLoss: 'intro' | 'paused' | 'live' = 'intro'
   pauseOnLoss = () => {
-    const playing = mode === 'live'
+    beforeLoss = mode
+    const saved = mode !== 'intro' && bookmark(walker.position(), duration, lightOn)
     mode = 'paused'
+    resetInput()
+    hadLock = false
     if (follow()) document.exitPointerLock()
     for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close()
-    if (playing) {
+    if (beforeLoss === 'live') {
       record.stop()
       sound.pause()
       handoff.checkpoint()
     }
+    return saved
+  }
+  restoreView = () => {
+    // Keep the walker, the case, timers, film and actor simulation intact.
+    // Never navigate to the entry point on a graphics event.
+    select('detail').value = '0'
+    resolution('0')
+    engine.restoreGraphics()
+    mode = beforeLoss === 'intro' ? 'intro' : 'paused'
+    drawView(0)
+    if (engine.renderer.getContext().isContextLost()) return
+    setMode(mode)
+    last = 0
+    if (mode === 'paused') {
+      pausedAt = performance.now()
+      $('head').textContent = '画面已恢复'
+      openPause()
+    }
+    clearBookmark()
   }
   let override: number[] | undefined,
     freeze = false,
@@ -905,8 +979,7 @@ async function boot() {
   }
   let stamp = -1
   function loop(ms: number) {
-    if (lost) return
-    if (mode === 'paused' || document.hidden || freeze) {
+    if (lost || mode === 'paused' || document.hidden || freeze) {
       last = ms
       requestAnimationFrame(loop)
       return
@@ -1002,7 +1075,15 @@ async function boot() {
       handoff,
     })
   }
-  if (feature) {
+  const interrupted = interruptedTake()
+  if (interrupted) {
+    go(0, false, interrupted.pose)
+    duration = interrupted.duration
+    if (interrupted.light !== lightOn) torch()
+    light = +lightOn
+    $('intro-clue').textContent = '已返回中断位置　' + walker.position().zone
+    body.dataset.cue = 'locate'
+  } else if (feature) {
     go(0, false, feature.pose)
     if (feature.name === 'lastcall' || feature.name === 'giant') tidal.arrange(feature.name === 'lastcall')
     if (feature.name === 'blackout') {
@@ -1014,8 +1095,10 @@ async function boot() {
   }
   phase = '绘制第一帧'
   drawView(1 / 60)
-  if (lost || engine.renderer.getContext().isContextLost()) return
-  engine.objects.reader.addCover(canvas)
+  if (!engine.renderer.getContext().isContextLost()) {
+    engine.objects.reader.addCover(canvas)
+    if (interrupted) clearBookmark()
+  }
   setMode('intro')
   requestAnimationFrame(loop)
 }

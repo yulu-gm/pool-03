@@ -56,10 +56,13 @@ export function sunOcclusion(
     vaultVP: { value: vault.matrix },
     paradeVP: { value: cast.matrix },
   }
-  const show = actor.visible
-  actor.visible = false
-  capture(vault, 0, 5, 0)
-  actor.visible = show
+  function roof() {
+    const show = actor.visible
+    actor.visible = false
+    capture(vault, 0, 5, 0)
+    actor.visible = show
+  }
+  roof()
   let lastX = -111,
     lastZ = -100,
     lastY = -4,
@@ -99,5 +102,5 @@ export function sunOcclusion(
     lastDrape.copy(drape.offset)
   }
   update()
-  return { uniforms, update }
+  return { uniforms, update, roof }
 }

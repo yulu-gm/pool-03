@@ -182,6 +182,10 @@ export function booth(
   }
   return {
     advance,
+    invalidate() {
+      proofs = false
+      frame = -1
+    },
     set: (light: boolean, age: number, queued: boolean) =>
       uniforms.develop.value.set(+light, age, +queued, 0),
   }

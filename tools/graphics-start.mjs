@@ -1,9 +1,10 @@
 // Launch the shipping page with a refused adapter, no WebGL, and a lost context.
+import { statSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { strict as assert } from 'node:assert'
 import { pathToFileURL } from 'node:url'
 const browser = await chromium.launch({ channel: 'chrome', args: ['--mute-audio'] })
-const url = pathToFileURL('dist/POOL-03.html').href + '?scene=market'
+const url = pathToFileURL('dist/POOL-03.html').href + '?scene=market&qa=1'
 async function visit(scenario) {
   const p = await browser.newPage()
   await p.addInitScript((scenario) => {
@@ -32,24 +33,59 @@ try {
     await p.close()
   }
   const p = await visit('high')
+  const errors = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  const pose = () =>
+    p.evaluate(() => {
+      const { x, z, deck, yaw, pitch } = info().pos
+      return [x, z, deck, yaw, pitch]
+    })
+  async function lose() {
+    await p.evaluate(() => {
+      const ext = document.querySelector('#view').getContext('webgl2').getExtension('WEBGL_lose_context')
+      window.restore = () => ext.restoreContext()
+      ext.loseContext()
+    })
+    await p.locator('#boot.interrupted').waitFor()
+    return pose()
+  }
   await intro(p)
   await p.locator('#start').click()
-  await p.waitForFunction(() => document.body.dataset.mode === 'live')
-  await p.evaluate(() => {
-    const ext = document.querySelector('#view').getContext('webgl2').getExtension('WEBGL_lose_context')
-    window.restore = () => ext.restoreContext()
-    ext.loseContext()
-  })
-  await p.locator('#boot.failed #compat').waitFor()
-  assert.ok(!(await p.locator('#panel').isVisible()))
-  await p.evaluate(() => window.restore())
+  await p.waitForFunction(() => info().mode === 'live')
+  await p.keyboard.down('w')
+  await p.waitForTimeout(680)
+  await p.keyboard.up('w')
+  await p.keyboard.press('r')
+  await p.waitForFunction(() => info().recording)
+  await p.waitForTimeout(1200)
+  const saved = p.waitForEvent('download')
+  for (let i = 0; i < 2; i++) {
+    const before = await lose()
+    if (i === 0) assert.ok(statSync(await (await saved).path()).size > 1000)
+    await p.waitForTimeout(350)
+    await p.evaluate(() => window.restore())
+    await p.locator('#panel[open] #resume').waitFor()
+    assert.deepEqual(await pose(), before)
+    assert.equal(p.url(), url)
+    assert.equal(await p.locator('#detail').inputValue(), '0')
+    await p.locator('#resume').click()
+    await p.waitForFunction(() => info().mode === 'live')
+    await p.waitForTimeout(500)
+    assert.equal(await p.evaluate(() => engine.renderer.getContext().getError()), 0)
+  }
+  const before = await lose()
+  await p.locator('#boot.failed #reload').click()
   await p.waitForURL('**/*compat=1')
   await intro(p)
   assert.equal(new URL(p.url()).searchParams.get('scene'), 'market')
   assert.equal(await p.locator('#detail').inputValue(), '0')
-  await p.locator('#start').click()
-  await p.waitForFunction(() => document.body.dataset.mode === 'live')
-  console.log('Default adapter fallback and reduced graphics recovery at same entry passed')
+  const after = await pose()
+  assert.ok(
+    before.every((v, i) => Math.abs(v - after[i]) < 0.001),
+    JSON.stringify({ before, after })
+  )
+  assert.deepEqual(errors, [])
+  console.log('Adapter fallback, recording, repeated in-place recovery and manual resume passed')
 } finally {
   await browser.close()
 }

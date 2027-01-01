@@ -65,7 +65,7 @@ export function shopProbes(
       uniforms.floorMirror.value = floor
     }
   }
-  return (p: T.Vector3) => {
+  function select(p: T.Vector3) {
     local.set(p.x - CX, p.y, p.z - CZ)
     let chosen: Room | undefined,
       dist = 5.5
@@ -91,4 +91,12 @@ export function shopProbes(
     half.copy(chosen.radius)
     map.value = chosen.probe!.texture
   }
+  return Object.assign(select, {
+    invalidate() {
+      active = undefined
+      half.setScalar(0)
+      map.value = null
+      for (const room of rooms) room.probe = null
+    },
+  })
 }

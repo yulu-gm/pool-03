@@ -121,6 +121,7 @@ export function gallery(
   rig.add(actor.base)
   Object.assign(uniforms, { drape: { value: actor.drape.offset }, patches: { value: actor.patches } })
   let shadows: ReturnType<typeof sunOcclusion>
+  let pendingUpload = false
   let cinema: ReturnType<typeof booth> | undefined
   const gate: { light: boolean; age: number; queued: boolean } = { light: false, age: -1, queued: false }
   function playback(light: boolean, age: number, queued: boolean, record = -1, outage = 0, arrival = 12) {
@@ -164,6 +165,8 @@ export function gallery(
     paper.flipY = false
     paper.anisotropy = 4
     uniforms.tLetter.value = paper
+    // Keep the mall's GPU allocations out of the pool pre-roll.
+    pendingUpload = true
     yield
     renderer.initTexture(paper)
     yield
@@ -175,6 +178,11 @@ export function gallery(
     cinema = booth(renderer, scene, actor, shadows, uniforms, mobile, type)
     silver.bind()
     motion()
+    bakeCourt()
+    scene.visible = false
+    cinema.set(gate.light, gate.age, gate.queued)
+  }
+  function bakeCourt() {
     // A camera lamp left on in the garage cannot enter the reflection
     // probe that belongs to the central court.
     const lamp = shared.flash.value,
@@ -189,12 +197,20 @@ export function gallery(
       uniforms.tCourt.value = probe.texture
     } finally {
       rig.visible = true
-      scene.visible = false
       uniforms.probeBake.value = 0
       shared.flash.value = lamp
       shared.floorMirror.value = floor
     }
-    cinema.set(gate.light, gate.age, gate.queued)
+  }
+  // The procedural meshes and story state survive. Only GPU-generated
+  // textures need another exposure. Defer this until the court is visible.
+  let dirty = false
+  function invalidate() {
+    if (!cinema) return
+    selectShop.invalidate()
+    cinema.invalidate()
+    uniforms.tCourt.value = null
+    dirty = true
   }
   scene.visible = false
   const sequence = prepare()
@@ -229,6 +245,14 @@ export function gallery(
     }
     scene.visible = open
     if (!open || !cinema) return
+    if (dirty) {
+      for (const { mesh } of order) mesh.visible = true
+      rig.visible = true
+      shadows.roof()
+      shadows.update(true)
+      bakeCourt()
+      dirty = false
+    }
     const x = p.x - CX,
       z = Math.abs(p.z - CZ)
     // The lobby and auditorium have staggered doors. Their sight cones
@@ -301,7 +325,7 @@ export function gallery(
   // Do the next bit of joinery during the pre-roll if the user hasn't
   // started walking. Direct-entry views use the same sequence.
   function preflight() {
-    if (!cinema) sequence.next()
+    if (!cinema && !pendingUpload) sequence.next()
   }
-  return { scene, view, actor, playback, cull, preflight, hoist, polish: silver.reflect }
+  return { scene, view, actor, playback, cull, preflight, hoist, invalidate, polish: silver.reflect }
 }

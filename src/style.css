@@ -250,6 +250,15 @@ body[data-cue='locate'] #boot > img {
   color: white;
   text-underline-offset: 0.34em;
 }
+#boot.interrupted:not(.failed) #reload,
+#boot.interrupted #load-count,
+#boot.interrupted > img {
+  display: none;
+}
+#boot.interrupted .tape-track i {
+  width: 23%;
+  animation: thread 1.67s linear infinite;
+}
 #boot.failed #reload {
   visibility: visible;
   animation: none;
