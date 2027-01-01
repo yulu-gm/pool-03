@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>POOL-03　潮汐广场 / M1 取景记录</title>
+<style>
+  *{box-sizing:border-box}
+  :root{color-scheme:dark;--paper:#e5e6da;--matte:#0d100f;--line:#303735;--ink:#959e98;--signal:#e4bf83;--mono:Consolas,monospace}
+  body{background:var(--matte);font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif;color:var(--paper);margin:0}
+  a,button,select{font:inherit;cursor:pointer;color:inherit;text-decoration:none;background:none;border:0}
+  button{padding:0} a:hover,button:hover{color:var(--signal)}
+  :focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+  header,footer,.tabs,.strip,.caption,.tools,.row,nav,.marker{display:flex;align-items:center}
+  header,.caption,footer{justify-content:space-between}
+  header{height:66px;padding:0 2.5vw;border-bottom:1px solid var(--line);gap:12px}
+  h1,h2{margin:0;font-weight:500}
+  h1{font:600 18px var(--mono);letter-spacing:2px}
+  .dot{display:inline-block;background:#d8634f;vertical-align:2px;width:9px;height:9px;border-radius:50%;margin-right:10px}
+  header small,.sub,.meta,.count,.label{color:var(--ink);font:12px/1.65 var(--mono)}
+  header small{margin-left:22px;letter-spacing:2px}
+  .enter{padding:7px 16px;color:#172320;background:#cddace;letter-spacing:1px}
+  .enter:hover{background:#fff3d5;color:#20241e}
+  #clip{white-space:nowrap}
+  main{height:calc(100dvh - 66px);display:grid;grid-template-columns:clamp(220px,20vw,320px) 1fr}
+  aside{min-height:0;border-right:1px solid var(--line);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#535d57 transparent}
+  aside h2{position:sticky;top:0;z-index:1;border-top:1px solid var(--line);background:#171c19;padding:10px 16px;color:#b3beb5;font-size:12px;letter-spacing:2px}
+  aside h2:first-child{border:0}
+  .row{width:100%;gap:13px;text-align:left;padding:7px 14px;font-size:13px;border-left:3px solid transparent}
+  .row img{width:clamp(56px,5vw,82px);aspect-ratio:4/3;object-fit:cover;background:#232a28}
+  .row[aria-current=true]{background:#262b25;border-color:var(--signal);color:var(--signal)}
+  article{min-width:0;display:grid;grid-template-rows:auto 1fr auto;padding:0 2.5vw}
+  .tools{justify-content:space-between;min-height:66px;gap:14px}
+  .tabs{gap:2px;border:1px solid var(--line);padding:3px}
+  .tabs button{padding:5px 15px;font-size:13px}
+  .tabs button[aria-pressed=true]{background:#383f39;color:#fff2cb}
+  nav{gap:11px}
+  nav button{width:36px;height:32px;border:1px solid var(--line);font-size:18px}
+  .count{font-size:14px;font-variant-numeric:tabular-nums}
+  .screen{display:grid;min-height:0;min-width:0;place-items:center;container-type:size}
+  figure{position:relative;margin:0;aspect-ratio:4/3;width:min(100cqw,133.333cqh);background:#171915;--split:50%;isolation:isolate}
+  figure img,.comparison,.slider{position:absolute;inset:0;width:100%;height:100%;user-select:none;object-fit:contain}
+  .comparison img{clip-path:inset(0 0 0 var(--split))}
+  .slider{cursor:ew-resize;margin:0;opacity:0}
+  .marker{pointer-events:none;position:absolute;left:var(--split);top:0;bottom:0;width:2px;background:#fbf6de;box-shadow:0 0 5px #0005;justify-content:center}
+  .marker span{padding:2px 7px;background:#fbf6de;color:#151e19;font-size:18px}
+  .comparison:focus-within .marker{background:#ecb869}
+  .label{position:absolute;bottom:12px;left:12px;background:#0b100fd9;color:white;padding:2px 7px;pointer-events:none}
+  .label.right{left:auto;right:12px}
+  .caption{padding:17px 0 13px;flex-wrap:wrap;gap:4px 18px}
+  h2{font-size:18px}
+  .meta{white-space:pre-wrap;overflow-wrap:anywhere}
+  .caption>div{min-width:0}
+  .sub{letter-spacing:.7px}
+  .strip{gap:16px;font-size:13px}
+  select{display:none;width:100%;padding:10px 0;border-bottom:1px solid var(--line)}
+  select,option{background:var(--matte)}
+  footer{padding:10px 0 14px;border-top:1px solid var(--line);font-size:12px;color:var(--ink);gap:12px}
+  footer a{white-space:nowrap}
+  footer nav{gap:16px}
+  [hidden]{display:none!important}
+  @media(max-width:900px),(max-height:570px){
+    main{display:block;height:auto}
+    article{display:block;padding:0 4vw}
+    .screen{display:block;container-type:normal}
+    figure{width:100%;max-height:none}
+    aside,header small,footer .keys{display:none}
+    header{height:58px;padding:0 4vw}
+    select{display:block}
+    .tabs button{padding:5px 10px}
+    .tools{min-height:58px}
+    .caption{align-items:start;gap:10px}
+    .strip{gap:10px}
+  }
+  @media(max-width:565px){
+    .tools{gap:3px}
+    .tabs{gap:0;padding:2px}
+    .tabs button{padding:6px;font-size:12px}
+    .count,.sub{display:none}
+    .enter{padding:6px 8px;font-size:12px}
+    nav{gap:5px}
+    nav button{width:30px}
+    .caption h2{font-size:16px}
+    footer>span{display:none}
+    footer nav{width:100%;justify-content:space-between}
+    .strip{flex-wrap:wrap}
+    .meta{font-size:11px;white-space:normal}
+    .label{font-size:11px}
+    header{gap:6px}
+    header .strip{font-size:12px;gap:8px}
+    header h1{font-size:16px;letter-spacing:1px}
+  }
+  @media (orientation:landscape) and (max-height:570px) and (min-width:660px){
+    header{height:42px}
+    .enter{padding:3px 10px}
+    article{height:calc(100dvh - 42px);display:grid;padding:0 2vw}
+    article>div:first-child{display:flex;gap:16px;justify-content:space-between}
+    .tools{min-height:46px}
+    .screen{container-type:size;display:grid}
+    figure{width:min(100cqw,133.333cqh)}
+    select{border:0;min-width:0;max-width:290px}
+    .tabs button{white-space:nowrap;padding:4px 8px}
+    nav{gap:5px}
+    .count,footer,.meta{display:none}
+    .caption{padding:8px 0}
+    h2{font-size:15px}
+  }
+</style>
+<header>
+  <h1><i class="dot"></i>POOL-03<small>潮汐广场　/　M1 取景记录</small></h1>
+  <div class="strip"><span class="sub" id="edition"></span><a id="clip" href="walkthrough.mp4" target="_blank" rel="noopener" hidden></a><a class="enter" href="../POOL-03-V7-M1.html">进入商场　↗</a></div>
+</header>
+<main>
+  <aside aria-label="机位目录"></aside>
+  <article>
+    <div>
+      <select aria-label="选择机位"></select>
+      <div class="tools">
+        <div role="group" aria-label="画面模式" class="tabs">
+          <button data-mode="tape">1998 DV</button><button data-mode="clean">无滤镜</button>
+          <button data-mode="clay">白模</button><button data-mode="split">拖动对比</button>
+        </div>
+        <nav aria-label="浏览机位"><output class="count"></output><button id="prev" aria-label="上一张">←</button><button id="next" aria-label="下一张">→</button></nav>
+      </div>
+    </div>
+    <div class="screen">
+      <figure>
+        <img id="frame" alt="喷泉厅 · 初始机位" src="court-tape.jpg" draggable="false">
+        <div class="comparison" hidden>
+          <img id="second" alt="同机位无滤镜" draggable="false">
+          <div class="marker"><span>↔</span></div><span class="label">1998 DV</span><span class="label right">无滤镜</span>
+          <input class="slider" type="range" aria-label="调整对比位置" min="0" max="100" step="0.1" value="50">
+        </div>
+      </figure>
+    </div>
+    <div>
+      <div class="caption">
+        <div aria-live="polite"><h2 id="name"></h2><div class="meta"></div></div>
+        <div class="strip"><a id="original" target="_blank" rel="noopener">查看原图 ↗</a><a id="play">从这里行走 ↗</a></div>
+      </div>
+      <footer>
+        <span>实机画面　/　同一脚点与朝向　<span class="keys">·　← → 切换机位　·　1 — 4 切换模式</span></span>
+        <nav aria-label="联调入口">
+          <a href="../POOL-03-V7-M1.html?entry=ramp">卸货道 ↗</a>
+          <a href="../POOL-03-V7-M1.html?entry=night">夜班背门 ↗</a>
+          <a href="build.json">构建记录 ↗</a>
+        </nav>
+      </footer>
+    </div>
+  </article>
+</main>
+<script>
+  const {build,shots,clip}=/* EVIDENCE */
+  const get=s=>document.querySelector(s)
+  const modes=['tape','clean','clay','split']
+  const start=location.hash.slice(1).split('/')
+  let current=Math.max(0,shots.findIndex(s=>s.id===start[0]))
+  let mode=modes.includes(start[1])?start[1]:'tape'
+  const rows=[],list=get('aside'),menu=get('select')
+  const tabs=[...document.querySelectorAll('[data-mode]')]
+  const pad=n=>String(n).padStart(2,'0')
+  get('#edition').textContent=shots.length+' 组 × 3　 /　'+build.signature.slice(0,8).toUpperCase()
+  if(clip){
+    get('#clip').textContent='▶ '+clip+' 秒实机'
+    get('#clip').hidden=false
+  }
+  let group
+  shots.forEach((s,i)=>{
+    if(!group || group.label!==s.group){
+      const heading=document.createElement('h2')
+      heading.textContent=s.group
+      list.append(heading)
+      group=document.createElement('optgroup')
+      group.label=s.group
+      menu.append(group)
+    }
+    group.append(new Option(pad(i+1)+'　'+s.title,String(i)))
+    const row=document.createElement('button'),img=new Image()
+    row.className='row'
+    img.loading='lazy'
+    img.alt=''
+    img.src=s.files.clean
+    row.append(img,s.title)
+    row.onclick=()=>show(i)
+    list.append(row)
+    rows.push(row)
+  })
+  function show(i,m=mode){
+    rows[current].removeAttribute('aria-current')
+    current=(i+shots.length)%shots.length
+    mode=m
+    const s=shots[current],p=s.pose,compare=m==='split'
+    const url=s.files[compare?'tape':m]
+    get('#frame').src=url
+    get('#frame').alt=s.title+' · '+tabs[modes.indexOf(m)].textContent
+    get('.comparison').hidden=!compare
+    if(compare)get('#second').src=s.files.clean
+    get('#name').textContent=s.title
+    get('.meta').textContent=[s.id,'M1',s.size.join(' × '),[p.x,p.y,p.z].map(v=>v.toFixed(2)).join(', ')+' m'].join('   /   ')
+    get('#original').href=url
+    get('#play').hidden=!s.scene
+    get('#play').href='../POOL-03-V7-M1.html?scene='+s.id+'&view='+(compare?'clean':m)
+    get('.count').textContent=pad(current+1)+' / '+shots.length
+    tabs.forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.mode===mode)))
+    menu.value=String(current)
+    const row=rows[current]
+    row.setAttribute('aria-current','true')
+    const y=row.getBoundingClientRect().top-list.getBoundingClientRect().top
+    if(y<40 || y+row.offsetHeight>list.clientHeight)list.scrollTop+=y-list.clientHeight*.37
+    // File URLs have opaque origins in some browsers. Hash navigation also
+    // supports a direct link to a particular mode without a local server.
+    const fragment='#'+s.id+'/'+mode
+    if(location.hash!==fragment)location.replace(fragment)
+  }
+  addEventListener('hashchange',()=>{
+    const [id,m]=location.hash.slice(1).split('/'),i=shots.findIndex(s=>s.id===id)
+    if(i>=0 && modes.includes(m) && (i!==current||m!==mode))show(i,m)
+  })
+  get('.slider').oninput=e=>get('figure').style.setProperty('--split',e.target.value+'%')
+  menu.onchange=()=>show(+menu.value)
+  tabs.forEach(b=>b.onclick=()=>show(current,b.dataset.mode))
+  get('#prev').onclick=()=>show(current-1)
+  get('#next').onclick=()=>show(current+1)
+  addEventListener('keydown',e=>{
+    if(e.metaKey||e.ctrlKey||e.altKey||e.target.matches('select,input'))return
+    if(e.key==='ArrowLeft')show(current-1)
+    if(e.key==='ArrowRight')show(current+1)
+    if(/^[1-4]$/.test(e.key))show(current,modes[+e.key-1])
+  })
+  show(current)
+</script>
+</html>

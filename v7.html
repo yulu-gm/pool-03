@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#090a0a">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./src/v7/style.css">
+<title>03 号池 · 潮汐广场</title>
+</head>
+<body data-mode="loading" data-view="tape">
+<main id="finder">
+  <canvas id="view" tabindex="0" aria-label="潮汐广场第一人称探索"></canvas>
+  <div id="overlay" aria-hidden="true">
+    <span id="rec"><i></i> REC</span><span id="battery"></span>
+    <span id="date">1998. 7.18</span><span id="time">0:00:00</span>
+  </div>
+  <div id="feedback"><div id="message" role="status"></div>
+    <button id="action" hidden></button></div>
+  <button id="hold" aria-label="暂停"></button>
+  <div id="intro"><button id="start">点击进入</button><small>WASD 行走　鼠标环视　X 互动</small></div>
+  <div id="pause">
+    <div class="panel">
+      <p>POOL–03　 /　1998.07.18</p>
+      <h1>潮汐广场</h1>
+      <div id="location"></div>
+      <button id="continue">继续拍摄</button>
+      <button id="picture">画面 <span></span></button>
+      <button id="lamp">机灯 <span>关</span></button>
+      <button id="sound">声音 <span></span></button>
+      <button id="save">保存进度</button>
+      <small>WASD　行走　　Shift　快跑　　X　互动<br>F　机灯　　V　画面　　滚轮　变焦　　Esc　暂停</small>
+    </div>
+  </div>
+  <div id="cut"></div>
+  <div id="boot">
+    <div class="indicator"><p>POOL–03　 /　M1</p><div id="phase">启动摄像机</div><span class="line"></span>
+      <a id="retry" href="?compat=1" hidden>低显存模式重试</a></div>
+  </div>
+</main>
+<script type="module" src="./src/v7/entry.ts"></script>
+</body>
+</html>
