@@ -6,6 +6,8 @@
 
 [**在线漫游**](https://pool-03.roomtone482.chatgpt.site) · [**滚轮巨人**](https://pool-03.roomtone482.chatgpt.site/?scene=giant) · [**潮汐广场**](https://pool-03.roomtone482.chatgpt.site/?scene=mall) · [下载单文件离线版](https://github.com/yulu-gm/pool-03/releases/latest/download/POOL-03.html) · [一分钟实机走拍《停泵之后》](https://pool-03.roomtone482.chatgpt.site/v5/) · [新旧画面与白模](https://pool-03.roomtone482.chatgpt.site/v4/) · [场馆地图](docs/plan.svg)
 
+**关卡设计预览**　[V7H 交互白盒与源码](whitebox/v7h/) · [下载白盒 HTML](https://github.com/yulu-gm/pool-03/releases/download/v7h-whitebox/POOL-03-V7H-Whitebox.html)　可合看商场三层、检查影院视线、演练追逐。独立原型，含剧情剧透。
+
 ![03 号池，阳光穿过长拱廊落在浅水和瓷砖上](docs/pool.jpg)
 
 ## 开始漫游

@@ -1,0 +1,29 @@
+
+.cross-grid{grid-template-columns:repeat(6,1fr)}
+nav button{padding-inline:9px}
+.caseHead,.caseActions,.decisions button{display:flex;align-items:center;justify-content:space-between}
+.caseHead{font-size:12px;letter-spacing:.8px;color:#506962;margin-bottom:8px}
+.caseHead b{font-size:12px;background:#e1eee6;border-radius:4px;color:#216254;padding:4px 9px}
+.decisions{display:grid;gap:6px;margin:18px 0 10px}
+.decisions button{border:1px solid #c6d3cc;min-height:43px;gap:10px;text-align:left;padding:7px 10px;font-size:14px;color:#18483e;font-weight:550}
+.decisions span{flex:1}
+.decisions button b,.tag.decision i{display:grid;place-items:center;background:#e0eae5;color:#0d5145;min-width:22px;height:22px;border-radius:50%;padding:0;font:600 13px Menlo,monospace}
+.decisions small{font:600 13px Menlo,monospace;opacity:.75}
+.decisions .first,.tag.decision.lead{color:white;background:#156353;border-color:#156353}
+.decisions .first:hover,.tag.decision:hover{background:#19483f;color:white}
+.tag.decision{gap:6px;border-radius:18px;padding:4px 10px 4px 4px;border-color:#477d6f;box-shadow:0 1px 5px #18312826;font-size:13px}
+.tag.decision.compact{padding:3px}
+.tag.lead i,.decisions .first b{background:white}
+.tag.room.past{opacity:.86;font-weight:400}
+.caseActions button{font-size:13px;padding:5px 0;color:#24584c}
+.caseActions button:disabled{color:#82908b;cursor:default;background:none}
+.notebook{border-top:1px solid #ced9d2;border-bottom:1px solid #ced9d2;margin:12px 0;padding:11px 1px;font-size:14px}
+.notebook summary{cursor:pointer;font-weight:550;color:#254c41}
+.notebook h4{margin:12px 0 3px;color:#975320;font-size:13px}
+.notebook p{font-size:13px}
+@media(max-width:1100px){nav button{padding-inline:6px}#levels{max-width:118px}}
+@media(max-width:860px){#view.reading{height:48svh;min-height:280px} .decisions{margin:12px 0 4px}.caseHead{margin-bottom:3px}.caseHead b{padding:1px 6px}}
+@media(max-width:780px){header .identity b,header .sep{display:none}}
+@media(max-width:650px){header .identity{display:none}nav{width:100%;justify-content:space-between}nav button{padding-inline:4px}#levels{max-width:90px}}
+@media(max-width:440px){#levels{max-width:66px}nav button{padding-inline:3px;font-size:12px}}
+@media(max-width:330px){nav button{padding-inline:2px;font-size:11px}#levels{max-width:54px}}
