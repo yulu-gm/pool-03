@@ -9,7 +9,8 @@ import { signsInView } from './legends'
 import { afterHours } from './afterhours'
 import { buildPlan } from './plan'
 import { levelNames, lower as stairLanding } from './towers'
-import { createRenderer, TextureLoadError } from './render'
+import { createRenderer, WebGLUnavailable } from './render'
+import { TextureLoadError } from './textureRequest'
 import { createWalker, shots, clamp, smooth, type Controls, type Pose } from './simulation'
 import { soundStage } from './audio'
 import { cameraCapture } from './capture'
@@ -21,15 +22,40 @@ const canvas = $<HTMLCanvasElement>('view')
 const gauge = $('magnification')
 const panel = $<HTMLDialogElement>('panel')
 const body = document.body
+const lowMemory = new URL(location.href)
+lowMemory.searchParams.set('compat', '1')
+const compatible = new URLSearchParams(location.search).get('compat') === '1'
+const fallback = $<HTMLAnchorElement>('compat')
+fallback.href = lowMemory.href
+let lost = false
+let phase = '准备场景'
+let pauseOnLoss: (() => void) | undefined
 function fail(e: unknown) {
-  console.error(e)
+  if (lost) return
+  console.error('Startup', phase, e)
   body.dataset.mode = 'loading'
   $('boot').classList.add('failed')
+  fallback.hidden = compatible || e instanceof TextureLoadError || e instanceof WebGLUnavailable
   $('load-text').innerText =
     e instanceof TextureLoadError
-      ? '无法载入场馆材质，请重新加载。'
-      : '无法启动三维画面。请使用已启用硬件加速的新版 Chrome、Edge 或 Safari 打开。'
+      ? '场馆材质下载或解码失败，请检查网络后重新加载。'
+      : e instanceof WebGLUnavailable
+        ? '浏览器未能创建 WebGL 2 画面。请关闭多余的游戏标签页，检查图形加速设置后重试。'
+        : '启动中断（' + phase + '）。请重新加载。'
 }
+// The graphics context can disappear before the textures finish arriving.
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault()
+  lost = true
+  body.dataset.mode = 'loading'
+  $('boot').classList.add('failed')
+  $('load-text').textContent = '图形上下文已中断。请关闭多余的游戏标签页，再重新加载。'
+  fallback.hidden = compatible
+  pauseOnLoss?.()
+})
+canvas.addEventListener('webglcontextrestored', () => {
+  if (lost && !compatible) location.replace(lowMemory.href)
+})
 async function boot() {
   const params = new URLSearchParams(location.search)
   const testing = params.has('qa')
@@ -125,6 +151,7 @@ async function boot() {
     } catch {}
   }
   const setMode = (m: typeof mode) => {
+    if (lost) return
     body.dataset.mode = mode = m
     if (m !== 'live') screenText('')
   }
@@ -137,16 +164,20 @@ async function boot() {
   const coarse = matchMedia('(pointer: coarse)').matches
   body.classList.toggle('coarse', coarse)
   let footCount = 0
-  const progress = (done: number, total: number) => {
+  phase = '初始化图形'
+  const progress = (done: number, total: number, bytes: number, retrying: boolean) => {
     const page = $('boot')
     if (page.classList.contains('failed')) return
     page.classList.add('measured')
     page.style.setProperty('--loaded', (100 * done) / total + '%')
     $('load-count').textContent = done + ' / ' + total
-    $('load-text').textContent = done === total ? '正在启动摄像机' : '正在载入场馆材质'
+    phase = done === total ? '构建三维场景' : '载入场馆材质'
+    const amount = bytes ? ' · ' + (bytes / 1e6).toFixed(1) + ' MB' : ''
+    $('load-text').textContent =
+      done === total ? '正在启动摄像机' : (retrying ? '正在重试材质' : '正在载入场馆材质') + amount
   }
   const [engine, walker] = await Promise.all([
-    createRenderer(canvas, plan, progress),
+    createRenderer(canvas, plan, progress, compatible),
     createWalker(plan, (e) => {
       footCount++
       sound.step(e)
@@ -162,6 +193,8 @@ async function boot() {
         )
     }),
   ])
+  if (lost) return
+  phase = '初始化场景'
   const { camera } = engine
   const tidal = nightAtMall(walker, engine.mall, sound, camera)
   const estate = afterHours(walker, engine.objects, sound)
@@ -441,6 +474,7 @@ async function boot() {
       : document.documentElement.requestFullscreen?.()
     task?.catch(() => text('当前窗口不支持全屏'))
   }
+  if (compatible) select('detail').value = '0'
   engine.setVideoMode(picture.value)
   settings()
   resolution()
@@ -766,13 +800,17 @@ async function boot() {
     { passive: false }
   )
   canvas.oncontextmenu = (e) => e.preventDefault()
-  canvas.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault()
-    pause()
-    $('load-text').textContent = '正在恢复画面'
-    body.dataset.mode = 'loading'
-  })
-  canvas.addEventListener('webglcontextrestored', () => location.reload())
+  pauseOnLoss = () => {
+    const playing = mode === 'live'
+    mode = 'paused'
+    if (follow()) document.exitPointerLock()
+    for (const dialog of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close()
+    if (playing) {
+      record.stop()
+      sound.pause()
+      handoff.checkpoint()
+    }
+  }
   let override: number[] | undefined,
     freeze = false,
     wet = 1,
@@ -867,6 +905,7 @@ async function boot() {
   }
   let stamp = -1
   function loop(ms: number) {
+    if (lost) return
     if (mode === 'paused' || document.hidden || freeze) {
       last = ms
       requestAnimationFrame(loop)
@@ -973,7 +1012,9 @@ async function boot() {
     }
     $('intro-clue').textContent = feature.caption
   }
+  phase = '绘制第一帧'
   drawView(1 / 60)
+  if (lost || engine.renderer.getContext().isContextLost()) return
   engine.objects.reader.addCover(canvas)
   setMode('intro')
   requestAnimationFrame(loop)

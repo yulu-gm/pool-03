@@ -242,6 +242,14 @@ body[data-cue='locate'] #boot > img {
     animation: none;
   }
 }
+#compat:not([hidden]) {
+  position: absolute;
+  z-index: 1;
+  right: var(--edgeX);
+  top: calc(var(--edgeY) + 2.4em);
+  color: white;
+  text-underline-offset: 0.34em;
+}
 #boot.failed #reload {
   visibility: visible;
   animation: none;

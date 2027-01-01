@@ -36,6 +36,7 @@ import { type Plan, SEA, SUN } from './plan'
 import atlas from '../assets/atlas.json'
 import preview from '../assets/material-mips.json'
 import { freshAsset } from './retry'
+import { downloadTexture, TextureLoadError, withDeadline } from './textureRequest'
 import lightingMap from '../assets/lm.webp?inline'
 import carpet from '../assets/dirty_carpet.webp?inline'
 import wornTile from '../assets/worn_tile_floor.webp?inline'
@@ -107,23 +108,23 @@ function makeShadow(
   scene.overrideMaterial = null
   return rt
 }
-export class TextureLoadError extends Error {}
+export class WebGLUnavailable extends Error {}
 export async function createRenderer(
   canvas: HTMLCanvasElement,
   plan: Plan,
-  progress?: (done: number, total: number) => void
+  progress?: (done: number, total: number, bytes: number, retrying: boolean) => void,
+  compatible = false
 ) {
-  const renderer = new T.WebGLRenderer({
-    canvas,
-    antialias: false,
-    alpha: false,
-    preserveDrawingBuffer: false,
-    powerPreference: 'high-performance',
-  })
+  // Chromium can reject the high performance adapter while the default one still works.
+  const context =
+    (!compatible && canvas.getContext('webgl2', { alpha: true, powerPreference: 'high-performance' })) ||
+    canvas.getContext('webgl2', { alpha: true })
+  if (!context) throw new WebGLUnavailable()
+  const renderer = new T.WebGLRenderer({ canvas, context, alpha: false })
   renderer.setClearColor(0x000000, 1)
   renderer.info.autoReset = false
-  const mobile = matchMedia('(pointer: coarse)').matches
-  const hdr = renderer.extensions.has('EXT_color_buffer_float')
+  const mobile = compatible || matchMedia('(pointer: coarse)').matches
+  const hdr = !compatible && renderer.extensions.has('EXT_color_buffer_float')
   const type = hdr ? T.HalfFloatType : T.UnsignedByteType
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(66, 1, 0.035, 85),
@@ -134,11 +135,26 @@ export async function createRenderer(
   const loader = new T.TextureLoader()
   // Some browsers will accept a truncated response as soon as the WebP
   // header identifies its dimensions. Verify the RIFF data before decoding.
-  async function bitmap(path: string) {
-    if (path.startsWith('data:')) return loader.loadAsync(path)
-    const r = await fetch(path)
-    if (!r.ok) throw new TextureLoadError()
-    const file = await r.blob()
+  let bytes = 0
+  let displayBytes = 0
+  const retrying = new Set<string>()
+  const report = () => progress?.(done, maps.length, bytes, retrying.size > 0)
+  function received(n: number) {
+    bytes += n
+    if (done < maps.length && bytes - displayBytes >= 100000) {
+      displayBytes = bytes
+      report()
+    }
+  }
+  async function bitmap(path: string): Promise<T.Texture> {
+    return withDeadline(async (signal, arm) => {
+      if (path.startsWith('data:')) return loader.loadAsync(path)
+      const file = await downloadTexture(path, signal, arm, received)
+      arm(15000)
+      return decodeWebP(file, signal)
+    })
+  }
+  async function decodeWebP(file: Blob, signal: AbortSignal) {
     if (file.size < 20) throw new TextureLoadError()
     const head = new DataView(await file.slice(0, 12).arrayBuffer())
     if (
@@ -147,13 +163,17 @@ export async function createRenderer(
       head.getUint32(4, true) + 8 !== file.size
     )
       throw new TextureLoadError()
+    if (signal.aborted) throw new TextureLoadError()
     const local = URL.createObjectURL(file)
+    const release = () => URL.revokeObjectURL(local)
+    signal.addEventListener('abort', release, { once: true })
     try {
       const texture = await loader.loadAsync(local)
       await (texture.image as HTMLImageElement).decode()
       return texture
     } finally {
-      URL.revokeObjectURL(local)
+      signal.removeEventListener('abort', release)
+      release()
     }
   }
   // Pair each detail map with its own lowest mip. Light charts and probe
@@ -177,7 +197,7 @@ export async function createRenderer(
   const recovering = new Set<string>()
   let done = 0,
     restored = 0
-  progress?.(0, maps.length)
+  report()
   async function refresh(map: T.Texture, url: string) {
     recovering.add(url)
     const update = async (attempt: number, delay: number) => {
@@ -214,11 +234,15 @@ export async function createRenderer(
       image = await bitmap(url)
     } catch {
       if (url.startsWith('data:')) throw new TextureLoadError()
+      retrying.add(url)
+      report()
       try {
         image = await bitmap(await freshAsset(url, 1, 223))
       } catch {
         if (miniature) {
-          image = await loader.loadAsync('data:image/webp;base64,' + miniature)
+          image = await bitmap('data:image/webp;base64,' + miniature).catch(() => {
+            throw new TextureLoadError()
+          })
           void refresh(image, url)
         } else {
           try {
@@ -229,11 +253,34 @@ export async function createRenderer(
         }
       }
     }
-    progress?.(++done, maps.length)
+    retrying.delete(url)
+    done++
+    report()
     return image
   }
+  // Do not start a network deadline on fourteen transfers queued behind
+  // each other. Inline files bypass the network and keep the offline fast path.
+  const textures: T.Texture[] = new Array(maps.length)
+  const remote = maps.flatMap(([path], i) => (path.startsWith('data:') ? [] : [i]))
+  remote.sort((a, b) => Number(!!maps[a][1]) - Number(!!maps[b][1]))
+  let failed = false
+  const load = async (i: number) => {
+    try {
+      textures[i] = await read(maps[i])
+    } catch (error) {
+      failed = true
+      throw error
+    }
+  }
+  const worker = async () => {
+    while (remote.length && !failed) await load(remote.shift()!)
+  }
+  await Promise.all([
+    ...maps.flatMap(([path], i) => (path.startsWith('data:') ? [load(i)] : [])),
+    ...Array.from({ length: Math.min(6, remote.length) }, worker),
+  ])
   const [lm, pile, paint, ceramic, damage, sheen, lm2, probes, oak, steel, occlusion, inn, craft, mallLight] =
-    await Promise.all(maps.map(read))
+    textures
   for (const tex of [pile, paint, ceramic, damage, sheen, oak, steel]) {
     tex.wrapS = tex.wrapT = T.RepeatWrapping
     tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
