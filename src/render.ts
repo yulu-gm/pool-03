@@ -1,3 +1,4 @@
+import { materialWarmup } from './materialWarmup'
 import { gallery } from './galleria/gallery'
 import { mirrorNear } from './reflectPlane'
 import { garageInView } from './galleria/plan'
@@ -434,6 +435,21 @@ export async function createRenderer(
   const fittings = furniture.root
   scene.add(fittings)
   const architectureRoots = new Set(scene.children)
+  // Both static passes need the full building, regardless of the current room.
+  function withArchitecture(render: () => void) {
+    const saved = renderer.getRenderTarget()
+    const visibility = scene.children.map((o) => o.visible)
+    for (const child of scene.children) child.visible = architectureRoots.has(child)
+    for (const parts of [dry, annex, furniture]) for (const mesh of parts.subsets) mesh.visible = true
+    try {
+      render()
+    } finally {
+      scene.children.forEach((o, i) => {
+        o.visible = visibility[i]
+      })
+      renderer.setRenderTarget(saved)
+    }
+  }
   let shadow = makeShadow(renderer, scene, u.toSun.value, u.sunMatrix.value, depthSize)
   u.tSun.value = shadow.depthTexture
   const probeTex = new T.WebGLCubeRenderTarget(mobile ? 128 : 256, {
@@ -443,22 +459,27 @@ export async function createRenderer(
   })
   const probe = new T.CubeCamera(0.045, 68, probeTex)
   probe.position.set(-1.6, 1.36, 4.6)
+  // A first visit from the mall must bake the same static reflections as
+  // a cold start at the pool, independent of the last frame's lighting.
+  const probeState = [
+    'time', 'wet', 'flicker', 'flash', 'clay', 'emergency', 'blackout', 'candle',
+    'corridor', 'hasOperator', 'hasTracks', 'bounceReady', 'spray',
+  ].map((key) => [u[key], key === 'spray' ? u[key].value.clone() : u[key].value] as const)
   function exposePool() {
-    const direct = u.flash.value
+    const previous = probeState.map(([uniform]) => uniform.value)
+    for (const [uniform, value] of probeState) uniform.value = value
     fittings.visible = false
-    u.tEnv.value = null
-    u.flash.value = 0
     u.mirror.value = 1
     try {
       probe.update(renderer, scene)
       u.tEnv.value = probeTex.texture
     } finally {
-      u.flash.value = direct
       u.mirror.value = 0
-      fittings.visible = true
+      probeState.forEach(([uniform], i) => {
+        uniform.value = previous[i]
+      })
     }
   }
-  exposePool()
   Object.assign(u, {
     indoor: val(null),
     reflectRegion: val(0),
@@ -471,6 +492,7 @@ export async function createRenderer(
   const dew = condensation(plan, u)
   scene.add(dew.group)
   const objects = scenery(plan, u)
+  const pool = materialWarmup(renderer, scene, camera, probeTex, [objects.studio.mat, other.material, mat], mobile)
   objects.studio.copies.compose()
   scene.add(objects.group)
   const prepareElevation = elevations(renderer, other, objects.sections, u, mobile, type)
@@ -841,7 +863,11 @@ export async function createRenderer(
     // still be seen from the ends of the two new wings.
     underfoot.hide()
     caseGlass.hide()
-    prepareElevation(x > 6.5 && x < 53.3 && z > 22)
+    // The mall beyond the bend has no sightline to either reflection.
+    if (garageInView(x, z)) {
+      if (!u.tEnv.value) withArchitecture(exposePool)
+      prepareElevation(x > 6.5 && x < 53.3 && z > 22)
+    }
     showRoom(camera.position)
     selectReflection(camera.position)
     drops.tick(now, camera.position)
@@ -928,8 +954,6 @@ export async function createRenderer(
     film.uniforms.grade.value = grade
     film.uniforms.exposure.value = exposure
   }
-  // Three recreates its GL state and uploads CPU-backed resources on demand.
-  // Render targets have no CPU pixels. Re-expose only their static contents.
   // Use a tiny offscreen target for the same linear output variant as
   // the main passes. Let parallel drivers link between animation frames.
   function* prepareCamera() {
@@ -947,34 +971,29 @@ export async function createRenderer(
       yield
     }
   }
+  // Context loss discards the linked programs and GPU-generated images.
   function restoreGraphics() {
     renderer.resetState()
     renderer.setRenderTarget(null)
     renderer.setClearColor(0x000000, 1)
     sampleReady = lensReady = false
     water.clear()
+    pool.invalidate()
     prepareElevation.invalidate()
     selectReflection.invalidate()
     mall.invalidate()
     monitor.invalidate()
     review.invalidate()
     u.floorMirror.value = 0
-    const visibility = scene.children.map((o) => o.visible)
-    for (const child of scene.children) child.visible = architectureRoots.has(child)
-    for (const parts of [dry, annex, furniture]) for (const mesh of parts.subsets) mesh.visible = true
-    try {
+    u.tEnv.value = null
+    withArchitecture(() => {
       shadow.dispose()
       shadow = makeShadow(renderer, scene, u.toSun.value, u.sunMatrix.value, Math.min(depthSize, 2048))
       u.tSun.value = shadow.depthTexture
-      exposePool()
-    } finally {
-      scene.children.forEach((o, i) => {
-        o.visible = visibility[i]
-      })
-      renderer.setRenderTarget(null)
-    }
+    })
   }
   return {
+    pool,
     prepareCamera,
     restoreGraphics,
     camera,

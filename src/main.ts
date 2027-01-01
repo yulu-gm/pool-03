@@ -1,5 +1,5 @@
 import { nightAtMall } from './galleria/watch'
-import { closingTake, floorTake, mallShots, JOIN } from './galleria/plan'
+import { closingTake, floorTake, garageInView, mallInView, mallShots, JOIN } from './galleria/plan'
 import { roofHits } from './galleria/roofLeaks'
 import { jetX, jetZ, seep } from './seep'
 import { encounters } from './encounters'
@@ -239,11 +239,17 @@ async function boot() {
     }),
   ])
   const interrupted = interruptedTake()
-  const entry = interrupted?.pose ?? feature?.pose
-  const needsMall = (x: number, z: number, deck = 0) =>
-    x > JOIN - 0.25 || (x > 31 && z < 5.7 && z > -30.46 && !deck)
-  const directMall = entry && needsMall(entry[0], entry[1], entry[4])
-  const programs = engine.prepareCamera()
+  const entry = interrupted?.pose ?? feature?.pose ?? shots[0]
+  // Both wings can be visible in the passage. Advance both before waiting.
+  function prepareView(x: number, z: number, groundFloor: boolean) {
+    const poolReady = !garageInView(x, z) || engine.pool.prepare()
+    const mallReady = !mallInView(x, z, groundFloor) || engine.mall.prepareEntry()
+    if (!poolReady) return '正在准备场馆光照　' + engine.pool.progress()
+    if (!mallReady) return '正在准备商场光照　' + engine.mall.programs.progress()
+    return ''
+  }
+  let programs = engine.prepareCamera()
+  const loading = $('load-text')
   let step = 0
   let preparedAt = lossId
   // No gameplay or input handlers until every required startup pass is ready.
@@ -256,13 +262,14 @@ async function boot() {
     }
     if (preparedAt !== lossId) {
       engine.restoreGraphics()
+      programs = engine.prepareCamera()
+      step = 0
       preparedAt = lossId
     }
-    if (!programs.next().done) {
-      $('load-text').textContent = '正在准备摄像机　' + ++step + ' / 5'
-    } else if (directMall && !engine.mall.prepareEntry()) {
-      $('load-text').textContent = '正在准备商场光照…'
-    } else break
+    const pending = prepareView(entry[0], entry[1], !entry[4])
+    const message = programs.next().done ? pending : '正在准备摄像机　' + ++step + ' / 5'
+    if (!message && !engine.renderer.getContext().isContextLost()) break
+    if (loading.textContent !== message) loading.textContent = message
     await new Promise(requestAnimationFrame)
   }
   phase = '初始化场景'
@@ -512,12 +519,10 @@ async function boot() {
     walker.clearZoom()
     $('zoom-button').innerText = '1×'
   }
-  let enteringMall = false
-  let waitingForMall = false
+  let waiting = false
   function go(i: number, near = false, spot?: readonly number[]) {
     const t = spot || (near ? handoff.approach() || shots[i] : shots[i] || shots[0])
     const before = walker.position()
-    enteringMall = needsMall(t[0], t[1], t[4])
     walker.moveTo(t[0], t[1], t[2], t[3], t[4] || 0)
     if (before.x < JOIN || t[0] < JOIN) tidal.reset()
     estate.reset()
@@ -920,6 +925,8 @@ async function boot() {
     resolution('0')
     frameErrors = 0
     engine.restoreGraphics()
+    const pos = walker.position()
+    prepareView(pos.x, pos.z, !pos.deck)
     mode = beforeLoss === 'intro' ? 'intro' : 'paused'
     drawView(0)
     if (engine.renderer.getContext().isContextLost()) return
@@ -950,14 +957,24 @@ async function boot() {
       wet,
       light,
     ]
+    const working = mode === 'live' && !override
+    const eyeHeight = y + (override ? 0 : estate.offset())
+    if (working) {
+      const pending = prepareView(x, z, eyeHeight < 3.58)
+      if (pending && (!waiting || $('status').textContent !== pending)) {
+        text(pending)
+        clearTimeout(statusTimer)
+      } else if (waiting && !pending) $('status').classList.remove('up')
+      waiting = !!pending
+      if (waiting) return
+    }
     current = { x, y, z, yaw, pitch, roll, fov }
-    camera.position.set(x, y + (override ? 0 : estate.offset()), z)
+    camera.position.set(x, eyeHeight, z)
     camera.rotation.set(pitch, yaw, roll)
     if (camera.fov !== fov) {
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
-    const working = mode === 'live' && !override
     if (working) handoff.secondLook.before(dt, duration, !handoff.framing() && !estate.inTransit())
     engine.draw(time, dt, room, Math.max(led, handoff.fill()), walker.operator())
     if (working) handoff.secondLook.expose(dt)
@@ -1061,15 +1078,9 @@ async function boot() {
     const raw = last === 0 ? 1 / 60 : Math.max(0, (ms - last) / 1000),
       dt = Math.min(0.094, raw)
     last = ms
-    if (enteringMall) {
-      if (!engine.mall.prepareEntry()) {
-        if (!waitingForMall) text('正在准备商场画面…')
-        waitingForMall = true
-        return
-      }
-      enteringMall = false
-      if (waitingForMall) $('status').classList.remove('up')
-      waitingForMall = false
+    if (waiting) {
+      drawView(0)
+      return
     }
     time += dt
     if (mode === 'live') {
@@ -1113,6 +1124,10 @@ async function boot() {
     }
     drawView(dt)
     if (mode === 'intro' && frame > 6) engine.mall.preflight()
+    if (frame > 12 && !compatible && !coarse && !record.live() && raw < 0.05) {
+      engine.pool.idle()
+      engine.mall.programs.idle()
+    }
   }
   if (testing) {
     Object.assign(window, {

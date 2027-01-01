@@ -1,10 +1,11 @@
+import { materialWarmup } from '../materialWarmup'
 import * as T from 'three'
 import { booth, reelLight } from './film'
 import { procession } from './float'
 import { sunOcclusion } from './shadow'
 import { mallStages } from './build'
 import { Joinery, type Batch } from './kit'
-import { CX, CZ, pickup, JOIN } from './plan'
+import { CX, CZ, pickup, mallInView } from './plan'
 import { silvering } from './silvering'
 import { roofSpray } from './roofSpray'
 import { shopProbes } from './shops'
@@ -73,6 +74,7 @@ export function gallery(
     toneMapped: false,
     side: T.DoubleSide,
   })
+  const programs = materialWarmup(renderer, scene, new T.PerspectiveCamera(), probe, [solid, foliage, glass], mobile)
   const order: { mesh: T.Mesh; box: T.Box3 }[] = []
   const offset = new T.Vector3(CX, 0, CZ)
   let target = model,
@@ -210,29 +212,8 @@ export function gallery(
     yield* uploadLight()
     renderer.initTexture(paper)
     yield
-    const preview = new T.PerspectiveCamera()
-    let pending = 0
-    const started = performance.now()
-    const device = generation
-    for (const variant of [solid, foliage, glass]) {
-      const sample = order.find(({ mesh }) => mesh.material === variant)
-      if (!sample) continue
-      const saved = renderer.getRenderTarget()
-      try {
-        renderer.setRenderTarget(probe)
-        pending++
-        const finish = () => {
-          pending--
-        }
-        void renderer.compileAsync(sample.mesh, preview, scene).then(finish, finish)
-      } finally {
-        renderer.setRenderTarget(saved)
-      }
-      yield
-    }
-    // Poll indirectly through Three's KHR_parallel_shader_compile support.
-    // A lost device or a driver that never signals completion cannot hold boot.
-    while (!synchronous && pending && generation === device && performance.now() - started < 8000) yield
+    // Offline exports exhaust the generator synchronously.
+    while (!synchronous && !programs.prepare()) yield
     scene.visible = true
     shadows = sunOcclusion(renderer, scene, model, actor, mobile)
     Object.assign(uniforms, shadows.uniforms)
@@ -268,6 +249,7 @@ export function gallery(
   let dirty = false
   function invalidate() {
     generation++
+    programs.invalidate()
     if (!cinema) return
     selectShop.invalidate()
     cinema.invalidate()
@@ -297,7 +279,7 @@ export function gallery(
       }
   }
   function view(p: T.Vector3) {
-    const open = p.x > JOIN - 0.25 || (p.x > 31 && p.z < 5.7 && p.z > -30.46 && p.y < 3.58)
+    const open = mallInView(p.x, p.z, p.y < 3.58)
     if (!cinema) {
       // From the offices there are several rooms before the first sight
       // of this wing. For direct scene links, finish before the first frame.
@@ -397,6 +379,8 @@ export function gallery(
     if (!cinema && !pendingUpload) sequence.next()
   }
   function prepareEntry() {
+    // Overlap linking with construction. The generator handles the upload phase.
+    if (!mobile && (!pendingUpload || dirty)) programs.prepare()
     return !!cinema || sequence.next().done
   }
   return {
@@ -405,6 +389,7 @@ export function gallery(
     actor,
     playback,
     cull,
+    programs,
     preflight,
     prepareEntry,
     hoist,

@@ -1,5 +1,5 @@
 import type { AABB } from '../plan.ts'
-import { below, marketLevel, subwayWalls, south, spindle, throat } from './marketPlan.ts'
+import { below, lowerRuns, marketLevel, subwayWalls, south, spindle, throat } from './marketPlan.ts'
 
 // Building grid in metres. The shopping centre was built against the east
 // retaining wall of B1. The transverse passage is a light and sound lock.
@@ -190,7 +190,13 @@ function solid(f: number, x: number, z: number, w: number, d: number) {
 // Stop submitting the other wing only after passing the return.
 export const returnEnd = -35.388
 export const turnAway = CX + returnEnd + 0.19
-export const garageInView = (x: number, z: number) => x < turnAway || (x < CX - 32.76 && z < CZ + 2.39)
+export const mallInView = (x: number, z: number, groundFloor: boolean) =>
+  x > JOIN - 0.25 || (x > 31 && z < 5.7 && z > -30.46 && groundFloor)
+export function garageInView(x: number, z: number) {
+  // The west subway stairs turn below the garage, even at the same X.
+  if (x > JOIN && z >= CZ + lowerRuns[1].end) return false
+  return x < turnAway || (x < CX - 32.76 && z < CZ + 2.39)
+}
 export const passages: AABB[] = [
   [startX, -33, -1.79, -1.6],
   [startX, -37, 1.6, 1.79],

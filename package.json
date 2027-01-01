@@ -35,7 +35,7 @@
     "test:service": "node tools/service-test.mjs && node tools/service-test.mjs --mobile",
     "test:sightings": "node tools/sightings-test.mjs",
     "test:archive": "node tools/archive-test.mjs && node tools/archive-test.mjs --mobile",
-    "test:start": "node tools/start-test.mjs && node tools/stalled-load.mjs && node tools/graphics-start.mjs",
+    "test:start": "node tools/material-warmup-test.mjs && node tools/start-test.mjs && node tools/stalled-load.mjs && node tools/graphics-start.mjs",
     "test:decks": "node tools/deck-test.mjs && node tools/deck-test.mjs --mobile",
     "test:field": "node tools/field-test.mjs",
     "test:story": "node tools/story-test.mjs --reflection && node tools/story-test.mjs --mobile",
