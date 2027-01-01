@@ -1,14 +1,84 @@
 import { axle as wheelRadius, wheelX, wheelZ, trail } from './parade/shroud.ts'
 import { type Ear, type Footing, type Return } from '../acoustics.ts'
-import { CX, CZ, UP, stairAt, recordBells, liftZ } from './plan.ts'
+import { CX, CZ, UP, stairAt, recordBells, liftZ, roofHeight } from './plan.ts'
+import {
+  below,
+  subStair,
+  marketLevel,
+  alley,
+  invert,
+  east,
+  west,
+  north,
+  south,
+  shafts,
+  spindle,
+  throat,
+} from './marketPlan.ts'
 import { fade } from '../transfer.ts'
 import { random, TAU } from './kit.ts'
 import { obscured } from './route.ts'
 
 const { sin, cos, exp, min, max, hypot, abs } = Math
+// A heel in the tiled dogleg receives short, asymmetric returns from
+// both walls. Stepping out past the final jamb opens up a 66 m street.
+// Only the nearest end returns early enough to be a separate reflection.
+function lowerRoom(p: Ear, x: number, z: number) {
+  const inWell = abs(x - spindle) < throat && z < 26.258
+  const inStreet = !inWell && x >= west && z > north
+  const turning = !inStreet && !inWell && z >= 27.4
+  const foot: Footing = subStair(x, z)?.metal ? 'metal' : 'stone'
+  const width = inStreet ? east - west : inWell ? 2 * throat : turning ? 5.12 : 3.2
+  const length = inStreet ? south - north : inWell ? 13.258 : turning ? 3.2 : 25
+  const ground = marketLevel(x, z)
+  const height = inStreet
+    ? 3.448
+    : inWell
+      ? (z > 23.513 ? -1.053 : 3.554) - ground
+      : (z < 12 ? 2.68 : z < 17.6 ? 0.95 : -0.414) - ground
+  const rt60 = inStreet ? 1.917 : inWell ? 1.492 : 1.174
+  const brightness = inWell ? 0.706 : inStreet ? 0.812 : 0.769
+  const returns: Return[] = []
+  const echo = (d: number, pan: number, level: number) => {
+    const path = max(1.798, d)
+    if (path > 49) return
+    returns.push({
+      seconds: (path - 1.412) / 343,
+      pan,
+      level: level / path,
+      cutoff: (6120 * brightness) / (1 + 0.037 * path),
+    })
+  }
+  echo(2 * height - 1.42, 0, 0.542)
+  for (const s of [-1, 1]) {
+    const dx = inStreet
+      ? s > 0
+        ? east - x
+        : x - west
+      : width / 2 - s * (x - (inWell ? spindle : turning ? -34.04 : -35))
+    echo(hypot(1.414, 2 * dx), 0.782 * s * cos(p.yaw), 0.622)
+    if (inStreet || turning) {
+      const dz = length * 0.5 - (inStreet ? 0.329 : 0) - s * (z - alley)
+      echo(hypot(1.414, 2 * dz), -0.793 * s * sin(p.yaw), 0.613)
+    }
+  }
+  return {
+    foot,
+    volume: width * length * height,
+    width,
+    length,
+    height,
+    rt60,
+    wetLevel: inStreet ? 0.497 : 0.357,
+    brightness,
+    open: inStreet ? 0.57 : 0.19,
+    returns,
+  }
+}
 export function mallRoom(p: Ear) {
   const x = p.x - CX,
     z = p.z - CZ
+  if (!p.deck && below(x, z)) return lowerRoom(p, x, z)
   const shop = abs(z) > 13 && x < 22
   const arrival = x < -22
   const cinema = x >= 22 && !!p.deck
@@ -26,27 +96,41 @@ export function mallRoom(p: Ear) {
             : 'tile'
   const width = court ? 44 : arrival ? 3.2 : shop ? 8.8 : 16
   const length = court ? 26 : arrival ? 8 : shop ? 8 : 24
-  const height = court ? (p.deck ? 5.25 : 10.45) : arrival ? 2.68 : shop ? 3.32 : 4.54
+  // A clap in the light well reaches a different ceiling than one
+  // behind the balcony edge. Crossfade its first return at the parapet.
+  const radius = hypot(max(0, abs(x) - 11.8), max(0, abs(z) - 3.15))
+  const opening = court ? fade(4.81, 2.84, radius) : 0
+  const soffit = p.deck ? 5.25 : 4.67
+  const height = court
+    ? soffit + opening * (roofHeight - (p.y || 0) - soffit)
+    : arrival
+      ? 2.68
+      : shop
+        ? 3.32
+        : 4.54
   const rt60 = cinema ? 0.642 : arrival ? 0.924 : shop ? 0.743 : court ? 2.846 : 1.732
   const brightness = cinema ? 0.34 : shop ? 0.52 : 0.73
   const returns: Return[] = []
-  const reach = (d: number, pan: number) => {
+  const reach = (d: number, pan: number, weight = 1) => {
     d = max(1.78, d)
     returns.push({
       seconds: (d - 1.43) / 343,
       pan,
-      level: (cinema ? 0.168 : 0.607) / d,
+      level: (weight * (cinema ? 0.168 : 0.607)) / d,
       cutoff: (5900 * brightness) / (1 + 0.031 * d),
     })
   }
-  reach(2 * height - 1.44, 0)
+  if (court) {
+    if (opening < 1) reach(2 * soffit - 1.44, 0, 1 - opening)
+    if (opening > 0) reach(2 * (roofHeight - (p.y || 0)) - 1.44, 0, opening)
+  } else reach(2 * height - 1.44, 0)
   for (const s of [-1, 1]) {
     reach(hypot(1.4, court ? 2 * (13 - z * s) : s < 0 ? width * 0.86 : width * 1.09), -sin(p.yaw) * s * 0.81)
     if (court) reach(hypot(1.4, 2 * (22 - x * s)), cos(p.yaw) * s * 0.81)
   }
   return {
     foot,
-    volume: width * length * height,
+    volume: court ? width * length * 10.45 + 30.5 * 13.38 * (roofHeight - 10.45) : width * length * height,
     width,
     length,
     height,
@@ -325,11 +409,67 @@ export function floorSound(ac: AudioContext, bus: GainNode, room: AudioNode) {
   function install(clip: AudioBuffer) {
     if (!cart && clip.duration > 7.44) cart = mount(clip)
   }
+  // Separate fixed sources in the two worn lamps, and the low-pressure
+  // exhaust behind the eastern bulkhead. Build them only on entering
+  // this branch. Independent loop lengths keep the buzz out of unison.
+  function oldBallasts() {
+    const make = random(38462)
+    const transformer = (period: number) => {
+      let buzz = 0
+      return buffer(period, (t) => {
+        const a = TAU * t * 120
+        buzz = buzz * 0.78 + (make() - 0.5) * 0.22
+        const loose = 0.974 + 0.054 * sin((TAU * t * 5) / period) + 0.032 * sin((TAU * t * 17) / period)
+        const rattle = max(0, abs(sin(a * 0.5)) - 0.809)
+        return (
+          (0.079 * sin(a) + 0.038 * sin(a * 2 + 0.22) + 0.017 * sin(a * 6 + 0.62) + rattle * buzz * 1.39) *
+          loose
+        )
+      })
+    }
+    let slow = 0,
+      fast = 0
+    const vent = buffer(3.6, (t) => {
+      const n = make() - 0.5
+      slow += 0.038 * (n - slow)
+      fast += 0.149 * (n - fast)
+      const shaft = (TAU * t * 157) / 3.6
+      return (
+        (slow * 0.73 + (fast - slow) * 0.382 + 0.029 * sin(shaft * 2) + 0.011 * sin(shaft * 7 + 0.17)) *
+        (0.831 + 0.087 * sin((TAU * t) / 3.6) + 0.062 * cos(shaft))
+      )
+    })
+    return [
+      { x: shafts[4], z: alley, y: invert + 2.934, level: 0.139, wave: transformer(2.675) },
+      { x: shafts[11], z: alley, y: invert + 2.934, level: 0.114, wave: transformer(3.125) },
+      { x: east - 0.21, z: alley - 2.14, y: invert + 2.47, level: 0.173, wave: vent },
+    ].map(({ wave, ...point }) => {
+      const voice = source()
+      voice.play(wave, 1, 1, true)
+      return { ...point, voice }
+    })
+  }
+  let ballasts: ReturnType<typeof oldBallasts> | undefined
+  let audible = false
   const tick = (p: Ear, f: MallFoley) => {
     const x = p.x - CX,
       z = p.z - CZ,
       y = (p.y || 0) + 1.54
-    if (x < -34 || !f.awake) {
+    const under = !p.deck && below(x, z)
+    const leak = under ? (x < west ? fade(23.36, 28.81, z) : fade(17.46, 25.78, z)) : 0
+    if (leak > 0.001) {
+      ballasts ??= oldBallasts()
+      audible = true
+      for (const a of ballasts) {
+        const d = hypot(a.x - x, a.z - z)
+        const close = a.level * leak * fade(24.67, 4.9, d)
+        a.voice.place(a.x - x, a.z - z, a.y - y, p.yaw, close, x < west || z < 25.84)
+      }
+    } else if (audible && ballasts) {
+      audible = false
+      for (const a of ballasts) target(a.voice.gain.gain, 0)
+    }
+    if (x < -34 || !f.awake || (under && (x < 27.87 || z > 21.744))) {
       if (!quiet) {
         target(cast.gain.gain, 0)
         target(movie.gain.gain, 0)
@@ -348,7 +488,7 @@ export function floorSound(ac: AudioContext, bus: GainNode, room: AudioNode) {
       return
     }
     quiet = false
-    const fadeIn = fade(-34, -23, x)
+    const fadeIn = fade(-34, -23, x) * (under ? fade(21.735, 13.25, z) : 1)
     const v = f.velocity
     const hidden = obscured(x, y, z, f.x, f.height + 0.249, f.z) || (f.x < -22 && f.door < 0.38)
     cast.place(f.x - x, f.z - z, f.height + 0.274 - y, p.yaw, fadeIn, hidden)

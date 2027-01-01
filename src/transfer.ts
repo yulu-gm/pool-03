@@ -1,4 +1,5 @@
-import { UP, JOIN } from './galleria/plan.ts'
+import { UP, JOIN, CX, CZ } from './galleria/plan.ts'
+import { invert, north, lobby, top, toe, spindle, throat, riser } from './galleria/marketPlan.ts'
 import { STOREY } from './towers.ts'
 import { well } from './levels.ts'
 
@@ -64,6 +65,38 @@ export function surroundings(x: number, y: number, z: number) {
 // void itself have no reflective plane. Fade before changing plane.
 export function floorAt(x: number, y: number, z: number) {
   if (x > JOIN) {
+    const u = x - CX,
+      v = z - CZ
+    // Fade before a stair changes the reflection plane. No change in
+    // exposure or light bank is tied to the individual tread heights.
+    if (y < 3 && (v > north || (u < -33.39 && v > 5.6) || (Math.abs(u - spindle) < throat && v >= 13))) {
+      let floor = invert,
+        power = 1
+      if (u < -33.4) {
+        if (v < 10.08) {
+          floor = 0
+          power = fade(8.28, 7.45, v)
+        } else if (v < 15.5) {
+          floor = -12 * riser
+          power = fade(11.88, 12.61, v) * fade(14.3, 13.6, v)
+        } else if (v < 25) {
+          floor = lobby
+          power = fade(16.7, 17.48, v) * fade(25, 23.6, v)
+        } else power = fade(25, 26.97, v)
+      } else if (Math.abs(u - spindle) < throat) {
+        if (v < (top + toe) / 2) {
+          floor = 0
+          power = fade(top, top - 0.7, v)
+        } else power = fade(toe, toe + 0.8, v)
+      }
+      return {
+        floor,
+        power:
+          power *
+          fade(0.24, 0.97, y - floor) *
+          (floor === invert ? fade(3.81, 2.86, y - floor) : fade(3.21, 2.1, y - floor)),
+      }
+    }
     const floor = y > UP * 0.74 ? UP : 0
     return { floor, power: fade(0.24, 0.97, y - floor) * fade(3.21, 2.1, y - floor) }
   }

@@ -6,6 +6,8 @@ import { measureRooms } from '../src/acoustics.ts'
 import { soundPaths } from '../src/soundPath.ts'
 import { airCycle } from '../src/airCycle.ts'
 import { beadSites, impact } from '../src/beads.ts'
+import { leaks, falling, dropTime, flangeHeight, roofHits } from '../src/galleria/roofLeaks.ts'
+import { CX, CZ, roofHeight } from '../src/galleria/plan.ts'
 import { frontElement, dropout, fieldRate } from '../src/transport.ts'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
@@ -23,10 +25,16 @@ const runner = room(15.28, 28.19),
 const office = room(26.86, 11.73),
   plant = room(41.86, 24.99),
   pool = room(-1.96, 9.54, 0, 0.8)
-const spaces = { runner, court, bridge, office, plant, pool }
+const market = room(94.41, 20),
+  underpass = room(71, 11),
+  escalator = room(135.16, 10.52)
+const spaces = { runner, court, bridge, office, plant, pool, market, underpass, escalator }
+assert.ok(market.rt60 > underpass.rt60 && market.volume > 4 * underpass.volume)
+const reversed = room(94.41, 20, 0, 0, Math.PI)
+market.returns.forEach((s, i) => assert.ok(Math.abs(s.pan + reversed.returns[i].pan) < 1e-6))
 assert.deepEqual(
   Object.values(spaces).map((s) => s.foot),
-  ['runner', 'stone', 'metal', 'carpet', 'slab', 'water']
+  ['runner', 'stone', 'metal', 'carpet', 'slab', 'water', 'stone', 'stone', 'metal'],
 )
 for (const [key, s] of Object.entries(spaces)) {
   assert.ok(
@@ -88,6 +96,35 @@ for (const site of beadSites(plan)) {
     for (let f = 0; f < site.period * fps; f++) if (impact(site, f / fps).age < 1 / fps - 1e-9) impacts++
     assert.equal(impacts, site.beats.length)
   }
+}
+// One impact through an uneven walk, no echoes through walls, and a
+// genuinely later first ceiling return under the high glazing.
+const well = room(CX - 3, CZ - 3.8),
+  balcony = room(CX - 18.7, CZ + 6)
+assert.equal(well.height, roofHeight)
+assert.ok(well.returns[0].seconds > balcony.returns[0].seconds * 3)
+assert.ok(Math.abs(falling(dropTime).height - flangeHeight) < 1e-8)
+assert.ok(falling(0).height < 1e-7 && falling(0).speed < 9)
+for (const origin of leaks) {
+  const ear = { x: CX + origin.x - 1, z: CZ + origin.z, y: 0, yaw: 0 }
+  for (const rate of [14, 24, 30, 60, 119]) {
+    const hit = []
+    let clock = 0
+    for (let j = 0; clock < origin.period; j++) {
+      const dt = (1 + 0.31 * Math.cos(j * 2.17)) / rate
+      clock += dt
+      roofHits(ear, clock, dt, (pan, range) => {
+        if (range < 2) hit.push([clock, pan])
+      })
+    }
+    assert.deepEqual(hit.length, origin.beats.length)
+    hit.forEach(([t, pan], i) =>
+      assert.ok(t >= origin.beats[i] - 1e-8 && t - origin.beats[i] < 1.32 / rate && pan > 0),
+    )
+  }
+  const t = origin.beats[0] + 0.003
+  roofHits({ ...ear, yaw: Math.PI }, t, 0.01, (pan) => assert.ok(pan < 0))
+  roofHits({ ...ear, z: CZ - 16 }, t, 0.01, () => assert.fail('Drip through a shop wall'))
 }
 // The shaft can stop, but accumulated air travel never reverses or pops
 // when a new, differently timed cycle begins.

@@ -2,6 +2,7 @@ import { Joinery, PI, TAU, sin, cos, random, k, type V, plus, scale, sub } from 
 import { UP, seats, palms, trees, directory, marquees } from './plan.ts'
 import { ivory, bronze, gold, teal, coal } from './structure.ts'
 import { bench, understory } from './amenities.ts'
+import { mannequins } from './fittings.ts'
 
 function octagon(g: Joinery, profile: number[][], sides = 8) {
   const t = PI / sides
@@ -418,7 +419,8 @@ function mapStand(g: Joinery) {
 }
 export function court(g: Joinery) {
   fountain(g)
-  for (const [i, [x, z]] of palms.entries()) g.place(x, 0, z, i * 0.031, () => planter(g, i, false))
+  for (const [i, [x, z]] of palms.entries())
+    g.place(x, 0, z, i * 0.031, () => (i === 0 ? mannequins(g) : planter(g, i, false)))
   for (const [i, [x, z]] of trees.entries()) g.place(x, UP, z, i * 0.061, () => planter(g, i, true))
   g.group('seating')
   for (const [i, [x, z]] of marquees.entries())

@@ -119,17 +119,17 @@ function shop(g: Joinery, code: number, f: number, open: boolean) {
         g,
         2.739 * s,
         H - 0.006,
-        -0.681,
+        code === 4 ? -0.422 : -0.157,
         (code === 4 && s > 0) || (code === 18 && s < 0),
         0.088,
-        code === 4 ? 1.041 : 0.831,
-        code === 4 ? 0xfedfb1 : 0xc9ded6
+        code === 4 ? 1.928 : 2.367,
+        code === 4 ? 0xfedfb1 : 0xc9ded6,
       )
     if (code === 18) {
       // A single low display tube still catches the dark faces of the CRTs.
       g.box(2.734, 2.764, -0.127, 1.492, 0.061, 0.119, bronze, k.steel)
       g.flat(2.038, 3.43, -0.171, -0.088, 2.728, 0xffe7b2, k.bulb, true, 0.959)
-      g.lamp(2.734, 2.695, -0.118, 0xffe8bb, 0.34, 0.677, -1)
+      g.lamp(2.734, 2.695, -0.118, 0xffe8bb, 1.531, 0.677, -1)
     }
     return
   }
@@ -221,7 +221,7 @@ function shop(g: Joinery, code: number, f: number, open: boolean) {
     const pilot = (code === 0 && s < 0) || (code === 6 && s > 0) || (code === 7 && s < 0)
     const live = (open && code !== 8 && s > 0) || pilot
     const color = code === 0 || code === 1 ? 0xcceef1 : code === 7 ? 0xd2e0cd : 0xffd4a1
-    downlight(g, x, H - 0.004, open ? -0.398 : -0.474, live, 0.099, pilot ? 0.849 : 0.518, color)
+    downlight(g, x, H - 0.004, open ? -0.398 : -0.239, live, 0.099, pilot ? 1.183 : 0.518, color)
   }
   if (!open) {
     g.front(0, 1.525, -0.062, stallWidth, 3.05, code % 2 === 0 ? 0x6c6b64 : 0x4a4844, k.shutter)

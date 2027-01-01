@@ -105,9 +105,11 @@ function packageRoom(g: Joinery) {
   }
   for (const s of [-1, 1])
     g.place(30, 0, s * 12.977, s > 0 ? PI : 0, () => {
-      g.box(0, 0.097, 0, 15.917, 0.194, 0.073, bronze, k.wood)
+      if (s > 0) for (const end of [-1, 1]) g.box(5.003 * end, 0.097, 0, 5.91, 0.194, 0.073, bronze, k.wood)
+      else g.box(0, 0.097, 0, 15.917, 0.194, 0.073, bronze, k.wood)
       // Rail holes and an uneven line where the mirror assemblies were.
       for (let i = -3; i <= 3; i++) {
+        if (s > 0 && Math.abs(i) < 2) continue
         const x = i * 2.028
         g.box(x, 1.565, 0.023, 2.015, 2.115, 0.05, i === 0 || i === 3 ? 0xb59e83 : 0xa78c71, k.render)
         for (const q of [-1, 1]) {
@@ -130,7 +132,7 @@ function service(g: Joinery) {
   for (const s of [-1, 1])
     for (const [x0, x1, z] of [
       [-41.83, s < 0 ? -33.33 : -37.08, 1.586 * s],
-      [s < 0 ? -33.74 : -36.88, -30.06, 4 + 1.586 * s],
+      [s < 0 ? -33.74 : -33.26, -30.06, 4 + 1.586 * s],
       [-28.344, -25.4, 4 + 1.586 * s],
     ]) {
       const l = x1 - x0

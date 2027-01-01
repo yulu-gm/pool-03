@@ -1,6 +1,7 @@
 import { bridle } from './parade/clearance'
 import { axle } from './parade/shroud'
 import * as T from 'three'
+import { below, alley, east, invert, lobby, north, vending, shafts, south, moduleWidth } from './marketPlan'
 import type { Walker } from '../simulation'
 import type { gallery } from './gallery'
 import type { soundStage } from '../audio'
@@ -23,12 +24,50 @@ import {
 
 const { hypot, abs, cos, sin, min, max } = Math
 type Ear = ReturnType<Walker['position']>
-type Subtitle = [number, number, number, number, string]
+type Subtitle = [number, number, number, number, string, number?]
+const lease = '管理处通知　租约于 1994 年 7 月 18 日终止。'
+const mobileAd = '港湾通讯　PC 800 便携电话，月租 39 美元起。'
+const shoeAd = '市政官系列　真皮男鞋。'
+const filmAd = '莫尔斯摄影　36 张，北庭当天冲印。'
+const shutters: Subtitle[] = []
+for (const side of [-1, 1])
+  for (let i = 0; i < shafts.length - 1; i++) {
+    const style = (i * 3 + (side > 0 ? 3 : 0)) % 7
+    if (style !== 2 && style !== 4) continue
+    shutters.push([
+      shafts[i] + moduleWidth * 0.5 - 0.908,
+      invert + 1.524,
+      side > 0 ? south - 0.096 : north + 0.096,
+      2.31,
+      lease,
+      side > 0 ? Math.PI : 0,
+    ])
+  }
 const signs: Subtitle[] = [
   [-43.78, 2.35, 0, 4.67, '↑　潮汐广场'],
   [payphone[0] + 0.049, 1.746, payphone[1] - 0.427, 3.31, '西门 02 号公用电话　1994 年 7 月 18 日已拆线。'],
   [-33.04, 1.58, -0.14, 6, '潮汐广场　→'],
-  [-35, 1.47, 5.59, 4.86, '←　商场入口'],
+  [-35, 2.369, 5.553, 4.86, '←　喷泉大厅　　　↑　地下商街', Math.PI],
+  [-35, 2.369, 5.703, 4.86, '←　B1 停车层　　　喷泉大厅　→', 0],
+  [-35, lobby + 2.264, 19.626, 4.67, '地下商街　↓', Math.PI],
+  [-35, lobby + 2.264, 19.734, 4.67, '↑　喷泉大厅、停车层', 0],
+  [-36.567, lobby + 1.439, 22.153, 2.49, shoeAd, Math.PI / 2],
+  [-33.433, lobby + 1.439, 19.62, 2.49, filmAd, -Math.PI / 2],
+  [-35.324, lobby + 1.562, 30.515, 4.4, '←　商街', Math.PI],
+  [-32.405, lobby + 1.32, 27.434, 2.633, mobileAd, 0],
+  [-32, lobby + 1.17, 30.562, 2.267, lease, Math.PI],
+  [vending.x - 0.805, invert + 0.934, vending.z + 0.372, 1.821, '冷饮 60 美分，恕不找零。', -Math.PI / 2],
+  [-29.942, invert + 1.49, north + 0.034, 2.69, shoeAd, 0],
+  [26.602, invert + 1.49, north + 0.034, 2.69, mobileAd, 0],
+  [east - 0.034, invert + 1.49, 26.118, 2.69, filmAd, -Math.PI / 2],
+  [east - 0.034, invert + 1.49, 31.42, 2.69, shoeAd, -Math.PI / 2],
+  [east - 0.024, invert + 2.697, alley, 3.83, '员工专用', -Math.PI / 2],
+  [30, -0.905, 26.327, 5.67, '一层　百货部', 0],
+  [28.045, invert + 1.54, 24.558, 2.34, '请握好扶手，禁止推车。', Math.PI / 2],
+  [30, invert + 0.885, 22.783, 2.08, '禁止坐跨扶梯隔板。', 0],
+  [30, -0.077, 15.895, 2.08, '禁止坐跨扶梯隔板。', Math.PI],
+  [30, 2.881, 13.298, 5.148, '白浪百货', 0],
+  ...shutters,
   [-25.9, 1.42, 2.4, 2.8, '1994 年 7 月 18 日停业　末场巡游影像在二楼放映。'],
   [-22, 2.84, 4, 6.714, 'B1 停车层　·　市立游泳馆'],
   [-23.981, 1.51, 5.576, 3.22, '西门净高 2.18 米，返场前须拆解。\n“主架是一整件。它怎么进来的？”　D.M.'],
@@ -148,7 +187,7 @@ export function nightAtMall(
     return true
   }
   function looking(p: Ear) {
-    if (!mode || p.x < CX - 24.3 || p.x > CX + 25.92) return false
+    if (!mode || p.x < CX - 24.3 || p.x > CX + 25.92 || p.z > CZ + 22.3) return false
     if (s.x < -22 && s.door < 0.29) return false
     for (const eye of [3.573, 2.069, 0.69]) {
       const y = s.height + eye
@@ -163,8 +202,9 @@ export function nightAtMall(
       w = p.z - CZ
     let current = '',
       best = 0.31
-    for (const [x, y, z, d, str] of signs) {
+    for (const [x, y, z, d, str, normal] of signs) {
       if (hypot(u - x, w - z) > d || abs(y - p.y - 1.58) > 3.68) continue
+      if (normal !== undefined && (u - x) * sin(normal) + (w - z) * cos(normal) <= 0.02) continue
       point.set(x + CX, y, z + CZ).project(camera)
       const dist = hypot(point.x, point.y * 0.773)
       if (point.z > 0 && point.z < 1 && dist < best) {
@@ -285,7 +325,7 @@ export function nightAtMall(
       z = p.z - CZ
     const inside = p.x >= JOIN
     if (!inside && wasInside) reset()
-    if (inside && !wasInside && x < -33.6) arrival = 0
+    if (inside && !wasInside && x < -33.6 && !below(x, z)) arrival = 0
     wasInside = inside
     if (!inside) {
       if (x > -49.1 && abs(z) < 2.67 && !p.deck) read(p, dt)
@@ -299,7 +339,7 @@ export function nightAtMall(
     // Only a continuous walk from B1 catches the contactors coming up.
     // Passing the dogleg first exposes the dead court, then three distant
     // relays close in sequence. A direct view uses the established light.
-    if (arrival < 12 && (arrival > 0 || x > -20.86)) {
+    if (arrival < 12 && (arrival > 0 || (x > -20.86 && z < 16))) {
       const old = arrival
       arrival = Math.min(12, arrival + dt)
       for (const [time, x, z] of [
@@ -348,7 +388,7 @@ export function nightAtMall(
       lead -= dt
       if (lead <= 0 && mode && !closing) follow.call(2.553)
     }
-    if (x > -24.1 || closing || s.transfer > 1) {
+    if ((x > -24.1 && !below(x, z)) || closing || s.transfer > 1) {
       const visible = looking(p)
       // At the third bell it rolls to its old mark below the theatre.
       // Keep the crossing in view when the operator leaves the dark.
@@ -433,7 +473,7 @@ export function nightAtMall(
     })
   }
   function framed() {
-    if (!mode || !s.visible || !wasInside || !base.visible) return false
+    if (!mode || !s.visible || !wasInside || !base.visible || camera.position.z > CZ + 22.3) return false
     point.set(CX + s.x, s.height + 2.81, CZ + s.z).project(camera)
     if (abs(point.x) > 0.37 || abs(point.y) > 0.63 || point.z <= 0 || point.z > 1) return false
     const p = walker.position()

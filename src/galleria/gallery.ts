@@ -5,6 +5,8 @@ import { sunOcclusion } from './shadow'
 import { mallStages } from './build'
 import { Joinery, type Batch } from './kit'
 import { CX, CZ, pickup, JOIN } from './plan'
+import { silvering } from './silvering'
+import { roofSpray } from './roofSpray'
 import { shopProbes } from './shops'
 import { slide } from './freight'
 import { lettering } from './print'
@@ -42,6 +44,7 @@ export function gallery(
     tCourt: { value: null as T.Texture | null },
     tide: { value: new T.Vector4() },
   }
+  const spray = roofSpray(scene, uniforms)
   const rig = new T.Group()
   rig.position.set(CX, 0, CZ)
   scene.add(rig)
@@ -52,6 +55,7 @@ export function gallery(
     fragmentShader: mallFrag,
     toneMapped: false,
   })
+  const silver = silvering(renderer, scene, solid, mobile, type)
   const glass = new T.ShaderMaterial({
     uniforms,
     vertexShader: mallVert,
@@ -88,6 +92,9 @@ export function gallery(
     geo.computeBoundingBox()
     geo.computeBoundingSphere()
     const mesh = new T.Mesh(geo, isGlass ? glass : g.tag === 'foliage' ? foliage : solid)
+    if (g.tag === 'riseGlass') mesh.material = silver.lacquer
+    else if (g.tag === 'eastRise' || g.tag === 'market' || g.tag === 'department' || g.tag === 'racks')
+      mesh.layers.enable(3)
     if (!isGlass) mesh.layers.enable(2)
     mesh.name = g.tag
     target.add(mesh)
@@ -166,6 +173,7 @@ export function gallery(
     shadows = sunOcclusion(renderer, scene, model, actor, mobile)
     Object.assign(uniforms, shadows.uniforms)
     cinema = booth(renderer, scene, actor, shadows, uniforms, mobile, type)
+    silver.bind()
     motion()
     // A camera lamp left on in the garage cannot enter the reflection
     // probe that belongs to the central court.
@@ -227,13 +235,42 @@ export function gallery(
     // cannot overlap in the middle of the seating block.
     const screened = p.y > 5.2 && x > 26.18 && z < 7.84 && 7.84 + (4 * (7.84 - z)) / (x - 26) > 10.58
     const full = (p.x > 67.8 && p.z > CZ + 1.46) || p.x > CX - 32.92
-    rig.visible = full
-    if (full) {
+    // The subway has no view of the court. Its landings overlap the
+    // neighbouring regions, so a visible doorway never loses its room.
+    const localZ = p.z - CZ
+    const street = localZ > 22.4
+    const low = street || (x < -33.04 && localZ > 12.8)
+    const foyer = full && !low
+    const stairView = x > 21.92 && localZ > 6.7
+    const passageView = x < -21 && localZ > -1.93
+    spray(foyer && !screened, x, localZ)
+    rig.visible = foyer
+    if (foyer) {
       motion()
       shadows.update()
     }
     for (const { mesh } of order) {
-      mesh.visible = mesh.name === 'entry' || full
+      switch (mesh.name) {
+        case 'market':
+          mesh.visible = localZ > 12.5 || stairView
+          break
+        case 'underpass':
+          mesh.visible = street || passageView
+          break
+        case 'eastRise':
+        case 'riseGlass':
+          mesh.visible = street || x > 18
+          break
+        case 'entry':
+          mesh.visible = localZ < 14.1 || x < -32.9
+          break
+        case 'department':
+        case 'racks':
+          mesh.visible = foyer || x > 23
+          break
+        default:
+          mesh.visible = foyer
+      }
       if (mesh.name === 'stylus') needle(mesh)
       if (mesh.name === 'platform') mesh.position.y = lift.height
       if (mesh.name.startsWith('shutter')) {
@@ -242,9 +279,11 @@ export function gallery(
       }
       if (mesh.name.startsWith('pilot'))
         mesh.visible =
-          Number(mesh.name.endsWith('b')) === lift.level && (lift.transfer !== 5 || lift.height % 1 > 0.3)
+          foyer &&
+          Number(mesh.name.endsWith('b')) === lift.level &&
+          (lift.transfer !== 5 || lift.height % 1 > 0.3)
     }
-    if (p.x > 70) {
+    if (p.x > 70 && (!low || x > 23)) {
       selectShop(p)
       cinema.advance(p)
     }
@@ -264,5 +303,5 @@ export function gallery(
   function preflight() {
     if (!cinema) sequence.next()
   }
-  return { scene, view, actor, playback, cull, preflight, hoist }
+  return { scene, view, actor, playback, cull, preflight, hoist, polish: silver.reflect }
 }

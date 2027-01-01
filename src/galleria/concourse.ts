@@ -1,86 +1,8 @@
 import { Joinery, k, PI, sin, cos, TAU, type V } from './kit.ts'
-import { columns, EDGE, VOID } from './plan.ts'
 
 const plaster = 0xd7d1c0,
   champagne = 0x9b8767,
   dark = 0x514940
-
-// In section the warm fluorescent raceway is a J. Neither the tube nor
-// its reflection can be seen at eye level. The light is traced onto the
-// plaster and then out into the court. A negative lamp cosine selects
-// a physical strip (X or Z) in the offline solver.
-export function raceways(g: Joinery) {
-  g.group('coves')
-  for (const s of [-1, 1]) {
-    const stops: number[][] = []
-    for (const bay of [-1, 0, 1]) {
-      for (const j of [-1, 1]) {
-        const at = (2 * VOID * bay) / 3 + j * 1.054
-        stops.push([at - 0.164, at + 0.164])
-      }
-    }
-    stops.unshift([-VOID, -VOID + 0.078])
-    stops.push([VOID - 0.078, VOID])
-    for (let i = 1; i < stops.length; i++) {
-      const a = stops[i - 1][1],
-        b = stops[i][0],
-        x = (a + b) / 2,
-        w = b - a
-      g.place(x, 0, (EDGE - 0.014) * s, s < 0 ? 0 : PI, () => {
-        g.detail(22, () => {
-          // Butt joints at the top of the shelf. Each end cap spans
-          // only the clear distance between the two upstands.
-          g.box(0, 10.2345, -0.02225, w, 0.417, 0.0535, plaster, k.render, 13)
-          g.box(0, 9.957, 0.239, w, 0.138, 0.576, plaster, k.render)
-          g.box(0, 10.071, 0.486, w, 0.09, 0.082, 0xcac4b6, k.render, 31)
-          g.box(0, 9.911, 0.5365, w, 0.034, 0.019, champagne, k.brass)
-          for (const d of [-1, 1]) {
-            g.box(d * (w / 2 - 0.031), 10.2345, 0.22475, 0.062, 0.417, 0.4405, plaster, k.render, 15)
-          }
-        })
-        const outage = s > 0 ? i === 3 : i === 7 || i === 1
-        if (outage) return
-        const cool = s < 0 && i === 5
-        g.lamp(0, 10.101, 0.254, cool ? 0xb7deed : 0xffd593, cool ? 0.059 : 0.116, w / 2 - 0.124, -1)
-      })
-    }
-    // The load path continues across the narrow gap between each ceiling
-    // beam and the gallery. The older painted capitals remain beneath it.
-    g.detail(6, () => {
-      for (const bay of [-1, 0, 1])
-        for (const j of [-1, 1]) {
-          const at = (2 * VOID * bay) / 3 + j * 1.054
-          g.box(at, 9.975, 7.482 * s, 0.349, 0.47, 0.242, 0xbdbbaa, k.render)
-        }
-      for (const x of columns) {
-        g.place(x, 0, 7.98 * s, s < 0 ? 0 : PI, () => {
-          g.box(0, 9.66, 0.183, 0.714, 0.154, 1.074, plaster, k.render)
-          g.box(0, 9.564, 0, 0.7, 0.039, 0.699, champagne, k.brass)
-          g.box(0, 9.97, 0.181, 0.722, 0.475, 1.084, 0xd2cbb8, k.render)
-          for (const d of [-1, 1]) {
-            if (Math.abs(x - s * d * 1.526) > 16.4) continue
-            const left = d < 0 ? -1.524 : 0.361,
-              right = d < 0 ? -0.361 : 1.524
-            const tip = (u: number, t: number, z: number): V => [
-              u,
-              9.757 + (Math.abs(u) - 0.361) * 0.378 + 0.176 * t,
-              z,
-            ]
-            const a = tip(left, 0, 0.551),
-              b = tip(right, 0, 0.551)
-            const c = tip(right, 1, 0.551),
-              e = tip(left, 1, 0.551)
-            const r = tip(left, 0, 0.124),
-              t = tip(right, 0, 0.124)
-            g.panel(a, b, c, e, plaster, k.render)
-            g.panel(r, t, b, a, 0xc4c2b5, k.render)
-            g.panel(t, r, tip(left, 1, 0.124), tip(right, 1, 0.124), plaster, k.render)
-          }
-        })
-      }
-    })
-  }
-}
 
 // Reuse vertex irradiance at a common meeting point. Independent samples
 // at the same normal used to leave a visible grid on these paint drums.
@@ -207,15 +129,6 @@ export function wallPlate(g: Joinery, side: number, active: boolean) {
       }
     })
   })
-}
-
-// Small scale fastenings break the long, straight run of enamel without
-// adding collision geometry on the public side of the guard.
-export function collars(g: Joinery, u: number, i: number) {
-  g.box(u, 1.013, 0, 0.062, 0.038, 0.065, dark, k.steel)
-  g.box(u, 0.098, 0, 0.067, 0.017, 0.069, 0x978e7b, k.steel)
-  if (i > 0 && i % 3 === 0)
-    g.rod([u - 0.039, 1.045, 0], [u + 0.039, 1.045, 0], 0.039, champagne, k.brass, 8, 0.039, true, true)
 }
 
 // A battery pack mounted to the underside of the soffit above the

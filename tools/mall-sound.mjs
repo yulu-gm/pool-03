@@ -30,7 +30,7 @@ try {
         return n
       }
     }
-    const ac = new Desk(2, 51 * sampleRate, sampleRate)
+    const ac = new Desk(2, 60 * sampleRate, sampleRate)
     const direct = ac.createGain(),
       reverb = ac.createGain()
     direct.connect(ac.destination)
@@ -95,6 +95,19 @@ try {
       if (t >= 50) signals.awake = false
       tick(ear, signals)
     }
+    // Park under the blown ballast at the fifth bay with the
+    // exhibition off. Turn in place, then leave the underground branch.
+    for (let i = 0; i < 9 * 30; i++) {
+      clock = 51 + i / 30
+      Object.assign(ear, {
+        deck: 0,
+        y: clock < 57 ? -4.4 : 0,
+        x: clock < 57 ? 106 - 9.378 : 76,
+        z: clock < 57 ? 20 : -5,
+        yaw: clock < 54 ? 0 : Math.PI,
+      })
+      tick(ear, signals)
+    }
     const mix = await ac.startRendering()
     let peak = 0
     function energy(from, to, ch) {
@@ -119,7 +132,19 @@ try {
     const elevator = rms(46.13, 49.55),
       mute = rms(50.74, 50.97)
     const complete = rms(0, 51)
-    return { left, right, below, bells, elevator, mute, complete, peak }
+    return {
+      left,
+      right,
+      below,
+      bells,
+      elevator,
+      mute,
+      complete,
+      peak,
+      marketL: rms(51.39, 53.71),
+      marketR: rms(54.39, 56.74),
+      exit: rms(58, 59.92),
+    }
   }, readFileSync('assets/casters.mp3').toString('base64'))
   console.log(JSON.stringify(take))
   assert.ok(take.left[0] - take.left[1] > 5 && take.right[1] - take.right[0] > 5)
@@ -128,6 +153,9 @@ try {
   assert.ok(Math.max(...take.elevator) > -57)
   assert.ok(Math.max(...take.mute) < -80)
   assert.ok(take.peak < 0.995)
+  assert.ok(take.marketL[0] - take.marketL[1] > 4 && take.marketR[1] - take.marketR[0] > 4)
+  assert.ok(take.marketL[0] > -60 && take.marketL[0] < -33)
+  assert.ok(Math.max(...take.exit) < -85)
 } finally {
   await b.close()
 }

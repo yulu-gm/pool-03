@@ -53,7 +53,7 @@ export type BeadSite = ReturnType<typeof beadSites>[number]
 
 // Absolute impact times keep picture and sound aligned through dropped
 // frames and seeks. The bead detaches one free-fall interval beforehand.
-export function impact(site: BeadSite, now: number) {
+export function impact(site: { period: number; beats: readonly number[] }, now: number) {
   const { period, beats } = site
   const phase = now - Math.floor(now / period) * period
   let i = 0

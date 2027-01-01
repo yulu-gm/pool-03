@@ -1,4 +1,4 @@
-import { Joinery, PI, k, sin, cos, type V } from './kit.ts'
+import { Joinery, PI, TAU, k, sin, cos, unit, type V } from './kit.ts'
 import { bronze, gold, coal } from './structure.ts'
 
 // Bend the two sides of the shopfront through a ninety degree return.
@@ -38,12 +38,16 @@ function bow(g: Joinery, s: number, radio: boolean, tint: number) {
       const u = s === 1 ? hi : lo,
         v = s === 1 ? lo : hi
       const N = (a: number): V => [-s * sin(a), 0, cos(a)]
-      g.panel(contour(u, a, o), contour(v, a, o), contour(v, b, o), contour(u, b, o), t, m, [
-        N(u),
-        N(v),
-        N(v),
-        N(u),
-      ])
+      g.panel(
+        contour(u, a, o),
+        contour(v, a, o),
+        contour(v, b, o),
+        contour(u, b, o),
+        t,
+        m,
+        [N(u), N(v), N(v), N(u)],
+        m === k.glass ? [r * u, a, r * v, a, r * v, b, r * u, b] : undefined,
+      )
       if (m !== k.glass) {
         g.panel(contour(u, b, o), contour(v, b, o), contour(v, b, -0.086), contour(u, b, -0.086), t, m)
       }
@@ -78,25 +82,59 @@ function bow(g: Joinery, s: number, radio: boolean, tint: number) {
       g.box(x, 0.39 + h * 0.5, -0.659, 0.852, h, 0.818, 0x574132, k.wood)
       g.box(x, 0.405 + h, -0.659, 0.867, 0.03, 0.821, 0x544e41, k.steel)
       if (j === 1 && s < 0) continue
-      g.place(x, h + 0.647, -0.636, s * (j ? 0.22 : -0.167), () => {
-        g.box(0, 0, 0, 0.62, 0.448, 0.49, 0x2a2724, k.enamel)
-        g.box(0, 0.003, 0.252, 0.619, 0.439, 0.082, 0x4a4542, k.steel)
-        g.box(-0.036, 0, 0.296, 0.482, 0.368, 0.06, 0x101414, k.mirror)
-        for (let i = 0; i < 6; i++) g.front(0.251, 0.142 - 0.024 * i, 0.296, 0.064, 0.009, coal, k.rubber)
-        for (let i = 0; i < 2; i++)
-          g.rod(
-            [0.241, -0.12 + 0.046 * i, 0.284],
-            [0.241, -0.12 + 0.046 * i, 0.315],
-            0.014,
-            0x181516,
-            k.rubber,
-            7,
-            0.013,
-            true
-          )
+      g.place(x, h + 0.659, -0.738, s * (j ? 0.19 : -0.161), () => {
+        receiver(g, j)
       })
     }
   }
+}
+// Deep cabinet, pressed trim, then the curved lead glass. With the
+// receiver unplugged, only the shopfront and skylight cross its face.
+function receiver(g: Joinery, model: number) {
+  const bakelite = model ? 0x574a39 : 0x585955
+  g.box(0, 0, -0.033, 0.578, 0.394, 0.434, 0x302c28, k.enamel)
+  g.box(0, 0, 0.225, 0.62, 0.446, 0.129, bakelite, k.enamel)
+  g.box(0, 0.219, 0.221, 0.612, 0.007, 0.145, 0x908d7e, k.steel)
+  for (const x of [-0.213, 0.213])
+    for (const z of [-0.17, 0.15]) g.box(x, -0.222, z, 0.093, 0.034, 0.072, 0x1f2221, k.rubber, 15)
+  const shape = (t: number) => Math.sign(t) * Math.pow(Math.abs(t), 0.362)
+  const rings = [
+    [0.0001, 0.0001, 0.338, 0x20312f, k.mirror],
+    [0.087, 0.057, 0.335, 0x20312f, k.mirror],
+    [0.146, 0.112, 0.329, 0x20312f, k.mirror],
+    [0.206, 0.149, 0.321, 0x20312f, k.mirror],
+    [0.232, 0.172, 0.311, 0x1e2b2b, k.mirror],
+    [0.234, 0.174, 0.314, 0x161a17, k.rubber],
+    [0.244, 0.182, 0.326, 0x423d37, k.enamel],
+    [0.251, 0.189, 0.326, 0x938a78, k.steel],
+    [0.258, 0.196, 0.299, 0x36342f, k.enamel],
+    [0.258, 0.196, 0.287, bakelite, k.enamel],
+  ]
+  const n = 20
+  const at = (i: number, j: number): V => [
+    -0.039 + rings[j][0] * shape(sin(((i % n) * TAU) / n)),
+    0.006 + rings[j][1] * shape(cos(((i % n) * TAU) / n)),
+    rings[j][2],
+  ]
+  const normal = ([x, y]: V) => unit([(x + 0.039) * 1.16, (y - 0.006) * 1.935, 1])
+  for (let j = 1; j < rings.length; j++)
+    for (let i = 0; i < n; i++) {
+      const a = at(i, j - 1),
+        b = at(i + 1, j - 1),
+        c = at(i + 1, j),
+        d = at(i, j)
+      const [, , , tint, m] = rings[j]
+      g.panel(a, b, c, d, tint, m, m === k.mirror ? [normal(a), normal(b), normal(c), normal(d)] : undefined)
+    }
+  g.box(0.263, 0.012, 0.291, 0.079, 0.396, 0.011, 0x353331, k.enamel)
+  for (let i = 0; i < 12; i++) g.front(0.263, 0.184 - 0.014 * i, 0.298, 0.061, 0.006, 0x141614, k.rubber)
+  for (const y of [-0.028, -0.108]) {
+    g.rod([0.263, y, 0.296], [0.263, y, 0.308], 0.032, 0x8e8675, k.steel, 10, 0.029, true)
+    g.rod([0.263, y, 0.308], [0.263, y, 0.321], 0.026, 0x22231f, k.rubber, 10, 0.025, true)
+    g.box(0.263, y, 0.324, 0.007, 0.039, 0.008, 0x565449, k.enamel)
+  }
+  g.front(0.263, -0.164, 0.298, 0.041, 0.013, 0xa0967d, k.enamel)
+  g.box(-0.037, -0.207, 0.294, 0.086, 0.015, 0.011, 0x9d9681, k.steel)
 }
 export function curvedBay(g: Joinery, code: number) {
   const radio = code === 18

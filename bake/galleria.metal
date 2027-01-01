@@ -1,54 +1,57 @@
 // Inserted in the shared Metal transport kernel in place of the hotel
 // lighting rig. Coordinates are relative to the brass fountain drain.
 #define TIDELINE 1
+// The lantern is open above the parapet. Use its actual rounded aperture
+// when admitting diffuse sky radiance, including the four corner returns.
 bool throughVault(float3 p, float3 dir) {
-  float2 q = p.xz + max(0.f, (10.45f - p.y) / dir.y) * dir.xz;
-  return all(abs(q) <= float2(16.13f,7.54f));
+  if (p.y < -.02f || abs(p.x)>22.f || abs(p.z)>13.f) return false;
+  float2 q = p.xz + max(0.f, (15.71f - p.y) / dir.y) * dir.xz;
+  float2 edge = max(float2(0), abs(q)-float2(11.825f,3.225f));
+  return p.y>15.71f || dot(edge,edge)<8.47f;
 }
-// The chamber is below grade. Banks behind wired glass diffuse the light.
-// Standby is amplified before log quantization to preserve the darkest stops.
+// The high side lights collect overcast sky. The wired crown still admits
+// a broad lobe from the south. Keep the direction tied to the moving occluder.
 #ifdef STANDBY
-constant float3 ceilingLux = float3(.089f,.101f,.122f);
+constant float3 ceilingLux = float3(.046f,.068f,.094f);
 #else
-constant float3 ceilingLux = float3(.174f,.213f,.269f);
+constant float3 ceilingLux = float3(.134f,.367f,.603f);
 #endif
 float3 roofLight(float3 dir) {
-  return ceilingLux*(.56f+.44f*dir.y);
+  return ceilingLux*(.58f+.42f*dir.y);
 }
-// The wired diffusers share the moving shadow map's direction. Their
-// surface scatters the collimated part of the light into a soft lobe.
-// Trace through every mullion, the gondola, the slab and the shutters.
-// Light falling on the floor also reaches the upper deck on the bounce.
 float3 beam(Surface s, Job work, uint seed, primitive_acceleration_structure world) {
 #ifdef STANDBY
   return float3(0);
 #else
-  if (s.p.y > 12.41f || s.p.x > 17.f) return 0.f;
-  const float2 slope = float2(.408f, -.488f);
-  const float scatter = .027f;
-  const float h = 12.417f - s.p.y;
-  const float2 q = s.p.xz + h * slope;
-  const float2 cell = float2(10.66666667f, 0.f) * clamp(round(q.x / 10.66666667f), -1.f, 1.f);
-  const float2 radius = float2(4.474f, 5.41f);
-  const float3 w = normalize(float3(slope.x, 1.f, slope.y));
-  if (dot(w, s.n) < -scatter || any(abs(q-cell) > radius + scatter*h)) return 0.f;
-  float power = 0.f;
-  const float2 offset = shift(seed + 6211u);
-  const uint n = max(12u, work.samples/4);
-  for (uint i = 0; i < n; i++) {
-    const float2 t = slope + disk(pair(i,n,offset))*scatter;
-    const float2 g = s.p.xz + h*t - cell;
-    if (any(abs(g)>radius)) continue;
-    const float3 b = normalize(float3(t.x,1.f,t.y));
-    if (!visible(s.p,b,h/b.y,world)) continue;
-    const float p = .92f + .053f*cos(g.x*2.17f+g.y*.45f) + .077f*sin(g.y*1.715f);
-    power += max(0.f, dot(s.n,b))*p;
+  if(s.p.y>17.75f || s.p.y<-.02f || abs(s.p.x)>22.f || abs(s.p.z)>13.f) return 0.f;
+  const float2 slope = float2(.408f,-.488f);
+  const float scatter=.064f;
+  const float h=17.76f-s.p.y;
+  const float2 q=s.p.xz+h*slope;
+  const float3 w=normalize(float3(slope.x,1.f,slope.y));
+  if(dot(w,s.n)<-scatter || any(abs(q)>float2(15.12f,6.48f)+scatter*h))return 0.f;
+  const float2 offset=shift(seed+6211u);
+  const uint n=max(12u,work.samples/5);
+  float power=0.f;
+  for(uint i=0;i<n;i++){
+    const float2 t=slope+disk(pair(i,n,offset))*scatter;
+    const float2 g=s.p.xz+h*t;
+    if(any(abs(g)>float2(15.12f,6.48f)))continue;
+    float3 b=normalize(float3(t.x,1.f,t.y));
+    if(!throughVault(s.p,b) || !visible(s.p,b,h/b.y,world))continue;
+    const float trans=.38f+.313f*cos(g.x*.426f+g.y*.184f)+.076f*sin(g.y*2.122f)
+                      +.25f*smoothstep(-7.f,7.f,g.x);
+    power+=max(0.f,dot(b,s.n))*max(0.f,trans);
   }
-  const float bank = cell.x < -5.f ? .044f : (cell.x>5.f ? .711f : .259f);
-  return float3(.843f,.859f,.918f)*(bank*power/float(n));
+  return float3(.209f,.379f,.532f)*(power/float(n));
 #endif
 }
 float bank(float3 p) {
+  // The original pedestrian subway has its own all-night circuit.
+  // Keeping these sources stable lets the day and standby passes
+  // supply three colour bands for its green fluorescent tubes.
+  if (p.z > 22.3f || (p.x < -31.4f && p.z>5.65f) ||
+      (abs(p.x-30.f)<2.f && p.z >13.1f && p.y<4.f)) return 1.f;
   bool booth=p.x>22.18f&&p.y>5.2f;
   bool shop=abs(p.z)>13.1f||p.x>22.18f;
   bool hall=p.x< -22.f;
@@ -73,8 +76,8 @@ float bank(float3 p) {
   if (booth) return .612f;
   if (shop) return .246f;
   if (p.y > 10.6f) return 1.f;
-  if (abs(p.z) >= 9.8f || abs(p.x)>17.8f) return p.y>5.2f ? .354f : .225f;
-  return .623f;
+  if (abs(p.z) >= 9.8f || abs(p.x)>17.8f) return p.y>5.2f ? .139f : .087f;
+  return .187f;
 #endif
 }
 // Negative cosine encodes a fluorescent strip along X (-1) or Z (-2).
@@ -84,7 +87,8 @@ float bank(float3 p) {
 float strip(Surface s, Light l, Job work, uint seed, primitive_acceleration_structure world) {
   const bool troffer=l.flux.w < -2.5f;
   const float3 axis=l.flux.w < -1.5f && !troffer ? float3(0,0,1) : float3(1,0,0);
-  const float fall=troffer?4.5f:2.5f, reach=troffer?8.25f:3.5f;
+  const bool subway = (l.centre.z > 22.3f || (l.centre.x<-31.4f && l.centre.z>5.65f));
+  const float fall=troffer?4.5f:subway?3.37f:2.5f, reach=troffer?8.25f:subway?5.51f:3.5f;
   float3 d=l.centre.xyz-s.p;
   const float h=dot(d,axis);
   const float len=l.centre.w;
@@ -106,7 +110,17 @@ float strip(Surface s, Light l, Job work, uint seed, primitive_acceleration_stru
     if(incidence>0.f && visible(s.p,w,dist-.00025f,world))
       value+=incidence;
   }
-  return value*range/(r*float(n));
+  // A strip in the subway has a vented reflector. A little light
+  // escapes upwards through both long sides. Integrate that broad lobe
+  // at the supporting slab, not at the front of the housing beneath it.
+  float wash=0.f;
+  if (subway && s.n.y<-.94f && abs(d.y+.127f)<.029f) {
+    const float along=max(0.f,abs(h)-len*.847f);
+    const float across=abs(dot(d,axis.z>.5f?float3(1,0,0):float3(0,0,1)));
+    const float w=across-.206f;
+    wash=.529f*exp(-16.f*along*along-35.f*w*w)*smoothstep(.076f,.172f,across);
+  }
+  return value*range/(r*float(n))+wash;
 }
 float3 lamps(Surface s, constant Light *lights, Job work, uint seed,
              primitive_acceleration_structure world) {

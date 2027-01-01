@@ -6,6 +6,8 @@ import { court } from '../src/courtLayout.ts'
 import { bridgeDoors, plantDoors, plantDoorDatum, serviceLining, servicePassages } from '../src/levels.ts'
 import { STOREY } from '../src/towers.ts'
 import { buildPlan } from '../src/plan.ts'
+import { buildMall, Joinery } from '../src/galleria/build.ts'
+import { CX, CZ, JOIN, LINTEL, PORT } from '../src/galleria/plan.ts'
 
 // Use the contact baker's drawing sink. Font coverage does not affect the triangles.
 const stub = () => ctx
@@ -14,6 +16,7 @@ Object.assign(globalThis, { Path2D: class {}, document: { createElement: () => (
 const code = await build({
   stdin: {
     contents: `
+      export { architecture } from './geometry.ts'
       export { mechanicalDoor } from './mechanical.ts'
       export { servicePassage, walkPortal } from './walkPortal.ts'
       export { atelier } from './workshop.ts'
@@ -30,6 +33,7 @@ const code = await build({
   bundle: true,
 })
 const {
+  architecture,
   mechanicalDoor,
   walkPortal,
   servicePassage,
@@ -227,3 +231,50 @@ for (const opening of servicePassages) {
   checkPlanes(frame.finish())
 }
 console.log('Plant doors, two-way casings and service walk frames passed')
+
+// B1 and the passage do not share a mesh, coordinate system or baker.
+// Compare their actual triangles in the garage wall plane, after its cutout.
+// Touching at a reveal is intentional, any shared area is not.
+const garage = architecture(plan, false, true)
+const wall = []
+function inPlane(points) {
+  if (!points.every(([x]) => Math.abs(x - JOIN) < 0.0001)) return
+  const tri = points.map(([, y, z]) => [z - CZ, y])
+  const [[a, b], [c, d], [e, f]] = tri
+  if ((c - a) * (f - b) - (e - a) * (d - b) > 1e-8) return tri
+}
+for (let i = 0; i < garage.index.count; i += 3) {
+  const tri = inPlane(
+    [0, 1, 2].map((j) => {
+      const id = garage.index.getX(i + j)
+      const p = garage.attributes.position
+      return [p.getX(id), p.getY(id), p.getZ(id)]
+    }),
+  )
+  if (tri) wall.push(tri)
+}
+assert.ok(wall.length >= 6, 'B1 retaining wall missing')
+for (const z of [-1, 1]) {
+  assert.ok(wall.flat().some(([u, y]) => Math.abs(u - z * PORT) < 0.00001 && Math.abs(y - LINTEL) < 0.00001))
+}
+const conflicts = []
+let entryTriangles = 0
+buildMall(
+  new Joinery(({ pos, ix, tag }) => {
+    if (tag !== 'entry') return
+    entryTriangles += ix.length / 3
+    for (let i = 0; i < ix.length; i += 3) {
+      const tri = inPlane(
+        [0, 1, 2].map((j) => {
+          const t = 3 * ix[i + j]
+          return [pos[t] + CX, pos[t + 1], pos[t + 2] + CZ]
+        }),
+      )
+      if (tri && wall.some((t) => overlaps(t, tri)))
+        conflicts.push(tri.map((r) => r.map((n) => +n.toFixed(4))))
+    }
+  }),
+)
+assert.ok(entryTriangles > 0)
+assert.deepEqual(conflicts, [], 'Overlapping wall returns on B1 at x=' + JOIN)
+console.log('B1 retaining wall and mall entrance clear across', entryTriangles, 'entry triangles')

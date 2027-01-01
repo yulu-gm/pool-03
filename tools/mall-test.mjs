@@ -5,7 +5,8 @@ import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import { chromium, webkit } from 'playwright-core'
 import { parade, routeFree } from '../src/galleria/route.ts'
-import { CX, CZ, mallShots, closingTake, floorTake } from '../src/galleria/plan.ts'
+import { mallMapX, mallMapY, hitMall, mallMarks } from '../src/galleria/map.ts'
+import { CX, CZ, mallShots, closingTake, floorTake, levelAt } from '../src/galleria/plan.ts'
 
 const mobile = process.argv.includes('--mobile')
 const safari = process.argv.includes('--webkit')
@@ -125,8 +126,8 @@ try {
       test.width = 60
       test.height = 45
       const c = test.getContext('2d', { willReadFrequently: true })
-      return poses.map(([x, z, yaw, pitch, f]) => {
-        const pose = [x, 1.58 + f * 5.2, z, yaw, pitch, 0, 66, 0, 0]
+      return poses.map(([x, z, yaw, pitch, floor]) => {
+        const pose = [x, 1.58 + floor, z, yaw, pitch, 0, 66, 0, 0]
         for (let i = 0; i < 4; i++) shotFrame(pose, 12 + i * 0.1, 0.1)
         c.drawImage(engine.renderer.domElement, 0, 0, 60, 45)
         const px = c.getImageData(0, 0, 60, 45).data
@@ -158,7 +159,7 @@ try {
       [CX + 8.18, CZ - 17.07, 2.84, -0.037, 1],
       [CX + 26.8, CZ, -1.57, 0.05, 1],
       [CX - 34.97, CZ + 1.44, Math.PI, 0, 0],
-    ],
+    ].map(([x, z, yaw, pitch, f]) => [x, z, yaw, pitch, levelAt(x, z, f)]),
   )
   await p.evaluate(() => resumeFrames())
   for (const point of survey)
@@ -201,10 +202,36 @@ try {
   )
   await snap('map')
   const map = p.locator('#blueprint')
-  const box = await map.boundingBox()
-  const position = { x: ((489 - 8.8 * 10.5) * box.width) / 918, y: ((355 - 17 * 10.5) * box.height) / 1260 }
-  if (mobile) await map.tap({ position })
-  else await map.click({ position })
+  for (const [x, z, f, name, n] of mallMarks)
+    assert.equal(hitMall(mallMapX(CX + x), mallMapY(CZ + z, f)), n, 'Unreachable bookmark ' + name)
+  const jumpTo = async (stop) => {
+    const [x, z, f] = mallMarks.find((a) => a[4] === stop)
+    const box = await map.boundingBox()
+    const position = { x: (mallMapX(CX + x) * box.width) / 918, y: (mallMapY(CZ + z, f) * box.height) / 1260 }
+    if (mobile) await map.tap({ position })
+    else await map.click({ position })
+    const entry = mallShots[stop - 28]
+    await p.waitForFunction(
+      ([x, z]) => info().mode === 'live' && Math.hypot(info().pos.x - x, info().pos.z - z) < 0.04,
+      entry,
+      { timeout: 9000 },
+    )
+    await wait(() => info().pos.water === 0 && Math.abs(info().pose.y - info().pos.y - 1.587) < 0.13)
+  }
+  for (const stop of [37, 38, 39]) {
+    await jumpTo(stop)
+    await p.waitForTimeout(483)
+    await snap(['market', 'escalator', 'mannequins'][stop - 37])
+    if (stop === 37) {
+      await at(-32.42, 29.28, -0.012, 0.214)
+      await wait(() => document.getElementById('subtitle').textContent.includes('便携电话'))
+      await at(-32.42, 29.22, Math.PI, 0.16)
+      await wait(() => !document.getElementById('subtitle').textContent.includes('便携电话'))
+    }
+    await p.keyboard.press('Tab')
+    await wait(() => document.getElementById('journal').open)
+  }
+  await jumpTo(31)
   await wait(() => info().mode === 'live' && info().pos.zone === '潮汐广场 · 冲印店')
   const photo = await p.evaluate(() => info().pos)
   assert.ok(Math.hypot(photo.x - mallShots[3][0], photo.z - mallShots[3][1]) < 0.03, 'Map missed photo desk')

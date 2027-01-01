@@ -1,5 +1,18 @@
 import assert from 'node:assert/strict'
+import { Ray, Vector3 } from 'three'
+import { leaks, flangeHeight } from '../src/galleria/roofLeaks.ts'
 import { buildMall, Joinery, k } from '../src/galleria/build.ts'
+import {
+  top,
+  toe,
+  spindle,
+  invert,
+  lowerReturn,
+  upperReturn,
+  pairs,
+  curbEdge,
+  skirtEdge,
+} from '../src/galleria/marketPlan.ts'
 import { CX, CZ, UP, levelAt, stairAt, mallColliders, mallShots } from '../src/galleria/plan.ts'
 
 // Detect two pieces of joinery fighting for a pixel. Keep front/back
@@ -39,10 +52,31 @@ export function mallSurvey() {
   const floors = [],
     roofs = [],
     index = rectangleIndex(),
-    ends = new Map()
+    ends = new Map(),
+    risers = new Set()
+  const drains = leaks.map(({ x, z }) => ({
+    ray: new Ray(new Vector3(x, -0.01, z), new Vector3(0, 1, 0)),
+    floor: false,
+    flange: false,
+  }))
+  const a0 = new Vector3(),
+    b0 = new Vector3(),
+    c0 = new Vector3(),
+    hit = new Vector3()
   const layout = new Joinery((g) => {
     const p = g.pos,
       nn = g.normals
+    for (let i = 0; i < g.ix.length; i += 3) {
+      a0.fromArray(p, 3 * g.ix[i])
+      b0.fromArray(p, 3 * g.ix[i + 1])
+      c0.fromArray(p, 3 * g.ix[i + 2])
+      for (const d of drains) {
+        if (!d.ray.intersectTriangle(a0, b0, c0, false, hit)) continue
+        if (hit.y < 0.001) d.floor = true
+        else if (Math.abs(hit.y - flangeHeight) < 0.001) d.flange = true
+        else assert.ok(hit.y > flangeHeight, 'Roof drop obstructed by ' + g.tag + ' at ' + hit.toArray())
+      }
+    }
     for (let i = 0; i < p.length; i += 12) {
       index(g, i)
       const m = g.material[(4 * i) / 3 + 3]
@@ -62,26 +96,57 @@ export function mallSurvey() {
           ends.set(key, (ends.get(key) ?? 0) + sign)
         }
       }
-      const floor = nn[i + 1] > 0.9999 && [k.floor, k.cement, k.tile, k.carpet, k.stone, k.tread].includes(m)
-      const roof = m === k.sky || (nn[i + 1] < -0.9999 && (m === k.ceiling || m === k.paint))
+      const floor =
+        nn[i + 1] > 0.9999 &&
+        [k.floor, k.cement, k.tile, k.carpet, k.stone, k.tread, k.ribbed, k.terrazzo].includes(m)
+      const roof =
+        m === k.sky || (nn[i + 1] < -0.9999 && [k.ceiling, k.paint, k.formwork, k.render].includes(m))
       if (!floor && !roof) continue
       const x = [0, 3, 6, 9].map((j) => CX + p[i + j]),
         z = [1, 4, 7, 10].map((j) => CZ + p[i + j + 1])
       const [a, b, c, d] = [Math.min(...x), Math.max(...x), Math.min(...z), Math.max(...z)]
-      if ((b - a) * (d - c) < 0.72) continue
+      // The two independent escalator tread pans are narrower than
+      // the stairwell landing. Check every bearing surface and its height.
+      if (m === k.ribbed && c > CZ + top - 0.001 && d <= CZ + toe + 0.001 && floor) {
+        const j = Math.round((CZ + toe - d) / 0.4)
+        const centre = CX + spindle
+        const s = a > centre ? 1 : -1
+        assert.ok(j >= 0 && j < pairs && Math.abs(c - d + 0.4) < 1e-6)
+        assert.ok(Math.abs(d - (CZ + toe - 0.4 * j)) < 1e-6)
+        assert.ok(Math.abs(b - a - (curbEdge - skirtEdge)) < 1e-6)
+        assert.ok(Math.abs((a + b) * 0.5 - centre - s * (curbEdge + skirtEdge) * 0.5) < 1e-6)
+        assert.ok(Math.abs(p[i + 1] - invert - 0.2 * (j + 1)) < 1e-6)
+        risers.add(s * (j + 1))
+      } else if ((b - a) * (d - c) < 0.72) continue
       const h = Math.min(p[i + 1], p[i + 4], p[i + 7], p[i + 10])
       ;(floor ? floors : roofs).push([a, b, c, d, h])
     }
   })
   buildMall(layout)
+  assert.ok(
+    drains.every((d) => d.floor && d.flange),
+    'Missing support under a ceiling leak',
+  )
   const over = (x, z, [a, b, c, d]) => x >= a - 1e-6 && x <= b + 1e-6 && z >= c - 1e-6 && z <= d + 1e-6
   assert.ok(layout.print.height <= 4096 && layout.map.height <= 4096, 'Mall atlas overflow')
   assert.equal([...layout.plates.keys()].filter((k) => /^record\d+$/.test(k)).length, 24)
-  const returns = [new Set(), new Set()]
+  const returns = [new Set(), new Set()],
+    south = [new Set(), new Set()]
   for (const [key, balance] of ends) {
     if (!balance) continue
     const [x, y, z] = key.split(',').map(Number)
     const edge = balance > 0 ? 0 : 1
+    if (z > 13 && Math.abs(x - spindle) < 2) {
+      const height = y - (edge ? 0 : invert)
+      assert.ok(
+        Math.abs(z - (edge ? top - upperReturn : toe + lowerReturn)) < 0.035 &&
+          height > 0.277 &&
+          height < 0.47,
+        'Exposed south belt ' + key,
+      )
+      south[edge].add(Math.round(x * 10))
+      continue
+    }
     const height = y - edge * UP
     assert.ok(
       Math.abs(x + (edge ? 16 : 5.6)) < 0.1 && height > 0 && height < 0.47,
@@ -89,9 +154,12 @@ export function mallSurvey() {
     )
     returns[edge].add(Math.round(z * 10))
   }
+  assert.equal(risers.size, pairs * 2)
   assert.ok(ends.size > 100)
   assert.deepEqual([...returns[0]].sort(), [...returns[1]].sort())
   assert.ok(returns[0].size >= 4)
+  assert.deepEqual([...south[0]].sort(), [...south[1]].sort())
+  assert.ok(south[0].size >= 4)
   const solid = (x, z) => mallColliders[0].some((r) => over(CX + x, CZ + z, r))
   for (const [x, s] of [
     [8.8, 1],

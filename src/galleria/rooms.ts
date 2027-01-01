@@ -17,7 +17,10 @@ export function rooms(g: Joinery) {
     g.flat(22, 38, -13, 13, y, f ? 0x79404a : 0xab9582, f ? k.carpet : k.tile)
     g.flat(22, 38, -13, 13, y + H, f ? 0x53413d : 0xc0b8a6, k.ceiling, true)
     for (const s of [-1, 1]) {
-      g.wall(30, y + H * 0.5, 13 * s, 16, H, s > 0 ? PI : 0, f ? 0x734639 : 0xaa9481, k.render)
+      if (!f && s > 0) {
+        for (const side of [-1, 1]) g.wall(30 + side * 5, H * 0.5, 13, 6, H, PI, 0xaa9481, k.render)
+        g.wall(30, (H + 3.21) * 0.5, 13, 4, H - 3.21, PI, 0xaa9481, k.render)
+      } else g.wall(30, y + H * 0.5, 13 * s, 16, H, s > 0 ? PI : 0, f ? 0x734639 : 0xaa9481, k.render)
       if (f) g.box(32, UP + H * 0.5, s * 10.7, 12, H, 0.182, 0x6b393a, k.cloth)
     }
     g.wall(38, y + H * 0.5, 0, 26, H, -PI / 2, f ? 0x412526 : 0xc1b398, k.wall)

@@ -54,6 +54,8 @@ function reach([x, z]) {
     if (continuous) {
       assert.ok(Math.abs(s.y - lastHeight) < 0.04, 'Discontinuous floor: ' + JSON.stringify(s))
       assert.equal(s.water, 0)
+      const eye = walker.pose(4 / 3).y - s.y
+      assert.ok(eye > 1.37 && eye < 1.79, 'Camera left the operator at ' + JSON.stringify(s))
     }
   }
   throw Error('Unable to reach ' + [x, z] + ' from ' + JSON.stringify(s))
@@ -467,7 +469,58 @@ assert.equal(walker.position().zone, '地下停车层')
 console.log('Garage / gallery / return', walker.position().travel.toFixed(1), 'm,', loop.length, 'waypoints')
 continuous = false
 
-assert.equal(shots.length, 37)
+// Take the posted detour from B1. Walk the left and the right of the
+// escalator separately and come back through the same opening. Entering
+// the passages from both directions must leave the operator dry.
+continuous = true
+const marketTrip = [
+  [-42.8, 0],
+  [-35.73, 0],
+  [-35.73, 3.98],
+  [-35, 6.51],
+  [-35, 13.1, (-4.4 * 12) / 26],
+  [-35, 18.4, (-4.4 * 20) / 26],
+  [-35, 29],
+  [-30.32, 29, -4.4],
+  [29.16, 29, -4.4],
+  [29.16, 14.21, 0],
+  [29.86, 13.58],
+  [30, 11.68, 0],
+  [30.21, 13.576],
+  [30.86, 14.158],
+  [30.86, 29, -4.4],
+  [-30.32, 29, -4.4],
+  [-35, 29, (-4.4 * 20) / 26],
+  [-35, 18.3],
+  [-35, 13.2, (-4.4 * 12) / 26],
+  [-35, 6.6, 0],
+  [-35.72, 4],
+  [-35.72, 0],
+  [-44.56, 0, 0],
+]
+const eventStart = log.length
+const beforeMarket = walker.position().travel
+for (const [x, z, level] of marketTrip) {
+  reach([106 + x, -9 + z])
+  if (level !== undefined)
+    assert.ok(
+      Math.abs(walker.position().y - level) < 0.04,
+      'Missed a change in level at ' + [x, z] + ': ' + JSON.stringify(walker.position()),
+    )
+}
+assert.equal(walker.position().zone, '地下停车层')
+assert.ok(
+  log.slice(eventStart).every((e) => !e.water),
+  'Dry basement played a splash',
+)
+console.log(
+  'Market return',
+  (walker.position().travel - beforeMarket).toFixed(1),
+  'm, both belts, 4.4 m dry drop',
+)
+continuous = false
+
+assert.equal(shots.length, 40)
 // Each public viewpoint needs a clear first step on its own slab. From
 // the bottom of the loading ramp, walking straight must reach the top.
 for (const [index, shot] of shots.entries()) {
@@ -485,7 +538,7 @@ for (const [index, shot] of shots.entries()) {
     assert.ok(walker.position().y > start.y + 0.17, 'Stairs not in front of view ' + index)
   }
 }
-console.log('All 37 viewpoints clear, ramp and upper stair approaches passed')
+console.log('All 40 viewpoints clear, ramp and upper stair approaches passed')
 assert.ok(highest > 2.68 && lowest < -0.848)
 assert.ok(log.some((e) => e.water > 0) && log.some((e) => e.office && !e.water))
 walker.moveTo(37.46, 28, 0, 0)

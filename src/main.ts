@@ -1,5 +1,6 @@
 import { nightAtMall } from './galleria/watch'
 import { closingTake, floorTake, mallShots, JOIN } from './galleria/plan'
+import { roofHits } from './galleria/roofLeaks'
 import { jetX, jetZ, seep } from './seep'
 import { encounters } from './encounters'
 import { nightShift } from './handoff'
@@ -65,6 +66,9 @@ async function boot() {
     { name: 'arcade', caption: '潮汐广场　游艺厅', pose: mallShots[6] },
     { name: 'records', caption: '潮汐广场　唱片行', pose: mallShots[8] },
     { name: 'department', caption: '潮汐广场　百货部', pose: mallShots[7] },
+    { name: 'market', caption: '潮汐广场　地下商街', pose: mallShots[9] },
+    { name: 'escalator', caption: '潮汐广场　南扶梯', pose: mallShots[10] },
+    { name: 'mannequins', caption: '潮汐广场　西侧展台', pose: mallShots[11] },
   ].find((entry) => entry.name === params.get('scene'))
   let time = 0,
     duration = 0,
@@ -831,6 +835,7 @@ async function boot() {
     inFlight: { x: number; z: number; at: number } | undefined
   function waterFromAbove(dt: number) {
     const p = walker.position()
+    if (p.x > JOIN) roofHits(p, time, dt, sound.drip)
     const distance = Math.hypot(jetX - p.x, jetZ - p.z)
     if (distance < 7.8 && p.wet > 0.19) {
       const { age, index } = seep(time)

@@ -16,7 +16,17 @@
 
 如果想离线游玩，从 [Releases](https://github.com/yulu-gm/pool-03/releases/latest) 下载 **POOL-03.html**，用开启硬件加速、支持 WebGL 2 的浏览器打开。文件内含引擎、物理模块、贴图和声音。如果手机文件管理器禁止执行本地脚本，可以直接打开在线版。
 
-## 潮汐广场 · 6.1.0
+## 潮汐广场 · 6.2.0
+
+| [地下商街](https://pool-03.roomtone482.chatgpt.site/?scene=market) | [天窗下的展台](https://pool-03.roomtone482.chatgpt.site/?scene=mannequins) | [南扶梯](https://pool-03.roomtone482.chatgpt.site/?scene=escalator) |
+|:--:|:--:|:--:|
+| [![商街西口，卷闸门旁的自动售货机](docs/market.jpg)](https://pool-03.roomtone482.chatgpt.site/?scene=market&view=clean) | [![天窗漏水，两个橱窗模特留在喷泉西侧](docs/mannequins.jpg)](https://pool-03.roomtone482.chatgpt.site/?scene=mannequins&view=clean) | [![从地下抬头看向白浪百货的两部停运扶梯](docs/south-escalator.jpg)](https://pool-03.roomtone482.chatgpt.site/?scene=escalator&view=clean) |
+
+**点地名**用老 DV 拍摄，**点图**在同一位置关闭滤镜。三张图均截自游戏。
+
+沿 [B1 东门](https://pool-03.roomtone482.chatgpt.site/?scene=passage) 进去，跟着箭头右转。在公用电话旁直走下楼，看到尽头的 **MARKET** 再左转。两排柱子之间，日光灯一直亮到六十多米外。走到最后一排柱子，左手边的扶梯通往白浪百货。穿过卖场就能回到喷泉。天窗下最高的检修廊只供远看。
+
+### 一小时冲印
 
 冲印单上有两个日期。默瑟 7 月 17 日拍的照片，冲印店在 16 日就已经洗好了。
 
@@ -32,9 +42,9 @@
 
 左图关闭了 DV 滤镜，从扶梯顶端向东望。右图在二楼开了机灯。点击画面进入后，可以自由转头、走开或靠近。
 
-第一次来，建议走 [B1 东门](https://pool-03.roomtone482.chatgpt.site/?scene=passage)。穿过联络道，走到喷泉前等三路顶灯依次亮起。沿北侧橱窗找到 [一小时冲印](https://pool-03.roomtone482.chatgpt.site/?scene=photo)，在柜台前对准灯箱按 **X**。隔壁的 [唱片行](https://pool-03.roomtone482.chatgpt.site/?scene=records) 有一张试音压片。商场的两部扶梯都停了，可以步行上楼。从二层尽头的灯牌下绕进 [影院](https://pool-03.roomtone482.chatgpt.site/?scene=cinema)，按下票房的放映开关再入场。
+第一次来，建议走 [B1 东门](https://pool-03.roomtone482.chatgpt.site/?scene=passage)。穿过联络道，走到喷泉前等三路顶灯依次亮起。沿北侧橱窗找到 [一小时冲印](https://pool-03.roomtone482.chatgpt.site/?scene=photo)，在柜台前对准灯箱按 **X**。隔壁的 [唱片行](https://pool-03.roomtone482.chatgpt.site/?scene=records) 有一张试音压片。中庭西侧的两部扶梯都停了，可以步行上楼。从二层尽头的灯牌下绕进 [影院](https://pool-03.roomtone482.chatgpt.site/?scene=cinema)，按下票房的放映开关再入场。
 
-这是交班调查之外的独立线索。想把几件事连起来，请在同一次漫游里走完。上方链接会从指定机位重新进入，返回停车层后商场也会复位。**Tab → 潮汐广场** 可以看两层平面图。另有 [游艺厅](https://pool-03.roomtone482.chatgpt.site/?scene=arcade)、[白浪百货](https://pool-03.roomtone482.chatgpt.site/?scene=department) 和 [美食庭院](https://pool-03.roomtone482.chatgpt.site/?scene=foodcourt) 可自由探索。
+这是交班调查之外的独立线索。想把几件事连起来，请在同一次漫游里走完。上方链接会从指定机位重新进入，返回停车层后商场也会复位。**Tab → 潮汐广场** 可以看地下商街、一层和二层的平面图。另有 [游艺厅](https://pool-03.roomtone482.chatgpt.site/?scene=arcade)、[白浪百货](https://pool-03.roomtone482.chatgpt.site/?scene=department) 和 [美食庭院](https://pool-03.roomtone482.chatgpt.site/?scene=foodcourt) 可自由探索。
 
 滚轮巨人取材于 Kane Pixels《The Oldest View》中的巡游偶。纸塑面具、纸须、花手和轮架均在本地由程序生成。商场里的冲印样片和影院试映片使用同一套三维模型实时拍摄。发布包不含原片画面、原片音轨或原始模型。[查看柜台近景、声音和验证方法](docs/tideline.md)
 
@@ -225,7 +235,7 @@ DV 会留下最多 17 张现场附照。点照片可以放大和单独保存，�
 
 在线版会核对 WebP 数据长度，并在下载或解码失败后重新请求。木纹、地毯等表面材质连续两次读取失败时，会先用内置的小图进入场馆，再在后台尝试换回原图。五张照明和阴影图需要完整数据，若重试后仍然无法读取，可用右上角「重新加载」。缺少某一种声音时，其余声音和拍摄功能仍可使用。
 
-6.1.0 离线 HTML 约 **29.56 MiB**。在线版的 14 张场景贴图、10 份声音、页面、样式与引擎原始大小合计约 **23.00 MiB**，另有约 302 KiB 的预览封面。进场前会先低优先级读取泳池底噪、脚步、滴水和变焦马达声，点击后复用同一批请求。短片、对照页与源码独立下载。进入放映页后，点击播放或选择章节才会读取视频。
+6.2.0 离线 HTML 约 **30.44 MiB**。在线版的 14 张场景贴图、10 份声音、页面、样式与引擎原始大小合计约 **23.67 MiB**，另有约 302 KiB 的预览封面。进场前会先低优先级读取泳池底噪、脚步、滴水和变焦马达声，点击后复用同一批请求。短片、对照页与源码独立下载。进入放映页后，点击播放或选择章节才会读取视频。
 
 [观看 47 秒实机短片《17 号带》](https://github.com/yulu-gm/pool-03/releases/download/v3.1.0/POOL-03-Tape-17.mp4) · 3.1 版，保留早期人物设定。
 
@@ -357,7 +367,7 @@ npm run build
 |---|---|
 | `src/plan.ts` | 平面尺寸、门洞、墙体、台阶、水池、灯具和物件位置。单位为米，Y 轴向上 |
 | `src/annex.ts`、`src/towers.ts` | 车库、管道间、疏散长廊、旅馆、宴会厅、月池、中庭与循环楼梯 |
-| `src/galleria/`、`bake/galleria.mjs` | 潮汐广场两层、程序化店面、滚轮巨人、货梯调度、光照、试映和收场铃 |
+| `src/galleria/`、`bake/galleria.mjs` | 潮汐广场地下商街、两层商场、天窗、程序化店面、滚轮巨人、货梯调度、光照、试映和收场铃 |
 | `src/archive.ts`、`src/stacks.ts` | 卷帘门、配电箱、双向停电通道、录像资料室、磁带架和机器外壳 |
 | `src/disconnect.ts`、`src/bindery.ts`、`src/analogue.ts`、`src/workstation.ts` | 电闸机构、书架和装帧、模拟电视与录像机、值班工作站 |
 | `src/levels.ts`、`src/architecture.ts`、`src/gallery.ts`、`src/floorplan.ts` | 三个楼层的平面边界、门洞、坡道、连桥、栏杆和分层导览 |
@@ -466,7 +476,7 @@ npm run build
 
 `npm run test:details` 检查电闸、磁带进出、电视指示灯、前台铜铃、仪表、电梯楼层、蜡烛和淋浴滴水的状态变化，并验证局部阴影和印刷图集。
 
-`npm run test:mall` 检查巨偶与货梯各阶段的净空和连续运动，再用键盘和模拟触屏检查商场入口、分区送电、冲印、唱片、放映、停电、电话、加卷与独立入口。
+`npm run test:geometry` 检查 B1 门框、地下商街的踏步和扶手、天窗漏水的路径。`npm run test:mall` 检查巨偶与货梯的净空，再用键盘和模拟触屏检查地下入口、地图、分区送电、冲印、唱片、放映、停电、电话、加卷与独立入口。
 
 `npm run test:service` 在键盘与模拟触屏下测试物件、轿厢门碰撞、月池往返与解锁持久化。`npm run test:sightings` 用取景器拍完六种实体，测试单张与六格照片导出、刷新恢复、逐张回放、地图跳转、安静模式与清除索引。
 

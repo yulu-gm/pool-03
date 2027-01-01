@@ -1,4 +1,5 @@
 import { gallery } from './galleria/gallery'
+import { mirrorNear } from './reflectPlane'
 import { garageInView } from './galleria/plan'
 import tideline from '../assets/tideline.webp?inline'
 import { lowerBody } from './lensBody'
@@ -588,9 +589,6 @@ export async function createRenderer(
       new T.Box3(vec(x0 - 0.01, SEA - 0.01, z0 - 0.01), vec(x1 + 0.01, SEA + 0.01, z1 + 0.01))
   )
   const targetPos = new T.Vector3()
-  const slab = new T.Plane(),
-    clip = new T.Vector4(),
-    otherCorner = new T.Vector4()
   // The enclosing spheres of eight-storey batches reach into the lobby
   // and behind the operator. Use the measured box for each camera. A
   // reflected window can remain visible after its real counterpart has
@@ -634,26 +632,7 @@ export async function createRenderer(
     reflected.updateMatrixWorld()
     // Oblique near clipping is required upstairs. Otherwise the ceiling
     // on the storey below intercepts the virtual camera's rays.
-    if (plane > 0) {
-      slab.setComponents(0, 1, 0, -plane - 0.008).applyMatrix4(reflected.matrixWorldInverse)
-      const m = reflected.projectionMatrix.elements
-      clip.set(slab.normal.x, slab.normal.y, slab.normal.z, slab.constant)
-      otherCorner.set(
-        (Math.sign(clip.x) + m[8]) / m[0],
-        (Math.sign(clip.y) + m[9]) / m[5],
-        -1,
-        (1 + m[10]) / m[14]
-      )
-      const denom = clip.dot(otherCorner)
-      if (denom > 1e-5) {
-        clip.multiplyScalar(2 / denom)
-        m[2] = clip.x
-        m[6] = clip.y
-        m[10] = clip.z + 1
-        m[14] = clip.w
-        reflected.projectionMatrixInverse.copy(reflected.projectionMatrix).invert()
-      }
-    }
+    if (plane > 0) mirrorNear(reflected, 0, 1, 0, -plane - 0.008)
     vp(reflected, u.mirrorVP.value)
     airFX.visible = false
     u.mirror.value = 1
@@ -778,6 +757,7 @@ export async function createRenderer(
     underfoot.tick(body, camera, u.contacts.value[0])
     water.tick(now, dt, camera, reflecting)
     if (reflecting || reflectedFloor) prepareMirror(reflectedFloor ? slab.floor : SEA)
+    mall.polish(camera, frustum)
     caseGlass.update(camera, frustum, body)
     renderer.setRenderTarget(base)
     boots.show(camera, body)

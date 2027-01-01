@@ -1,3 +1,4 @@
+import { marketFinish, marketVeil } from './marketFinish'
 import { axle, wheelX } from './parade/shroud'
 import { paperMotion } from './parade/motion'
 import { figureFinish } from './parade/finish'
@@ -7,6 +8,7 @@ import {
   courtAir,
   diffuser,
   courtFloor,
+  cladding,
   floorVeil,
   displayGlass,
   basinSurface,
@@ -78,6 +80,7 @@ export const mallFrag =
 uniform float banks,sculptureY,flash,time,quality,mirror,mirrorHeight,floorMirror,probeBake,groove,houseLoss;
 uniform vec3 beamOrigin,beamDir;
 uniform vec4 tide,develop,firstCard,lastCard,badgeCard,patches[2];
+uniform vec3 roofDrops[2];
 
 uniform sampler2D tProof,tFilm;
 uniform sampler2D tMallLight,tLetter,tMirror,tField,tWalnut,tPaint,tSteel,tPile,tDamage;
@@ -95,6 +98,7 @@ varying vec3 incident;
   /* glsl */ `
 float offGrid(){
   float x=P.x-106.;
+  if(P.z>13.3 || (P.z>4.04 && abs(x-30.)<2.29&&P.y<4.))return .0;
   float east=smoothstep(1.58,2.17,banks);
   float center=smoothstep(4.31,5.019,banks);
   float west=smoothstep(6.76,7.532,banks);
@@ -145,6 +149,10 @@ ${courtAir}
 vec3 reflection(vec3 p,vec3 v,float mip){
   if(probeBake>.5) return vec3(.082);
   vec3 dir=mix(vec3(-1.),vec3(1.),step(vec3(0.),v))*max(vec3(.0001),abs(v));
+  // The high storefront displays open onto the court, even though
+  // the curved TV tubes sit behind the lease line.
+  if(p.y>5.21&&p.z>13.148&&p.z<14.522&&abs(p.x-8.8)<4.194&&v.z<-.085)
+    p.z=12.972;
   if(abs(p.z)>13.148||p.x>22.141){
     vec3 q=p-shopAt;
     if(shopHalf.x<.01||any(greaterThan(abs(q),shopHalf+.008)))return vec3(.031,.029,.021);
@@ -155,6 +163,9 @@ vec3 reflection(vec3 p,vec3 v,float mip){
   }
   if(p.x< -22.)return vec3(.039,.041,.032);
   vec3 hit=(mix(vec3(-22.,0.,-13.),vec3(22.,10.45,13.),step(vec3(0.),v))-p)/dir;
+  // Only rays crossing the void see the clerestory, never the ceiling over the aisles.
+  vec2 projected=abs(p.xz+v.xz*hit.y);
+  if(v.y>0. && projected.x<15.28 && projected.y<6.67) hit.y=(17.76-p.y)/dir.y;
   float inside=min(hit.x,min(hit.y,hit.z));
   vec3 fromProbe=p+v*max(.0,inside)-vec3(0.,3.31,0.);
   return textureCube(tCourt,fromProbe,mip).rgb;
@@ -205,7 +216,7 @@ void main(){
   vec3 stain=number(u*.0527+vec2(.039,.54));
   float base=grain.x-.5,coarse=stain.x-.5;
   float grit=grain.y-.5;
-  float floorY=P.y>5.19?5.2:0.;
+  float floorY=P.y>5.19?5.2:p.y<-.1?-4.4:0.;
   float dirt=1.-smoothstep(.0,.59,abs(P.y-floorY));
   vec3 lux=lit.z<-.5?vec3(0.):lit;
   if(lit.z<-.5&&lit.x>0.){
@@ -242,7 +253,11 @@ void main(){
   }
   // Red and blue are the two ends of the mains spectrum. Standby is
   // an independent, more finely quantized solution of the same room.
+  vec3 marketLux=lux.rbg;
+  vec3 veneer=vec3(0.);
   vec3 day=vec3(lux.r,mix(lux.r,lux.g,.554),lux.g);
+  day.g+=.049*max(0.,lux.g-lux.r)*step(-.02,p.y)*
+         (1.-smoothstep(21.12,22.,abs(p.x)))*(1.-smoothstep(12.14,13.,abs(p.z)));
   if(p.y<4.19&&p.x>22.)day.g*=1.+.064*smoothstep(22.,26.,p.x);
   // The roof grids still admit cold sky light when the ballasts trip.
   // Apply the extra gain to that solution alone, before the banks fade up.
@@ -250,6 +265,10 @@ void main(){
               (1.-smoothstep(11.82,14.03,abs(p.z)));
   standby*=1.+3.314*court;
   lux=mix(day,standby*(lux.b*.158),loss);
+  // In the independent tunnel circuit both solves see the very same
+  // fluorescent banks. Here the standby channel is the missing green.
+  float subway=max(smoothstep(22.26,23.85,p.z),step(p.x,-31.376)*smoothstep(10.,18.,p.z));
+  if(subway>0.)lux=mix(lux,marketLux,subway);
   if(m==18){
 ${diffuser}
   }
@@ -259,6 +278,7 @@ ${diffuser}
   }
   if(m==15) {
     float on=mix(inShop?.46:.872,backup,loss);
+    if(subway>.0 || (p.z>13. && p.x>27.9&&p.y<4.)) on=.81;
     if(p.x>22. && abs(p.y-4.156)<.002) {
       vec2 local=fract(p.xz/vec2(1.213,.608))-.5;
       float tube=.901-.136*cos(local.y*25.133);
@@ -454,6 +474,7 @@ ${floatStone}
     vec3 oxid=texture2D(tSteel,u*vec2(.724,.516)).rgb;
     col*=.753+.461*oxid.g+.329*base+.177*coarse+.14*grit;
     gloss=m==3?.128:m==6?.086:m==19?.028:m==32?.122:.051;
+    if(m==32&&p.y>5.21&&abs(p.x-8.8)<4.194&&p.z>13.14&&p.z<14.14)gloss=.213;
     gloss*=1.+base*.342+coarse*.478;
   } else if(m==7){
     vec3 grainV=texture2D(tWalnut,u*vec2(.397,.845)).rgb;
@@ -491,7 +512,7 @@ ${floatStone}
     col*=paint*(1.+.28*base+.227*coarse+.23*grit-.27*low-.184*wear*stain);
     col+=vec3(.071,.05,.025)*stain;
   } else if(m==42){
-    float t=p.z/.0094;
+    float t=(p.z>13. && p.x>27.8?p.x:p.z)/.0094;
     float visible=1.-smoothstep(.072,.62,fwidth(t));
     float tooth=visible*(.163*cos(t*6.28318)-.46*aa(edge(t),.087));
     float seam=aa(abs(st.y-.331),.004);
@@ -525,6 +546,25 @@ ${floatStone}
       float track=abs(abs(p.z+5.2)-.814);
       col*=1.12-.19*smoothstep(.24,.67,track);
     }
+  } else if(m>=62 && m<=69){
+${marketFinish}
+  } else if(m==60){
+    vec2 mesh=(q.xy+vec2(-q.y,q.x))/.026;
+    float wire=seams(mesh,vec2(1.),.038);
+    float bulbLine=abs(reflect(-v,n).y-.39+.017*base);
+    col*=.954+.68*coarse+.244*grit-.625*wire;
+    gloss=.284+.61*rim;
+    col+=vec3(.108,.15,.139)*aa(bulbLine,.012)*(.32+.43*grit);
+  } else if(m==61){
+    vec2 brushed=number(u*vec2(.098,3.29)).xy-.5;
+    float sanding=smoothstep(.092,.31,brushed.y+grit*.58+base*.47);
+    float smear=.556+.298*base+.19*grit+.302*coarse;
+    if(abs(n.y)>.66){
+      float t=p.x/.009;
+      smear*=1.-.253*aa(edge(t),.14)*(1.-smoothstep(.051,.71,fwidth(t)));
+    }
+    col*=.813*smear+.176*sanding;
+    gloss=.127-.057*sanding;
   } else if(m==56){
     float table=floor(st.x*.25+.5);
     vec2 local=st-vec2(table*4.,0.);
@@ -539,6 +579,7 @@ ${floatStone}
   } else if(m==20){
     col*=.91+.42*base+.415*grit;
     gloss=.011;
+${cladding}
 ${planting}
   } else if(m==14){
     lux+=(vec3(.025,.041,.018)+.084*abs(n.y)*vec3(.8,.85,.43))*mix(1.,.005,loss);
@@ -572,6 +613,26 @@ ${planting}
     trim*=1.-min(.73,.51*contact)*support;
   }
   lux+=vec3(.0046,.0048,.0057)*(loss*court);
+  if(subway>.01)lux*=mix(vec3(1.),vec3(.909,.749,.933),subway);
+  // Narrow highlights follow rolled edges. Evaluate only the visible
+  // part of the canopy, including the soffit's cut-off near the bottom.
+  if(p.x>27.82 && p.x<32.18 && p.z>13. && p.z<26.26 && p.y<3.2){
+    if(m==6||m==43||m==61||m==42||m==3||m==69){
+      vec3 r=reflect(-v,n);
+      float flight=(1.-smoothstep(23.41,25.08,p.z))*(1.-smoothstep(-1.64,-1.17,p.y)*smoothstep(22.54,23.55,p.z));
+      float t=(3.39-p.y)/max(.063,r.y);
+      vec2 hit=p.xz+r.xz*t;
+      vec2 err=max(abs(hit-vec2(30.,15.46))-vec2(1.71,2.21),0.);
+      float reflected=exp(-dot(err,err)/sq(.329+.168*t))*smoothstep(.062,.166,r.y);
+      vec3 source=normalize(vec3(30.,3.39,15.41)-p);
+      float edge=pow(sat(dot(normalize(source+v),n)),7.)*sat(n.y+.24);
+      float power=(m==43?.097:m==42?.153:m==69?.56:.556)*(.87+.284*base+.177*grit);
+      veneer+=vec3(.955,.899,.78)*flight*power*(.223*reflected+.098*edge);
+    }
+    if(m==16 && abs(p.x-30.)<.081 && p.z>22. &&
+       p.z<23.61 && p.y< -3.)lux+=vec3(.208,.193,.156);
+    if(p.z>20.25 && p.x<28.146)gloss*=.142;
+  }
   vec3 lux0=max(vec3(0.),lux);
   lux0+=mix(vec3(.0031,.0033,.0037),vec3(.00168,.00156,.00163),loss);
   if(develop.x>.5&&p.z< -15.6&&abs(p.x+8.8)<1.24&&p.y>1.031&&p.y<2.12){
@@ -595,17 +656,21 @@ ${planting}
       lux0+=lamp*(.19*view/(1.+9.*d2));
     }
   }
-  vec3 c=col*(lux0+bulb(n))+varnish;
+  vec3 c=col*(lux0+bulb(n))+varnish+veneer;
   if(m==22) c*=.731;
   if(gloss>0. && probeBake<.5){
     vec3 incoming=reflection(p,reflect(-v,n),m==3||m==32?1.78:2.85);
+    if(m==69)incoming/=1.+.74*incoming;
+    if(m==65||m==42)incoming/=1.+8.61*incoming;
     float ambient=clamp(dot(lux0,vec3(.33))*.92+.045,.03,1.);
     c+=incoming*mix(1.,.012+backup*.278,loss)*(gloss*(.64+rim*2.41)*sqrt(ambient))*mix(vec3(1.),sqrt(col),m==3?.72:.21);
   }
+  if(m==69)c*=finish;
   if(develop.y>0.&&develop.w<.5&&p.x>26.13&&p.y>5.2&&abs(p.z)<10.63){
     float spill=smoothstep(26.,38.,p.x)*.115*(1.-smoothstep(3.9,10.6,abs(p.z)));
     c+=col*vec3(.721,.813,.787)*spill*sat(n.x+.27)*(.92+.103*sin(time*43.53));
   }
+${marketVeil}
 ${floorVeil}
   gl_FragColor=vec4(transmission(max(c,vec3(0.)),dist,p),coverage);
 }

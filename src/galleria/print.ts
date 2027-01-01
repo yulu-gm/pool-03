@@ -1,3 +1,4 @@
+import { marketPrint } from './marketPrint'
 import { PAPER, type Plate, random, TAU } from './kit.ts'
 import { lithograph } from './posters'
 import { fronts } from './fronts.ts'
@@ -697,6 +698,67 @@ export function lettering(plates: Iterable<Plate>, height: number, scale = 1) {
       write('T I D E L I N E', 0.501, 0.435, 0.38, navy, serif)
       write('T I D E L I N E', 0.5, 0.42, 0.38, cream, serif)
       write('G    A    L    L    E    R    I    A', 0.5, 0.697, 0.102, cream)
+    } else if (
+      /^(market(Mobile|Film|Shoes)|kiosk[0-9]+|closedMarket|whitecap|whitecapCard|exactChange|fizz|cans|anchor|rise|fireBreak|pop[0-7]|sixDimes|emptySlot|deckDecal|shopGhost)$/.test(
+        key,
+      )
+    ) {
+      marketPrint(c, key, w, h, r)
+    } else if (key === 'mallway' || key === 'parkway') {
+      // Painted acrylic. Two fluorescent tubes fall off toward the mask
+      // and leave an aged lower corner. The arrow is cut from the same vinyl.
+      const out = key === 'parkway'
+      fill(out ? '#20453e' : '#194241')
+      border(0.079, '#d8d7b8', 2)
+      const ink = '#ece8cf'
+      const u = out ? 0.097 : 0.142
+      rect(u - 0.003, 0.312, 0.006, 0.432, ink)
+      c.beginPath()
+      c.moveTo((u - 0.019) * w, 0.469 * h)
+      c.lineTo(u * w, 0.284 * h)
+      c.lineTo((u + 0.019) * w, 0.469 * h)
+      c.strokeStyle = ink
+      c.lineWidth = 5
+      c.stroke()
+      write(
+        out ? 'P    B1    •    SWIM  CENTER' : 'TIDELINE   GALLERIA',
+        out ? 0.546 : 0.554,
+        0.535,
+        out ? 0.422 : 0.485,
+        ink,
+        'Arial, sans-serif',
+        'bold',
+        out ? 0.762 : 0.677,
+      )
+      const shade = c.createLinearGradient(0, 0, 0, h)
+      for (const [v, a] of [
+        [0, 0.52],
+        [0.12, 0.18],
+        [0.34, 0.01],
+        [0.55, 0.081],
+        [0.69, 0.014],
+        [0.9, 0.198],
+        [1, 0.557],
+      ])
+        shade.addColorStop(v, 'rgba(16,28,22,' + a + ')')
+      c.fillStyle = shade
+      c.fillRect(0, 0, w, h)
+      const sockets = c.createLinearGradient(0, 0, w, 0)
+      for (const [v, a] of [
+        [0, 0.464],
+        [0.043, 0.079],
+        [0.256, 0.01],
+        [0.5, 0.129],
+        [0.574, 0.014],
+        [0.91, 0.062],
+        [1, 0.505],
+      ])
+        sockets.addColorStop(v, 'rgba(12,19,17,' + a + ')')
+      c.fillStyle = sockets
+      c.fillRect(0, 0, w, h)
+    } else if (key === 'pushBar') {
+      fill('#333c37')
+      write('P U S H', 0.5, 0.559, 0.683, '#dbd2ac')
     } else if (key === 'cinema' || key === 'goods') {
       fill(key === 'cinema' ? '#571b1a' : '#2b302c')
       border(0.063, ochre, 3)
@@ -714,10 +776,12 @@ export function lettering(plates: Iterable<Plate>, height: number, scale = 1) {
       fill(key === 'closed' ? cream : navy)
       border(0.049, cream, 2)
       const t: Record<string, string> = {
-        parkway: '↑    P    B1     •     SWIM   CENTER',
-        mallway: '↑    TIDELINE    GALLERIA',
         staff: 'STAFF  ONLY',
-        turn: '←    GALLERIA',
+        turn: '←   GALLERIA        /        MARKET   ↑',
+        lot: '←   B1         /        GALLERIA   →',
+        garage: '↑     GALLERIA     /     PARKING',
+        marketway: '↓     LOWER  CONCOURSE     ↓',
+        subway: 'MARKET     ←',
         entry: 'TIDELINE     →',
         closed: 'CLOSED',
       }

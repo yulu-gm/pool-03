@@ -13,7 +13,7 @@ import {
   BAY,
   tenantOpen,
 } from '../src/galleria/plan.ts'
-import { mallMarks } from '../src/galleria/map.ts'
+import { mallMarks, marketMap } from '../src/galleria/map.ts'
 import { buildPlan } from '../src/plan.ts'
 import { servicePlan, upperLabels, notes } from '../src/floorplan.ts'
 import { ramp, walls } from '../src/levels.ts'
@@ -337,7 +337,7 @@ for (const f of [0, 1]) {
   const first = f ? -22 : startX,
     s = (rightEdge - left) / (38 - first)
   const u = (x) => +(left + (x - first) * s).toFixed(2)
-  const v = (z) => +(3942 + z * s).toFixed(2)
+  const v = (z) => +((f ? 3942 : 3865) + z * s).toFixed(2)
   const fill = ([x, X, z, Z], c) =>
     rect(u(x), v(z), Math.max(1.7, +((X - x) * s).toFixed(2)), Math.max(1.7, +((Z - z) * s).toFixed(2)), c)
   const label = (x, z, name, color = ink, size = 18) => {
@@ -345,9 +345,13 @@ for (const f of [0, 1]) {
     rect(u(x) - w * 0.5, v(z) - 14, w, 28, page, 'rx="2"')
     t(u(x), v(z) + 6, name, size, color, 660, mid)
   }
-  t(left, 3615, f ? '二层　回廊与影院' : '一层　喷泉大厅', 29, ink, 680)
+  t(left, 3615, f ? '二层　回廊与影院' : '一层　喷泉大厅与地下商街', 29, ink, 680)
   t(rightEdge, 3615, f ? '+ 5.20 m' : '± 0.00 m', 22, dim, 610, right)
-  if (!f) for (const r of entry) fill(r, garage)
+  if (!f) {
+    for (const r of entry) fill(r, garage)
+    marketMap(fill, '#cbdad5', '#bb8658', '#f6e4ce', '#99b2af')
+    label(5, 29, '−4.40 m   地下商街', dim, 16)
+  }
   for (const s of [-1, 1])
     for (let i = -2; i <= 2; i++) {
       if (tenantOpen(f, s, i)) continue
@@ -388,12 +392,12 @@ for (const f of [0, 1]) {
   if (!f) {
     circle(u(0), v(0), s * 2.8, '#578283')
     circle(u(0), v(0), s * 1.1, tile)
-    line(u(-36.5), v(4), u(-36.5), v(9.6), dim, 1.62)
+    line(u(-36.5), v(4), u(-40), v(7.55), dim, 1.62)
     circle(u(-36.5), v(4), 4.7, hot)
-    label(-36.5, 11, '西门电话', dim, 17)
+    label(-40, 9, '西门电话', dim, 16)
   }
   for (const [x, z, level, name] of mallMarks) {
-    if (level === f) label(name === '喷泉大厅' ? -7.46 : x, z, name)
+    if (level === f) label(name === '喷泉大厅' ? -6.16 : x, z, name)
   }
   for (const [x, z, mark] of f
     ? [[23.38, 0, '映']]

@@ -1,4 +1,5 @@
 import type { AABB } from '../plan.ts'
+import { below, marketLevel, subwayWalls, south, spindle, throat } from './marketPlan.ts'
 
 // Building grid in metres. The shopping centre was built against the east
 // retaining wall of B1. The transverse passage is a light and sound lock.
@@ -6,6 +7,7 @@ export const CX = 106,
   CZ = -9,
   JOIN = 62.12,
   UP = 5.2,
+  roofHeight = 17.76,
   PORT = 1.6,
   LINTEL = 2.68
 export const W = 22,
@@ -35,6 +37,7 @@ export const stairAt = (x: number, z: number, margin = 0) =>
       Math.abs(z - CZ - t.v) < t.half
   )
 export function levelAt(x: number, z: number, deck: number) {
+  if (!deck && below(x - CX, z - CZ)) return marketLevel(x - CX, z - CZ)
   const t = stairAt(x, z)
   if (!t) return deck ? UP : 0
   let d = (x - CX) * t.side - t.lo
@@ -48,6 +51,8 @@ export function levelAt(x: number, z: number, deck: number) {
 export function mallZone(x: number, z: number, deck: number) {
   const u = x - CX,
     v = z - CZ
+  if (!deck && below(u, v))
+    return u > 27.9 && u < 32.1 && v < 24 ? '潮汐广场 · 南扶梯' : '潮汐广场 · 地下商街'
   if (u < -22 && !deck) return 'B1 · 商场联络道'
   if (u > 22) return deck ? (u > 26 ? '潮汐影院 · 放映厅' : '潮汐影院 · 售票厅') : '潮汐广场 · 百货部'
   const t = stairAt(x, z)
@@ -58,7 +63,7 @@ export function mallZone(x: number, z: number, deck: number) {
   return '潮汐广场 · 喷泉大厅'
 }
 export const inMall = (x: number) => x > JOIN
-export const mallBounds = (x: number, z: number) => x >= 61.9 && x < CX + 38 && Math.abs(z - CZ) < 21
+export const mallBounds = (x: number, z: number) => x >= 61.9 && x < CX + 38 && z > CZ - 21 && z < CZ + south
 export const columns = [-16.52, -8.4, 0, 8.4, 16.52]
 export const palms = [
   [-12.7, 5.48],
@@ -190,11 +195,12 @@ export const passages: AABB[] = [
   [startX, -33, -1.79, -1.6],
   [startX, -37, 1.6, 1.79],
   [-37.19, -37, 1.6, 5.6],
-  [-37, -22, 5.6, 5.79],
+  [-37, -36.6, 5.6, 5.79],
+  [-33.4, -22, 5.6, 5.79],
   [-33, -32.81, -1.6, 2.21],
   [returnEnd, -22, 2.21, 2.4],
 ]
-mallWalls[0].push(...passages)
+mallWalls[0].push(...passages, ...subwayWalls)
 mallWalls[1].push(...rails)
 for (let f = 0; f < 2; f++) {
   const w = (x: number, z: number, b: number, d: number) => solid(f, x, z, b, d)
@@ -205,7 +211,9 @@ for (let f = 0; f < 2; f++) {
   w(22, 0, 0.24, f ? 12.8 : 10)
   for (const s of [-1, 1]) {
     w(22, 11.67 * s, 0.24, 2.66)
-    w(30, 13.09 * s, 16, 0.18)
+    if (!f && s > 0) {
+      for (const d of [-1, 1]) w(spindle + d * (4 + throat / 2), 13.09, 8 - throat, 0.18)
+    } else w(30, 13.09 * s, 16, 0.18)
     w(0, 21.09 * s, 44, 0.18)
     w(21.99, 17 * s, 0.2, 8)
     w(-21.99, 17 * s, 0.2, 8)
@@ -278,4 +286,7 @@ export const mallShots = [
   [CX + 9.677, CZ + 17.731, 0.61, -0.324, 0],
   [CX + 26.3, CZ + 10.284, -0.619, -0.127, 0],
   [CX + 7.626, CZ - 14.752, -0.204, -0.114, 0],
+  [CX - 35.44, CZ + 29, -Math.PI / 2, -0.119, 0],
+  [CX + spindle, CZ + 29.026, 0, 0.009, 0],
+  [CX - 17.357, CZ + 4.658, -1.387, 0.17, 0],
 ] as const

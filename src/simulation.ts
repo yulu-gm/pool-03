@@ -1,5 +1,7 @@
 import {
   mallShots,
+  CX,
+  CZ,
   inMall,
   mallZone,
   levelAt,
@@ -9,6 +11,7 @@ import {
   mallBounds,
   mallColliders,
 } from './galleria/plan'
+import { subStair } from './galleria/marketPlan'
 import { placeFoot, soleAt, type Sole } from './inStep'
 import { seatAt } from './officeState'
 import { atriumFloor, stairFloor, STOREY } from './towers'
@@ -315,7 +318,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
         : onFlight(x, z, deck)
           ? flightHeight(z)
           : (deck && !stairFloor(x, z) ? 0 : lastTread) + deck * STOREY
-    water = blend(0.0, 0.36, SEA - floor)
+    water = inMall(x) ? 0 : blend(0.0, 0.36, SEA - floor)
     player.setTranslation({ x, y: 0.85 + 6 * deck, z })
     world.step()
   }
@@ -364,6 +367,12 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
       stairAhead = 1
       runOfTread = widthOf(runInMall)
       eastbound = true
+    }
+    const lower = inMall(x) && subStair(x - CX, z - CZ)
+    if (lower) {
+      stairAhead = 1
+      runOfTread = lower.tread
+      eastbound = lower.alongX
     }
     stairs = smooth(stairs, stairAhead, 14, dt)
     const slower = input.crouch ? 0.627 : 1
@@ -431,7 +440,9 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
       world.step()
     }
     const before = water
-    water = smooth(water, tower ? 0 : blend(0, 0.4, SEA - groundY), 11, dt)
+    // The south market is below the pool datum but on a dry slab.
+    const dry = tower || inMall(x)
+    water = smooth(water, dry ? 0 : blend(0, 0.4, SEA - groundY), 11, dt)
     // A damped vertical travel keeps individual treads visible, with a softer lift at the coping.
     const rate = groundY - floor > 0.26 ? 8.1 : 13.3
     const diff = floor - groundY,
@@ -466,7 +477,7 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
       const footX = atFoot.x,
         footZ = atFoot.z
       const office = air().office
-      const w = !tower && atFoot.level < SEA ? max(0.42, water) : 0
+      const w = !dry && atFoot.level < SEA ? max(0.42, water) : 0
       const at = {
         floor: atFoot.level,
         deck,
@@ -535,7 +546,9 @@ export async function createWalker(plan: Plan, onStep: (e: FootContact) => void)
     return {
       x: x + cos(yaw) * h.right - sin(yaw) * h.fore,
       z: z - sin(yaw) * h.right - cos(yaw) * h.fore,
-      y: stairFloor(x, z) ? fy : max(0.254, fy),
+      // The waterline belongs to the baths. The shopping subway and
+      // the folded stair tower both pass under it on solid ground.
+      y: inMall(x) || stairFloor(x, z) ? fy : max(0.254, fy),
       yaw: yaw + h.yaw,
       pitch: clamp(pitch + h.pitch, -1.47, 1.48),
       roll: h.roll,

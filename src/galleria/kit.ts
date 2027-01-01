@@ -62,6 +62,21 @@ export const k = {
   skirt: 54,
   backup: 55,
   laminate: 56,
+  fascia: 57,
+  blind: 58,
+  casing: 59,
+  wired: 60,
+  strike: 61,
+  terrazzo: 62,
+  subwayTile: 63,
+  formwork: 64,
+  ribbed: 65,
+  glaze: 66,
+  pier: 67,
+  guide: 68,
+  stainless: 69,
+  resin: 71,
+  garment: 72,
 } as const
 export type Kind = number
 export const plus = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]

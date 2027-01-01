@@ -1,3 +1,4 @@
+import { roofHeight } from './galleria/plan'
 import { roofGlass } from './roofGlass'
 import * as T from 'three'
 
@@ -34,11 +35,19 @@ void main(){
  float sun=.0;
  if(w.x>83.9&&w.x<128.&&abs(w.z+9.)<13.){
    incident=normalize(vec3(.408,1.,-.488));
-   vec2 u=w.xz-vec2(106.,-9.)+incident.xz/incident.y*(11.32-w.y);
+   vec2 u=w.xz-vec2(106.,-9.)+incident.xz/incident.y*(${roofHeight}-w.y);
    float aperture=(1.-smoothstep(14.9,15.8,abs(u.x)))*(1.-smoothstep(6.44,7.35,abs(u.y)));
-   float grate=smoothstep(.014,.054,abs(fract(u.x*.25+.5)-.5));
+   float grate=smoothstep(.017,.048,abs(fract(u.x/2.135+.5)-.5));
+   grate*=smoothstep(.016,.041,abs(fract(u.y/1.612+.5)-.5));
    float inside=1.-smoothstep(7.3,7.68,abs(w.z+9.));
-   sun=.274*(1.-.985*houseLoss)*aperture*grate*mix(inside,1.,smoothstep(4.4,5.,w.y));
+   sun=(.031*inside+.255*aperture*grate*mix(inside,1.,smoothstep(4.4,5.,w.y)))*(1.-.985*houseLoss);
+ }else if(w.y<-.89&&abs(w.z-20.)<6.21&&w.x>74.52&&w.x<140.72){
+   // Only the short bright volume below each transverse tube lights
+   // drifting fibres. The beam travels with the building, not the eye.
+   vec2 q=vec2(mod(w.x-78.+2.048,4.096)-2.048,w.z-20.);
+   vec3 lamp=vec3(-q.x,-1.47-w.y,-q.y+clamp(q.y,-.55,.55));
+   incident=lamp/max(length(lamp),.01);
+   sun=.146*max(.0,incident.y)/(1.+2.6*dot(lamp,lamp));
  }else if(w.x>132.45&&w.x<143.56&&w.y>5.2&&abs(w.z+9.)<8.&&gateLight>.001){
    // Dust in the running projector's frustum. The gate sits over the
    // rear aisle, where the beam is narrower than a single seat.
@@ -64,14 +73,15 @@ void main(){
  float alpha=(.0032+sun*(.243+.518*glancing)+.246*flashLit)*detail;
  alpha*=smoothstep(.23,.69,d)*(1.-smoothstep(4.4,9.,d));
  alpha*=1.-smoothstep(.8,.99,abs(local.y)*2./span.y);
- alpha*=smoothstep(-.04,.25,w.y);
+ alpha*=smoothstep(-.04,.25,w.y+(w.x>68.?4.4:.0));
  // A nearby particle spreads the same charge over a wider circle.
  float scale=.65*projectionMatrix[1][1];
  float pixels=(.00152+.00261*seed.x+.00148*fibre)*scale*size.y/max(d,.19);
  float scatter=(1.-smoothstep(.56,1.42,d))*min(1.6,scale);
  gl_PointSize=clamp(pixels+1.72*scatter,1.94,6.84);
  alpha*=min(1.,pixels)/(1.+scatter*1.33);
- vec3 hue=mix(vec3(1.22,1.12,.94),vec3(.91,1.08,1.27),flashLit);
+ vec3 ambient=w.x>68.&&w.y<-.8?vec3(.674,1.027,.88):vec3(1.22,1.12,.94);
+ vec3 hue=mix(ambient,vec3(.91,1.08,1.27),flashLit);
  tint=vec4(hue,alpha);
 }
 `

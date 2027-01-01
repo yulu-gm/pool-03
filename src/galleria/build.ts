@@ -1,4 +1,5 @@
 import { Joinery } from './kit.ts'
+import { market } from './market.ts'
 import { structure } from './structure.ts'
 import { soffits } from './soffit.ts'
 import { shopfronts } from './fronts.ts'
@@ -43,6 +44,7 @@ export const mallStages = [
   food,
   residue,
   phones,
+  market,
   (g: Joinery) => g.group('end'),
   lightField,
 ]
