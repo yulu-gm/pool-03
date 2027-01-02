@@ -27,6 +27,10 @@ fitting.distribution='prism'
 assert.notEqual(art.charts(survey).checksum,checksum,'Rebake after a change of optic')
 const refs=groups.L0
 const shots={
+ // Same entrance, same chief ray as normal play. The pale paper stack
+ // has a 3-4 px exposed top here. Compare it with adjacent laminate
+ // at the same depth, away from the phone and the visitor's pen.
+ register:[refs.desk,{sheet:[416,460,431,462],surface:[443,460,459,465],inactive:[478,167,563,186]}],
  typing:[refs.typing,{writing:[47,664,144,717],back:[659,376,711,420],metal:[243,487,263,649],wall:[780,362,813,440]}],
  startup:[details.find(d=>d.name==='startup').q,{pier:[431,357,457,435],top:[453,451,511,457],files:[235,415,313,475],header:[585,260,643,275],paint:[756,358,780,480]}],
  writing:[ [10.30,1.58,8.38,11.665,.823,8.376],{mat:[566,422,586,442]}],
@@ -77,6 +81,11 @@ try{
  }
  if(!args.some(k=>k.startsWith('--target=')))for(const mode of ['clean','clay']){
    const take=key=>report[key+'-'+mode].patch
+   const {surface,sheet,inactive}=take('register')
+   const separation=sheet.mid/surface.mid
+   if(mode==='clean')assert(separation>1.55&&separation<3.3,'Read paper apart from phenolic top')
+   else assert(separation>.79&&separation<1.18,'No unpainted hotspot under the forms')
+   assert(inactive.mid<.041&&inactive.mid>.008&&inactive.hot===0,'Spent pan still receives room light')
    const {pier,top}=take('startup')
    assert(pier.mid>.23&&pier.mid<.55&&pier.hot<.035)
    assert(top.hot<.14,'Register sheets clipped in '+mode)

@@ -38,11 +38,13 @@ function tap({low,win}){
     if(sync===feed.fence)feed.fence=null
     return dropFence.call(this,sync)
   }
-  feed.events=[]
+  feed.events=[];feed.samples=[]
   for(const key of ['linkProgram','texSubImage2D','texImage2D','generateMipmap']){
     const proto=WebGL2RenderingContext.prototype,fn=proto[key]
     proto[key]=function(...inArgs){
-      if(feed.trap)feed.events.push(key)
+      if(key==='generateMipmap'&&feed.frame)
+        feed.samples.push(this.getParameter(this.TEXTURE_BINDING_2D))
+      else if(feed.trap)feed.events.push(key)
       return fn.apply(this,inArgs)
     }
   }
@@ -56,6 +58,19 @@ async function exercise(loss){
   const p=await api.place('B−2',q,{l0C:1,power:1},14)
   await api.wait()
   check(!p.wanted.includes('L0')&&p.room==='pipe','Unexpected approach')
+  const draw=()=>{
+    // The live B−2 operator casts into one 512² mipmapped target even
+    // when the adjacent floor was cancelled. Record its GL identity
+    // *before* crossing the streaming boundary. No GL work is allowed
+    // during the idle frames, or on any other texture.
+    h.samples.length=0;h.frame=true
+    const s=api.draw('clean')
+    h.frame=false
+    const pass=s.localCast?.views>0
+    check(h.samples.length===+pass,'Unexpected mipmap pass '+JSON.stringify(s.localCast))
+    if(pass)check(s.localCast.owner==='B−2'&&h.samples[0]&&gl.isTexture(h.samples[0]),'Invalid walking atlas')
+    return h.samples[0]
+  }
   const walk=async (key,n)=>{
     for(let i=0;i<n;i++){
       const s=await api.step(1,{forward:key},true)
@@ -77,6 +92,7 @@ async function exercise(loss){
   for(const stage of ['survey','decode','reentry']){
     if(stage!=='survey')await api.place('B−2',q,{l0C:1,power:1},24)
     await api.wait()
+    const walking=draw()
     h.records.length=0
     h.watch=true;h.block=stage!=='survey'
     const forward=await enter()
@@ -100,11 +116,11 @@ async function exercise(loss){
       h.trap=true
       if(h.blocked){h.block=false;h.go()}
       await wait(62)
-      api.draw('clean')
+      check(draw()===walking,'Post-cancellation mipmap used another GL texture')
       h.trap=false
     }
     const after=api.state()
-    const record={stage,forward,back,decodes:superseded.length,
+    const record={stage,forward,back,activeMipmaps:+!!walking,decodes:superseded.length,
       open:superseded.filter(r=>r.img.width).length,stale:h.events.slice(),programs:[before.programs,after.programs],
       textures:[before.buffers.textures,after.buffers.textures]}
     list.push(record)

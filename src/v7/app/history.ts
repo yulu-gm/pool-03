@@ -114,9 +114,28 @@ export const officePile=/* glsl */`
         float swath=mix(passes.x,passes.y,run);
         float brush=smoothstep(-.29,.31,swath+.208*fibre)*2.-1.;
         float mm=max(deriv.x,deriv.y);
-        // Keep the two colour picks in the woven broadloom. The red
-        // and blue threads separate at the worn mustard tracer yarn.
-        vec3 yarn=texture2D(tCarpet,at*.842).rgb/vec3(.20814,.18325,.14469);
+        // Two stock widths have been cut out and re-seamed at the cashier
+        // and at the far end of the corridor. 4 mm blackened hot tape.
+        vec2 edge=relative-(at.x<6.4?vec2(.721,.441):vec2(.974,.394));
+        float splice=max(edge.x,edge.y)+.0042*fibre;
+        float edgeFilter=max(.0021,.63*mm);
+        float insertWeight=1.-smoothstep(-edgeFilter,edgeFilter,splice);
+        // A reversed remnant from a second roll has a different dye phase.
+        // Use the floor differentials for both sides, including the last
+        // partial pixel of the cut. Never differentiate across the seam.
+        vec2 pick=at*.842;
+        // At a raking angle a pixel covers the tops of several loops.
+        // Widen the mip footprint there, retaining full thread detail
+        // directly at the camera's feet.
+        float rate=.842*(1.+.208*smoothstep(.0026,.0094,mm));
+        vec2 along=dx.xz*rate,across=dy.xz*rate;
+        vec3 yarn=textureGrad(tCarpet,pick,along,across).rgb;
+        if(insertWeight>.0){
+          vec2 end=at.x<6.4?vec2(.177,.426):vec2(.381,.315);
+          vec3 remnant=textureGrad(tCarpet,end-pick,-along,-across).rgb;
+          yarn=mix(yarn,remnant,insertWeight);
+        }
+        yarn/=vec3(.20814,.18325,.14469);
         vec4 tuft=texture2D(tNoise,at*vec2(1.65,2.19));
         float matting=grain(at*vec2(.71,4.03));
         float seed=grain(at*vec2(.066,.043));
@@ -130,16 +149,16 @@ export const officePile=/* glsl */`
         float rake=lay*change*(.061+.119*wearLine+.103*seed)*(1.-smoothstep(.034,.147,mm));
         color*=1.+.074*swing+.072*pass-.065*wearLine*grain(.23*at);
         color*=vec3(.958,.985,.901)*(1.+(nap-.184)*.403+.247*wide+.136*seed+.244*fibre);
+        // The mustard pick reads high in red and green and low in blue.
+        // Repeated brushing has washed its tint into the grey ground.
+        // Preserve the individual dark loops and their contact shadows.
+        float gold=.5*(yarn.r+yarn.g)-yarn.b;
+        float scrub=clamp(.685+.282*dirt+.193*swing+.185*pass,.39,.996);
+        yarn-=vec3(.632,.612,-.361)*(gold*scrub);
         color*=max(vec3(.159),.346+.654*yarn);
         color*=1.+foot*((tuft.r-.5)*.314+.219*fibre+.177*matting)+rake;
         slope+=foot*(tuft.gb-.5)*.236;
         color*=1.-vec3(.212,.214,.168)*dirt;
-        // Two stock widths have been cut out and re-seamed at the cashier
-        // and at the far end of the corridor. 4 mm blackened hot tape.
-        vec2 edge=relative-(at.x<6.4?vec2(.721,.441):vec2(.974,.394));
-        float splice=max(edge.x,edge.y)+.0042*fibre;
-        float edgeFilter=max(.0021,.63*mm);
-        float insertWeight=1.-smoothstep(-edgeFilter,edgeFilter,splice);
         color*=mix(vec3(1.),vec3(.912,.978,1.044)*(1.-rake*.74),insertWeight);
         color*=1.-.342*sat(.005/edgeFilter)*exp(-abs(splice)/edgeFilter);
         color*=1.-.177*join;

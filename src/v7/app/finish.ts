@@ -587,6 +587,7 @@ void main(){
         vec2 panOffset=(footprint-.5)*trim.xy;
         if(northPan)panOffset=right.xz*panOffset.x+up.xz*panOffset.y;
         vec3 lamp=color;
+        float powered=office>.5?smoothstep(.01,.43,emission*outputPower):1.;
         if(single){
           uv.x=.5*(uv.x+step(.01,emission));
           panOffset.x+=.264*(step(.01,emission)-.5);
@@ -624,7 +625,7 @@ void main(){
         // Use the same angular profile as the prism distribution in
         // bake/v7/transport.cpp. Its cosine-weighted mean is one.
         float mu=V.y*V.y;
-        float prism=.14+2.58*mu*mu;
+        float prism=kind.w>3.5?.115+(53.1/13.)*mu*(1.-.85*mu):.14+2.58*mu*mu;
         // The narrow image of each tube is visible through the facets at
         // grazing angles. Broader scattered light follows the fixture lobe.
         float clearTube=.596*core*(.84+.16*prism);
@@ -650,7 +651,13 @@ void main(){
           vec3 shoulder=max(vec3(0.),glow-.198);
           glow-=shoulder*shoulder/(.818+shoulder);
         }
-        color=mix(vec3(.142,.126,.101),lens*(single?vec3(.64,.536,.393):color)*(.587+.212*core),seat);
+        // The reflector still sees room light behind an unpowered pan.
+        // An inert tube occludes that return. Do not print a luminous
+        // double stripe onto a dead cover or the failed half of a pair.
+        float shadowTube=exp(-399.*pow(abs(abs(x)-.118),2.));
+        vec3 inactive=vec3(.846,.906,.955)*(.664-.065*shadowTube+.058*ridge+.058*(grain.r-.5));
+        vec3 plastic=mix(inactive,vec3(.587+.212*core),powered);
+        color=mix(vec3(.142,.126,.101),lens*(single?vec3(.64,.536,.393):color)*plastic,seat);
         if(northPan)slopeUV=right.xz*slopeUV.x+up.xz*slopeUV.y;
         slope+=(grain.rg-.5)*.041+.037*slopeUV;
         gloss=.274;rough=.533;

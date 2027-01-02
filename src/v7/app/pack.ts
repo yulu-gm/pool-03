@@ -159,7 +159,7 @@ function combine(parts:Part[],a:Charts,art:Map<string,number[]>,flip:boolean,lig
     const emittance=Math.min(255,Math.round(emit*16)),circuit=(mat.circuit??0)+(cab?16:0)+32*(optics?.tank??0)
     // Bit zero selects printed UVs. Other bits select the saw cut so
     // identically sized board faces do not repeat across an entire wall.
-    const flags=(mat.mark?1:0)+((mat.mat==='wood'||mat.mat==='laminate')?2*((p.chart*73+31)&127):(mat.reflectShade||mat.reflectionBox||mat.scatter)?2:0)
+    const flags=(mat.mark?1:0)+((mat.mat==='wood'||mat.mat==='laminate')?2*((p.chart*73+31)&127):mat.batwing?4:(mat.reflectShade||mat.reflectionBox||mat.scatter)?2:0)
     const isBox=p.kind==='box'
     const scale=Math.min(65535,Math.round((mat.scale??1)*1024))
     // A punched slab is one horizontal receiver despite its irregular
@@ -307,7 +307,10 @@ export async function pack(zone:Zone,s:Survey,a:Charts,art:Map<string,number[]>,
     // flights. On 4x MSAA the stair edges behind the glazing bead can
     // change its wood-grain derivatives. Keep sills and doors in order.
     const landing=zone==='N+1'&&i===-1&&list[cluster(parts[0].matrix.elements)-1]?.id==='south'
-    mesh.renderOrder=mode===2?1:mode===1?2:landing?-1:0
+    // The banquet hall has no glass door to the atrium. Keep the
+    // place settings together, ahead of those hidden window panes.
+    const table=zone==='H+2'&&mode===1&&i===-1&&list[cluster(parts[0].matrix.elements)-1]?.id==='party'
+    mesh.renderOrder=mode===2?1:mode===1?(table?1.5:2):landing?-1:0
     if(mode===2)mesh.layers.set(2)
     if(s.joints[i]?.reflectionOnly)mesh.layers.set(3)
     ;(joints[i]??root).add(mesh)

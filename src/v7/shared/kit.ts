@@ -23,6 +23,7 @@ export type Surface = {
   faceDensity?:Partial<Record<0|1|2|3|4|5,number>> // local +X, -X, +Y, -Y, +Z, -Z in texels/metre
   reflectionBox?:readonly [number,number,number,number,number,number] // lower XYZ, upper XYZ of the static glazed hall
   reflectFloor?:boolean // sealed slab on the y=0 local datum. Opt into aperture visibility fields.
+  batwing?:boolean // wide prismatic lens on a low-glare desk fitting
   scatter?:boolean // scattered light in a frosted globe or gathered voile
   reflectShade?: boolean // brass bracket lit by a Source with id "shade" at the physical cone centre
   contact?: number // texels per metre on the upper face of an instrument table

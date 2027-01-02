@@ -58,6 +58,10 @@ export function reflectedOperator(mobile:boolean){
     body.max.set(x+radius,p.floor+1.91,z+radius)
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(film.projectionMatrix,film.matrixWorldInverse))
     if(!frustum.intersectsBox(body))return
+    // Leave equal-depth samples with the first surface in the low
+    // lobby mirror. This also separates the suit from the preceding
+    // glass pass on tile renderers. Keep blending for the heel shadows.
+    material.depthFunc=mobile&&plane?.mirror&&g?.floor==='H+2'?T.LessDepth:T.LessEqualDepth
     pose(view,p);light.sample(p,g,plane?.mirror!==false)
     const clearing=renderer.autoClear
     renderer.autoClear=false

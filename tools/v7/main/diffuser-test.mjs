@@ -46,6 +46,7 @@ for(const p of opened){
   const l=scene.lights.find(a=>near(p.x,a.x)&&near(p.z,a.z))
   assert(l&&near(l.w,p.w)&&near(l.d,p.d)&&near(l.y,p.y-p.h*.5-.0008))
   assert.equal(l.circuit,p.mat.circuit)
+  assert.equal(!!p.mat.batwing,l.distribution==='batwing','Wide diffuser must share the baked lobe of its emitter')
   assert(near(l.power*4.3*(p.w<.39?2:1),p.mat.emit))
 }
 console.log('Installed',measured)

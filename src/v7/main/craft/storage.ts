@@ -111,7 +111,11 @@ function island(b:Kit,typing:boolean){
   const id=typing?'typingDesk':'registryDesk'
   // Laminate wraps the top edge. A four millimetre birch backer leaves
   // the lip of the edge strip just visible inside the standing desk.
-  b.box(0,1.06,0,2.48,.08,1.26,round(typing?a.ash:a.formica,.007))
+  // The registration island has a sanded, sage phenolic sheet. Keep
+  // the clerk's counter glossier. At 156 samples/m the 8 mm backs of
+  // both clipboards occlude real light on the working surface.
+  const sheet=typing?a.ash:{...a.formica,color:0x758370,rough:.609,contact:156}
+  b.box(0,1.06,0,2.48,.08,1.26,round(sheet,.007))
   b.box(0,1.018,0,2.47,.004,1.248,{...paint('wood',typing?0xb7916c:0xcbb598,.61,.0006),density:18})
   b.block(0,1.058,0,2.48,.084,1.26,id)
   trestle(b,typing,id)

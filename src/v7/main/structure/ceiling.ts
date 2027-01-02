@@ -28,11 +28,11 @@ function troffer(
   const lit=single?w/2:w,X=x+(w-lit)/2
   if(single)b.box(x-w*.25,h+.006,z,w/2,.012,d,{...trim('lamp',0xcbbd9c,.59),density:7,circuit,emit:0})
   if(flux>0){
-    b.box(X,h+.006,z,lit,.012,d,{...trim('lamp',tint,.43),density:7,circuit,emit:4.3*power})
     // The emitter follows only the working half of a split diffuser.
     // Low-glare lenses over the typing bench, plan drawers and
     // visitor card table. Keep the narrow lenses in the chase aisle.
     const wide=id==='typing'&&(index===2||index===6||index===9)||id==='desk'&&index===6
+    b.box(X,h+.006,z,lit,.012,d,{...trim('lamp',tint,.43),density:7,circuit,emit:4.3*power,batwing:wide})
     b.light({x:X,y:h-.0008,z,w:lit,d,color:tint,power:flux,distribution:wide?'batwing':'prism',circuit,id:id+':'+index})
   }else b.box(x,h+.006,z,w,.012,d,{...trim('lamp',0xb2ae98,.56),density:7,emit:0})
   for(const s of sides){
