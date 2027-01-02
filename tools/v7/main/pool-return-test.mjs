@@ -19,13 +19,18 @@ try{
   await page.goto(local(file)+'?qa'+(low?'&low':''))
   await page.waitForFunction(()=>window.poolQA,null,{timeout:44000})
   await page.evaluate(installMeter)
-  for(const name of ['bounce03','tile03','dawn03']){
-    const q=groups['P−1'][name]
+  for(const name of ['bounce03','tile03','static03','dry03','dawn03']){
+    // The deeper glazing admits a water return at the base of the
+    // numerals. Keep that full sample. Separate its direct shadow on
+    // the same pixels, and independently use the last bay (z > 15)
+    // where the entire glazed opening is below the required angle.
+    const q=name==='dry03'?[16.64,1.58,15.52,14.52,1.26,15.52]:groups['P−1'][name==='static03'?'tile03':name]
     const {png,...report}=await page.evaluate(async({name,q,save})=>{
       const a=poolQA
       await a.place('P−1',q,{},5,q[1]);await a.wait()
+      a.wallReturn(name!=='static03')
       let width=0,height=0,png,points=[],programs
-      const roi=name==='bounce03'?[.29,.17,.78,.78]:name==='tile03'?[.36,.536,.64,.88]:[.17,.661,.59,.883]
+      const roi=name==='bounce03'?[.29,.17,.78,.78]:name!=='dawn03'?[.36,.536,.64,.88]:[.17,.661,.59,.883]
       const images=[],totals=[],peaks=[],ev=[],costs=[]
       for(let j=0;j<12;j++){
         const t=5+j*.263
@@ -69,9 +74,11 @@ writeFileSync(folder+'/samples.json',JSON.stringify(results,null,2))
 if(!args.includes('--survey')){
   const {bounce03:b,tile03:t,dawn03:w}=results
   assert(b.mid>.024&&b.mid<1.19&&b.drift<.17,'wall caustics must move without pulsing the whole surface')
-  assert(t.p90<.002,'dry shadow must stay fixed')
+  assert(results.static03.p90<.002,'direct shadow behind 03 must stay fixed')
+  assert(results.dry03.p90<.002,'dry shadow must stay fixed with all water optics on')
+  assert(t.mid<.002&&t.p99>.003&&t.p99<.1&&t.drift<.003,'reflected band should be local to the foot of the wall')
   assert(w.p90>.07,'water is stationary')
-  for(const r of [b,t,w]){
+  for(const r of Object.values(results)){
     assert(Math.max(...r.peaks)<8)
     assert.equal(new Set(r.costs.map(c=>c.targets)).size,1)
   }

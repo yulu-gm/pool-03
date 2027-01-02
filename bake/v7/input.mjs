@@ -5,7 +5,11 @@ export function chartBuffer(s,atlas,{axes,emitterFrame,castsMesh}){
   const {rect,width,height,count}=atlas
   const curves=s.parts.filter(castsMesh)
   const num=curves.reduce((n,p)=>n+(p.geometry.index?.count??p.geometry.attributes.position.count)/3,0)
-  const raw=Buffer.alloc(16+88*count+112*s.lights.length+4+44*num)
+  // The fixed 112-byte Light records are shared with all readers. Attach
+  // optional exterior massing after the triangles in source order.
+  const canopies=s.lights.filter(l=>l.canopy).map(l=>l.canopy)
+  const extra=canopies.reduce((n,b)=>n+4+24*b.length,0)
+  const raw=Buffer.alloc(16+88*count+112*s.lights.length+4+44*num+extra)
   let ofs=0
   const put=(...ns)=>{for(const n of ns){if(!Number.isFinite(n))throw Error('Non-finite surface');raw.writeFloatLE(n,ofs);ofs+=4}}
   const emit=v=>put(...v.toArray())
@@ -49,7 +53,7 @@ export function chartBuffer(s,atlas,{axes,emitterFrame,castsMesh}){
     put(l.x,l.y,l.z);emit(u.multiplyScalar(l.w*.5));emit(v.multiplyScalar(l.d*.5));emit(n)
     put(color.r,color.g,color.b);emit(new V(...(l.sun||[0,0,0])).normalize())
     const pleated=l.distribution==='pleated'
-    put(l.w*l.d,l.power);ints((l.circuit??0)|(l.sunBlock?32768:0)|(l.tintedSun?2048:0)|(l.transfer?8192:0)|(l.throughWater?.clear?16384:0)|(l.distribution==='batwing'?4096:pleated?512:l.distribution==='prism'?256:l.distribution==='strip'?1024:0))
+    put(l.w*l.d,l.power);ints((l.circuit??0)|(l.canopy?65536:0)|(l.sunBlock?32768:0)|(l.tintedSun?2048:0)|(l.transfer?8192:0)|(l.throughWater?.clear?16384:0)|(l.distribution==='batwing'?4096:pleated?512:l.distribution==='prism'?256:l.distribution==='strip'?1024:0))
     // Fixed wall lights share the last six floats with water apertures.
     if(pleated){
       const [r,t,h,y,b,a]=l.pleatSection
@@ -82,6 +86,10 @@ export function chartBuffer(s,atlas,{axes,emitterFrame,castsMesh}){
         put(point.x,point.y,point.z)
       }
     }
+  }
+  for(const boxes of canopies){
+    ints(boxes.length)
+    for(const box of boxes)put(...box)
   }
   assert.equal(ofs,raw.length)
   return raw

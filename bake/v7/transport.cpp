@@ -70,6 +70,11 @@ struct Patch{
   float w,h; // half extents
   int x,y,nx,ny,mask;
 };
+// Optional multiple storeys live beyond the emitting window, separate
+// from the interior BVH and from the six floats for the water plane.
+struct Slab{V low,high;};
+static_assert(sizeof(Slab)==24);
+vector<vector<Slab>> canopies;
 struct Light{
   V p,u,v,n,c,sun;
   float area,power;
@@ -83,9 +88,7 @@ struct Light{
   V spectrum()const{return remote()?c:V{1.f,.92f,.755f};}
   // Intersect the finite-disc ray beyond the outside face of the
   // opening. Other layers need not be resident in the transport solve.
-  bool outsideBlocked(V entry,V d)const{
-    if(!(circuit&32768))return false;
-    const V lo={left,level,top},hi={right,bed,bottom};
+  static bool inWay(V entry,V d,V lo,V hi){
     float t0=.0f,t1=1.e9f;
     for(int j=0;j<3;j++){
       if(fabsf(d[j])<1.e-7f){
@@ -97,6 +100,17 @@ struct Light{
       }
     }
     return true;
+  }
+  bool outsideBlocked(V entry,V d)const{
+    if(circuit&65536){
+      for(const Slab& s:canopies[circuit>>17])if(inWay(entry,d,s.low,s.high))return true;
+    }
+    return (circuit&32768)&&inWay(entry,d,{left,level,top},{right,bed,bottom});
+  }
+  float skyExposure(V entry,V d)const{
+    // A pale rendered soffit at the far side of wired glass admits only
+    // reflected daylight. Preserve the case of an unobstructed portal.
+    return (circuit&65536)&&outsideBlocked(entry,d)?.34f:1.f;
   }
   bool covers(V q)const{
     // The distant disc is parallel across all receivers. Its reference
@@ -191,6 +205,14 @@ bool loadCurves(FILE* file){
     if(mode==8)for(int j=0;j<3;j++)
       half[j]=h*fabsf(axis[j])+r*sqrtf(max(0.f,1-axis[j]*axis[j]));
     faces.push_back({p,{},{},axis,half,r,h,0,i,0,0,mode|3});
+  }
+  canopies.clear();
+  for(auto& l:lights)if(l.circuit&65536){
+    int n;
+    if(canopies.size()>=16384||fread(&n,4,1,file)!=1||n<1||n>256)return false;
+    l.circuit|=int(canopies.size())<<17;
+    auto& mass=canopies.emplace_back(n);
+    if(fread(mass.data(),sizeof(Slab),n,file)!=size_t(n))return false;
   }
   printf("%zu analytic cylinders and balls\n",faces.size()-before);
   return true;
@@ -394,7 +416,7 @@ V skyThroughWater(V p,V n,V target,const Light& l,int id){
   const float a=dir.y,w=ray.y;
   const float spread=(airLen+eta*wetLen)*(airLen/a+eta*wetLen*a/(w*w));
   const float flux=pass(a,w)*face*back/(w*spread+l.area*.177f);
-  return poolFilter(wetLen,l)*flux;
+  return poolFilter(wetLen,l)*(flux*l.skyExposure(target,dir));
 }
 #ifdef FIXED_SUN
 // Integrate the reflection of the low sun over a narrow distribution of
@@ -420,7 +442,7 @@ float reflectedSun(V p,const Patch& f,const Light& l,int id,float su,float sv){
     if(!l.within(q))continue;
     float t=(q-l.p).dot(l.n)/max(.0001f,-d.dot(l.n));
     V prj=q+d*t-l.p;
-    if(t<=0||!l.covers(prj))continue;
+    if(t<=0||!l.covers(prj)||l.outsideBlocked(q+d*t,d))continue;
     if(trace<true>(q,d,t-.009f,id).id>=0||trace<true>(p,back,path,id).id>=0)continue;
     float value=1-pass(slope,sqrtf(1-eta*eta*(1-slope*slope)));
     result+=value*face*min(1.75f,slope/(-back.y*n.y));
@@ -596,7 +618,7 @@ C direct(V p,const Patch& f,const vector<int>& candidates,int id,int seed,Princi
       const V delta=to+l.u*(n==1?0:2*fract(su+.754877666f*k)-1)+l.v*(n==1?0:2*fract(sv+.56984029f*k)-1);
       const float cosP=f.n.dot(delta);if(cosP<=0)continue;
       const float r2=delta.sq(),r=sqrtf(r2),lobe=cosP*back/(r2*max(.025f,r2+l.area*.177f)+1e-6f);
-      if(trace<true>(p,delta/r,r-min(.009f,r*.17f),id).id<0){sum+=lobe*l.falloff(back*back/r2,delta,r2);visible++;}
+      if(trace<true>(p,delta/r,r-min(.009f,r*.17f),id).id<0){sum+=lobe*l.falloff(back*back/r2,delta,r2)*l.skyExposure(p+delta,delta);visible++;}
       if(k==first-1&&quality>=8&&visible>0&&visible<first)n=max(first,min(48,quality*2));
     }
     const float incident=min(9.f,sum*5.7f*l.power/n);
@@ -627,6 +649,35 @@ template<class F> void parallel(int n,F fn){
   for(auto& t:pool)t.join();
 }
 #ifdef FIXED_SUN
+// Re-solve the beam on the ceramic bed, in physical centimetres rather
+// than on the coarser diffuse charts. The fourth byte of the folded strip
+// has no receivers. Keep clear of the WebP zero-alpha sentinel.
+// The sky term and all interreflections stay in the diffuse solution.
+float bedSun(V p,const vector<const Light*>& windows,V axis,V A,V B,float radius,
+             int samples,float su,float sv,float dx,float dz){
+  const Light& first=*windows.front();
+  float energy=0;
+  for(int k=0;k<samples;k++){
+    const float r=radius*sqrtf((k+.5f)/samples),a=(su+k*.61803399f)*2*pi;
+    const V d=(axis+A*(r*cosf(a))+B*(r*sinf(a))).norm(),under=transmit(d);
+    const V start=p+V{dx*(fract(sv+.754877666f*k)-.5f),.0015f,dz*(fract(su+.56984029f*k)-.5f)};
+    const float path=(first.level-start.y)/under.y;
+    const V entry=start+under*path;
+    if(!first.within(entry))continue;
+    for(const Light* ptr:windows){
+      const Light& l=*ptr;
+      const float den=-d.dot(l.n);
+      if(den<.001f||l.sunPower<=0)continue;
+      const float t=(entry-l.p).dot(l.n)/den;
+      const V exit=entry+d*t;
+      if(t<.009f||!l.covers(exit-l.p)||l.outsideBlocked(exit,d))continue;
+      if(trace<true>(entry,d,t-.009f,-1).id>=0||trace<true>(start,under,path,-1).id>=0)continue;
+      energy+=l.sunPower*d.y*pass(d.y,under.y);
+      break;
+    }
+  }
+  return energy/samples;
+}
 // Lay out the horizontal water surface in the two free channels of the
 // reflected-sun band. Keep the same aspect and coverage in physical metres
 // at the three folds. Independent gutters copy the adjacent strip's samples.
@@ -645,7 +696,8 @@ void waterApertures(vector<unsigned char>& out,int rows){
   const V axis=box.sun, A=axis.cross(fabsf(axis.z)>.99f?V{1,0,0}:V{0,0,1}).norm(),B=axis.cross(A);
   const int rays=quality>=8?24:quality?6:1;
   const float dx=(box.right-box.left)/cols,dz=(box.bottom-box.top)/high;
-  vector<float> beam(high*cols),sky(high*cols);
+  const bool clearBed=(box.circuit&16384)!=0;
+  vector<float> beam(high*cols),sky(high*cols),floorBeam(clearBed?high*cols:0);
   parallel(high,[&](int j){
     for(int i=0;i<cols;i++){
       const int index=i+cols*j;
@@ -662,7 +714,7 @@ void waterApertures(vector<unsigned char>& out,int rows){
           const Light& l=*win;
           const float t=(o-l.p).dot(l.n)/max(.0001f,-d.dot(l.n));
           const V q=o+d*t-l.p;
-          if(!hit&&l.sunPower>0&&t>.009f&&l.covers(q))
+          if(!hit&&l.sunPower>0&&t>.009f&&l.covers(q)&&!l.outsideBlocked(o+d*t,d))
             hit=trace<true>(o,d,t-.009f,-1).id<0;
           // A separate off-site disc supplies only the direct beam.
           // A finite portal with sunPower=0 supplies only the sky term.
@@ -673,10 +725,12 @@ void waterApertures(vector<unsigned char>& out,int rows){
           const V ray=skyRay/len;
           const float cosLight=-ray.dot(l.n);
           if(cosLight>0&&trace<true>(p,ray,len-.009f,-1).id<0)
-            fill+=pass(ray.y,transmit(ray).y)*ray.y*cosLight*l.area/rr;
+            fill+=l.skyExposure(p+skyRay,ray)*pass(ray.y,transmit(ray).y)*ray.y*cosLight*l.area/rr;
         }
         visible+=hit;
       }
+      if(clearBed)
+        floorBeam[index]=bedSun({p.x,box.bed,p.z},windows,axis,A,B,radius,2*rays,su,sv,dx,dz);
       beam[index]=float(visible)/rays;
       sky[index]=fill/(pi*rays);
     }
@@ -692,6 +746,7 @@ void waterApertures(vector<unsigned char>& out,int rows){
         avg+=sky[clamp(i+u,0,cols-1)+cols*clamp(j+v,0,high-1)]*((3-abs(u))*(3-abs(v)));
       out[dest+1]=int(255*beam[i+cols*j]+.5f);
       out[dest+2]=min(255,int(255*sqrtf(avg/81)+.5f));
+      if(clearBed)out[dest+3]=1+min(254,int(254*floorBeam[i+cols*j]+.5f));
     }
   });
 }

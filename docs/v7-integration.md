@@ -100,7 +100,7 @@ export const west: ZoneDef = {
 
 ### 烘焙与局部反射
 
-办公室登记台和打字台上方四盏灯使用 `batwing` 蝙蝠翼配光，把部分轴向光送到桌面两侧。其余棱晶灯仍用 `prism`，均可接顺序断电回路。切换配光会改变烘焙校验值。用 `node tools/v7/main/worktop-test.mjs --images` 核对桌面的线性亮度与高光占比，兼容档加 `--win --low`。联调时请保留本区的灯值、曝光目标及灯罩几何在本区目录内。
+办公室登记台和打字台上方四盏灯使用 `batwing` 蝙蝠翼配光，把部分轴向光送到桌面两侧。其余棱晶灯仍用 `prism`，均可接顺序断电回路。切换配光会改变烘焙校验值。办公室低眩光灯还在对应发光面设置 `Surface.batwing`，使眼睛看向灯盘的方向性与接收面一致。用 `node tools/v7/main/worktop-test.mjs --images` 核对桌面的线性亮度与高光占比，兼容档加 `--win --low`。联调时请保留本区的灯值、曝光目标及灯罩几何在本区目录内。
 
 `node tools/v7/review.mjs phase --light-study` 在本地单文件中按同一帧输出 DV、无滤镜及白模，默认 42 个主楼房间和 A–F、H、J，每处一站。额外附加机位名称可以只检查指定站位。旧包通过 `--target=相对路径` 复查。目录 `checks/v7/phase` 中的 `measure.json` 包含感光前辐亮度分位数、12 × 9 格中位数与曝光控制值，`capture.json` 记录包哈希。数值只帮助定位过亮、糊成一片及接缝问题。需要结合各灯组的通断状态、发光面方向、遮挡和现场截图解释。
 
@@ -110,8 +110,10 @@ export const west: ZoneDef = {
 - 绕本地 Y 轴转约 90° 的门可设 `swingLight:true`，烘焙器为关门和开门姿态各分配一组接收面。运行时共用铰链进度插值，动态阴影仍需独立处理。该选项不能与 `clip` 或 `carrier` 混用。门侧插销和五金应随同一枢轴转动。
 - 带百叶、窗格和拱腹阴影的长墙可用 `Surface.faceDensity` 单独指定受光面的光图密度。索引 0–5 按构件局部 +X、−X、+Y、−Y、+Z、−Z 排列，单位为像素每米。显式指定 32 及以上会在正式烘焙加强直射圆盘和面光源采样。先用白模锁定问题面，避免整层套用。普通面沿用 `density`。
 - 有独立加载的楼层挡住窗外日光时，可向该窗的 `Source.sunBlock` 传入层内米制的 `[xMin,yMin,zMin,xMax,yMax,zMax]`。烘焙器在光线穿过窗框后，逐条检查这个外部包围盒与太阳圆盘之间的遮挡。只削减直射光，漫射天光仍按窗口接收。B 梯三扇窗的外部遮挡来自档案室，见 `main/structure/stair-window.ts` 和 `node tools/v7/main/stair-sun-test.mjs`。该参数与 `throughWater`、独立月光和褶布灯罩互斥。
+- 多块外部板件用 `Source.canopy`。每项是窗所在层的局部米制包围盒，顺序同 `sunBlock`，最多 256 个。它可与 `throughWater` 共存，与单个 `sunBlock` 互斥。坐标转换见 `main/pools/overhang.ts`，P−1 的局部 X 与世界 X 相反。楼板遮断窗外直射光，漫射亮度用板底与开阔天空的比值 0.34 近似。楼板轮廓、标高或房间顺序变更后重新验证关联区域的烘焙。可运行 `node tools/v7/main/pool-sun-test.mjs` 校验光路。
+- 03 南窗与 25 米池借光窗的固定下沿分别距当地走道 0.752 和 0.514 米。五道不锈钢护杆的中心高 1.043 米，已注册实体碰撞。188 斜天窗及 07 东窗的反射路径由酒店模块独立生成。使用 `node tools/v7/main/collector-test.mjs --play --loss` 验证遮挡和两个观察方向，兼容路径加 `--win --low`。
 - 仅有固定日照的光图可对所有 `sun` 洞口统一设置 `fixedSun:true`，辅助层此时记录直射遮罩，不能再分出应急通道。最多两种互不重叠的方向，`sunPower` 范围为 0–6.35。透水日照用 `throughWater` 写入层内 XZ 边界 `l,r,t,b` 以及 `level,bottom`。同一张图只可指定一组水域、介质与入射方向，保持水位不动。清水厅使用 `throughWater.clear`，与 00 夜池分别按各自的介质参数烘焙。修改水质需要同步修改 `main/pools/data.ts`、`bake/v7/transport.cpp`、光图校验和相关光学测试。`P−1` 的 03 厅示例会沿空气和水中两段射线检测遮挡，另给少数上岸受光面保存反照可见性。此选项不会为新场景自动创建可动水面。
-- 主楼 03 厅在光图末尾反照带的前 82 行内复用绿色和蓝色通道。绿色为太阳圆盘通过比例，蓝色为透过水面的余弦加权天空视角系数的平方根。510 × 320 个采样分成四条，沿折叠处复制相邻条带的边缘像素。红色仍按原接收面的 UV 保存墙面反照。光图不启用多级纹理。与之独立的摄影者阴影使用同一张 128 或 256 像素投影图，直接光取原尺度，水面反照按传播距离和入射角滤波。通过 `node tools/v7/main/entry-test.mjs` 及 `--low` 校验真实显存内容、阴影和水面以外的对照。商场不需要预留水面通道。
+- 主楼 03 厅在光图末尾反照带的前 82 行内复用绿、蓝和 Alpha 三个通道。绿色为太阳圆盘通过比例，蓝色为透过水面的余弦加权天空视角系数的平方根。510 × 320 个采样分成四条，沿折叠处复制相邻条带的边缘像素。红色仍按原接收面的 UV 保存墙面反照。Alpha 以 1 为无光，按 254 级记录入射到池底的直射光，已包含折射和界面损耗，水中吸收由着色器另算。打包必须保留非预乘的无损数值，不能将它当作不透明度。光图不启用多级纹理。与之独立的摄影者阴影使用同一张 128 或 256 像素投影图，直接光取原尺度，水面反照按传播距离和入射角滤波。通过 `node tools/v7/main/entry-test.mjs` 及 `--low` 校验真实显存内容、阴影和水面以外的对照。商场不需要预留水面通道。
 - 针对金属、玻璃和漆面近景，可在 ZoneDef 增加 `probes: [[x,y,z,radius]]`。每个位置在本层空气中，用层内米制坐标，半径不可跨过遮挡物。每个光照组最多 63 个采样点，灯具上限为 1023。程序在同一光图上追踪三档粗糙反射，每层只有一张附加小图，兼容模式跳过普通探针和方向数据的显存上传。
 - 需要让掠射光照出墙纸压花、砖缝或木料倒角时，可同时设 `directional:true` 和 `probes`。这会将静止、不自发光且未印字的箱形面按面积分配方向采样，在原 `.probe.webp` 末尾追加最多 512 × 512 像素。数据由 `bake/v7/oblique.cpp` 结合直射和反弹光生成，记录法线偏转对照度的局部影响，运行时仍用原遮挡、投影和断电信号。清单的 `probe.revision` 为 2，`probe.gradients` 保存布局校验码、行数、面数和采样数。未设置的区域继续使用版本 1。兼容模式跳过方向采样。H 轿厢的灯和饰面随同一 `liftTravel` 骨架平移，可以在轿厢参考系下使用这套数据。独立滑动的按钮和门扇不参加。变更后运行 `node tools/v7/main/incidence-test.mjs`，加 `--play` 对照无滤镜与白模。开发模式可在 `await poolQA.wait()` 后用 `poolQA.relief(0)` 暂停当前常驻区的方向响应，用 `poolQA.relief(1)` 恢复。
 - 需要摄影者遮住近处室内灯时，在方向场基础上选择 `practical:true`。主楼九组均开启，商场可按层独立选择。每组上限 255 盏，探针图升为版本 5。方向场上方追加同尺寸的两组灯号和直射份额。遮挡只改变相应灯具到接收面的直射量，单独处理日光、应急灯和反弹光。应急光较强时占用第二个灯号。地毯正面和带 `flatReceiver` 标记、按顶面取样的穿孔地坪也可接收。对旧图加上此属性后用 `npm run bake:v7 -- office --probes --compact` 重建附加数据，`--compact` 复用同一临时文件组，同一输出目录按顺序执行。
@@ -138,6 +140,8 @@ export const west: ZoneDef = {
 
 6. `visited` 记录到访，`clues` 记录已实际显示至少 1.2 s 的房间提示，旧档缺失时按空表处理。`crouched` 保留低洞下的身体姿态。不要在转场、攀梯、移动轿厢、藏入与离开设施的中间态、熄灯演出或被捕瞬间覆盖最后一个稳定档。`save()` 在这些情况返回 null，等待下一个有效快照。
 
+加载期间如果驱动连续 45 秒不返回编译就绪状态，可在当前页选择「以兼容模式继续」。它会分帧续载，保留调查和位置。上下文恢复会废弃旧的等待队列。由 `node tools/v7/driver-test.mjs` 检查该路径。
+
 ### 本地验收
 
 | 操作 | 命令与产物 |
@@ -157,7 +161,7 @@ export const west: ZoneDef = {
 
 在 `?qa` 模式里，`poolQA.state()` 给出本地脚位、世界脚位、活动层、支撑面、进度标记和反射情况。`poolQA.step(60,{forward:1},true)` 按 60 Hz 模拟一秒并逐帧绘制。`poolQA.submissions()` 采集一帧的实际提交，`eye` 区分主相机与其他视图，`poolQA.sensorInput()` 提供滤镜前的纹理句柄，读回示例见 `tools/v7/main/linear.mjs`。普通试玩不挂这些入口。
 
-回归时先构建，再运行 `node tools/v7/verify.mjs whitebox logic walk`，其余组可单独选 `office hotel stairs locations waters lighting sight streaming performance`。`all` 串行运行全部组，结果在 `checks/v7/verification/`，每组记录开始时间、命令、退出码和日志，浏览器组另记包体和 SHA-256。运行中保持离线文件不变。性能组单独复测，避开烘焙、其余浏览器和屏幕录制。Win32 路径模拟无法替代 Windows 实机验证。
+回归时先构建，再运行 `node tools/v7/verify.mjs whitebox logic walk`，其余组可单独选 `office hotel stairs locations waters shadow lighting sight streaming performance`。`all` 串行运行全部组，结果在 `checks/v7/verification/`，每组记录开始时间、命令、退出码和日志，浏览器组另记包体和 SHA-256。运行中保持离线文件不变。性能组单独复测，避开烘焙、其余浏览器和屏幕录制。Win32 路径模拟无法替代 Windows 实机验证。
 
 水面与交互共用碰撞场景。普通 `line` 仍检查整个护栏包围盒，`line(...,margin,'water')` 只在检查倒影时允许光线穿过 P−1 的三类开敞护栏。两片水面同时可见时，共用宿主的第二块反射目标。可用 `node tools/v7/main/water-entry-test.mjs --play --profile --loss` 检查 A、B 梯口、深池前后、排水前后及上下文恢复。新增商场水景需由宿主注册可见范围，保留现有 J 口的剔除测试。
 

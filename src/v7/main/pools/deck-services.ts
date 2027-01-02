@@ -1,5 +1,6 @@
 // 01, seen both from the service pocket below the board and at eye
 // height on the landing. None of these attachments needs a live update.
+import {overhang} from './overhang'
 import type {Kit,Surface} from '../../shared/kit'
 import {graphic,fill,type,line} from '../../../print'
 import {along,api,out,rng,screw,small,turned} from '../craft/shop'
@@ -98,7 +99,7 @@ export function highLight(b:Kit,z:number){
     // Rays cross the metal mullions at a grazing angle. A local −Z is
     // the outward normal here, while the P−1 X reflection happens later.
     f.light({x:0,y:0,z:-.08,w:w-.112,d:h-.106,color:0xe0eeff,circuit:8,power:2.58,
-      normal:[0,0,1],fixedSun:true,sunPower:4.44,sun:[sunDir[2],sunDir[1],-sunDir[0]],id:'01 eastern light'})
+      normal:[0,0,1],fixedSun:true,canopy:overhang,sunPower:4.44,sun:[sunDir[2],sunDir[1],-sunDir[0]],id:'01 eastern light'})
   })
 }
 

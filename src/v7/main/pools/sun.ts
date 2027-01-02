@@ -4,7 +4,7 @@ import { strainers03 } from './floor03'
 import { lifering } from './rescue'
 import { corner, depth, edge } from './rim'
 import type { Kit } from '../../shared/kit'
-import { waters } from './data'
+import { waters,sill03 } from './data'
 import { arch, black, deck, dull, lining, notice, overhead, paint,
   paintText, pi, sides, slab, solid, stairs, strip, surface, tile, trim, windowBay } from './construction'
 
@@ -26,13 +26,13 @@ function weep(b:Kit,x:number,h:number,key:number){
       }
     }
   })
-  b.print(x,1.05-h/2,17.128,.242,h,art,pi,{mat:'trace',color:0xf4f4ea,rough:.75})
+  b.print(x,sill03-h/2,17.128,.242,h,art,pi,{mat:'trace',color:0xf4f4ea,rough:.75})
 }
 
 function south(b:Kit){
   // One bay is solid for the ring. All sky rays pass the actual glazing.
   const x0=17.77,x1=34.15,w=x1-x0,n=3,m=.38,span=(w-(n-1)*m)/n
-  const panes=3,sill=1.05,head=4.02
+  const panes=3,sill=sill03,head=4.02
   for(const [l,r] of [[14.52,x0],[x1,37.4]])solid(b,(r+l)/2,2.15,17.28,r-l,4.3,.3,tile,'sun-return')
   solid(b,25.96,sill/2,17.28,w,sill,.3,tile,'sun-sill')
   solid(b,25.96,(4.3+head)/2,17.28,w,4.3-head,.3,tile,'sun-head')

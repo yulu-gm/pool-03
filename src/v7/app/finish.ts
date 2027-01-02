@@ -2,8 +2,10 @@ import {suspendedLight} from './scattering'
 import {localShadows,practicalUniforms} from './practical-shadow'
 import {directShadow,reflectedShadow} from './direct-shadow'
 import * as T from 'three'
+import {poolBed} from '../main/pools/column'
 import {poolGlaze} from '../main/pools/glaze'
 import {polished,fenestration,lensCover,poolGlass} from '../main/pools/light-finish'
+import {collectorFoil} from '../main/hotel/collector-optics'
 import {chipFloor,glazedPlinth,frostGlass} from '../main/hotel/mosaic'
 import {roomShell} from './room-shell'
 import {wallLamp} from '../../lampProfile'
@@ -185,6 +187,7 @@ float waterline(vec3 p){
   return -85.;
 }
 ${directShadow}
+${poolBed}
 ${reflectedShadow}
 ${localShadows}
 ${suspendedLight}
@@ -404,6 +407,14 @@ void main(){
       float travel=(${waters.sun.level}-p.y)/wet.y;
       entry+=wet*travel;
       spectrum*=exp(-vec3(${extinction03})*travel);
+      // Replace exclusively the coarse direct component on the horizontal
+      // bed. The folded field includes *both* occlusion legs. Leave the
+      // stair treads, which have a shorter submerged segment, unaltered.
+      if(returnBand>0.&&n.y>.999&&abs(p.y- (${waters.sun.bottom}))<.002){
+        float fine=ceramic03(p.xz);
+        energy=max(.04*energy,energy+spectrum*(fine-abs(beam)));
+        beam=fine;
+      }
     }
     float lost=eclipse(beam,entry);
     energy=max(energy*.04,energy-spectrum*lost);
@@ -683,14 +694,7 @@ void main(){
       vec2 film=q;
       float recess=toEdge;
       float pane=0.;
-      if(roof&&p.y>14.&&trim.x>17.){
-        // 188. Keep the two actual pitches and the centre datum of the roof.
-        vec2 rail=vec2(1.081,1.037);
-        vec2 cell=(p.xz-vec2(1.75,-7.35))/rail;
-        vec2 edge=abs(fract(cell+.5)-.5)*rail;
-        recess=min(edge.x,edge.y);
-        pane=hash(floor(cell)+113.)-.5;
-      }else if(!roof&&basin>.5&&basin<1.5&&p.z>17.22){
+      if(!roof&&basin>.5&&basin<1.5&&p.z>17.22){
         float panes=3.;
         float row=st.y>.657?1.:0.;
         float bar=abs(fract(st.x*panes+.5)-.5)*trim.x/panes;
@@ -700,7 +704,7 @@ void main(){
       float fogging=grime(film*.427)+.55*grime(film*vec2(3.8,.28))+.28*fibre;
       float gasket=1.-smoothstep(.023,.168,recess+.021*fogging);
       float haze=grime(V.xz*vec2(5.,10.)+V.y*4.1);
-      vec3 sunward=roof&&p.y>14.?vec3(.328,1.,.374):vec3(${sunDir.map(v=>v.toFixed(4))});
+      vec3 sunward=vec3(${sunDir.map(v=>v.toFixed(4))});
       if(roof&&basin==1.){
         // Prismatic rooflights of 02 and 08. The ribs are parallel to X.
         // Suppress the cross-section below Nyquist at shallow view angles.
@@ -713,6 +717,7 @@ void main(){
       if(northWing>.5)sunward=vec3(-.248,.344,-1.);
       else if(!roof&&basin<.5)sunward=abs(n.x)>.9?vec3(1.,.473,-.281):vec3(-.21,.486,-1.);
       ${stairOptics}
+      ${collectorFoil}
       float sun=pow(sat(dot(-V,normalize(sunward))),11.)*step(.01,-dot(n,sunward));
       vec3 sky=mix(vec3(1.013,1.002,.945),vec3(.571,.752,1.04),up);
       ${poolGlass}

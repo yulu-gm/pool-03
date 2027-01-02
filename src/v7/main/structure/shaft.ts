@@ -162,8 +162,10 @@ export function shaft(b:Kit){
   zWall(.434,33.94,38.022,low,-8.879)
   zWall(2.266,33.94,36.19,low,-8.879)
   xWall(36.134,2.322,3.028,low,-8.879)
-  flat(33.8,37.91,.49,3.14,-11.982)
-  flat(33.8,37.91,.49,3.14,-8.805,true)
+  // Give both slabs 28 mm of bearing on the north and east walls.
+  // Edge contact alone can expose the sky at the pipe-room header.
+  flat(33.8,37.938,.462,3.14,-11.982)
+  flat(33.8,37.938,.462,3.14,-8.805,true)
   // Shared landing and north tower above the training pool plate.
   flat(30.9,38.46,-2.76,3.14,-.413)
   flat(30.9,38.46,-2.76,3.14,7.196,true)
@@ -181,7 +183,13 @@ export function shaft(b:Kit){
   zWall(3.196,30.9,33.978,2.931,3.183,lining)
   zWall(3.196,38.022,38.572,2.931,3.183,lining)
   zWall(3.196,30.9,38.572,3.183,7.23,lining)
-  xWall(30.956,-2.76,3.14,-.339,-.258)
+  // C and D have a 258 mm apron. Beyond the last tread the west
+  // return meets the thinner 250 mm office slab. Step up the rebate
+  // here so a grazing view under the rail cannot reach the ramp roof.
+  xWall(30.956,-2.76,2.06,-.339,-.258)
+  // Bear 28 mm under the office slab. Edge contact at x=30.9 alone
+  // leaves single-pixel cracks between independently clipped faces.
+  b.box(30.942,-.2945,2.6,.14,.089,1.08,wall)
   xWall(30.956,-2.76,3.14,3.15,4.041)
   xWall(30.956,-2.76,.09,4.041,7.122)
   xWall(30.956,1.81,3.14,4.041,7.122)

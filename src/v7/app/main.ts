@@ -456,6 +456,14 @@ async function init(){
         for(const {u} of g.areas.active.values())u.boxRow.value=(enabled?1:-1)*Math.abs(u.boxRow.value+1)-1
       },
       floorSpec:(enabled:boolean)=>{for(const {u} of g.areas.active.values())u.slabRow.value=Math.abs(u.slabRow.value)*(enabled?1:-1)},
+      // Isolate stationary wall shadows from the moving specular return
+      // with the normal water material and operator shadow still active.
+      wallReturn:(enabled:boolean)=>{
+        const layer=g.areas.active.get('P−1')
+        if(!layer)throw Error('Pool not loaded')
+        const band=layer.u.returnBand
+        band.value=Math.abs(band.value)*(enabled?1:-1)
+      },
       // Read back the exact texture bound by the water pass. A control
       // frame switches only this material to the generic shallow pool.
       waterEntry(enabled=true,zone:'P−1'|'00'='P−1'){

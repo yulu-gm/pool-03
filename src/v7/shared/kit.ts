@@ -46,6 +46,8 @@ export type Source = {
   // Exterior mass beyond an aperture, in floor coordinates. Only the
   // directional disc is cut. XYZ of the lower and upper corners.
   sunBlock?:[number,number,number,number,number,number]
+  // Multi-part exterior slab. Independent of any submerged receiver.
+  canopy?:[number,number,number,number,number,number][]
   // Fixed tank in floor coordinates, independent of the aperture frame.
   throughWater?:{l:number;r:number;t:number;b:number;level:number;bottom:number;clear?:boolean}
   distribution?:'pleated'|'prism'|'strip'|'batwing'

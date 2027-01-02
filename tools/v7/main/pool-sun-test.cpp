@@ -51,6 +51,26 @@ int main(){
     assert(fabsf(clear.rgb.z-power*.755f*expf(-.113f*d))<.00003f);
     assert(fabsf(clearSky.z/clearSky.y-expf((.184f-.113f)*d))<.00005f);
     assert(clear.reserve==out.reserve);
+    // The same member must shadow the wet and dry sides of the
+    // interface. Above the glazing only the slab test applies.
+    const V roof=l.p+a*2.3f,pad={.49f,.49f,.49f};
+    const V across={0,a.z,-a.y},axis=across.norm();
+    const V side={a.y*axis.z-a.z*axis.y,a.z*axis.x-a.x*axis.z,a.x*axis.y-a.y*axis.x};
+    canopies={{{roof-pad,roof+pad}}};
+    auto bed=[&](){return bedSun(p,{&l},a,side,axis,.00465f,48,.17f,.83f,.0343f,.0482f);};
+    // At the oblique extremes some disk samples fall outside this
+    // 620 mm opening. Only its central ray has analytic full power.
+    float unblocked=bed();
+    assert(unblocked>0);
+    float centre=bedSun(p,{&l},a,side,axis,0,1,.17f,.83f,0,0);
+    assert(fabsf(centre-power)<.00003f);
+    l.circuit|=65536;lights[0]=l;;
+    assert(shine().reserve==0&&bed()==0);
+    assert(fabsf(sky().y/clearSky.y-.34f)<.0001f);
+    canopies[0][0]={V{-3,-6,-4},V{2,-5,1}};
+    assert(shine().reserve==clear.reserve&&bed()==unblocked);
+    assert(sky().sq()==clearSky.sq());
+    l.circuit&=~65536;
     l.circuit&=~16384;lights[0]=l;
     block(hit+a*2);
     assert(shine().reserve==0&&sky().sq()==0);
@@ -82,6 +102,12 @@ int main(){
     assert(back().returned==0);
     block(l.p+d*5,6);
     assert(back().returned==result.returned);
+    // A blocker in the *interior* acceleration structure beyond
+    // the pane is ignored. The explicitly registered overhang is not.
+    canopies={{{l.p+V{-11,-6,1},l.p+V{11,8,2}}}};
+    lights[0].circuit|=65536;
+    assert(back().returned==0);
+    lights[0].circuit&=~65536;
     lights[0].bottom=-1;
     assert(back().returned==0);
   }

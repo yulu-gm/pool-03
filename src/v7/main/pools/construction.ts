@@ -5,7 +5,8 @@ import { screw, small, turned } from '../craft/shop'
 import { inlay } from './inlay'
 import { soffit } from './vault'
 import type { Kit, Surface, XYZ } from '../../shared/kit'
-import { sunDir, drawdown, waters, type Tank } from './data'
+import {overhang} from './overhang'
+import { impactRail, sunDir, drawdown, waters, type Tank } from './data'
 
 export const pi=Math.PI, sides=[-1,1] as const
 export const tile:Surface={mat:'poolTile',color:0xcadbdc,rough:.36,scale:1.5}
@@ -277,6 +278,21 @@ export function windowBay(b:Kit,x:number,y:number,z:number,w:number,h:number,yaw
     const seal={...black,color:0x333b38}
     const metal={...dull,density:1}
     const hand=h>2.4
+    if(y-h*.5<.85&&direct){
+      // The 13 mm lower lite is fixed. A stainless bumper runs across
+      // it, bracketed to the jambs and the two intermediate uprights.
+      const yc=impactRail-y,end=w*.5-.022
+      const brushed={...metal,rough:.305,density:1}
+      f.rod(-end,yc,.168,end,yc,.168,.019,brushed,12)
+      f.block(0,yc,.168,2*end,.039,.039,'pool-bumper')
+      for(let i=0;i<=n;i++){
+        const x=i===0?-w/2+.03:i===n?w/2-.03:w*(i/n-.5)
+        const back=i===0||i===n?.0765:.1035
+        f.box(x,yc,back+.004,.034,.123,.008,metal)
+        f.rod(x,yc,back+.008,x,yc,.16,.012,metal,9)
+        for(const s of sides)screw(f,x,yc+.042*s,back+.008,.0049,metal)
+      }
+    }
     for(const side of sides){
       f.box(side*(w/2-.03),0,0,.06,h,.153,finish)
       f.box(0,side*(h/2-.028),0,w-.12,.056,.153,finish)
@@ -334,7 +350,7 @@ export function windowBay(b:Kit,x:number,y:number,z:number,w:number,h:number,yaw
       for(const s of sides)screw(f,u+s*.029,top-.005,.0825,.0044,metal)
     }
     f.light({x:0,y:0,z:-.08,w:w-.118,d:h-.106,color:0xe0eeff,circuit:8,power,
-      normal:[0,0,1],fixedSun:true,throughWater,sunPower:throughWater?6.13:direct?4.67:undefined,
+      normal:[0,0,1],fixedSun:true,canopy:direct?overhang:undefined,throughWater,sunPower:throughWater?6.13:direct?4.67:undefined,
       sun:direct?[-sunDir[0],sunDir[1],-sunDir[2]]:undefined,id})
   })
 }

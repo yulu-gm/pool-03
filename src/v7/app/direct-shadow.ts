@@ -37,6 +37,32 @@ float waveEclipse(float beam,vec3 hit,float distance,float elevation){
   // component is foreshortened by the sine of the solar elevation.
   float sigma=.063*distance/${(halfShadow*2).toFixed(3)};
   float across=max(.002,sigma*elevation);
+  // At a low incidence the mirror point shifts several metres across
+  // the pool. Integrate nine elevation slices of the same uniform disk
+  // of slopes as reflectedSun(). Test the blocker at each displaced
+  // point's actual depth. The flat-water test lets the operator cast a
+  // shadow from behind the mirror point, especially near the sill.
+  if(elevation<.19){
+    if(abs(shadow.x-.5)>.5+2.*across||shadow.y<-.02-2.*sigma)return 0.;
+    float cover=0.,integral=0.;
+    for(int j=-4;j<=4;j++){
+      float v=float(j)*(4./9.);
+      float chord=sqrt(1.-v*v*.25);
+      float down=elevation+v*.063;
+      if(down<=.025)continue;
+      float ratio=elevation/down;
+      float dy=v*sigma*ratio;
+      // Shadow camera spans 2.75 m across and 4.4 m front to back.
+      float z=shadow.z+dy*(0.625/elevation);
+      float slope=.5*(elevation+down);
+      float weight=chord*(slope/down)*(.0204+.9796*pow(1.-slope,5.));
+      float width=2.76*across*ratio*(1.155*chord)*slope/elevation;
+      float lod=log2(max(1.,width*float(textureSize(tBanks,0).x)));
+      cover+=weight*disc(shadow.xy+vec2(0.,dy),z,lod);
+      integral+=weight;
+    }
+    return beam*cover/max(.001,integral);
+  }
   vec2 dv=vec2(.0,.64*sigma);
   if(abs(shadow.x-.5)>.5+across||abs(shadow.y-.5)>.51+2.*sigma||shadow.z<.196)return 0.;
   float lod=log2(max(1.,2.76*across*float(textureSize(tBanks,0).x)));

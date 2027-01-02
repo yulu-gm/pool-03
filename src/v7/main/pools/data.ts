@@ -1,8 +1,10 @@
 import type { XYZ } from '../../shared/kit'
 
+// The two low sashes light the 03 bed and the drained 25 m lane.
+export const sill03=.752,sill25=.514,impactRail=1.043
 // 03 opening directions in the local (reflected-X) floor. The three
 // extinction coefficients are also used by the offline water transport.
-export const sunDir:XYZ=[.708,.207,1]
+export const sunDir:XYZ=[.711,.168,1]
 // In the horizontal rooflights, linear prisms run along the X bars.
 // Apply Snell at the plane face and the angled lower face. Preserve the
 // X tangent and reduce delivered power when a grazing sun is turned down.

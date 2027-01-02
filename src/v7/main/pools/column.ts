@@ -2,20 +2,35 @@ import {waters,sunDir,extinction03} from './data'
 
 const {l,r,t,b}=waters.sun
 const fixed=(x:number)=>x.toFixed(5)
+// Both the ray crossing at the surface and the projected light on
+// the floor use the same folded strip with independent gutters.
+export const projectedPool=/* glsl */`
+vec4 sample03(vec2 uv){
+  vec2 q=uv*vec2(510.,320.);
+  float band=min(3.,floor(q.y/80.));
+  q+=vec2(512.,-80.)*band+1.;
+  vec2 size=vec2(textureSize(tLight,0));
+  return textureLod(tLight,vec2(.0,1.-returnBand)+q/size,0.);
+}
+`
+export const poolBed=/* glsl */`
+${projectedPool}
+float ceramic03(vec2 metre){
+  vec2 uv=(metre-vec2(${fixed(l)},${fixed(t)}))/vec2(${fixed(r-l)},${fixed(b-t)});
+  return max(.0,(255.*sample03(clamp(uv,.0,1.)).a-1.)/254.);
+}
+`
 // A static flat-water entry field sampled along the moving transmitted ray.
 // The affine map includes the reflected X axis of P−1. The vertical part
 // of the submerged solar direction comes from Snell, never the air angle.
 export const poolRadiance=/* glsl */`
+${projectedPool}
 const vec3 sun03=normalize(vec3(${sunDir.map(fixed)})*vec3(-1.,1.,1.));
 const vec3 sigma03=vec3(${extinction03});
 vec2 aperture03(vec2 metre,vec2 surfacePoint,vec3 world){
   vec2 uv=(metre-vec2(${fixed(l)},${fixed(t)}))/vec2(${fixed(r-l)},${fixed(b-t)});
   if(min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y))<.0)return vec2(0.);
-  vec2 q=uv*vec2(510.,320.);
-  float band=min(3.,floor(q.y/80.));
-  q+=vec2(512.,-80.)*band+1.;
-  vec2 size=vec2(textureSize(tLight,0));
-  vec2 rays=textureLod(tLight,vec2(.0,1.-returnBand)+q/size,0.).gb;
+  vec2 rays=sample03(uv).gb;
   // The operator can intercept the path from pane to water. The
   // projected diffuse sky in blue is deliberately unaffected.
   vec2 offset=(metre-surfacePoint)*vec2(-1.,1.);

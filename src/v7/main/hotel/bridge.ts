@@ -1,6 +1,7 @@
 import type { Kit } from '../../shared/kit'
 import { api as a, side, pi, paint, small, label, screw, out, round } from '../craft/shop'
 import { bronze, gold, pendant } from './lamps'
+import {eastBank} from './collector'
 import {eastSash,gallerySteel} from './gallery-glass'
 
 export const bridgeHeight=6.57
@@ -93,8 +94,8 @@ function sideLights(b:Kit){
     k.block(0,H/2,0,16.1,H,.30,'bridge-east')
     eastSash(k)
   })
-  b.light({x:7.787,y:4.501,z:0,w:15.5,d:2.79,normal:[-1,0,0],fixedSun:true,sun:[1,.268,-.327],
-    power:7.29,circuit:8,color:0xc6e3ff,id:'07 east glass'})
+  b.light({x:7.787,y:4.501,z:0,w:15.5,d:2.79,normal:[-1,0,0],fixedSun:true,sun:eastBank.aim,sunPower:eastBank.power,
+    power:5.88,circuit:8,color:0xc6e3ff,id:'07 east glass'})
 }
 // The fixed sash looks across the linen shelves into 05. The warm
 // inspection light and the rubbed brass facing distinguish this end of

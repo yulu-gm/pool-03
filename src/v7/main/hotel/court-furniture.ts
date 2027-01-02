@@ -37,7 +37,7 @@ const opal=graphic('188-opaline',63,122,(g,w,h)=>{
   const random=rng(17335)
   for(let i=0;i<178;i++)fill(g,'rgba(122,98,63,.086)',w*random(),h*random()**2,.91,1.35)
 })
-const glass:Surface={mat:'led',color:0xffebc7,emit:.3125,mark:opal,scatter:true}
+const glass:Surface={mat:'led',color:0xefdbb6,emit:.3125,mark:opal,scatter:true}
 const globe:[number,number][]=Array.from({length:15},(_,i)=>{
   const a=-1.111+(pi/2+1.111)*i/14
   return [.157*Math.cos(a),.157*Math.sin(a)]
@@ -65,7 +65,7 @@ export function lampPost(b:Kit,x:number,z:number){
     turned(k,[0,1.889,0],globe,glass,24)
     k.cyl(0,1.889,0,.16,.012,small(band),24)
     for(const s of side)k.box(.159*s,1.889,0,.006,.019,.025,small(shoe))
-    k.light({x:0,y:1.883,z:0,w:.224,d:.224,color:0xffdb93,power:.054})
+    k.light({x:0,y:1.883,z:0,w:.224,d:.224,color:0xffdb93,power:.0464})
   })
 }
 

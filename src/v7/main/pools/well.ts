@@ -2,7 +2,7 @@ import { graphic } from '../../../print'
 import type { Kit, Surface } from '../../shared/kit'
 import { dryBed } from './retired'
 import {wellPrints} from './trail'
-import { waters,prismRay,skylightPower,drawArch } from './data'
+import { waters,sill25,prismRay,skylightPower,drawArch } from './data'
 import { arch, black, coping, dull, glass, guard, lining, notice, orange, overhead,
   paint, paintText, pi, sides, sky, slab, solid, stairs, steel, strip, surface, tile, trim, up, windowBay } from './construction'
 import { lifering } from './rescue'
@@ -205,11 +205,11 @@ export function training(b:Kit){
       const v=x+p/2
       // The two lower borrowed lights are fixed. Leave a tiled transom
       // under the original continuous line of steel-framed clerestories.
-      const lower=i===3||i===4,sill=lower?1.12:2.498
+      const lower=i===3||i===4,sill=lower?sill25:2.498
       solid(b,v,sill*.5,17.28,p-.604,sill,.30,tile,'25-sill')
       if(lower){
         solid(b,v,2.4445,17.28,p-.604,.107,.30,tile,'25-transom')
-        windowBay(b,v,1.7555,17.28,p-.604,1.271,pi,3,'25 borrowed light',1.197,true)
+        windowBay(b,v,(2.391+sill)/2,17.28,p-.604,2.391-sill,pi,3,'25 borrowed light',1.197,true)
       }
       windowBay(b,v,3.241,17.28,p-.604,1.486,pi,3,'25 clerestory',1.747,true)
       for(const z of [-1.418,7.11,15.631]){

@@ -177,6 +177,15 @@ function* plan(s:Survey):Generator<void,Charts>{
       if(!(l.fixedSun&&l.sun&&l.transfer&&l.sunPower!==undefined&&l.power===0))throw Error('A tinted beam needs a pure directional transfer source')
       hash(34878)
     }
+    if(l.canopy){
+      if(!l.fixedSun||!l.sun||l.sunBlock||!l.canopy.length||l.canopy.length>256)throw Error('Invalid light well')
+      hash(65536);hash(l.canopy.length)
+      for(const box of l.canopy){
+        if(box.length!==6||!box.every(Number.isFinite)||[0,1,2].some(i=>box[i+3]<=box[i]))
+          throw Error('Invalid slab at aperture')
+        for(const value of box)hash(value)
+      }
+    }
     if(l.sunBlock){
       const box=l.sunBlock
       if(!l.sun||l.throughWater||l.distribution==='pleated'||l.tintedSun||box.length!==6||

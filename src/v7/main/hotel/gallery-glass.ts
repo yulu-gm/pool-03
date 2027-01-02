@@ -1,4 +1,5 @@
 import type {Kit,Surface,XYZ} from '../../shared/kit'
+import {eastChannels} from './collector'
 import {graphic,fill,line} from '../../../print'
 import {api as a,side,paint,rng,pi,small,round} from '../craft/shop'
 
@@ -79,10 +80,11 @@ export function eastSash(k:Kit){
           p.box(u,h,.106,1.395,.035,.021,stop)
         }
         p.group(.728*d,0,0,0,m=>{
+          eastChannels(m,d)
           const tint=(j===-1&&d>0)||(j===2&&d<0)?0xd7e2e2:0xe3eefb
           for(const [low,high,emit] of [[3.086,3.879,2.33],[3.879,5.123,2.69],[5.123,5.916,2.86]]){
             const y=(low+high)/2,h=high-low,wired=low<3.8
-            m.box(d*.01,y,-.119,1.476,h,.032,{mat:'sky',color:tint,emit,circuit:8,mark:wired?wire:undefined})
+            m.box(d*.01,y,-.119,1.476,h,.032,{mat:'sky',color:tint,emit:emit*.793,scatter:true,circuit:8,mark:wired?wire:undefined})
             if(low>5)continue
             const a=wired?3.189:3.913,b=high-.034
             m.box(0,(a+b)/2,.052,1.395,b-a+.006,.009,face)

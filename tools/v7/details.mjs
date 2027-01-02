@@ -1,6 +1,13 @@
 // Player-accessible detail shots. Feet use local Y, zoom is the camera control,
 // and trip counts ticks after pressing the car switch.
 export const details=[
+  {name:"sash03",floor:"P−1",q:[25.02,1.587,16.157,26.6,1.116,17.17]},
+  {name:"sash25",floor:"P−1",q:[-18.025,1.58,15.502,-19.61,1.37,17.13,0,{"drain":1}]},
+  {name:"dry03",floor:"P−1",q:[16.64,1.58,15.52,14.52,1.26,15.52]},
+  {name:"visitors",floor:"L0",q:[-9.21,1.603,0.774,-9.256,1.107,-0.244]},
+  {name:"tether",floor:"L0",q:[-8.646,1.54,0.68,-9.058,1.119,-0.134]},
+  {name:"axis188",floor:"H+2",q:[-1.952508,1.58,-13.743564,2.2905,14.516,-8.9055]},
+  {name:"axis07",floor:"H+2",q:[20.5,3.98,-6.07,26.687,5.638116,-8.093149,2.4]},
   {name:"drapeRing",floor:"N+1",q:[1.924,1.693,-9.601,2.779,2.027,-9.874]},
   {name:"drapeHem",floor:"N+1",q:[-0.001,0.928,-8.641,-0.602,0.403,-9.27]},
   {name:"drapePleats",floor:"N+1",q:[0.211,1.537,-10.151,-0.602,1.532,-9.442]},

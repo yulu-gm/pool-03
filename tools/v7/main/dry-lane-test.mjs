@@ -248,9 +248,11 @@ try{
       const s=a.draw('clean')
       const areas={centre:[478,325,644,541]}
       if(name==='lane'){
-        // Same depth, same white porcelain. The old shade patch is now
-        // inside the second pane's beam. Stay clear of the lane stripe.
-        areas.sun=[395,751,482,787]
+        // In the common building sun the old point is behind the coping.
+        // Keep it as an independent shadow sample. The same-depth
+        // return through the third lite projects 294 pixels to its right.
+        areas.coping=[395,751,482,787]
+        areas.sun=[689,751,776,787]
         areas.shade=[58,751,144,787]
       }
       const {ev,peak,dark,patch,hdr}=inspectLight(areas)
@@ -263,6 +265,8 @@ try{
       if(name==='open25')assert.equal(sample.shading,'P−1 water '+(f.oy+waters.well.level-drawdown).toFixed(3))
       if(name==='lane'){
         report.sunContrast=sample.patch.sun.mid/sample.patch.shade.mid
+        report.copingContrast=sample.patch.sun.mid/sample.patch.coping.mid
+        assert(report.copingContrast>1.7&&report.copingContrast<9,'daylight / coping shadow '+report.copingContrast)
         assert(report.sunContrast>1.7&&report.sunContrast<9,'borrowed light ratio '+report.sunContrast)
       }
     }

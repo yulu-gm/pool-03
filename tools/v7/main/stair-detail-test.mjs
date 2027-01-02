@@ -106,6 +106,20 @@ function inspectStairs(data){
    }
    if(lo<hi)return [lo,hi]
  }
+ // From C looking west under the handrail, the last 1.08 m of the
+ // return used to look straight through to the garage roof. Sweep its
+ // full bearing, including both sides of the change in slab thickness.
+ const curb=bounds.filter(o=>o.p.kind==='box'&&['paint','concrete','grout'].includes(o.p.mat.mat)&&
+   o.box.min.y<-.25&&o.box.max.y<0&&o.box.max.x>30.9&&o.box.min.x<31.012)
+ // The thin end of the curb must also bear under the office floor.
+ for(const x of [30.8721,30.8999,30.9001,30.956,31.0119])for(let i=0;i<590;i++){
+   const z=-2.755+i*.01,slab=z<2.06?-.258:-.25
+   if(x<30.9&&z<2.06)continue
+   const spans=curb.map(o=>planes(x,z,o)).filter(Boolean).sort((a,b)=>a[0]-b[0])
+   let y=-.339
+   for(const [lo,hi] of spans)if(lo<=y+1e-6)y=Math.max(y,hi)
+   assert(Math.abs(y-slab)<1e-6,'C/D west edge gap or overlap '+[x,z,y,slab])
+ }
  const rods=parts.filter(o=>o.p.kind==='cyl'&&Math.abs(o.size.x-.018)<.00001)
  const lights=data.lights.filter(l=>!l.transfer&&l.id?.startsWith('flight:'))
  const windows=data.lights.filter(l=>l.id?.startsWith('daylight:'))

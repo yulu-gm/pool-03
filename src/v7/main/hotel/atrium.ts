@@ -1,6 +1,7 @@
 import type { Kit, Surface } from '../../shared/kit'
 import { api as a, pi, side, paint, label, screw, rng } from '../craft/shop'
 import { bronze } from './lamps'
+import {lantern,roofBank} from './collector'
 import { courtNumber } from './number188'
 import { bench, lampPost } from './court-furniture'
 import { planter } from './garden'
@@ -61,10 +62,10 @@ function skylight(b:Kit){
   const dx=1.081,dz=1.037,rx=5*dx,rz=5*dz,Z=-dz
   const ex=rx+.0315,ez=rz+.031
   const eaves={...paint('enamel',0xb0b1a4,.63),density:5}
-  b.box(0,y+.121,0,19.26,.088,16.48,{mat:'sky',color:0xe3edf7,emit:4.47,circuit:8})
+  lantern(b,y,Z,rx,rz)
   b.box(0,y+.039,Z,rx*2,.021,rz*2,clear)
-  b.light({x:0,y:y+.066,z:Z,w:2*rx,d:2*rz,normal:[0,-1,0],fixedSun:true,sun:[.328,1,.374],
-    color:0xf1f4ff,power:17.9,circuit:8,id:'188 skylight'})
+  b.light({x:0,y:y+.066,z:Z,w:2*rx,d:2*rz,normal:[0,-1,0],fixedSun:true,sun:roofBank.aim,sunPower:roofBank.power,
+    color:0xf1f4ff,power:14.97,circuit:8,id:'188 skylight'})
   for(const s of side){
     b.box(9.014*s,y-.035,0,.721,.273,16.05,sill)
     b.box(0,y-.035,s*7.629,17.307,.273,.716,sill)
