@@ -90,14 +90,15 @@ function bedside(k:Kit,index:number){
 }
 function counter(k:Kit,admission:boolean){
   station(k,admission)
+  const front=admission?pale:{...pale,faceDensity:{4:54}}
   k.block(0,.535,0,4.246,1.07,.937,'medical-station')
   k.box(0,.052,0,4.11,.104,.711,a.rim)
   k.box(0,.549,0,4.21,.908,.84,mint)
   k.box(0,1.041,0,4.23,.069,.91,{...round(a.formica,.007),contact:admission?138:55})
-  k.box(0,1.186,-.405,4.227,.223,.034,pale)
+  k.box(0,1.186,-.405,4.227,.223,.034,front)
   for(let i=0;i<6;i++){
     const X=(i-2.5)*.699
-    k.box(X,.562,.429,.667,.863,.023,pale)
+    k.box(X,.562,.429,.667,.863,.023,front)
     bail(k,X,.897,.442,.166)
     k.box(X,.712,.441,.183,.059,.007,a.iron)
     k.print(X,.712,.445,.162,.044,label(['BANDAGES','FORMS','TOWELS','COLD PACKS','SHEETS','SUPPLIES'][i],'','#d1ceb9','#334136',99,32))

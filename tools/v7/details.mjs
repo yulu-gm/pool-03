@@ -1,6 +1,11 @@
 // Player-accessible detail shots. Feet use local Y, zoom is the camera control,
 // and trip counts ticks after pressing the car switch.
 export const details=[
+  {name:"landingA",floor:"L0",connector:"A",q:[-39.1,-3.87,-7.17,-37.38,-3.93,-7.19,-5.45]},
+  {name:"landingB",floor:"P−1",connector:"B",q:[21.28,7.03,-2.18,21.29,6.65,-.13,5.45]},
+  {name:"deck02",floor:"P−1",q:[4.387,1.58,-7.36,4.21,-0.221,-3.118]},
+  {name:"deck2d",floor:"P−1",q:[4.387,1.58,-7.36,4.21,-0.221,-3.118,0,{"drain":1}]},
+  {name:"wardDetail",floor:"N+1",q:[3.971,1.61,-8.705,6.975,1.71,-10.49]},
   {name:"sunCatchD",floor:"L0",q:[34.95,2.8341666666666665,-1.75,34.39,4.07,-2.81,1.2541666666666667,{"l0C":1,"l0Key":1,"l0Fuse":1,"copy":1,"power":1,"paper":1,"record":1,"tape":1}]},
   {name:"trackC",floor:"L0",q:[34.96,1.58,4.713,34.105,0.92,5.41,0,{"l0C":1,"l0Key":1,"l0Fuse":1,"copy":1,"power":1,"paper":1,"record":1,"tape":1}]},
   {"name":"shadeDesk","floor":"L0","q":[6.36,1.56,1.221,7.73,0.014,1.221]},

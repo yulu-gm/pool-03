@@ -18,12 +18,16 @@ export async function physics(){
   const zones=new Map<Zone,Registration>()
   const glazing=new Set<number>()
   const opaque=(body:R.Collider)=>!glazing.has(body.handle)
+  // Guard tubes are drawn separately. Their continuous collision envelope
+  // must not hide the water seen through the openings below the rails.
+  const guards=new Set<number>()
+  const waterScreen=(body:R.Collider)=>opaque(body)&&!guards.has(body.handle)
   let dirty=false,short=false
   const bodyHeight=()=>short?1.12:1.746
   function remove(id:Zone){
     const data=zones.get(id)
     if(!data)return
-    for(const col of data.bodies){glazing.delete(col.handle);scene.removeCollider(col,false)}
+    for(const col of data.bodies){glazing.delete(col.handle);guards.delete(col.handle);scene.removeCollider(col,false)}
     zones.delete(id);dirty=true
   }
   function add(id:Zone,data:Geometry){
@@ -39,6 +43,7 @@ export async function physics(){
       const body=scene.createCollider(R.ColliderDesc.cuboid(.5*v.w,.5*v.h,.5*v.d).setTranslation(v.x,v.y,v.z).setRotation(turn(v.yaw)))
       record.bodies.push(body)
       if(b.id==='transom:glass')glazing.add(body.handle)
+      if(id==='P−1'&&(b.id==='balustrade'||b.id==='stair-rail'||b.id==='01-additional-rail'))guards.add(body.handle)
       if(b.joint>=0)record.moving.push({b,body,value:NaN,level:NaN})
       else record.boxes.push(v)
     }
@@ -131,12 +136,12 @@ export async function physics(){
       p.x+=v.x;p.y+=v.y;p.z+=v.z
     }
   }
-  function line(x:number,y:number,z:number,u:number,v:number,t:number,endMargin=.02,optical=false){
+  function line(x:number,y:number,z:number,u:number,v:number,t:number,endMargin=.02,optical:boolean|'water'=false){
     flush()
     const len=Math.hypot(u-x,v-y,t-z)
     if(len<=endMargin)return true
     const ray=new R.Ray({x,y,z},{x:(u-x)/len,y:(v-y)/len,z:(t-z)/len})
-    return !scene.castRay(ray,len-endMargin,true,undefined,undefined,feet,undefined,optical?opaque:undefined)
+    return !scene.castRay(ray,len-endMargin,true,undefined,undefined,feet,undefined,optical==='water'?waterScreen:optical?opaque:undefined)
   }
   return {move,swim,fits,support,add,remove,sync,line,canStand,posture,zones,get crouched(){return short},
     get count(){return scene.colliders.len()-1},dispose(){zones.clear();scene.free()}}

@@ -16,13 +16,15 @@ export { prepare, clear } from './pools/effigy'
 export const build=staged(function*(b:Kit){
   const doors=['sunwell','sunlock','deckwell','lanecolumns','columnsdeck','columnsabyss']
   const heights={deck:5.45,abyss:11.35}
+  // Allocate the detailed charts to the occupied side of the shell.
+  const ceiling={...overhead,faceDensity:{2:1}}
   shell(b,'P−1',{
     skipFloors:['sun','well','lane','abyss','lock'],omitWall:['welllane'],
     omitExterior:['sun:S','lane:S','columns:W','deck:E','abyss:N'],
     customDoors:doors,heights,
     walls:{sun:tile,lock:tile,well:tile,lane:tile,columns:tile,deck:tile,abyss:{...tile,density:6,scale:2}},
-    floors:{columns:lining,deck},
-    ceilings:{sun:overhead,lock:overhead,lane:overhead,columns:overhead,deck:overhead,abyss:{...overhead,density:5}}
+    floors:{columns:{...lining,faceDensity:{3:1}},deck:{...deck,faceDensity:{3:1}}},
+    ceilings:{sun:ceiling,lock:ceiling,lane:ceiling,columns:ceiling,deck:ceiling,abyss:{...ceiling,density:5}}
   })
   const placed=new Set<string>()
   for(const room of [rooms.sun,rooms.well,rooms.columns]){

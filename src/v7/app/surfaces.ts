@@ -3,11 +3,11 @@ import {waveOptics} from './ripple'
 import {moonWater} from '../main/moon/path'
 import {ray as moonRay} from '../main/moon/night'
 import {basinHeight,moonBasin} from '../main/moon/apertures'
-import {seenWater} from './water-sight'
+import {seenWater,spill,waterRange} from './water-sight'
 import {seesWall} from '../main/hotel/return'
 import {poolRadiance} from '../main/pools/column'
 import {directShadow} from './direct-shadow'
-import {waters,type Tank} from '../main/pools/data'
+import {waters,drawdown,type Tank} from '../main/pools/data'
 import {bankProfile} from '../main/pools/banks'
 import {fileLeak} from '../main/continuity'
 import {frame,rooms,type Zone} from '../shared/world'
@@ -18,6 +18,8 @@ varying vec2 floorPoint;
 varying vec4 reflection;
 attribute vec4 edge;
 uniform float poolOrigin;
+uniform vec2 returnLevels;
+varying vec2 panels;
 varying float column;
 uniform mat4 reflectPV,seaPV;
 varying float ocean;
@@ -36,23 +38,27 @@ void main(){
       column=p.y-(poolOrigin+${waters.well.bottom});
   }
   ocean=step(2048.,edge.z);
-  reflection=(ocean>.5?seaPV:reflectPV)*vec4(p,1.);
+  // Identify the panel in its rest pose. The moving 02 mesh may be
+  // level with 03 for one tick during a drawdown.
+  panels=1.-step(vec2(.0015),abs(returnLevels-position.y));
+  reflection=(ocean>.5||panels.y>.5?seaPV:reflectPV)*vec4(p,1.);
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`
 const fragment=/* glsl */`
 varying float column;
 varying vec2 floorPoint;
-uniform sampler2D tReturnDepth;
-uniform vec4 returnDepth;
-uniform mat4 waterEdges;
-uniform float returnGuard;
-uniform mat4 reflectPV;
+varying vec2 panels;
+uniform sampler2D tReturnDepth,tOtherDepth;
+uniform vec4 returnDepth,otherDepth;
+uniform mat4 waterEdges,otherEdges;
+uniform float returnGuard,otherGuard;
+uniform mat4 reflectPV,seaPV;
 uniform sampler2D tClear,tZ,tReflection,tWave,tFlow,tSea;
 uniform float seaActive;
 uniform mat4 sunPV;
 uniform sampler2D tLight,tBanks;
 uniform float solar,returnBand;
-uniform float time,under,reflectY,reflective,night,clay;
+uniform float time,under,reflective,night,clay;
 uniform vec4 ripple;
 uniform vec2 invSize,lens;
 uniform vec4 leak;
@@ -62,7 +68,7 @@ varying float ocean;
 float depth(float v){return 4.032/(126.-v*125.968);}
 float sat(float x){return clamp(x,0.,1.);}
 vec4 sampleReflection(vec2 uv){
-  return ocean>.5?texture2D(tSea,uv):texture2D(tReflection,uv);
+  return ocean>.5||panels.y>.5?texture2D(tSea,uv):texture2D(tReflection,uv);
 }
 ${directShadow}
 ${poolRadiance}
@@ -100,7 +106,7 @@ void main(){
   vec2 screen=gl_FragCoord.xy*invSize;
   vec3 toEye=cameraPosition-p;float dist=length(toEye);
   vec3 V=toEye/dist;
-  float zone=1.-step(.0015,abs(p.y-reflectY));
+  float zone=panels.x+panels.y;
   bool sheet=leak.w>.5;
   vec2 slope;
   if(sheet){
@@ -189,29 +195,36 @@ void main(){
   else if(reflective>.5&&zone>.0&&reflection.w>.001){
     // Solve the new mirror coordinate relative to the same point on the
     // surface. As a ladder reaches the meniscus its apparent throw → 0.
-    vec4 wall=waterEdges*vec4(uv,1.,0.);
+    bool other=panels.y>.5;
+    mat4 edges=other?otherEdges:waterEdges;
+    float guard=other?otherGuard:returnGuard;
+    vec4 wall=edges*vec4(uv,1.,0.);
     float proximity=min(min(wall.x,wall.y),min(wall.z,wall.w));
-    float zR=texture2D(tReturnDepth,uv).r;
-    float inverseZ=dot(returnDepth,vec4(2.*vec3(uv,zR)-1.,1.));
+    float zR=other?texture2D(tOtherDepth,uv).r:texture2D(tReturnDepth,uv).r;
+    float inverseZ=dot(other?otherDepth:returnDepth,vec4(2.*vec3(uv,zR)-1.,1.));
     float span=sat(1.-reflection.w*max(0.,inverseZ));
-    vec4 outgoing=reflectPV*vec4(reflect(-V,N),0.);
+    vec4 outgoing=(other?seaPV:reflectPV)*vec4(reflect(-V,N),0.);
     vec4 hit=mix(reflection,outgoing*dist,span);
     vec2 ray=.5+.5*hit.xy/max(hit.w,.001)-uv;
     float limit=min(.08,.81*w);
     // A sample seen under the coping can borrow light from an unrelated
     // room. Intersect the ray with all four projected basin half-planes.
-    vec4 edgeStep=waterEdges*vec4(ray,0.,0.);
-    vec4 amount=(wall-returnGuard)/max(-edgeStep,vec4(.000001));
+    vec4 edgeStep=edges*vec4(ray,0.,0.);
+    vec4 amount=(wall-guard)/max(-edgeStep,vec4(.000001));
     float stepLimit=min(min(amount.x,amount.y),min(amount.z,amount.w));
     offset=ray*max(0.,min(stepLimit,limit/max(.00001,max(length(ray),limit))));
     // No nonzero texture weight may reach through a slab edge, even
     // when the nearest texel centre almost coincides with the sample.
-    zone*=smoothstep(returnGuard,1.388*returnGuard,proximity);
+    zone*=smoothstep(guard,1.388*guard,proximity);
   }
   vec3 env=mix(vec3(.118,.185,.193),vec3(.003,.007,.014),night);
   // A bent ray near the lip may hit the clipped side of the oblique
   // camera. Use coverage to shorten the bend before sampling empty pixels.
   vec4 tap=sampleReflection(clamp(uv+offset,.001,.999));
+  // At the edge of the archive film, the return is the wet skirting
+  // in contact with the vinyl. A sky-coloured fallback makes a cyan
+  // line under the walls and the compression strip of the B threshold.
+  if(sheet)env=transmission*.47;
   if(under>.5)env=vec3(.011,.060,.079);
   vec3 mirrored=tap.rgb;
   if(tap.a<.999){
@@ -269,7 +282,8 @@ export function waterShader(zone:Zone,light:Record<string,T.IUniform>){
     waterEdges:{value:new T.Matrix4()},returnGuard:{value:.002},tReturnDepth:{value:null},returnDepth:{value:new T.Vector4()},
     poolOrigin:{value:zone==='P−1'?frame(zone).oy:-99},tClear:{value:null},tZ:{value:null},tReflection:{value:null},tWave:{value:null},tFlow:{value:null},reflectPV:{value:new T.Matrix4()},
     seaPV:{value:new T.Matrix4()},seaActive:{value:0},tSea:{value:null},
-    reflectY:{value:0},reflective:{value:0},time:{value:0},ripple:{value:new T.Vector4()},night:{value:0},under:{value:0},
+    otherEdges:{value:new T.Matrix4()},otherGuard:{value:.002},tOtherDepth:{value:null},otherDepth:{value:new T.Vector4()},
+    returnLevels:{value:new T.Vector2()},reflective:{value:0},time:{value:0},ripple:{value:new T.Vector4()},night:{value:0},under:{value:0},
     lens:{value:new T.Vector2()},invSize:{value:new T.Vector2()},clay:{value:0},
     leak:{value:new T.Vector4(x,z,fileLeak.interval,+(zone==='L0'))}
   }
@@ -277,25 +291,29 @@ export function waterShader(zone:Zone,light:Record<string,T.IUniform>){
 }
 const forward=new T.Vector3(0,0,1),up=new T.Vector3(0,1,0),back=new T.Vector3(0,0,-1)
 const desk=frame('L0'),west=frame('P−1'),hotel=frame('H+2'),moon=frame('00')
-const faces=Object.entries(waters)
+const faces=Object.keys(waters) as Tank[]
 const frustum=new T.Frustum(),vp=new T.Matrix4(),bounds=new T.Box3(),ll=new T.Vector3(),ur=new T.Vector3()
 function inView(a:number[],b:number[]){
   ll.fromArray(a);ur.fromArray(b);bounds.makeEmpty();bounds.expandByPoint(ll);bounds.expandByPoint(ur)
   return frustum.intersectsBox(bounds)
 }
-// One oblique reflected camera, selected by aperture, line of sight and plane.
-// Never render underwater reflections from a neighbour's surface height.
-export function planeFor(g:Game,cam:T.PerspectiveCamera){
+export type ReturnPlane={n:T.Vector3;h:number;zone:Zone;mirror:boolean;anchor?:Tank}
+type Plane=ReturnPlane&{second?:ReturnPlane}
+// Each landing is resident before the walk controller transfers floors.
+// Inspect only rays into that floor, using the lens in its own frame.
+export function planeFor(g:Game,cam:T.PerspectiveCamera):Plane|undefined{
   const eye=cam.position
   frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
-  if(g.floor==='L0'&&(g.room==='wet'||g.room==='B'||g.room==='copy'&&g.motion.copywet>.083)){
+  const passing=g.tag==='A'||g.tag==='B'
+  if(g.tag==='B'&&g.areas.active.get('L0')?.root.visible&&seenWater(g,eye,frustum,'wet',spill,spill.level))
+    return {n:up,h:desk.oy+spill.level,zone:'L0',mirror:false}
+  if(g.floor==='L0'&&(g.room==='wet'||g.room==='copy'&&g.motion.copywet>.083)){
     const w=rooms.wet,h=fileLeak.level
     if(!inView(desk.world(w.l,h-.009,w.t),desk.world(w.right,h+.009,w.b)))return
-    // Looking through the open movable stacks from 07, or descending the
-    // first flight, tests the actual aperture, not the neighbouring room ID.
+    // Looking through the open movable stacks from 07 tests the actual aperture.
     if(g.room!=='wet'&&![[-19.14,-9.6],[-21.3,-15.23],[-23,-9.6],[-19.14,-8.3],[-19.14,-10.9]].some(
       ([x,z])=>g.rig.line(eye.x,eye.y,eye.z,...desk.world(x,h+.02,z),.08)))return
-    return {n:up,h:desk.oy+h,zone:'L0' as Zone,mirror:false}
+    return {n:up,h:desk.oy+h,zone:'L0',mirror:false}
   }
   if(g.floor==='L0'&&g.room==='desk'){
     // Four coplanar panes on a stepped counter. Bias the clip past the
@@ -318,18 +336,29 @@ export function planeFor(g:Game,cam:T.PerspectiveCamera){
       return {n:up,h:moon.oy+basinHeight,zone:'00' as Zone,mirror:false}
     return
   }
-  if(g.floor!=='P−1')return
-  let best=Infinity,height=0,anchor:Tank='sun'
-  for(const [key,w] of faces){
-    const h=w.level-(key==='well'?g.motion.drain*1.914:0)
-    const dist=Math.hypot(Math.max(0,w.l-g.local.x,g.local.x-w.r),Math.max(0,w.t-g.local.z,g.local.z-w.b))
-    if(dist>=best||dist>21||!inView(west.world(w.l,h-.017,w.t),west.world(w.r,h+.017,w.b)))continue
-    if((key!==g.room||dist>=.08)&&!seenWater(g,eye,frustum,key,w,h))continue
-    best=dist;height=h;anchor=key as Tank
+  if(passing?!g.areas.active.get('P−1')?.root.visible:g.floor!=='P−1')return
+  const [x,,z]=west.local(eye.x,eye.y,eye.z)
+  let best=Infinity,next=Infinity,first:Plane|undefined,second:ReturnPlane|undefined
+  for(const key of faces){
+    const w=waters[key],h=w.level-(key==='well'?(g.motion.drain??0)*drawdown:0)
+    const dist=Math.hypot(Math.max(0,w.l-x,x-w.r),Math.max(0,w.t-z,z-w.b))
+    if(dist>=next||dist>waterRange||Math.abs(eye.y-west.oy-h)<.026||
+       !inView(west.world(w.l,h-.017,w.t),west.world(w.r,h+.017,w.b)))continue
+    // The submerged eye can sample only its own bowl. Above water, an
+    // adjacent open portal may frame two physically separate surfaces.
+    if(g.body?.under&&key!==g.room||!seenWater(g,eye,frustum,key,w,h,key===g.room&&dist<.08))continue
+    const pane={n:up,h:west.oy+h,zone:'P−1' as const,mirror:false,anchor:key}
+    if(dist<best){next=best;second=first;best=dist;first=pane}
+    else{next=dist;second=pane}
   }
-  if(best<Infinity)return {n:up,h:west.oy+height,zone:'P−1' as Zone,mirror:false,anchor}
+  // Keep 08 at full return resolution all the way across its saddle.
+  // The thin flooded tiles have much smaller and slower wave slopes.
+  if(first&&second){
+    if(first.anchor==='columns')return {...second,second:first}
+    first.second=second
+  }
+  return first
 }
-type Plane=NonNullable<ReturnType<typeof planeFor>>
 export function mirrorPose(cam:T.PerspectiveCamera,mirror:T.PerspectiveCamera,s:Plane,out:T.Matrix4){
   const n=s.n.clone(),p=cam.position,v=p.dot(n)-s.h
   if(v<0)n.negate()

@@ -20,6 +20,7 @@ export type Surface = {
   partition?: boolean // fixed room divider. Protect buried ends of adjoining light charts
   bakeOnly?: boolean // static stand-in occluder for another module's landing
   density?: number // lightmap texels/metre, 0 to sample local probes
+  faceDensity?:Partial<Record<0|1|2|3|4|5,number>> // local +X, -X, +Y, -Y, +Z, -Z in texels/metre
   reflectionBox?:readonly [number,number,number,number,number,number] // lower XYZ, upper XYZ of the static glazed hall
   reflectFloor?:boolean // sealed slab on the y=0 local datum. Opt into aperture visibility fields.
   scatter?:boolean // scattered light in a frosted globe or gathered voile

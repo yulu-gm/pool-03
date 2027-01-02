@@ -18,7 +18,7 @@ export type ShellOptions = {
   omitWall?: string[] // e.g. ['welllane'] to own both faces of the entire shared wall
   heights?: Record<string,number>
   floors?: Record<string,FinishSpec>
-  walls?: Record<string,FinishSpec>
+  walls?: Record<string,FinishSpec> // An elevation, e.g. 'med:E', can override a room finish.
   customDoors?: string[]
   transoms?:{axis:'x'|'z';line:number;start:number;end:number;sill:number;head:number}[]
   ceilings?: Record<string,FinishSpec>
@@ -117,7 +117,7 @@ export function shell(b: Kit, floor: Floor, o: ShellOptions={}) {
   const list=floors[floor].rooms.map(id=>rooms[id as MainRoom]).filter(Boolean)
   const l0=floor==='L0', pool=floor==='P−1'||floor==='00', garage=floor==='B−2', hotel=floor==='H+2'
   const excluded=new Set([...custom,...o.customDoors??[]])
-  const wall=(id:string)=>o.walls?.[id]??(l0?(['gate','wet','west'].includes(id)?lining:ochre):garage?worn:pool?spa:hotel?pale:ivory)
+  const wall=({r:{id},side}:Edge)=>o.walls?.[id+':'+side]??o.walls?.[id]??(l0?(['gate','wet','west'].includes(id)?lining:ochre):garage?worn:pool?spa:hotel?pale:ivory)
   const height=(r:Room)=>o.heights?.[r.id]??(r.id==='deck'?5.45:r.h)
   for(const r of list){
     if(!o.skipFloors?.includes(r.id)){
@@ -158,11 +158,11 @@ export function shell(b: Kit, floor: Floor, o: ShellOptions={}) {
         const emit=(start:number,end:number)=>{
           const y=(start+end)/2,h=end-start
           if(h<.0001)return
-          const a=wall(active[0].r.id)
-          if(active.length===1 || a===wall(active[1].r.id)){
+          const a=wall(active[0])
+          if(active.length===1 || a===wall(active[1])){
             k.box(m,y,0,len,h,thick,partition(a))
           }else{
-            for(const e of active)k.box(m,y,e.sign*thick/4,len,h,thick/2,partition(wall(e.r.id)))
+            for(const e of active)k.box(m,y,e.sign*thick/4,len,h,thick/2,partition(wall(e)))
           }
           k.block(m,y,0,len,h,thick,'wall:'+active[0].r.id+':'+active[0].side)
         }

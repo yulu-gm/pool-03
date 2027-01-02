@@ -16,18 +16,24 @@ const coat=paint('paint',0xc6c8b4,.59)
 const lino=paint('tile',0xb9b69c,.52)
 const serviceWall=paint('concrete',0x989984)
 const carpet=paint('carpet',0x848069,.96)
+const wardWall=paint('plaster',0xd8dece)
+// Reclaim the upper side of each sealed ceiling and the undersides of
+// the daylit slabs. The ceiling in the room retains its ordinary grid.
+const ceiling={...paint('ceiling',0xdedac7),faceDensity:{2:1}}
+const slab={...lino,contact:13.5,faceDensity:{3:1}}
 
 export const build=staged(function*(b:Kit){
   shell(b,'N+1',{
     omitExterior:['post:N','claim:N','med:N','north:W','back:S'],
-    // Spend the remaining chart rows only on slab tops receiving the
-    // blind projection. Hidden undersides stay at the normal density.
-    floors:{post:{...lino,contact:13.5},claim:{...lino,contact:13.5},north:carpet,
-      med:{...paint('tile',0xc1c6b8,.39),contact:13.5},
+    floors:{post:slab,claim:slab,north:carpet,
+      med:{...paint('tile',0xc1c6b8,.39),contact:16,faceDensity:{3:1}},
       pbx:paint('tile',0x82867c,.43),back:paint('concrete',0x969787,.74),south:paint('carpet',0x807566,.92)},
-    walls:{post:pitted,claim:pitted,north:paint('plaster',0xbdbda8,.67),med:paint('plaster',0xd8dece),
+    // The east elevation faces west (local +Z). Four intervals per
+    // 66 mm Venetian slat keep the diagonal run continuous to the counter.
+    walls:{post:pitted,claim:pitted,north:paint('plaster',0xbdbda8,.67),med:wardWall,
+      'med:E':{...wardWall,faceDensity:{4:62,5:2}},
       pbx:paint('paint',0xa6ac9a,.52),back:serviceWall,south:coat},
-    ceilings:{post:'ceiling',claim:'ceiling',north:'ceiling',med:'ceiling',pbx:'ceiling',back:'ceiling',south:'ceiling'}
+    ceilings:{post:ceiling,claim:ceiling,north:ceiling,med:ceiling,pbx:ceiling,back:ceiling,south:ceiling}
   })
   // The 24.51 m service wall has a construction joint at the partition
   // after the second motor bay. Each pour now shares the same static mesh

@@ -89,7 +89,12 @@ function* plan(s:Survey):Generator<void,Charts>{
       }
       const [,u,v]=axes[i],a=dims[Math.abs(u)],b=dims[Math.abs(v)]
       const large=Math.max(a,b),small=Math.min(a,b)
-      let density=m.density??(isDetail?5:small<.085?5.5:large>1.5?12:9)
+      const rate=m.faceDensity?.[i as 0|1|2|3|4|5]
+      if(rate!==undefined&&!(rate>0&&Number.isFinite(rate)))throw Error('Invalid face density')
+      // Explicit rates select the window integration budget even if
+      // rounding or the chart limits happen to yield identical sizes.
+      if(rate!==undefined){hash(37116);hash(rate)}
+      let density=rate??m.density??(isDetail?5:small<.085?5.5:large>1.5?12:9)
       // Diffusers with an explicit resolution must also receive bounced
       // light on the unpowered face. A bare emitter needs no receiving chart.
       if(m.mat==='water'||m.mat==='lamp'&&!m.density||m.mat==='sky'||m.mat==='led')density=0
@@ -99,7 +104,7 @@ function* plan(s:Survey):Generator<void,Charts>{
         // Keep short fasteners at one sample. Long rails need a gradient and
         // the upper faces of counters receive detailed contact shadows.
         if(i===2&&m.contact)density=Math.max(m.contact,density)
-        if(large>.4)density=Math.max(density,4)
+        if(large>.4&&rate===undefined)density=Math.max(density,4)
         if(i===2&&Math.abs(e[5])>.002&&e[13]>.38&&e[13]<1.55&&large<4.6&&small>.16&&
            ['laminate','wood','marble','steel','enamel','paint','plastic'].includes(m.mat))
           density=Math.max(density,large>2.8?32:55)

@@ -9,14 +9,14 @@ import {nextFrame} from './resources'
 import {uploadTexture} from './upload'
 import {sight,fromFloor,flightView,visibleCar} from './sight'
 import {covers} from './shaft-sight'
-import {returnWindow,waterPanel} from './water-sight'
+import {returnWindow,waterPanel,poolCone} from './water-sight'
 import {reflectionWindow,planarEdges} from './reflection-window'
 import {floorCapture,secondaryTarget} from './stone'
 import {coastCapture} from './coast'
 import {walkingShadow} from './walking-shadow'
 import {daylight} from './sun-shadow'
 import {contacts} from './contact'
-import {mirrorPose,planeFor} from './surfaces'
+import {mirrorPose,planeFor,type ReturnPlane} from './surfaces'
 import type {Block} from '../shared/kit'
 import type {MainRoom} from '../shared/world'
 
@@ -156,6 +156,11 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
   const walk=low?undefined:walkingShadow(renderer)
   const shadows=low?undefined:porterShadow(renderer,figure,stock.tNoise)
   const secondary=secondaryTarget(low,camera.base.texture.type)
+  // The two P−1 basins seen through one door reuse the 00/H colour
+  // target. Its existing depth attachment also drives the wave footprint.
+  secondary.depthTexture=new T.DepthTexture(secondary.width,secondary.height)
+  const otherEye=new T.PerspectiveCamera(),otherPV=new T.Matrix4()
+  otherEye.layers.enable(3)
   const stone=floorCapture(renderer,low,secondary,stock.tNoise)
   const coast=coastCapture(renderer,low,secondary)
   const contact=contacts(renderer,camera.base,low)
@@ -167,7 +172,7 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
   // reflected room. No second scene pass or additional target is required.
   target.depthTexture=new T.DepthTexture(2,2)
   let castShadow=true
-  let reflections=0,lastPlane='',passCount=0,cull=true
+  let reflections=0,lastPlane='',secondPlane='',passCount=0,cull=true
   const preloaded=new Set<Layer>(),mainLimit=new T.Box3(),mainFrustum=new T.Frustum(),pv=new T.Matrix4()
   // The counter glass and the H landing share one operator and one target.
   // The camera grip and coat use the same walk phase as the lens.
@@ -179,15 +184,24 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
   }
   function reflected(g:Game){
     const plane=g.closedCar?undefined:planeFor(g,cam)
-    passCount=0;lastPlane=''
+    passCount=0;lastPlane=secondPlane=''
     if(!plane||Math.abs(plane.n.dot(cam.position)-plane.h)<.026)return
     const ratio=low?.34:plane.zone==='L0'?.46:plane.mirror?.76:.59
     const unit=Math.max(1,Math.floor(camera.base.width*ratio/4))
     target.setSize(unit*4,unit*3)
+    if(plane.second){
+      capture(g,plane.second,secondary,otherEye,otherPV)
+      secondPlane=plane.second.zone+' water '+plane.second.h.toFixed(3)
+    }
+    capture(g,plane,target,mirror,refPV)
+    lastPlane=plane.zone+(plane.mirror?' mirror':' water')+' '+plane.h.toFixed(3)
+    return plane
+  }
+  function capture(g:Game,plane:ReturnPlane,target:T.WebGLRenderTarget,mirror:T.PerspectiveCamera,refPV:T.Matrix4){
     mirrorPose(cam,mirror,plane,refPV)
     target.scissorTest=false
     const window=!cull?undefined:plane.mirror?reflectionWindow(plane.zone,cam.position,refPV,target)
-      :returnWindow(g,mainFrustum,plane.h,refPV,target)
+      :returnWindow(g,cam.position,mainFrustum,plane,refPV,target)
     air.obj.visible=false
     for(const [id,l] of g.areas.active){
       const {u}=l
@@ -201,7 +215,8 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
       // At grazing angles a bent ray can cross a room boundary. Crop
       // to the sampled reflection without clipping it to an air portal.
       const anchor=id==='P−1'?plane.anchor:id==='H+2'?'front':id==='L0'?plane.mirror?'desk':'wet':undefined
-      visible(l,mirror,cull&&!!anchor,anchor??true,plane.mirror,undefined,window)
+      const banks=cull&&plane.anchor?poolCone(plane.anchor,plane.h,mirror.position):undefined
+      visible(l,mirror,cull&&!!anchor,anchor??true,plane.mirror,undefined,window,banks)
     }
     renderer.setRenderTarget(target)
     renderer.setClearAlpha(0)
@@ -220,9 +235,7 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
       }
       l.root.visible=!preloaded.has(l)
     }
-    passCount=1;reflections++
-    lastPlane=plane.zone+(plane.mirror?' mirror':' water')+' '+plane.h.toFixed(3)
-    return plane
+    passCount++;reflections++
   }
   function water(g:Game,dst:T.WebGLRenderTarget,plane:ReturnType<typeof planeFor>){
     const src=camera.base
@@ -234,21 +247,29 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
       u.lens.value.set(.5*cam.projectionMatrix.elements[0],.5*cam.projectionMatrix.elements[5])
       u.tReflection.value=plane?target.texture:stock.tNoise;u.reflectPV.value.copy(refPV)
       u.tReturnDepth.value=plane?target.depthTexture:stock.tNoise
-      const panel=plane&&!plane.mirror&&plane.zone===id?waterPanel(g,plane.h):undefined
+      const panel=plane&&!plane.mirror&&plane.zone===id?waterPanel(plane):undefined
+      const other=panel&&plane?.second?waterPanel(plane.second):undefined
+      // The sea texture and projection slots are free in the pool wing.
+      u.seaActive.value=+(id==='00'&&coast.active)
+      u.tSea.value=other||u.seaActive.value?secondary.texture:stock.tNoise
+      u.seaPV.value.copy(other?otherPV:coast.vp)
+      u.tOtherDepth.value=other?secondary.depthTexture:stock.tNoise
+      u.returnLevels.value.set(panel?.w.level??-90,other?.w.level??-90)
+      u.reflective.value=+!!panel
       if(panel){
+        // Keep independent shore guards and oblique inverse Z on each
+        // plane. The diagonal footprint includes both bilinear texels.
         planarEdges(refPV,l.root.matrix,u.waterEdges.value,panel.w,panel.h)
-        // Distance from an arbitrary UV to the furthest contributing
-        // bilinear texel centre, including a diagonal footprint.
         u.returnGuard.value=1.012*Math.hypot(1/target.width,1/target.height)
-        // Oblique near clipping makes reciprocal depth a function of x
-        // and y as well as z. The last row of P^-1 undoes all three.
         const a=mirror.projectionMatrixInverse.elements
         u.returnDepth.value.set(a[3],a[7],a[11],a[15])
       }
-      u.seaActive.value=+(id==='00'&&coast.active)
-      u.tSea.value=u.seaActive.value?secondary.texture:stock.tNoise
-      u.seaPV.value.copy(coast.vp)
-      u.reflectY.value=plane?.h??-90;u.reflective.value=+!!panel
+      if(other){
+        planarEdges(otherPV,l.root.matrix,u.otherEdges.value,other.w,other.h)
+        u.otherGuard.value=1.012*Math.hypot(1/secondary.width,1/secondary.height)
+        const a=otherEye.projectionMatrixInverse.elements
+        u.otherDepth.value.set(a[3],a[7],a[11],a[15])
+      }
       u.time.value=g.clock;u.ripple.value.copy(g.body.ripple)
       u.night.value=+(id==='00');u.under.value=+g.body.under;u.clay.value=+(mode==='clay')
     }
@@ -500,6 +521,7 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
   }
   function stats(){
     return {w:camera.base.width,h:camera.base.height,hdr:camera.hdr,samples:camera.base.samples,low,mode,torch,
+      secondPlane,secondArea:secondPlane?secondary.scissorTest?secondary.scissor.z*secondary.scissor.w/(secondary.width*secondary.height):1:0,
       returnArea:lastPlane?target.scissorTest?target.scissor.z*target.scissor.w/(target.width*target.height):1:0,
       localCast:walk?.stats(),porterCast:shadows?.stats(),reflections,lastPlane,passCount,seaPass:coast.pass,seaActive:coast.active,seaArea:coast.area,seaDraws:coast.draws,courtDraws:stone.draws,courtPass:stone.pass,sunFrames:sun.count,solar:sun.sign,cull,culled:[...preloaded].map(l=>l.def.id),gpu:{...renderer.info.render},buffers:{...renderer.info.memory},programs:renderer.info.programs?.length}
   }

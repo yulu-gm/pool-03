@@ -27,6 +27,7 @@ const f=frame('P−1'),survey=measure(build),metric=charts(survey)
 const marks=[...new Map(survey.parts.filter(p=>p.mat.mark).map(p=>[p.mat.mark.key,p.mat.mark])).values()]
 const chart=layout(marks,low)
 const {deck,columns}=groups['P−1']
+const plates=Object.fromEntries(Object.entries(waters).map(([id,w])=>[id,'P−1 water '+(f.oy+w.level).toFixed(3)]))
 const up=(x,z,u,y,v,h=1.58)=>[x,h+2.695,z,u,y,v,2.695]
 const shots={
   deck,columns,
@@ -365,7 +366,7 @@ try{
           a.culling(enabled)
           const s=a.draw('clean'),pixels=new Uint8Array(n*4)
           g.readPixels(0,0,c.width,c.height,g.RGBA,g.UNSIGNED_BYTE,pixels)
-          return {pixels,triangles:s.gpu.triangles,planes:s.passCount,samples:s.samples}
+          return {pixels,triangles:s.gpu.triangles,planes:s.passCount,targets:[s.lastPlane,s.secondPlane],samples:s.samples}
         }
         const before=draw(false),after=draw(true)
         let changed=0,max=0,mass=0
@@ -375,10 +376,12 @@ try{
           if(e>1)changed++
           max=Math.max(e,max);mass+=e
         }
-        return {n,max,changed,mass,samples:after.samples,planes:after.planes,full:before.triangles,visible:after.triangles}
+        return {n,max,changed,mass,samples:after.samples,planes:after.planes,targets:after.targets,full:before.triangles,visible:after.triangles}
       })
       sample.cull=r
-      assert(r.planes<=1&&r.visible<=r.full)
+      assert(r.planes<=2&&r.visible<=r.full)
+      if(r.planes===2)assert.deepEqual(r.targets,[sample.room==='deck'?plates.well:plates.abyss,plates.columns],'unexpected pair at '+name)
+      if(name==='arch08')assert.equal(r.planes,2,'missing water through 08')
       assert(r.max<=1||r.samples>1&&r.changed<=.0001*r.n&&r.max<=48&&r.mass<=.00035*r.n,
         'culling difference '+name+' '+JSON.stringify(r))
     }
@@ -531,7 +534,7 @@ try{
     // budget independent of refresh rate and the driver.
     report.profile={}
     for(const id of ['deck','returnB01','sash01','flooded01','arch08','columns']){
-      const result=await page.evaluate(async q=>{
+      const result=await page.evaluate(async({q,plates})=>{
         const a=window.poolQA
         await a.place('P−1',q.slice(0,6),{},5,q[1]-(q[6]||0))
         await a.wait()
@@ -542,7 +545,8 @@ try{
           const frame=await new Promise(requestAnimationFrame),t=performance.now()
           a.point({yaw:yaw+.536*Math.sin(i*Math.PI/32)})
           const s=await a.step(1,{},true)
-          if(s.lost||s.passCount>1)throw Error('lost context or multiple water planes')
+          if(s.lost||s.passCount>2||s.passCount===2&&(s.lastPlane!==(s.room==='deck'?plates.well:plates.abyss)||s.secondPlane!==plates.columns))
+            throw Error('lost context or invalid return pair '+s.lastPlane+' / '+s.secondPlane)
           if(i>=16){
             interval.push(frame-previous);submit.push(performance.now()-t)
             calls=Math.max(calls,s.gpu.calls);triangles=Math.max(triangles,s.gpu.triangles)
@@ -559,7 +563,7 @@ try{
         }
         return {frames:interval.length,calls,triangles,reflections,planes,programs,shadows,
           frameMs:stats(interval),submitMs:stats(submit)}
-      },shots[id])
+      },{q:shots[id],plates})
       report.profile[id]=result
       console.log('profile',id,JSON.stringify(result))
       if(!arg('target')){

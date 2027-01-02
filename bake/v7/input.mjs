@@ -32,11 +32,14 @@ export function chartBuffer(s,atlas,{axes,emitterFrame,castsMesh}){
         &&(part.kind!=='mesh'||m.shadow===true)
       const barrel=m.axialStep&&c===2
       if(barrel)assert.equal(analytic,8)
+      // Reserve extra disc and sky samples only for faces explicitly
+      // charted to resolve window bars. Contact charts are independent.
+      const fine=m.faceDensity?.[i%6]>=32
       const diffuser=m.mat==='lamp'&&m.density>0
       const skip=(hidden&&m.mat!=='glass'&&!diffuser)||(part.kind==='print'&&a!==3)
       emit(p.clone().add(n));emit(u.normalize());emit(v.normalize());emit(n.normalize());emit(albedo)
       put(w,h)
-      ints(rect[4*i],rect[4*i+1],rect[4*i+2],rect[4*i+3],(skip?2:0)+(shadow?1:0)+analytic+32*(atlas.reflect?.[i]??0)+(barrel?128:0)+(m.partition?256:0))
+      ints(rect[4*i],rect[4*i+1],rect[4*i+2],rect[4*i+3],(skip?2:0)+(shadow?1:0)+analytic+32*(atlas.reflect?.[i]??0)+(barrel?128:0)+(m.partition?256:0)+(fine?512:0))
       i++
     }
   }

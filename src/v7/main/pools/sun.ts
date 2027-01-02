@@ -5,7 +5,7 @@ import { lifering } from './rescue'
 import { corner, depth, edge } from './rim'
 import type { Kit } from '../../shared/kit'
 import { waters } from './data'
-import { arch, black, dull, lining, notice, overhead, paint,
+import { arch, black, deck, dull, lining, notice, overhead, paint,
   paintText, pi, sides, slab, solid, stairs, strip, surface, tile, trim, windowBay } from './construction'
 
 // A pair of slow weeps has discoloured the first few courses below the
@@ -50,11 +50,12 @@ function south(b:Kit){
 
 export function daylightHall(b:Kit){
   const {l,r,t,b:s,bottom}=waters.sun
-  slab(b,l,r,t,s,bottom,bottom-.24,'03-pan',lining)
-  slab(b,14.52,37.4,-2.88,t,0,bottom,'03-north')
-  slab(b,14.52,37.4,s,17.28,0,bottom,'03-south')
-  slab(b,14.52,l,t,s,0,bottom,'03-west')
-  slab(b,r,37.4,t,s,0,bottom,'03-east')
+  const paving={...deck,faceDensity:{3:1}}
+  slab(b,l,r,t,s,bottom,bottom-.24,'03-pan',{...lining,faceDensity:{3:1}})
+  slab(b,14.52,37.4,-2.88,t,0,bottom,'03-north',paving)
+  slab(b,14.52,37.4,s,17.28,0,bottom,'03-south',paving)
+  slab(b,14.52,l,t,s,0,bottom,'03-west',paving)
+  slab(b,r,37.4,t,s,0,bottom,'03-east',paving)
   surface(b,'sun')
   stairs(b,18.4,2.78,pi/2,bottom,0,3.3,2.016,10,'03-steps')
   // Side lining is recessed below the scum band, separate from wet-deck tile.
@@ -84,20 +85,30 @@ export function daylightHall(b:Kit){
   const pitch=.59*7.72
   for(const a of sides){
     const x=25.96+a*10.07,z0=7.2-1.5*pitch
+    // The low south light reaches the inside of the west arcade.
+    // Align its long piers with the horizontal lightmap axis to avoid
+    // leaving hundreds of empty rows in the reflected sun band. Local
+    // XYZ map to YZX in the hall. Keep the collision box axis-aligned.
+    const haunch=a<0?{...tile,faceDensity:{5:48}}:tile
+    function pier(z:number,d:number,id:string){
+      if(a>0)return solid(b,x,2.15,z,.79,4.3,d,tile,id)
+      b.box(x,2.15,z,4.3,d,.79,{...tile,faceDensity:{4:48,2:34}},[pi/2,pi/2,0])
+      b.block(x,2.15,z,.79,4.3,d,id)
+    }
     for(let i=0;i<4;i++){
       const z=z0+i*pitch
-      solid(b,x,2.15,z,.79,4.3,.76,tile,'03-arcade')
+      pier(z,.76,'03-arcade')
       b.box(x,.062,z,.812,.124,.782,trim)
-      if(i<3)b.group(x,0,z+pitch/2,-pi/2,k=>arch(k,pitch-.76,1.854,1.884,4.3,.79,tile,'03-haunch'))
+      if(i<3)b.group(x,0,z+pitch/2,-pi/2,k=>arch(k,pitch-.76,1.854,1.884,4.3,.79,haunch,'03-haunch'))
     }
     for(const end of sides){
       const wall=end<0?-2.73:17.13,down=.213
       const z1=wall-end*down,z2=7.2+end*(1.5*pitch+.38),w=Math.abs(z2-z1)
       // A bonded pilaster turns the last bay into the wall. Both dry
       // perimeter paths retain the same clear width as at the full piers.
-      solid(b,x,2.15,wall-end*down/2,.79,4.3,down,tile,'03-respond')
+      pier(wall-end*down/2,down,'03-respond')
       b.box(x,.062,wall-end*(down+.011)/2,.812,.124,down+.011,trim)
-      b.group(x,0,(z1+z2)/2,-pi/2,k=>arch(k,w,1.854,w/2,4.3,.79,tile,'03-haunch'))
+      b.group(x,0,(z1+z2)/2,-pi/2,k=>arch(k,w,1.854,w/2,4.3,.79,haunch,'03-haunch'))
     }
   }
   for(let i=0;i<4;i++){

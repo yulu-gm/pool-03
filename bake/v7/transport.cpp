@@ -494,6 +494,10 @@ C direct(V p,const Patch& f,const vector<int>& candidates,int id,int seed,Princi
     }
     if(back<.0001f)continue;
     const bool wet=l.wet(p);
+    // A 66 mm louvre leaves only a few texels per opening even on the
+    // close-view charts. Integrate the finite disc and diffuse opening
+    // independently, preserving the real penumbra at each distance.
+    const bool fine=(f.mask&512)&&quality>=8&&l.sun.sq()>.1f;
 #ifdef FIXED_SUN
     if((f.mask&96)&&l.level>l.bed&&l.sunPower>0){
       float back=reflectedSun(p,f,l,id,su,sv);
@@ -505,7 +509,7 @@ C direct(V p,const Patch& f,const vector<int>& candidates,int id,int seed,Princi
       const V axis=wet?transmit(l.sun):l.sun;
       const float cosSun=axis.dot(f.n),den=-l.sun.dot(l.n);
       if(cosSun>.001f&&den>.01f){
-        const int rays=quality>=8?16:quality?4:1;
+        const int rays=fine?64:quality>=8?16:quality?4:1;
         const V A=l.sun.cross(V{0,0,1}).norm(),B=l.sun.cross(A);
         const float du=min(.055f,f.w/max(1,f.nx-1)),dv=min(.055f,f.h/max(1,f.ny-1));
         int unblocked=0;
@@ -554,6 +558,7 @@ C direct(V p,const Patch& f,const vector<int>& candidates,int id,int seed,Princi
     int n=quality==0?1:estimate>.025f?quality:(estimate>.004f?max(2,quality/2):min(4,max(1,quality/5)));
     if(l.area>3)n=min(48,n*3);
     if(l.area<.018f)n=min(n,3);
+    if(fine)n=max(96,n*4);
     if(wet){
       V fill{};
       if(quality>0)n=max(16,n);
