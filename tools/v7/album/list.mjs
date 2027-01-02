@@ -2,11 +2,11 @@
 // Marks after / are local station names, not directions for progression.
 export const index=[
  ['L0','desk','startup 开机位置/desk 望向东廊/stamp 登记窗口/plunger 柜铃与印台/ballast 吊顶灯盘/registryDeskIn 填表台下/wide 填表人视角/enter 窗口全景/press 录像交接单/trayback 玻璃背面/cabinet 铜牌柜/book 登记簿/brass 空挂钩/line041 041 分机/keypad 电话键盘/capital 柱顶/socket 电源插座/second 墙钟/registryDesk_move 钻进填表台/registryDesk_shoe 台脚/registryDesk_under 台底编号/registryDesk_pass 藏好别出声/panCatch 棱晶罩卡口/tees 矿棉板接缝/supplyVent 送风散流器/spent 熄灭的整盘灯'],
- ['L0','hall','east 东向/return 西向/echo 脚步声/trips 顺序断电/out 灯灭/reveal 回光/lunge 近身/snap 扑镜/afterimage 恍惚/returnOfLight 恢复照明/window 北墙的时间窗/eastRail 沿栏向东/endNorth 北墙转角/checkIn 收款窗/pullCord 梯带与回单/slats 半落的百叶/capClose 矮隔断端头/bracket 吊点/plug 终端接线/cooling 散热口/binders 铁柜背板/westTee 打字室外/lensDark 低位灯未亮/lensOpen 低位灯亮起/trailOff 贴墙回望/trail 脚印与门洞/midpoint 灯灭前/midpointOpen 外廊亮起/routeR 入口右侧/sign 打字室吊牌/prisms 透光棱晶/aisleGrid 灯盘与横梁'],
+ ['L0','hall','east 东向/return 西向/echo 脚步声/trips 顺序断电/out 灯灭/reveal 回光/lunge 近身/snap 扑镜/afterimage 恍惚/returnOfLight 恢复照明/window 北墙的时间窗/eastRail 沿栏向东/endNorth 北墙转角/checkIn 收款窗/pullCord 梯带与回单/slats 半落的百叶/capClose 矮隔断端头/bracket 吊点/plug 终端接线/cooling 散热口/binders 铁柜背板/westTee 打字室外/lensDark 低位灯未亮/lensOpen 低位灯亮起/trailOff 贴墙回望/trail 脚印与门洞/midpoint 灯灭前/midpointOpen 外廊亮起/routeR 入口右侧/sign 打字室吊牌/prisms 透光棱晶/aisleGrid 灯盘与横梁/edgeRoll 黄铜收口/topCap 压顶螺钉/lowBrush 护脚套/traceRail 木扶手旧伤'],
  ['L0','typing','typing 东照明支路/tape 访客证与打字机/typer 校对台/ribbon 色带与纸架/machineCover 机罩/carrier14 拔下的电源插头/dispatchShelf 分拣架/switchBack 开关背板/switchbox 东廊配电箱/circuit 合闸前/circuitOn 合闸后/typingDeskIn 校对台下/axle 从门内看收款窗/typingDesk_reverse 从另一侧钻入/typingDesk_rail 铁支撑/typingDesk_repair 台面补漆/typingDesk_anchor 桌底锚栓/typingDesk_near 桌边的脚步/writing 打字台封边/lowEye 柜角与脚座'],
  ['L0','tea','tea 储物柜与出口/booth 靠墙卡座/bag 午餐袋/cooler 饮水机/coffee 保温壶/rack15 沥水架/sink 洗涤台/swivel 双槽龙头/payClock 考勤钟'],
  ['L0','gate','gate 检修梯前室/foldC 防火隔断/stackC C 组设备柜/scaleC 三相表头/betweenC 两扇梯门/pilotC 待命/pilotKey 有钥匙时/pilotOn 送电后/downC 下行 C 梯/upD 上行 D 梯/pipeC 管线吊架/trimD 设备梯收口/bellC 火警铃'],
- ['L0','ghost','nightApproach 夜班入口/backdoor 派工背门/sortingNote 交班单/routeBag 路单与邮袋/delivery 袋底'],
+ ['L0','ghost','nightApproach 夜班入口/backdoor 派工背门/sortingNote 交班单/routeBag 路单与邮袋/delivery 袋底/ringPull 分拣柜拉手'],
  ['L0','cloth','linenCloset 柜前/linenLockerIn 透过百叶/linenLocker_handle 锈蚀的柜门/linenLocker_shutter 冲孔与折边/linenLocker_cam 门后锁杆/linenLocker_rack 内侧吊杆/linenLocker_search 追兵搜查/linenLocker_pass 隔着百叶/cloth01 从复印间进门/cloth02 从东廊进门/sheetFront 浴巾架/sheetTurn 反折与洗标/sheetPins 承重销/sheetLow 底层货盘/handFront 手巾架/handHem 手巾卷边/handBack 背面取用/handLow 斜撑/handTray 取空的位置/pressAisle 两排架间/pressBell 试铃器'],
  ['L0','copy','copier 主机/toner 操作面板/feeder 送纸器/monitor 工作站/copySwitch 密集柜开关/roller 导轨/haul 拉开后'],
  ['L0','wet','archive 淹水区/spill 水痕/toe 浸湿的柜脚/switchWet 回程开关'],

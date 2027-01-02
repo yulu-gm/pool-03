@@ -388,10 +388,10 @@ async function init(){
     // It is not part of a save and never writes the player's progress.
     const state=()=>({...g.inspect(),...view.stats(),samplesMs:times.slice(),lost,recoveries,paused,
       stats:[...g.areas.active.values()].map(l=>l.stats)})
-    function draw(mode:View=view.mode,suppress=true,fixed=true){
+    function draw(mode:View=view.mode,suppress=true,fixed=true,holdMeter=false){
       hidden=suppress&&mode!=='dv'
       if(queued){queued=false;view.camera.resize()}
-      view.set(mode);view.camera.cut();view.render(g,1/60,fixed);hud(true)
+      view.set(mode);view.camera.cut();view.render(g,1/60,fixed,holdMeter);hud(true)
       if(suppress){show('talk',false);show('hint',false)}
       needFrame=false
       const c=view.cam

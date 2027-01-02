@@ -1,6 +1,11 @@
 // Player-accessible detail shots. Feet use local Y, zoom is the camera control,
 // and trip counts ticks after pressing the car switch.
 export const details=[
+  {"name":"edgeRoll","floor":"L0","q":[9.323,1.583,2.02,8.954,1.143,2.405,0,{}],"zoom":3.8},
+  {"name":"topCap","floor":"L0","q":[9.242,1.589,1.753,8.864,1.084,2.314,0,{}],"zoom":2.55},
+  {"name":"lowBrush","floor":"L0","q":[9.341,0.932,1.967,8.913,0.095,2.379,0,{}],"zoom":3.25},
+  {"name":"traceRail","floor":"L0","q":[8.669,1.588,1.916,8.687,1.15,2.381,0,{}],"zoom":3.16},
+  {"name":"ringPull","floor":"L0","q":[12.876,1.57,-8.594,12.508,1.574,-9.156,0,{"night":1,"shadow":2}],"zoom":3.68},
   {name:"full04",floor:"P−1",q:[12.43,1.58,15.42,4.215,1.38,10.392]},
   {name:"exit04",floor:"P−1",q:[-0.22,1.58,13.235,14.498,1.34,11.523]},
   {name:"glow04",floor:"P−1",q:[6.767,1.58,11.732,14.39,1.55,11.39]},

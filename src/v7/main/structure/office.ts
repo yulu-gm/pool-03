@@ -1,6 +1,7 @@
 import type { Kit } from '../../shared/kit'
 import { graphic } from '../../../print'
 import { gateScreen } from './gate'
+import {chairRail,endFitting,woodCap} from './edging'
 import { sides, pi, ink, trim, ochre, cove, nickel, bronze, bronzeRail, putty, recess, bright, reveal, plate } from './finish'
 
 const linen=ink('fabric',0xafa588,.88)
@@ -188,13 +189,13 @@ function panels(k:Kit,len:number,n:number,run:number,back=false){
 
 // At each open end a folded corner guard closes the toe and both jambs.
 // Stop the protective bumper against a separate ferrule at chair height.
-function endPost(k:Kit,len:number,top:number,side:number){
+function endPost(k:Kit,len:number,top:number,side:number,turn:boolean,north:boolean){
   const H=top-.038,x=side*len/2
   k.box(x-side*.017,(H+.159)/2,0,.034,H-.159,.186,frame)
   k.box(x-side*.017,.0795,0,.034,.159,.187,cove)
   k.box(x+side*.001,top/2,0,.002,top-.004,.186,bronze)
   k.box(x+side*.0027,(H+.159)/2,0,.0014,H-.159,.138,frame)
-  k.box(x-side*.005,.876,.106,.014,.101,.037,nickel)
+  endFitting(k,len,side,turn,north)
   for(const y of [.224,H-.066])
     k.rod(x+side*.0034,y,0,x+side*.005,y,0,.0055,nickel,7)
 }
@@ -274,9 +275,13 @@ function bays(b:Kit){
           if(i===0||i===3)pinboard(k,-1.24)
         }else if(north)k.box(0,H/2,0,len,H,.16,ochre)
         else panels(k,len,turn?1:3,i)
-        k.box(0,top-.019,0,len,.038,.183,north?frame:{...pine,bevel:.005,density:11})
-        k.box(0,.876,north?.095:.098,len,.10,north?.03:.024,{...rail,shadow:true,bevel:.005})
-        k.box(0,.881,.1155,len,.046,.011,{...bronzeRail,bevel:.003})
+        if(north)k.box(0,top-.019,0,len,.038,.183,frame)
+        else woodCap(k,len,i)
+        const ends:number[]=[]
+        if(turn)ends.push(-s)
+        if(north?(i===3||i===5):i===4)ends.push(s)
+        if(north&&i===3)ends.push(1)
+        chairRail(k,len,north,ends)
         if(north){
           k.box(0,.073,0,len,.146,.182,cove)
           k.box(0,.151,.085,len,.01,.021,frame)
@@ -287,10 +292,7 @@ function bays(b:Kit){
             if(turn)k.box(x,(H+.926)/2,.085,.023,H-.926,.01,frame)
           }
         }else if(!turn)socket(k,-1.69,.32,.08)
-        if(turn)endPost(k,len,top,-s)
-        // The neighboring full-length panel also presents an open end.
-        if(north?(i===3||i===5):i===4)endPost(k,len,top,s)
-        if(north&&i===3)endPost(k,len,top,1)
+        for(const d of ends)endPost(k,len,top,d,turn,north)
       })
     }
     // The westernmost cross-wall meets the entrance frame. The remaining

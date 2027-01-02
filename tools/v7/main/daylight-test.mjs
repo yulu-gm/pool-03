@@ -1,6 +1,7 @@
 // The human can interrupt the direct component, never the fill or a room
 // without a visible sun. Exercise both fixed poses and a moving silhouette.
 import {launch,errors,local} from '../browser.mjs'
+import {installMeter} from './linear.mjs'
 import {groups} from '../cameras.mjs'
 import assert from 'node:assert/strict'
 import {mkdirSync,writeFileSync} from 'node:fs'
@@ -13,6 +14,7 @@ try{
   const issues=errors(page)
   await page.goto(local('dist/POOL-03-V7.html')+'?qa'+(low?'&low':''))
   await page.waitForFunction(()=>window.poolQA,null,{timeout:34000})
+  await page.evaluate(installMeter)
   const results=[]
   for(const [floor,id,direct] of [
     ['L0','desk',false],['B−2','pipe',false],['P−1','westBeam',true],['P−1','onDeck',true],
@@ -26,13 +28,24 @@ try{
       await a.wait()
       const c=document.getElementById('screen'),gl=c.getContext('webgl2')
       const w=c.width,h=c.height
-      const sample=enabled=>{
+      const sample=(enabled,hold=false)=>{
         a.sunlight(enabled)
-        const s=a.draw('clean'),p=new Uint8Array(w*h*4)
+        const s=a.draw('clean',true,true,hold),p=new Uint8Array(w*h*4)
         gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,p)
-        return {s,p,image:photos?a.image():null}
+        let field
+        const meter=inspectLight({},false,data=>{field=data})
+        return {s,p,field,ev:meter.ev,image:photos?a.image():null}
       }
-      const old=sample(false),current=sample(true)
+      // A large shadow can change the exposure of the whole room. Match
+      // the automatic reading for the display pair, and independently
+      // check the light falling on the sensor before the camera responds.
+      const old=sample(false),current=sample(true,true)
+      let additions=0,peakRise=0
+      for(let i=1;i<old.field.length;i+=4){
+        const rise=current.field[i]-old.field[i]
+        peakRise=Math.max(rise,peakRise)
+        additions+=+(rise>.0005)
+      }
       let area=0,minimum=255,peak=0,brighter=0,changed=0
       for(let i=1;i<old.p.length;i+=4){
         const d=old.p[i]-current.p[i]
@@ -44,13 +57,15 @@ try{
         const moved=sample(true)
         for(let i=1;i<current.p.length;i+=4)if(Math.abs(moved.p[i]-current.p[i])>10)changed++
       }
-      return {w,h,area,minimum,peak,brighter,changed,off:old.image,on:current.image,
+      return {w,h,area,minimum,peak,brighter,changed,additions,peakRise,ev:old.ev,locked:current.ev,off:old.image,on:current.image,
         direction:current.s.solar,extra:current.s.sunFrames-old.s.sunFrames}
     },[floor,q,process.argv.includes('--images')&&direct])
     results.push({floor,id,...r})
     if(on)for(const [name,png] of [['on',on],['off',off]])writeFileSync(dir+'/'+id+'-'+name+'.png',Buffer.from(png.split(',')[1],'base64'))
     const n=r.w*r.h
-    console.log(id,r.direction,r.area,'pixels, peak',r.peak,'minimum',r.minimum)
+    console.log(id,r.direction,r.area,'pixels, peak',r.peak,'minimum',r.minimum,'rises',r.brighter,r.additions,r.peakRise,r.ev,r.locked)
+    assert.equal(r.ev,r.locked)
+    assert(r.additions<.0002*n)
     if(direct){
       assert(r.direction&&r.extra===1)
       assert(r.area>.002*n&&r.area<.62*n&&r.minimum>2)

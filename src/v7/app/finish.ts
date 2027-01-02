@@ -5,6 +5,7 @@ import {chipFloor,glazedPlinth,frostGlass} from '../main/hotel/mosaic'
 import {roomShell} from './room-shell'
 import {wallLamp} from '../../lampProfile'
 import {exchangeAisle} from '../main/north/aisle'
+import {hallLacquer} from '../main/structure/lacquer'
 import {slabFinish} from '../main/plant/slab-finish'
 import {pipeFinish} from '../main/plant/metal-film'
 import {returnLight} from '../main/pools/return-light'
@@ -472,6 +473,7 @@ void main(){
     ${ceilingFinish}
   }else if(m==WOOD_ID||m==LAMINATE_ID){
     ${timberFinish}
+    ${hallLacquer}
   }else if(stone){
     ${chipFloor}
   }else if(m==TILE_ID||m==POOLTILE_ID||m==MARBLE_ID||m==STONE_ID){

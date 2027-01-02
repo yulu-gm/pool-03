@@ -85,7 +85,7 @@ export function optics(renderer:T.WebGLRenderer,low:boolean,grain:T.Texture){
     quad.material=material
     renderer.setRenderTarget(out);renderer.render(quad,ortho)
   }
-  function draw(now:number,dt:number,view:View,exposure=1,daze=0,source=base){
+  function draw(now:number,dt:number,view:View,exposure=1,daze=0,source=base,holdMeter=false){
     const dv=view==='dv',continuous=!splice&&dt>1e-6&&dt<.105
     const z=cam.projectionMatrix.elements[5]
     video.value=dv?2:0;time.value=now;lens.value=Math.max(1,z/1.53986)
@@ -100,10 +100,14 @@ export function optics(renderer:T.WebGLRenderer,low:boolean,grain:T.Texture){
       down.uniforms.pitch.value.set(1/last.width,1/last.height)
       pass(down,dest);last=dest
     }
-    meter.uniforms.history.value=history[ping].texture
-    meter.uniforms.resetMeter.value=splice?1:0;meter.uniforms.dt.value=dt
-    ping=1-ping
-    pass(meter,history[ping])
+    // A paired QA exposure can reuse the last integration. Normal playback
+    // always meters, including the first frame after a cut or context loss.
+    if(!holdMeter||dv){
+      meter.uniforms.history.value=history[ping].texture
+      meter.uniforms.resetMeter.value=splice?1:0;meter.uniforms.dt.value=dt
+      ping=1-ping
+      pass(meter,history[ping])
+    }
     const auto=history[ping].texture
     film.uniforms.tAuto.value=auto
     film.uniforms.exposure.value=exposure*(1-.26*daze)

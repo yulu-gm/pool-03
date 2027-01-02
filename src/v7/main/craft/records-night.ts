@@ -3,6 +3,7 @@ import type { Kit } from '../../shared/kit'
 import { graphic, fill, type, line, serviceLabel } from '../../../print'
 import { api as a, side, pi, up, along, round, paint, small, label, screw, barrel, rng, lock } from './shop'
 import { files } from './storage'
+import { drawerPaint, transferPull } from './night-pulls'
 import { clipboard, stockForm, note, pencil, pile, drape } from './paper'
 import { trace } from './registry'
 import { glaze, tape, rub, touch } from './occupation/wear'
@@ -152,16 +153,13 @@ const autumn=paint('enamel',0x8f8b73,.52)
 
 export function transferBay(b:Kit,x:number,i:number){
   const tint=i===2?faded:i===6?autumn:a.stone
-  files(b,x,-9.58,1,2.49,0,{w:1.411,d:.852,n:4,simple:true,paint:tint})
+  files(b,x,-9.58,1,2.49,0,{w:1.411,d:.852,n:4,simple:true,paint:tint,transferFace:(row,stock)=>drawerPaint(i,row,stock)})
   b.group(x,0,-9.154,0,k=>{
     lock(k,.595,2.443,.001)
-    // The existing steel bar is the thumb release for the extended bail.
-    // The whole handle remains behind the cabinet's 44 mm swept front.
+    // All hardware follows the drawer, including the disappearing bay.
     for(let j=0;j<4;j++){
       const y=.116+(j+.5)*.5775
-      k.box(0,y-.039,.035,.268,.018,.016,round(steel,.004))
-      for(const s of side)k.box(s*.124,y-.039,.016,.017,.03,.031,iron)
-      if((i+j)%3!==0)k.print(0,y-.006,.00155,.305,.124,touch,0,glaze)
+      transferPull(k,y,i,j)
       if(j===2&&i===5){
         // The one red file card in V7H is gone with the cabinet as soon
         // as the hall seals behind the player.

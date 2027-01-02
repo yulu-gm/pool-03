@@ -39,7 +39,7 @@ export function foldedEdge(variant:number){
     for(let i=0;i<124;i++)g.fillRect(r()*w,h-r()*3,r()*5,r()*1.7)
   })
 }
-type Series = {w?:number; d?:number; n?:number; seed?:number; paint?:Surface; simple?:boolean; pull?:number; soaked?:boolean; mobile?:boolean}
+type Series = {w?:number; d?:number; n?:number; seed?:number; paint?:Surface; simple?:boolean; transferFace?:(row:number,stock:Surface)=>Surface; pull?:number; soaked?:boolean; mobile?:boolean}
 // Lateral files. Drawer-front thickness and the lock are inside the specified
 // envelope; only a selected open drawer and the bail handles project beyond it.
 export function files(b:Kit,x:number,z:number,count:number,h:number,yaw=0,opt:Series={}){
@@ -74,11 +74,11 @@ export function files(b:Kit,x:number,z:number,count:number,h:number,yaw=0,opt:Se
           }
           k.block(u,y,front+depth/2+.019,w-.04,H,depth+.047,'file-open')
         }
-        k.box(u,y,v-.015,w-.055,H-.012,.032,opt.simple?col:round(col,.003))
+        k.box(u,y,v-.015,w-.055,H-.012,.032,opt.transferFace?.(i,col)??(opt.simple?col:round(col,.003)))
         const labelIndex=(seed+rows*j+i)%tabs.length
         if(opt.simple){
-          if(!opt.soaked)k.box(u,y+.022,v+.02,.203,.025,.037,a.iron)
-          else{
+          if(!opt.soaked&&!opt.transferFace)k.box(u,y+.022,v+.02,.203,.025,.037,a.iron)
+          else if(opt.soaked){
             k.box(u,y+.024,v+.035,.202,.016,.011,round(a.steel,.0023))
             k.box(u,y+.018,v+.037,.196,.003,.008,small(a.nickel))
             for(const s of side)k.box(u+s*.093,y+.024,v+.016,.014,.020,.03,small(a.iron))

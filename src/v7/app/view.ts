@@ -380,7 +380,7 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
       await starting
     }
   }
-  function render(g:Game,dt:number,fixed=false){
+  function render(g:Game,dt:number,fixed=false,holdMeter=false){
     if(!loaded||renderer.getContext().isContextLost())return
     const f=g.event,actor=f?.porter
     renderer.info.reset()
@@ -461,7 +461,7 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
     const dest=contact.draw(cam,hasWater)
     if(hasWater)water(g,dest,surface)
     blinding=f?.daze??0
-    camera.draw(g.clock,dt,mode,lighting,blinding,dest)
+    camera.draw(g.clock,dt,mode,lighting,blinding,dest,holdMeter)
   }
   function set(v:View){if(v!==mode)camera.cut();mode=v}
   function invalidate(){

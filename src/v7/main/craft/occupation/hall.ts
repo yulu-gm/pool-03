@@ -62,8 +62,11 @@ export function payWindows(b:Kit){
         screw(k,s*.968,1.496,.086,.0045,a.brass)
         screw(k,s*.968,2.17,.086,.0045,a.brass)
       }
-      k.print(.162*Math.cos(i),1.328,.208,.538,.054,rub[i%2],up,glaze)
-      k.print(.4*Math.sin(i+1),1.306,.26,.497,.033,rub[(i+1)%2],0,glaze)
+      // The active cashier has a worn wrist rest. Marks at the former
+      // duplicate window are left by a much smaller document tray.
+      if(i===0)k.print(.162,1.328,.208,.538,.054,rub[0],up,glaze)
+      if(i===3)k.print(-.215,1.328,.193,.241,.018,rub[1],up,glaze)
+      if(i===0||i===1)k.print(i?-.25:.18,1.306,.26,i?.116:.324,.025,rub[+!i],0,glaze)
       if(i===0){
         drape(k,[-.038,1.811,.0057],.312,.404,hours,[0,0,-.035],.017,true)
         for(const s of side)k.box(-.032+.118*s,2.006-.004*s,.007,.071,.022,.002,a.manila,[0,0,-.38*s])
@@ -83,11 +86,28 @@ export function payWindows(b:Kit){
     const turn=s<0?i===2:i===3
     const length=turn?span*.34:span,x=-5.5+i*span+length/2
     b.group(x,0,s<0?0:2.4,s>0?pi:0,k=>{
-      for(const end of side)screw(k,end*(length/2-.063),.881,.121,.005,a.brass)
-      const stop=length/2-.308,sign=i%2?-1:1
-      if(turn||i===0||i===1||i===5){
-        k.print((turn?-s:sign)*stop,.878,.122,.421,.038,rub[i%2],0,glaze)
-        k.print(-sign*(length/2-.453),.272,.081,.508,.106,rub[0],[0,0,.027*s],glaze)
+      for(const end of side){
+        // The folded band picks up the existing end fixing on the
+        // repaired post. The remaining screws still bite into the oak.
+        if(!turn||end!==-s)screw(k,end*(length/2-.063),.881,.121,.005,a.brass)
+      }
+      // Most of the rail is untouched. Two metal cart corners grazed
+      // the bumper on the linen and typing approaches; keep marks clear
+      // of the ferrules, fasteners and end joints.
+      if(turn){
+        const w=s<0?.214:.139
+        k.print(-s*(length*.5-.095-w*.5),s<0?.874:.887,.12168,w,.017,
+          rub[s<0?1:0],[0,0,.016*s],glaze)
+        k.print(-s*(length*.5-.213),s<0?.236:.19,.0809,s<0?.29:.221,.035,
+          rub[s<0?0:1],[0,0,-.022*s],{...glaze,color:0x755a42,rough:.91})
+        // Spall and rubber transfer are flush marks on the bent shoe.
+        // Allow for different vinyl setbacks on the high and low runs.
+        const y=s<0?.047:.059,edge=length*.5
+        k.print(-s*(edge-.017),y,.09535,.028,.009,rub[1],[0,0,.042*s],glaze)
+        k.print(-s*(edge-.066),y-.002,s<0?.09286:.09136,.058,.014,
+          rub[0],[0,0,.012*s],{...glaze,color:0x967749,rough:.86})
+      }else if(s<0&&i===0||s>0&&i===5){
+        k.print(s*(length/2-.526),.251,.081,.373,.081,rub[0],[0,0,.027*s],glaze)
       }
       if(s<0)return
       if(i&&i!==4){
@@ -97,10 +117,12 @@ export function payWindows(b:Kit){
         k.box(u,1.151,0,.037,.002,.187,small(a.iron))
         k.cyl(u,1.153,0,.005,.002,small(a.steel),7)
       }
-      if(turn||i===0||i===4){
-        const v=turn?-stop:stop
-        k.print(v,1.151,.037,.487,.097,rub[1],up,glaze)
-        k.print(v-.1,1.129,.0926,.382,.034,rub[0],0,glaze)
+      if(turn){
+        k.print(-length/2+.422,1.15055,.066,.188,.028,rub[0],up,glaze)
+      }else if(i===0||i===4){
+        const v=length*.5-(i?.294:.687)
+        k.print(v,1.151,.052,i?.295:.186,.056,rub[1],up,glaze)
+        k.print(v-.1,1.129,.09243,.194,.023,rub[0],0,glaze)
       }
     })
   }
