@@ -9,47 +9,95 @@ export type View = 'tape' | 'clean' | 'clay'
 export const nextFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
 const uniform = <V>(value: V) => ({ value })
 
+// RAF can stop for minutes when a tab is hidden. Only charge time to
+// outstanding links while the document is visible, including the case
+// where the driver reports completion while the tab is still hidden.
+export async function linkPasses(count:number, limit:1|2, valid:()=>boolean, link:(i:number)=>Promise<unknown>, label='摄像机') {
+  const timeout=45000
+  let submitted=0, pending=0, remaining=timeout
+  let failure:{cause:unknown}|undefined
+  let last=document.hidden ? undefined : performance.now()
+  function account() {
+    const now=performance.now()
+    if (last!==undefined && pending) remaining-=now-last
+    last=document.hidden ? undefined : now
+  }
+  function done() {
+    account()
+    pending--
+    remaining=timeout
+  }
+  document.addEventListener('visibilitychange',account)
+  try {
+    while (submitted<count || pending || failure) {
+      if (!valid()) return
+      if (failure) throw failure.cause
+      account()
+      if (pending && remaining<0) throw Error(label+'程序编译超时，请用低显存模式重试。')
+      if (!document.hidden && pending<limit && submitted<count) {
+        pending++
+        void link(submitted++).then(done,cause=>{ failure??={cause}; done() })
+      }
+      await nextFrame()
+    }
+  } finally {
+    document.removeEventListener('visibilitychange',account)
+  }
+}
+
 // Short range contact only. Irradiance, sun visibility and shadow colour
 // come from the architectural bake, not from screen-space darkening.
 const contact = /* glsl */ `
 varying vec2 st;
 uniform sampler2D tDepth;
 uniform vec2 size, lens, clipZ;
-vec3 point(vec2 p) {
-  // Half-resolution centres land exactly on full-resolution pixel
-  // boundaries. Truncation can read the same neighbour twice on ANGLE.
-  ivec2 t=clamp(ivec2(floor(p*size+.5)),ivec2(0),ivec2(size)-1);
-  float depth=texelFetch(tDepth,t,0).r;
-  float z=clipZ.x*clipZ.y/(clipZ.y-depth*(clipZ.y-clipZ.x));
-  return z*vec3(((vec2(t)+.5)/size*2.-1.)*lens,-1.);
+vec3 ray;
+float origin, z;
+// Reconstruct the difference in the centre pixel's frame. Subtracting
+// nearby positions several metres from the lens loses significant bits
+// in the normal, which the 8-bit compatibility path can make visible.
+vec3 offsetAt(ivec2 pixel,ivec2 centre) {
+  // Projected depth is affine in 1/Z. For neighbour depth D,
+  // ratio = 1 - z/D and the ray separation is exactly delta.
+  float disparity=texelFetch(tDepth,pixel,0).r-origin;
+  float ratio=disparity*z*((clipZ.y-clipZ.x)/(clipZ.x*clipZ.y));
+  vec2 delta=vec2(pixel-centre)*(2.*lens/size);
+  return (vec3(delta,0.)+ratio*ray)*(z/(1.-ratio));
 }
 void main(){
-  vec3 p=point(st);
-  if(p.z< -28.) { gl_FragColor=vec4(1.,-p.z/96.,0.,1.);return; }
-  vec2 e=1./size;
-  vec3 l=p-point(st-vec2(e.x,0.)), r=point(st+vec2(e.x,0.))-p;
-  vec3 b=p-point(st-vec2(0.,e.y)), t=point(st+vec2(0.,e.y))-p;
-  vec3 normal=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(b.z)<abs(t.z)?b:t)+vec3(0.,0.,1.e-10));
-  float radius=clamp(.115-.036*p.z,.12,.39);
+  // The half-size pass always reads odd-numbered source texels. The
+  // last row and column need inward gradients, since clamping to the
+  // centre there would pick a zero vector as the shallower gradient.
+  ivec2 c=ivec2(gl_FragCoord.xy*2.), hi=ivec2(size)-1;
+  origin=texelFetch(tDepth,c,0).r;
+  z=clipZ.x*clipZ.y/(clipZ.x+(1.-origin)*(clipZ.y-clipZ.x));
+  if(z>28.) { gl_FragColor=vec4(1.,z/96.,0.,1.);return; }
+  ray=vec3(((vec2(c)+.5)/size*2.-1.)*lens,-1.);
+  vec3 l=-offsetAt(c-ivec2(1,0),c), r=offsetAt(min(c+ivec2(1,0),hi),c);
+  vec3 b=-offsetAt(c-ivec2(0,1),c), t=offsetAt(min(c+ivec2(0,1),hi),c);
+  vec3 dx=c.x==hi.x || abs(l.z)<abs(r.z) ? l : r;
+  vec3 dy=c.y==hi.y || abs(b.z)<abs(t.z) ? b : t;
+  vec3 normal=normalize(cross(dx,dy)+vec3(0.,0.,1.e-10));
+  float radius=clamp(.115+.036*z,.12,.39);
   float phase=6.283185*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   vec2 spin=vec2(cos(phase),sin(phase));
   float sum=0.;
   for(int i=0;i<14;i++){
     float f=(float(i)+.8)/14.;
-    vec2 q=st+spin*radius*(.22+.78*f)*f/(lens*max(.12,-p.z)*2.);
-    vec3 a=point(q)-p;
+    vec2 q=st+spin*radius*(.22+.78*f)*f/(lens*max(.12,z)*2.);
+    vec3 a=offsetAt(clamp(ivec2(floor(q*size+.5)),ivec2(0),hi),c);
     float span=length(a);
     sum+=max(.0,dot(a,normal)/max(.0001,span)-.11)*(1.-smoothstep(radius*.06,radius,span));
     spin=mat2(-.737369,.67549,-.67549,-.737369)*spin;
   }
-  gl_FragColor=vec4(clamp(1.-sum*.222,.41,1.),-p.z/96.,0.,1.);
+  gl_FragColor=vec4(clamp(1.-sum*.222,.41,1.),z/96.,0.,1.);
 }`
 const combine = /* glsl */ `
 varying vec2 st;
 uniform sampler2D base, ambient, tDepth;
 uniform vec2 size, clipZ;
 void main(){
-  float z=clipZ.x*clipZ.y/(clipZ.y-texture2D(tDepth,st).r*(clipZ.y-clipZ.x));
+  float z=clipZ.x*clipZ.y/(clipZ.x+(1.-texture2D(tDepth,st).r)*(clipZ.y-clipZ.x));
   vec2 c=vec2(0.);
   for(int i=0;i<5;i++){
     vec2 shift=i==0?vec2(0.):vec2(i<3?1.:-1.,i==1||i==3?-1.:1.)*1.23;
@@ -91,6 +139,18 @@ export function optics(canvas: HTMLCanvasElement, compatible: boolean, initial: 
   if (!gl) throw Error('无法启动 WebGL 2，请启用浏览器硬件加速。')
   function device(){
     const r = new T.WebGLRenderer({canvas, context:gl!, antialias:false, alpha:false})
+    // Three reports a failed link on first use. A completed parallel
+    // compile alone does not guarantee a usable viewfinder. Keep context
+    // loss on its own recovery path and don't poll the driver per frame.
+    r.debug.onShaderError=(context,program,vertex,fragment)=>{
+      if(context.isContextLost())return
+      const details=[context.getProgramInfoLog(program),context.getShaderInfoLog(vertex),
+        context.getShaderInfoLog(fragment)].filter(Boolean).join('\n')
+      // Throwing here skips Three's normal shader cleanup.
+      context.deleteShader(vertex)
+      context.deleteShader(fragment)
+      throw Error('显卡无法完成着色器编译，请重试。',{cause:details})
+    }
     r.setClearColor(0x090a0a)
     r.info.autoReset = false
     return r
@@ -210,25 +270,18 @@ export function optics(canvas: HTMLCanvasElement, compatible: boolean, initial: 
     renderer.setRenderTarget(rt)
     renderer.render(quad,screen)
   }
-  async function compilePasses(device:T.WebGLRenderer) {
+  function compilePasses(device:T.WebGLRenderer) {
     // Submit at most one program per frame. Allow the driver to overlap a
     // second link only when it can report readiness without a GL stall.
     const limit=!mobile && device.extensions.has('KHR_parallel_shader_compile') ? 2 : 1
-    let submitted=0, pending=0, deadline=performance.now()+45000
-    const done=()=>{pending--;deadline=performance.now()+45000}
-    while (submitted<passes.length || pending) {
-      if (disposed || active!==device || device.getContext().isContextLost()) return
-      if (performance.now()>deadline) throw Error('摄像机程序编译超时，请用低显存模式重试。')
-      if (pending<limit && submitted<passes.length) {
-        const m=passes[submitted++]
-        quad.material=m
-        device.setRenderTarget(m===decode || m===clean ? null : meterState[0])
-        pending++
-        try { void device.compileAsync(quad,screen).then(done,done) }
-        finally { device.setRenderTarget(null) }
-      }
-      await nextFrame()
-    }
+    const valid=()=>!disposed && active===device && !device.getContext().isContextLost()
+    return linkPasses(passes.length,limit,valid,i=>{
+      const m=passes[i]
+      quad.material=m
+      device.setRenderTarget(m===decode || m===clean ? null : meterState[0])
+      try { return device.compileAsync(quad,screen) }
+      finally { device.setRenderTarget(null) }
+    })
   }
   async function prepare() {
     // Generate one scanline group at a time while ANGLE links the lenses.

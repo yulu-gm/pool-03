@@ -11,24 +11,33 @@ const opposite = { N: 'S', S: 'N', E: 'W', W: 'E' } as const
 const plane = (r: Room, dir: Door['s']) => ({ N: r.t, S: r.b, W: r.l, E: r.right })[dir]
 const secondary = new Set(['prom', 'northWalk', 'westCut', 'eastCut'])
 
+// Return strips run past the outside arris by the proud profile depth.
+// Close that end without overlapping the face on the incoming wall.
+function trim(g: Joinery, turn: number, w: number, y: number, h: number, z: number, d: number,
+              col: number, m: number, mask = 49) {
+  if (!turn) return g.box(0, y, z, w, h, d, col, m, mask)
+  const lip = z + d / 2
+  g.box(turn * lip / 2, y, lip / 2, w + lip, h, lip, col, m, mask | (turn > 0 ? 8 : 4))
+}
+
 // The two faces of one lintel often belong to different rooms. Continue
 // the local surface, fascia band and ceiling angle across each opening.
-export function upperFinish(g: Joinery, id: string, w: number, h: number, base: number) {
+export function upperFinish(g: Joinery, id: string, w: number, h: number, base: number, turn = 0) {
   const stock = service.has(id), passage = secondary.has(id)
   const lap = Math.abs(g.vector([1, 0, 0])[2]) > 0.5 ? 0.002 : 0
   const skin = stock ? 0xb4b1a4 : passage ? 0xb8b6a3 : 0xccc5b1
   g.front(0, (h + base) / 2, 0, w, h - base, skin, stock ? k.cement : passage ? k.wall : k.paint)
   if (passage && base < 2.75) {
     g.front(0, 2.995, 0.001, w, 0.41, 0x78816f, k.enamel)
-    for (const t of sides) g.box(0, 2.995 + 0.221 * t, 0.023, w, 0.032 + lap, 0.046, bronze, k.steel, 49)
+    for (const t of sides) trim(g, turn, w, 2.995 + 0.221 * t, 0.032 + lap, .023, .046, bronze, k.steel)
   }
   if (id !== 'foam') {
     g.front(0, h - 0.036, 0.001, w, 0.072, 0x706e64, k.cement)
-    g.box(0, h - 0.057, 0.026, w, 0.046 + lap, 0.056, ivory, k.enamel, 49)
+    trim(g, turn, w, h - .057, .046 + lap, .026, .056, ivory, k.enamel)
   }
 }
 
-function lining(g: Joinery, id: string, w: number, h: number) {
+function lining(g: Joinery, id: string, w: number, h: number, turn = 0) {
   const stock = service.has(id), passage = secondary.has(id)
   // The transverse runs overlap the longitudinal trims by one millimetre
   // at each arris. They do not share a horizontal face at a corner.
@@ -36,15 +45,15 @@ function lining(g: Joinery, id: string, w: number, h: number) {
   const cap = stock ? 1.12 : passage ? 0.91 : 0.718
   const foot = stock ? 0x62685d : passage ? 0x807c68 : 0x686258
   const frame = passage ? 0x8c8f77 : 0xafa594
-  upperFinish(g, id, w, h, cap)
+  upperFinish(g, id, w, h, cap, turn)
   g.front(0, (cap + 0.135) / 2, 0, w, cap - 0.135, stock ? 0x728783 : frame, stock ? k.paint : k.stone)
-  g.box(0, 0.0675, 0.007, w, 0.135, 0.014, foot, stock ? k.rubber : k.stone, 1)
-  g.box(0, 0.134, 0.009, w, 0.012 + lap, 0.022, dark, k.rubber, 49)
+  trim(g, turn, w, .0675, .135, .007, .014, foot, stock ? k.rubber : k.stone, 1)
+  trim(g, turn, w, .134, .012 + lap, .009, .022, dark, k.rubber)
   if (stock) {
     g.front(0, cap + 0.028, 0.001, w, 0.036, 0x496665, k.enamel)
     g.front(0, cap + 0.081, 0.001, w, 0.012, 0xb29058, k.enamel)
   } else {
-    g.box(0, cap, 0.011, w, 0.037 + lap, 0.024, passage ? bronze : steel, k.steel, 49)
+    trim(g, turn, w, cap, .037 + lap, .011, .024, passage ? bronze : steel, k.steel)
     g.front(0, cap + 0.007, 0.024, w, 0.006, brass, k.brass)
     const n = Math.ceil(w / 1.3)
     g.detail(4, () => {
@@ -143,6 +152,13 @@ export function partitions(g: Joinery, s: Survey, r: Room) {
           return
         }
         solid(g, s, 'wall:' + r.id, 0, 0, w, half * 2, 0, r.h)
+        // The thicker outer leaf owns each step back to a shared wall,
+        // including N/W where the neighbour builds the thinner face.
+        if (!adj) for (const t of sides) {
+          const high = (dir === 'N' || dir === 'E') === (t === 1)
+          if (!near.some(q => high ? lo(q) === cuts[i] : hi(q) === cuts[i - 1])) continue
+          g.place(t * w / 2, 0, .125, t * Math.PI / 2, () => lining(g, r.id, .05, r.h, -t))
+        }
         g.place(0, 0, half, 0, () => lining(g, r.id, w, r.h))
         if (adj) g.place(0, 0, -half, Math.PI, () => lining(g, adj.id, w, r.h))
       })

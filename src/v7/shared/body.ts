@@ -33,13 +33,19 @@ export function overlaps(b: Block, x: number, z: number, feet: number, h: number
   return dx * dx + dz * dz < r * r - 1e-9
 }
 
-function crosses(b: Block, x: number, z: number, dx: number, dz: number) {
+function crosses(b: Block, x: number, z: number, dx: number, dz: number, eye:number, target:number, vertical=0) {
+  let lo = 0, hi = 1
+  if(eye!==target) {
+    const a=(b.bottom-vertical-eye)/(target-eye),c=(b.top+vertical-eye)/(target-eye)
+    lo=Math.max(lo,Math.min(a,c))
+    hi=Math.min(hi,Math.max(a,c))
+    if(lo>hi)return false
+  }
   if (b.radius !== undefined) {
     const ax = (b.x0 + b.x1) / 2 - x, az = (b.z0 + b.z1) / 2 - z
-    const t = Math.min(1, Math.max(0, (dx * ax + dz * az) / (dx * dx + dz * dz || 1)))
+    const t = Math.min(hi, Math.max(lo, (dx * ax + dz * az) / (dx * dx + dz * dz || 1)))
     return (dx * t - ax) ** 2 + (dz * t - az) ** 2 <= b.radius ** 2
   }
-  let lo = 0, hi = 1
   if (Math.abs(dx) < 1e-8) {
     if (x < b.x0 || x > b.x1) return false
   } else {
@@ -82,13 +88,14 @@ export class Ground {
     for (const b of this.blocks.at(x, z)) if (overlaps(b, x, z, feet, h, r)) return b
     if (dynamic) for (const b of this.moving) if (overlaps(b, x, z, feet, h, r)) return b
   }
-  sight(a: XZ, b: XZ, eye = 1.58, opaqueGlass = false) {
+  sight(a: XZ, b: XZ, eye = 1.58, opaqueGlass = false, target = eye, vertical = 0) {
     const dx = b[0] - a[0], dz = b[1] - a[1]
     // Index overlap is 55 cm. Step shorter than the diameter so a ray
     // clipping the corner of a cell still considers every obstacle.
     const count = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.88))
     const blocks = (o: Block) =>
-      o.bottom < eye && o.top > eye && (opaqueGlass || !o.transparent) && crosses(o, a[0], a[1], dx, dz)
+      o.bottom < Math.max(eye,target)+vertical && o.top > Math.min(eye,target)-vertical && (opaqueGlass || !o.transparent) &&
+      crosses(o, a[0], a[1], dx, dz, eye, target, vertical)
     for (let i = 0; i <= count; i++) {
       for (const ob of this.blocks.at(a[0] + dx * i / count, a[1] + dz * i / count)) if (blocks(ob)) return false
     }

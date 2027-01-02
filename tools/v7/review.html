@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>POOL-03　潮汐广场 / M1 取景记录</title>
+<title>POOL-03　潮汐广场 / M2 取景记录</title>
 <style>
   *{box-sizing:border-box}
   :root{color-scheme:dark;--paper:#e5e6da;--matte:#0d100f;--line:#303735;--ink:#959e98;--signal:#e4bf83;--mono:Consolas,monospace}
@@ -21,6 +21,8 @@
   .enter{padding:7px 16px;color:#172320;background:#cddace;letter-spacing:1px}
   .enter:hover{background:#fff3d5;color:#20241e}
   #clip{white-space:nowrap}
+  [data-mode=pair]{color:var(--signal);padding:3px 8px;border:1px solid var(--line)}
+  [data-mode=pair][aria-pressed=true]{background:#383f39;border-color:var(--signal)}
   main{height:calc(100dvh - 66px);display:grid;grid-template-columns:clamp(220px,20vw,320px) 1fr}
   aside{min-height:0;border-right:1px solid var(--line);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#535d57 transparent}
   aside h2{position:sticky;top:0;z-index:1;border-top:1px solid var(--line);background:#171c19;padding:10px 16px;color:#b3beb5;font-size:12px;letter-spacing:2px}
@@ -58,6 +60,7 @@
   footer a{white-space:nowrap}
   footer nav{gap:16px}
   [hidden]{display:none!important}
+  @media(max-width:1120px){footer .keys{display:none}}
   @media(max-width:900px),(max-height:570px){
     main{display:block;height:auto}
     article{display:block;padding:0 4vw}
@@ -81,13 +84,20 @@
     nav button{width:30px}
     .caption h2{font-size:16px}
     footer>span{display:none}
-    footer nav{width:100%;justify-content:space-between}
+    footer nav{width:100%;justify-content:space-between;gap:4px;flex-wrap:wrap}
     .strip{flex-wrap:wrap}
     .meta{font-size:11px;white-space:normal}
     .label{font-size:11px}
     header{gap:6px}
     header .strip{font-size:12px;gap:8px}
     header h1{font-size:16px;letter-spacing:1px}
+  }
+  @media(max-width:385px){
+    header .strip{gap:7px;font-size:11px}
+    header h1{font-size:13px;white-space:nowrap}
+    .enter{font-size:11px;padding:6px}
+    .dot{margin-right:6px}
+    footer nav{font-size:11px}
   }
   @media (orientation:landscape) and (max-height:570px) and (min-width:660px){
     header{height:42px}
@@ -100,14 +110,16 @@
     select{border:0;min-width:0;max-width:290px}
     .tabs button{white-space:nowrap;padding:4px 8px}
     nav{gap:5px}
-    .count,footer,.meta{display:none}
+    .count,footer>span,.meta{display:none}
+    footer{padding:5px 0 6px}
+    footer nav{gap:20px}
     .caption{padding:8px 0}
     h2{font-size:15px}
   }
 </style>
 <header>
-  <h1><i class="dot"></i>POOL-03<small>潮汐广场　/　M1 取景记录</small></h1>
-  <div class="strip"><span class="sub" id="edition"></span><a id="clip" href="walkthrough.mp4" target="_blank" rel="noopener" hidden></a><a class="enter" href="../POOL-03-V7-M1.html">进入商场　↗</a></div>
+  <h1><i class="dot"></i>POOL-03<small>潮汐广场　/　M2 取景记录</small></h1>
+  <div class="strip"><span class="sub" id="edition"></span><a id="route" href="route.html" hidden>路线回放</a><a id="clip" href="walkthrough.mp4" target="_blank" rel="noopener" hidden></a><a class="enter" href="../POOL-03-V7-M2.html">进入商场　↗</a></div>
 </header>
 <main>
   <aside aria-label="机位目录"></aside>
@@ -124,7 +136,7 @@
     </div>
     <div class="screen">
       <figure>
-        <img id="frame" alt="喷泉厅 · 初始机位" src="court-tape.jpg" draggable="false">
+        <img id="frame" alt="影院 · 临空商廊" src="marquee-tape.jpg" draggable="false">
         <div class="comparison" hidden>
           <img id="second" alt="同机位无滤镜" draggable="false">
           <div class="marker"><span>↔</span></div><span class="label">1998 DV</span><span class="label right">无滤镜</span>
@@ -135,13 +147,15 @@
     <div>
       <div class="caption">
         <div aria-live="polite"><h2 id="name"></h2><div class="meta"></div></div>
-        <div class="strip"><a id="original" target="_blank" rel="noopener">查看原图 ↗</a><a id="play">从这里行走 ↗</a></div>
+        <div class="strip"><button data-mode="pair" hidden>首映与重放</button><a id="original" target="_blank" rel="noopener">查看原图 ↗</a><a id="repeat" target="_blank" rel="noopener" hidden>重放原图 ↗</a><a id="play">从这里行走 ↗</a></div>
       </div>
       <footer>
         <span>实机画面　/　同一脚点与朝向　<span class="keys">·　← → 切换机位　·　1 — 4 切换模式</span></span>
         <nav aria-label="联调入口">
-          <a href="../POOL-03-V7-M1.html?entry=ramp">卸货道 ↗</a>
-          <a href="../POOL-03-V7-M1.html?entry=night">夜班背门 ↗</a>
+          <a href="../POOL-03-V7-M2.html?entry=balcony">K 步桥 ↗</a>
+          <a href="../POOL-03-V7-M2.html?entry=cinema">影厅 ↗</a>
+          <a href="../POOL-03-V7-M2.html?entry=ramp">卸货道 ↗</a>
+          <a href="../POOL-03-V7-M2.html?entry=night">夜班背门 ↗</a>
           <a href="build.json">构建记录 ↗</a>
         </nav>
       </footer>
@@ -151,17 +165,20 @@
 <script>
   const {build,shots,clip}=/* EVIDENCE */
   const get=s=>document.querySelector(s)
-  const modes=['tape','clean','clay','split']
+  const modes=['tape','clean','clay','split','pair']
   const start=location.hash.slice(1).split('/')
   let current=Math.max(0,shots.findIndex(s=>s.id===start[0]))
   let mode=modes.includes(start[1])?start[1]:'tape'
   const rows=[],list=get('aside'),menu=get('select')
   const tabs=[...document.querySelectorAll('[data-mode]')]
   const pad=n=>String(n).padStart(2,'0')
-  get('#edition').textContent=shots.length+' 组 × 3　 /　'+build.signature.slice(0,8).toUpperCase()
+  get('#edition').textContent=shots.length+' 组 × 3　 /　构建 '+build.sha256.slice(0,8).toUpperCase()
+  get('#edition').title='游戏 SHA-256　'+build.sha256
   if(clip){
     get('#clip').textContent='▶ '+clip+' 秒实机'
+    get('#clip').title='含剧情和短暂闪灯'
     get('#clip').hidden=false
+    get('#route').hidden=false
   }
   let group
   shots.forEach((s,i)=>{
@@ -187,18 +204,29 @@
   function show(i,m=mode){
     rows[current].removeAttribute('aria-current')
     current=(i+shots.length)%shots.length
+    const s=shots[current],p=s.pose,pair=s.pair
+    if(m==='pair'&&!pair)m='clean'
     mode=m
-    const s=shots[current],p=s.pose,compare=m==='split'
-    const url=s.files[compare?'tape':m]
+    const two=m==='pair',compare=two||m==='split'
+    const url=two?pair[0]+'-clean.jpg':s.files[compare?'tape':m]
+    get('[data-mode=pair]').hidden=!pair
     get('#frame').src=url
     get('#frame').alt=s.title+' · '+tabs[modes.indexOf(m)].textContent
     get('.comparison').hidden=!compare
-    if(compare)get('#second').src=s.files.clean
-    get('#name').textContent=s.title
-    get('.meta').textContent=[s.id,'M1',s.size.join(' × '),[p.x,p.y,p.z].map(v=>v.toFixed(2)).join(', ')+' m'].join('   /   ')
+    if(compare){
+      get('#second').src=two?pair[1]+'-clean.jpg':s.files.clean
+      get('#second').alt=two?'同一帧重放，未加 DV 滤镜':'同机位无滤镜'
+      get('.label').textContent=two?'首映':'1998 DV'
+      get('.label.right').textContent=two?'重放':'无滤镜'
+    }
+    get('#name').textContent=two?'首映与重放 · 第 '+pair[2]+' 帧 · 无滤镜':s.title
+    get('#original').textContent=two?'首映原图 ↗':'查看原图 ↗'
+    get('#repeat').hidden=!two
+    if(two)get('#repeat').href=pair[1]+'-clean.jpg'
+    get('.meta').textContent=[s.id,p.floor,s.size.join(' × '),[p.x,p.y,p.z].map(v=>v.toFixed(2)).join(', ')+' m'].join('   /   ')
     get('#original').href=url
     get('#play').hidden=!s.scene
-    get('#play').href='../POOL-03-V7-M1.html?scene='+s.id+'&view='+(compare?'clean':m)
+    get('#play').href='../POOL-03-V7-M2.html?scene='+s.id+'&view='+(compare?'clean':m)
     get('.count').textContent=pad(current+1)+' / '+shots.length
     tabs.forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.mode===mode)))
     menu.value=String(current)
@@ -217,14 +245,29 @@
   })
   get('.slider').oninput=e=>get('figure').style.setProperty('--split',e.target.value+'%')
   menu.onchange=()=>show(+menu.value)
-  tabs.forEach(b=>b.onclick=()=>show(current,b.dataset.mode))
-  get('#prev').onclick=()=>show(current-1)
-  get('#next').onclick=()=>show(current+1)
+  tabs.forEach(b=>b.onclick=()=>show(current,b.dataset.mode==='pair'&&mode==='pair'?'clean':b.dataset.mode))
+  function step(dir){
+    let i=current+dir
+    if(mode==='pair'){
+      // Adjacent rows represent two passes of one frame. Advance to a
+      // different frame and keep the selected pass when leaving compare.
+      const {pair,id}=shots[current],pass=Number(id===pair[1])
+      if(shots[i]?.pair?.[0]===pair[0])i+=dir
+      if(shots[i]?.pair){
+        const next=shots[i].pair[pass]
+        i=shots.findIndex(s=>s.id===next)
+      }
+    }
+    show(i)
+  }
+  get('#prev').onclick=()=>step(-1)
+  get('#next').onclick=()=>step(1)
   addEventListener('keydown',e=>{
-    if(e.metaKey||e.ctrlKey||e.altKey||e.target.matches('select,input'))return
-    if(e.key==='ArrowLeft')show(current-1)
-    if(e.key==='ArrowRight')show(current+1)
+    if(e.metaKey||e.ctrlKey||e.altKey||e.target.matches('select'))return
     if(/^[1-4]$/.test(e.key))show(current,modes[+e.key-1])
+    if(e.target.matches('input'))return
+    if(e.key==='ArrowLeft')step(-1)
+    if(e.key==='ArrowRight')step(1)
   })
   show(current)
 </script>

@@ -3,13 +3,13 @@
 import assert from 'node:assert/strict'
 import { modules } from '../modules.mjs'
 
-const {lower,buildDeck,stationBlocks,Ground,navigation,fresh,walkTo}=await modules(`
+const {lower,buildDeck,stationBlocks,Ground,navigation,fresh,deserialize,walkTo}=await modules(`
   export {lower} from './src/v7/mall/gameplay/lower.ts'
   export {buildDeck} from './src/v7/mall/adjacent/index.ts'
   export {stationBlocks} from './src/v7/mall/stations.ts'
   export {Ground} from './src/v7/shared/body.ts'
   export {navigation} from './src/v7/shared/navigation.ts'
-  export {fresh} from './src/v7/shared/save.ts'
+  export {fresh,deserialize} from './src/v7/shared/save.ts'
   export {walkTo} from './src/v7/shared/world.ts'
 `)
 const d=buildDeck('M−1')
@@ -25,15 +25,16 @@ const units={
 }
 const starts={M:'market',N:'escalator',dispatch:'sorting',lab:'serviceLab'}
 const stats={frames:0,walk:0,chase:0,shock:0,missions:0}
-function fixture(via,dt=1/30){
+function fixture(via,dt=1/30,raw){
   const [x,z]=d.anchors[starts[via]]
   const origin={floor:'M−1',x,y:0,z,yaw:0,pitch:0}
   const flags=via==='dispatch'?{night:1}:{power:1}
-  const save=fresh(origin,flags),p=save.pose,notes=[],cues=[]
+  const save=raw?deserialize(raw):fresh(origin,flags),p=save.pose,notes=[],cues=[]
   const game=lower({save,emit:q=>cues.push(q.sound),message:text=>notes.push(text)},{ground,nav})
   const s=game.state,frame={pose:p,eye:1.586,speed:0,time:0,dt,active:true,flash:0,clay:false}
   const retry=()=>game.entered(via==='lab'?undefined:via)
-  retry()
+  if(raw)game.entered()
+  else retry()
   let walked=0
   function tick(speed=0){
     const old=at(s.hunter),was=s.hunter.visible
@@ -103,6 +104,67 @@ function fixture(via,dt=1/30){
   return {p,s,save,frame,game,notes,cues,tick,until,go,visit,use,perform,origin,retry,walked:()=>walked}
 }
 
+// A checkpoint near a breaker may be several rooms away from the entrance.
+// Dispatch also crosses the market before saving, so a positional guess
+// would use M's spawn for that route instead.
+for(const dt of [1/60,1/30,.08])for(const via of ['N','M','dispatch'])for(const id of ['mains','feed']){
+  const live=fixture(via,dt)
+  if(via==='dispatch')live.go(d.anchors.market)
+  else live.visit(id)
+  assert(live.game.canSave())
+  const loaded=fixture(via,dt,JSON.stringify(live.save))
+  assert(!loaded.notes[0].includes('背门'))
+  const delay=id==='feed'?2:via==='N'?9.1:4.75
+  const spawn=id==='mains'?[21.8,.1]:via==='M'?[-29.18,.1]:[-20.8,11.25]
+  for(const t of [live,loaded]){
+    if(via==='dispatch')t.visit(id)
+    t.perform(id)
+    assert.deepEqual(at(t.s.hunter),spawn,via+' '+id+' spawn')
+    const frames=Math.ceil(delay/dt)
+    for(let i=1;i<frames;i++)t.tick()
+    assert.equal(t.s.phase,'warning',via+' '+id+' early wake at dt '+dt)
+    assert.equal(t.s.hunter.distance,0)
+    t.tick()
+    assert(t.s.hunter.distance>0,via+' '+id+' wake after '+delay+' s')
+    if(via==='N'&&id==='mains'){
+      for(let i=frames;i<10/dt;i++)t.tick()
+      t.visit('deck',2.05)
+      t.perform('deck')
+      t.use(/播送/)
+      t.visit('hatch',2.05)
+      t.until(()=>t.s.latched,16,'missed copper plate after 10 s at mains')
+      t.perform('hatch')
+      assert.equal(t.s.phase,'won')
+      assert.equal(t.save.areas.mall.lowerEntry,undefined)
+    }
+    t.game.leave()
+    assert.equal(t.save.areas.mall.lowerEntry,undefined)
+  }
+}
+console.log('M−1 live and reloaded M, N and dispatch spawns, warning thresholds and 10 s walking win at three tick rates')
+
+{
+  const t=fixture('N')
+  t.visit('mains')
+  const entry=t.save.areas.mall.lowerEntry
+  // Old slots record the first basement room after earlier floors.
+  delete t.save.areas.mall.lowerEntry
+  t.save.visited.push('M1.store','M−1.escalator','M−1.market','M−1.receiving')
+  const old=fixture('N',1/30,JSON.stringify(t.save))
+  assert.equal(old.save.areas.mall.lowerEntry,entry)
+  old.game.leave()
+  assert.equal(old.save.areas.mall.lowerEntry,undefined)
+  // A real crossing wins over stale checkpoint data and visit history.
+  old.save.areas.mall.lowerEntry=entry
+  const [x,z]=d.anchors.market
+  Object.assign(old.p,{x,z})
+  old.game.entered('M')
+  old.visit('feed')
+  old.perform('feed')
+  assert.deepEqual(at(old.s.hunter),[-29.18,.1])
+  old.game.leave()
+}
+
 for(const via of Object.keys(starts))for(const annex of [false,true]){
   const t=fixture(via,via==='M'?1/60:via==='dispatch'?.08:1/30)
   const {s,game,save,cues}=t
@@ -130,7 +192,8 @@ for(const via of Object.keys(starts))for(const annex of [false,true]){
   console.log(via,annex?'feed → reel → rear → hatch':'mains → deck → hatch',t.walked().toFixed(2),'m',s.t.toFixed(2),'s')
   game.leave()
   t.retry()
-  assert(s.latched&&!s.hunter.visible&&s.phase==='won')
+  assert(s.latched&&!s.hunter.visible&&s.phase==='won'&&game.canSave())
+  assert.equal(save.areas.mall.lowerEntry,undefined)
   stats.missions++
 }
 {
@@ -167,6 +230,7 @@ for(const via of Object.keys(starts))for(const annex of [false,true]){
   t.visit('feed')
   t.perform('feed')
   assert(t.s.annex)
+  assert.deepEqual(at(t.s.hunter),[-20.8,11.25])
   console.log('Premature tape and receipt, manual pressure, pause, interrupt, capture, retry via opposite circuit')
 }
 {

@@ -37,7 +37,7 @@ async function telephone(id) {
     while(true) {
       const s=q.stats()
       if((id==='pickup'? s.game.receiver>.25 : s.game.dial>.13)){
-        q.freezingPhoto=true
+        q.expectedAudioPause=true
         q.pause()
         return s
       }
@@ -58,23 +58,66 @@ async function telephone(id) {
   assert.equal(await page.evaluate(()=>window.__v7.audio.stats().state),'suspended')
   await page.evaluate(mode=>{window.__v7.picture(mode);window.__v7.start()},first.view)
   await wait(()=>window.__v7.audio.stats().state==='running')
-  await page.evaluate(()=>{delete window.__v7.freezingPhoto})
+  await page.evaluate(()=>{delete window.__v7.expectedAudioPause})
 }
-// An uninitialised canvas silently shows black while still triggering
-// all the audio and story events. Check the print before and after the reel.
+// Test the leader on the actual cinema cloth before and after the reel.
+// Sample the camera target before exposure, then the DV frame after the
+// lens distortion. Points outside the 4:3 aperture should read as masking.
 async function checkLeader(){
-  const [paper,ink,mask]=await page.evaluate(()=>{
-    const screen=window.__v7.stage.active.root.getObjectByName('M2/film/screen')
-    const c=screen.material.map.image.getContext('2d')
-    const image=c.getImageData(96,128,409,85)
-    const pixel=(x,y)=>{
-      const i=((y-128)*image.width+x-96)*4
-      return Array.from(image.data.subarray(i,i+4))
+  const {paper,ink,left,right,frame,error}=await page.evaluate(async()=>{
+    const {stage,lens}=window.__v7,{camera,target,renderer,hdr}=lens
+    const screen=stage.active.root.getObjectByName('M2/film/screen')
+    const gl=renderer.getContext(),{width,height}=screen.geometry.parameters
+    await new Promise(requestAnimationFrame)
+    const pixel=(u,v)=>{
+      const p=screen.position.clone().set((u-.5)*width,(v-.5)*height,0)
+        .applyMatrix4(screen.matrixWorld).project(camera)
+      const x=Math.floor((p.x+1)*target.width/2)-2,y=Math.floor((p.y+1)*target.height/2)-2
+      if(x<0||y<0||x+5>target.width||y+5>target.height)throw Error('Lost the screen aperture')
+      const dv=new Uint8Array(100), raw=hdr?new Uint16Array(100):new Uint8Array(100)
+      gl.readPixels(x,y,5,5,gl.RGBA,gl.UNSIGNED_BYTE,dv)
+      renderer.readRenderTargetPixels(target,x,y,5,5,raw)
+      const median=data=>data.filter((_,i)=>i%4===1).sort()[12]
+      return [hdr?median(new Float16Array(raw.buffer)):median(raw)/255,median(dv)]
     }
-    return [pixel(309,150),pixel(504,128),pixel(96,212)]
+    return {paper:pixel(.32,.58),ink:pixel(.54,.58),left:pixel(-.094,.58),right:pixel(1.094,.58),
+      frame:screen.material.uniforms.number.value,error:gl.getError()}
   })
-  assert(paper[1]>165 && ink[1]<80 && mask[1]<45 && [paper,ink,mask].every(c=>c[3]===255),
-    'Missing countdown leader in the projection aperture')
+  assert.equal(error,0)
+  assert.equal(frame,-1)
+  assert(paper[0]>.16 && paper[1]>165 && ink[0]<.03 && ink[1]<80 &&
+    [left,right].every(([raw,dv])=>raw<.03 && dv<84),
+    'Missing countdown leader or masking '+JSON.stringify({paper,ink,left,right}))
+}
+// An empty render target would still advance the clock and ring the bells.
+async function checkPrint(proof=false){
+  const result=await page.evaluate(async proof=>{
+    const {stage,lens}=window.__v7,{root}=stage.active
+    await new Promise(requestAnimationFrame)
+    const mesh=root.getObjectByName(proof?'M2/bride/contact':'M2/film/screen')
+    const u=mesh.material.uniforms,{gate}=root.userData.game
+    function plate(texture) {
+      const target=texture.renderTarget,{width,height}=target
+      const data=new Uint8Array(width*height*4)
+      lens.renderer.readRenderTargetPixels(target,0,0,width,height,data)
+      let low=255, high=0, opaque=0
+      for(let i=0;i<data.length;i+=32) {
+        if(data[i+3]===255)opaque++
+        const green=data[i+1]
+        low=Math.min(low,green)
+        high=Math.max(high,green)
+      }
+      return {low,high,opaque:opaque*32/data.length}
+    }
+    return {picture:plate(u.picture.value),reflection:u.reflection.value&&plate(u.reflection.value),
+      number:u.number.value, frame:proof?111:gate.frame,visible:mesh.visible,
+      error:lens.renderer.getContext().getError()}
+  },proof)
+  assert.equal(result.error,0)
+  assert(result.visible && result.frame>=0 && result.frame===result.number)
+  assert(result.picture.high-result.picture.low>50 && result.picture.opaque>.95,JSON.stringify(result))
+  if(proof)assert(result.reflection.opaque>.005 && result.reflection.opaque<.7,JSON.stringify(result))
+  else assert.equal(result.reflection,null)
 }
 async function use(label){
   await page.waitForFunction(text=>{
@@ -102,6 +145,19 @@ async function aim(x,z){
     },[x,z,Math.sign(angle)])
   }finally{await page.keyboard.up(key)}
 }
+async function tilt(angle){
+  const delta=angle-(await status()).pose.pitch
+  if(Math.abs(delta)<.015)return
+  const sign=Math.sign(delta)
+  const key=sign>0?'ArrowUp':'ArrowDown'
+  await page.keyboard.down(key)
+  try {
+    await page.evaluate(([angle,sign])=>{
+      const q=window.__v7
+      for(let i=0;i<100 && (angle-q.save.pose.pitch)*sign>.015;i++)q.step(1/50)
+    },[angle,sign])
+  }finally{await page.keyboard.up(key)}
+}
 function doorway(a,b){
   const d=upper.rooms.find(r=>r.id===a).doors.find(d=>d.o===b)
   return [d.x,d.z]
@@ -117,22 +173,27 @@ try {
   assert(!start.flags.film&&!start.flags.call&&!start.flags.repair)
   const run=await page.evaluateHandle(origins=>{
     const q=window.__v7,p=q.save.pose
-    const log={strides:0,metres:0,changes:[],sounds:[],power:false,caught:false,held:0,latched:0}
+    const log={strides:0,metres:0,changes:[],sounds:[],power:false,caught:false,held:0,latched:0,
+      upperWarning:false,upperTravel:0}
     let count=0
     function sample(){
       const a=q.audio.stats(),s=q.stage.active.root.userData.game?.state
-      // The recorder pauses the game between the three views of a cue.
-      // Require audio to resume before monitoring the next live frame.
-      if(q.freezingPhoto && a.state==='suspended' && !a.failed)return
-      if(a.failed || a.state!=='running')throw Error('Audio unavailable '+JSON.stringify(a))
+      // Both the dispatch blur and the three-view capture suspend audio.
+      // The caller checks suspension and explicit resume on each pause.
+      const paused=q.expectedAudioPause && a.state==='suspended'
+      if(a.failed || (!paused && a.state!=='running'))throw Error('Audio unavailable '+JSON.stringify(a))
       if(a.events>count){
         for(const v of a.sources.slice(count-a.events))
-          log.sounds.push({sound:v.kind,floor:p.floor,t:q.frame.time,film:!!q.save.flags.film})
+          log.sounds.push({sound:v.kind,floor:v.floor,t:q.frame.time,film:!!q.save.flags.film})
         count=a.events
       }
       if(p.floor==='M−1' && s?.holding){
         log.held||=s.holding
         if(s.latched)log.latched||=s.t
+      }
+      if(p.floor==='M2' && s){
+        log.upperWarning||=s.phase==='warning'
+        if(s.hunter.visible)log.upperTravel=Math.max(log.upperTravel,s.hunter.distance)
       }
       log.power||=!!q.save.flags.power
       log.caught||=s?.phase==='caught'
@@ -172,7 +233,7 @@ try {
         }
       }
     }
-    return {log,leg}
+    return {log,leg,sample}
   },survey.origin)
   const route=(...points)=>run.evaluate((r,points)=>r.leg(points,null,true),points)
   const walk=(floor,...points)=>run.evaluate((r,{floor,points})=>r.leg(points,floor,false),{floor,points})
@@ -184,7 +245,25 @@ try {
   await wait(()=>window.__v7.stats().action==='推开夜班背门')
   await page.keyboard.up('KeyW')
   await use('推开夜班背门')
+  const interruption=await run.evaluate(r=>{
+    const q=window.__v7
+    if(!q.stage.busy)throw Error('Missed the cut')
+    // Capture the latch on its emitting floor before the cut can complete.
+    r.sample()
+    q.expectedAudioPause=true
+    window.dispatchEvent(new Event('blur'))
+    return q.stats()
+  })
+  assert(!interruption.active&&interruption.mode==='paused')
   await wait(()=>!window.__v7.stage.busy && window.__v7.save.pose.floor==='M−1')
+  await wait(()=>window.__v7.audio.stats().state==='suspended')
+  const paused=await status()
+  assert(!paused.active&&paused.mode==='paused'&&paused.elapsed===interruption.elapsed)
+  assert.match(await page.locator('#location').textContent(),/M−1.*分拣/)
+  await page.evaluate(()=>window.__v7.start())
+  await wait(()=>window.__v7.audio.stats().state==='running')
+  await page.evaluate(()=>{delete window.__v7.expectedAudioPause})
+  console.log('Blur during dispatch stopped audio and gameplay until explicit resume')
   const arrived=await check('M−1','sorting')
   assert.deepEqual([arrived.pose.x,arrived.pose.z],lower.anchors.sorting)
   assert(!arrived.resident.includes('L0'))
@@ -237,29 +316,59 @@ try {
   await walk('M2',upper.landings.L)
   await check('M2','eastLink')
   await route(upper.anchors.bride)
+  const table=upper.hides.find(h=>h.id==='proof-table')
+  await route(table.fronts[0])
+  await aim(table.x,table.z)
+  await tilt(0)
+  assert.equal((await check('M2','bride')).action,'钻进影楼选片台下')
+  await tilt(-.32)
   await use('翻看试拍样片')
   assert((await check('M2','bride')).mall.portrait)
+  await checkPrint(true)
   await route(upper.anchors.eastLink,doorway('eastLink','promenade'),doorway('promenade','boxOffice'),
     doorway('boxOffice','lightTrap'),doorway('lightTrap','film'),upper.anchors.film)
   await aim(0,-23.8)
+  await tilt(.41)
   const cinema=await check('M2','film')
+  if(process.env.FINAL)assert.equal(cinema.bake,'final')
   assert(!cinema.flags.film&&!cinema.flags.call&&!cinema.flags.view)
+  assert.equal((await report()).upperWarning,false,'Pursuit began before the screening')
   await checkLeader()
   await use('放映试片')
+  await wait(()=>window.__v7.stage.active.root.userData.game.gate.time>1)
+  await checkPrint()
+  // M only closes the output bus. Leave it muted across the distant
+  // answer and motor tail, then make sure neither starts up belatedly.
+  await wait(()=>window.__v7.stage.active.root.userData.game.gate.time>3.93)
+  await page.keyboard.press('KeyM')
+  await wait(()=>document.querySelector('#sound span').textContent==='关' &&
+    window.__v7.audio.stats().state==='running' && window.__v7.audio.stats().rms<1e-7)
+  assert(!await page.evaluate(()=>window.__v7.save.areas.mall.projection))
   await wait(()=>window.__v7.save.areas.mall.projection===1)
+  await wait(()=>!window.__v7.audio.stats().sources.some(s=>s.kind==='projector'||s.kind==='westEcho'))
+  await page.keyboard.press('KeyM')
+  await wait(()=>document.querySelector('#sound span').textContent==='开' && window.__v7.audio.stats().rms>.00001)
+  assert(!await page.evaluate(()=>window.__v7.audio.stats().sources.some(s=>s.kind==='projector'||s.kind==='westEcho')))
   await checkLeader()
-  const bells=(await report()).sounds.filter(v=>v.sound==='bell')
+  const {sounds}=await report()
+  const bells=sounds.filter(v=>v.sound==='bell')
   assert.deepEqual(bells.map(v=>v.film),[false,false,true])
   for(const i of [1,2])assert(Math.abs(bells[i].t-bells[i-1].t-1.34)<.1)
-  console.log('N → store → L → portrait → screen, three bells',bells.map(v=>v.t.toFixed(2)))
+  const reply=sounds.filter(v=>v.sound==='westEcho')
+  assert.equal(reply.length,1)
+  assert(reply[0].floor==='M1' && reply[0].film && Math.abs(reply[0].t-bells[2].t-1.34)<.1)
+  console.log('N → store → L → portrait → screen, three bells',bells.map(v=>v.t.toFixed(2)),
+    'M1 reply',reply[0].t.toFixed(2),'muted and resumed on time')
 
   await route(doorway('film','filmExit'),doorway('filmExit','promenade'),upper.landings.K)
   await prepare()
   await walk('M1',...main.paths.K.toReversed(),main.landings.K)
   const court=await check('M1','foam')
   assert(court.flags.view&&court.flags.film&&!court.flags.call)
+  assert(court.mall['chase.upper.0'])
   await route(main.anchors.call)
   await aim(-35.45,-5)
+  await tilt(await page.evaluate(()=>window.__v7.views.phone.pitch))
   await check('M1','phone')
   await use('接起断线的电话')
   const phone=await check('M1','phone')
@@ -281,9 +390,12 @@ try {
   assert(end.visited.includes('M2.lightTrap')&&end.visited.includes('M2.filmExit'))
   const trace=await report()
   assert(!trace.caught&&!trace.power)
+  assert(trace.upperWarning&&trace.upperTravel>1,'The pursuer did not follow the exit')
   assert.deepEqual(trace.changes,[['M−1','M1'],['M1','M2'],['M2','M1']])
   const cues=floor=>trace.sounds.filter(v=>v.floor===floor).map(v=>v.sound)
   assert(cues('M−1').includes('wheels')&&cues('M−1').includes('gate'))
+  assert.deepEqual(cues('M2').filter(x=>['projector','bell','pickup'].includes(x)),
+    ['projector','bell','bell','pickup','bell'])
   const recording=cues('M1').filter(x=>['pickup','knock','scrape','dial'].includes(x))
   assert(cues('M1').includes('ring'))
   assert.deepEqual(recording,['pickup','knock','knock','scrape','dial'])

@@ -421,55 +421,59 @@ function blouse(g: Joinery, index: number, sale: boolean, empty: boolean) {
   }
 }
 
-export function rails(f: Fit, bank: number) {
-  const { g } = f
-  const r = random(981 + bank)
-  const s = bank < 2 ? -1 : 1,
-    z = [-9.49, -4.18, 4.18, 9.49][bank]
-  g.detail(4, () => {
+// A bank has up to 36 individually cut garments. Let a chase on the
+// floor above continue between racks without splitting the draw call.
+export function* rails(f: Fit) {
+  const { g,room } = f
+  for (const [bank,z] of [-9.49, -4.18, 4.18, 9.49].entries()) {
+    g.group('shop:store')
+    const r = random(981 + bank)
     for (const side of sides)
-      for (const a of s < 0 ? [4.99] : [2.36, 4.99]) {
-        const x = side * a
-        // The whitebox display plinth occupies the final 60 cm of the west
-        // rack. Stop the base before the plinth rather than crossing the legs.
-        const short = bank === 1 && side < 0,
-          length = short ? 2.675 : 3.325
-        const number = short ? 7 : 9,
-          mid = z - (short ? 0.325 : 0)
-        f.solid('rail', x, mid, 0.882, length, 1.659)
-        g.place(x, 0, mid, 0, () => {
-          g.box(0, 0.046, 0, 0.799, 0.092, length - 0.073, black, k.rubber, 15)
-          g.box(0, 0.126, 0, 0.877, 0.074, length, 0xa49479, k.stone)
-          g.box(0, 0.173, 0, 0.882, 0.02, length - 0.005, bronze, k.brass, 31)
-          for (const e of sides) {
-            const zEnd = e * (length / 2 - 0.117)
-            g.box(0, 0.224, zEnd, 0.184, 0.085, 0.14, grey, k.steel)
-            g.rod([0, 0.248, zEnd], [0, 1.629, zEnd], 0.028, steel, k.steel, 8)
-            g.box(0, 1.601, zEnd, 0.078, 0.085, 0.061, brass, k.brass)
-          }
-          g.rod(
-            [0, 1.63, -length / 2 + 0.064],
-            [0, 1.63, length / 2 - 0.064],
-            0.026,
-            steel,
-            k.steel,
-            10,
-            0.026,
-            true
-          )
-          for (let j = 0; j < number; j++) {
-            const seed = 132 * bank + 37 * j + Math.round(a * 10) + (side > 0 ? 3 : 0)
-            g.place(
-              0,
-              0,
-              (j - (number - 1) / 2) * 0.33 + (r() - 0.5) * 0.024,
-              (j < number / 2 ? PI : 0) + (r() - 0.5) * 0.115,
-              () => blouse(g, seed, j === 0 || j === number - 1, r() < 0.135)
+      for (const a of z < 0 ? [4.99] : [2.36, 4.99]) {
+        g.place(room.x, 0, room.z, 0, () => g.detail(4, () => {
+          const x = side * a
+          // The whitebox display plinth occupies the final 60 cm of the west
+          // rack. Stop the base before the plinth rather than crossing the legs.
+          const short = bank === 1 && side < 0,
+            length = short ? 2.675 : 3.325
+          const number = short ? 7 : 9,
+            mid = z - (short ? 0.325 : 0)
+          f.solid('rail', x, mid, 0.882, length, 1.659)
+          g.place(x, 0, mid, 0, () => {
+            g.box(0, 0.046, 0, 0.799, 0.092, length - 0.073, black, k.rubber, 15)
+            g.box(0, 0.126, 0, 0.877, 0.074, length, 0xa49479, k.stone)
+            g.box(0, 0.173, 0, 0.882, 0.02, length - 0.005, bronze, k.brass, 31)
+            for (const e of sides) {
+              const zEnd = e * (length / 2 - 0.117)
+              g.box(0, 0.224, zEnd, 0.184, 0.085, 0.14, grey, k.steel)
+              g.rod([0, 0.248, zEnd], [0, 1.629, zEnd], 0.028, steel, k.steel, 8)
+              g.box(0, 1.601, zEnd, 0.078, 0.085, 0.061, brass, k.brass)
+            }
+            g.rod(
+              [0, 1.63, -length / 2 + 0.064],
+              [0, 1.63, length / 2 - 0.064],
+              0.026,
+              steel,
+              k.steel,
+              10,
+              0.026,
+              true
             )
-          }
-        })
+            for (let j = 0; j < number; j++) {
+              const seed = 132 * bank + 37 * j + Math.round(a * 10) + (side > 0 ? 3 : 0)
+              g.place(
+                0,
+                0,
+                (j - (number - 1) / 2) * 0.33 + (r() - 0.5) * 0.024,
+                (j < number / 2 ? PI : 0) + (r() - 0.5) * 0.115,
+                () => blouse(g, seed, j === 0 || j === number - 1, r() < 0.135)
+              )
+            }
+          })
+        }))
+        yield
       }
-  })
+  }
 }
 
 export function island(f: Fit) {

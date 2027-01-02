@@ -10,8 +10,27 @@ type Visit = {
 
 // V7H fronts are measured upright feet positions. Align with the front
 // before opening either leaf or lowering the lens below the table apron.
-export function shelter({ctx,map,state}:Context) {
+export function shelter({ctx,map,state}:Context,sites:Hide[]=hides) {
   let visit:Visit | undefined
+  // A rotating door can catch a runner between two simulation frames.
+  // Reserve both leaves' full swing, including the handles, in cabinet
+  // space. The glove and toe reach .646 m beyond the actor's axis.
+  function gap(h:Hide) {
+    const who=state.hunter
+    if(ctx.save.pose.floor!=='M2' || h.kind!=='locker' || !who.visible)return Infinity
+    const dx=who.x-h.x,dz=who.z-h.z,c=Math.cos(h.a),s=Math.sin(h.a)
+    const side=Math.abs(dx*c-dz*s),out=dx*s+dz*c
+    return Math.hypot(Math.max(0,side-.70),Math.max(0,.39-out,out-.97))-.66
+  }
+  function clearance() {
+    // Once latched, the pursuer can approach and inspect the cabinet.
+    return visit && visit.stage!=='stay'?Math.max(0,gap(visit.site)):Infinity
+  }
+  function blocked(h:Hide) {
+    if(gap(h)>=0)return false
+    ctx.message('柜门被挡住了。',1.2)
+    return true
+  }
   function reset() {
     visit=undefined
     state.cover=state.cabinet=''
@@ -25,7 +44,7 @@ export function shelter({ctx,map,state}:Context) {
       const locker=v.site.kind==='locker'
       const back=!locker && faces(p,...v.entrance,.1)
       return {label:locker?'出柜':back?'原路退回':'从另一侧钻出', run(){
-        if(visit!==v || v.stage!=='stay')return
+        if(visit!==v || v.stage!=='stay' || blocked(v.site))return
         if(back)v.exit=v.entrance
         v.t=0
         v.stage='out'
@@ -33,7 +52,7 @@ export function shelter({ctx,map,state}:Context) {
       }}
     }
     if(Math.abs(p.y)>.01)return
-    for(const site of hides) {
+    for(const site of sites) {
       if(Math.hypot(p.x-site.x,p.z-site.z)>2.37 || !faces(p,site.x,site.z))continue
       for(const [i,entrance] of site.fronts.entries()) {
         if(dist(at(p),entrance)>.87)continue
@@ -49,7 +68,7 @@ export function shelter({ctx,map,state}:Context) {
         if(!clear)continue
         const locker=site.kind==='locker'
         return {label:(locker?'躲进':'钻进')+site.name+(locker?'':'下'),run(){
-          if(visit || dist(at(p),entrance)>.87)return
+          if(visit || dist(at(p),entrance)>.87 || blocked(site))return
           visit={site,entrance,exit:site.fronts[site.fronts.length-1-i],origin:at(p),
             yaw:p.yaw,pitch:p.pitch,t:0,stage:'in'}
           state.cover=site.id
@@ -102,5 +121,5 @@ export function shelter({ctx,map,state}:Context) {
     }
     if(leaving && t<=0)reset()
   }
-  return { action, update, reset, entrance:()=>visit?.entrance }
+  return { action, update, reset, clearance, entrance:()=>visit?.entrance }
 }

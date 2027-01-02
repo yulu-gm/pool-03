@@ -1,11 +1,13 @@
 import type { Ground } from './body.ts'
 import type { Rect, XZ } from './space.ts'
+import { WALKER } from './space.ts'
 import { overlaps } from './body.ts'
 
 // One raster per actor size and floor. It is derived from the same final
 // fixtures as walking. Dynamic doors are checked on every visited edge,
 // not frozen in the first search or treated as permanent shortcuts.
-export function navigation(ground: Ground, bounds: Rect, h = 2.1, radius = 0.316, pitch = 0.24) {
+export function navigation(ground: Ground, bounds: Rect, h = 2.1, radius = 0.316, pitch = 0.24,
+    elevation?:(x:number,z:number)=>number, bodyRadius=radius) {
   const { x0, z0 } = bounds
   const w = Math.ceil((bounds.x1 - x0) / pitch) + 1
   const d = Math.ceil((bounds.z1 - z0) / pitch) + 1
@@ -17,25 +19,39 @@ export function navigation(ground: Ground, bounds: Rect, h = 2.1, radius = 0.316
   const nodes: number[] = [], weights: number[] = []
   let run = 0
 
-  function allowed(x: number, z: number, dynamic: boolean) {
-    return Math.abs(ground.floor(x, z, 0)) < 0.012 &&
-      !ground.hit(x, z, 0, h, radius, dynamic)
+  function allowed(x: number, z: number, dynamic: boolean, clearance=radius) {
+    const feet=elevation?.(x,z)??0
+    return Math.abs(ground.floor(x, z, feet)-feet) < 0.012 &&
+      !ground.hit(x, z, feet, h, clearance, dynamic)
   }
   function walkable(i: number) {
     const x = x0 + (i % w) * pitch, z = z0 + Math.floor(i / w) * pitch
     if (!staticMask[i]) staticMask[i] = allowed(x, z, false) ? 1 : -1
     if (staticMask[i] === -1) return false
-    for (const b of ground.moving) if (overlaps(b, x, z, 0, h, radius)) return false
+    const y=elevation?.(x,z)??0
+    for (const b of ground.moving) if (overlaps(b, x, z, y, h, radius)) return false
     return true
   }
-  function clear(a: XZ, b: XZ) {
+  function sweep(a: XZ, b: XZ, clearance:number) {
     const dx = b[0] - a[0], dz = b[1] - a[1]
     const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.055))
+    let y=elevation?.(...a)??0
     for (let i = 0; i <= steps; i++) {
-      if (!allowed(a[0] + dx * i / steps, a[1] + dz * i / steps, true)) return false
+      const x=a[0]+dx*i/steps, z=a[1]+dz*i/steps
+      if (!allowed(x,z,true,clearance)) return false
+      if(elevation){
+        const next=elevation(x,z)
+        if(Math.abs(next-y)>WALKER.step+.0001)return false
+        y=next
+      }
     }
     return true
   }
+  const clear=(a:XZ,b:XZ)=>sweep(a,b,radius)
+  // A planned segment has clearance for sub-frame variations where a
+  // curved obstacle falls between samples. Only the actual body should
+  // stop a short stride at those points, not the planner's extra margin.
+  const stride=(a:XZ,b:XZ)=>sweep(a,b,bodyRadius)
   const point = (i: number): XZ => [x0 + (i % w) * pitch, z0 + Math.floor(i / w) * pitch]
   function closest(p: XZ) {
     const cx = Math.round((p[0] - x0) / pitch)
@@ -124,6 +140,7 @@ export function navigation(ground: Ground, bounds: Rect, h = 2.1, radius = 0.316
         if ((mark[j] === id && costs[j] <= cost + 1e-5) || !walkable(j)) continue
         if (q >= 4 && (!walkable(i + (q % 2 ? 1 : -1)) || !walkable(i + (q < 6 ? w : -w)))) continue
         const u = Math.abs(j % w - gx), v = Math.abs(Math.floor(j / w) - gz)
+        if(elevation&&!clear(point(i),point(j)))continue
         mark[j] = id
         costs[j] = cost
         prev[j] = i
@@ -132,5 +149,6 @@ export function navigation(ground: Ground, bounds: Rect, h = 2.1, radius = 0.316
     }
     return null
   }
-  return { route, clear, visible: (a:XZ,b:XZ) => ground.sight(a,b) }
+  return { route, clear, stride, visible: (a:XZ,b:XZ) => !elevation?ground.sight(a,b):
+    ground.sight(a,b,elevation(...a)+1.58,false,elevation(...b)+1.58) }
 }

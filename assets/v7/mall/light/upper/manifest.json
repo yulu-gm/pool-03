@@ -1,0 +1,17 @@
+{
+  "width": 4096,
+  "height": 1152,
+  "staticHeight": 960,
+  "layout": 1066412370,
+  "charts": 484474,
+  "lamps": 340,
+  "triangles": 473956,
+  "probes": 12,
+  "signature": "39b20ab47f259bc1f7d972b08f5c58d2c509693264a179354f6bd5e62e4197c5",
+  "quality": "final",
+  "checksums": {
+    "m2.webp": "4e12164bba19ecd1d31daddaa1f27264943e124c14da32955a83d8ab0ff8c638",
+    "environment.webp": "c317264cc01933951ccb70c78be7af5b8ecfc82da1b4dff2b2235bba5ef0b417",
+    "projection.webp": "91c86a332060fea653174c5c937b538675d73a278aefa1f7caf1ec73150b6af8"
+  }
+}

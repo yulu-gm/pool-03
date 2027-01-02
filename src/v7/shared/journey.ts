@@ -1,13 +1,13 @@
 import { Ground } from './body'
 import type { Area, Pose, Services } from './contract'
 import { Registry } from './registry'
-import { crossing, seams, transfer } from './seams'
-import { localStep, passages, riftTo, walkTo, type Floor, type Passage, type Rift } from './world'
+import { crossing, exitsFrom, transfer } from './seams'
+import { localStep, riftTo, walkTo, type Floor, type Passage, type Rift } from './world'
 
 export class Journey {
   private grounds = new WeakMap<Area,Ground>()
   private changing = false
-  private neighbours = new Map<Floor,number>()
+  private neighbours = new Map<Floor,{used:number;visible:number}>()
   private time = 0
   private hint = -10
   active!: Area
@@ -27,6 +27,14 @@ export class Journey {
     p.y=y
     return true
   }
+  private landing(area:Area,room:string) {
+    // Snap a copy before checking the room. Shared anchors may be frozen.
+    const anchor=area.arrive?.(room)
+    if(!anchor || anchor.floor!==area.floor)return
+    const p={...anchor}
+    if([p.x,p.y,p.z,p.yaw,p.pitch].every(Number.isFinite) && Math.abs(p.pitch)<=Math.PI/2 &&
+        this.fits(area,p) && area.room(p)===room)return p
+  }
   private swap(area:Area,p:Pose,via?:Passage|Rift) {
     const old=this.active
     if (old!==area) old?.leave?.()
@@ -35,7 +43,7 @@ export class Journey {
     if (old!==area) area.entered?.(via)
     if (old && old!==area) {
       if (!via || via==='dispatch'||via==='redial') this.clearOthers()
-      else this.neighbours.set(old.floor,this.time)
+      else this.neighbours.set(old.floor,{used:this.time,visible:this.time})
     }
     this.neighbours.delete(area.floor)
     area.root.visible=true
@@ -45,39 +53,67 @@ export class Journey {
     for (const a of this.registry.all()) if(a!==this.active)this.registry.unload(a.floor)
     this.neighbours.clear()
   }
-  async place(p:Pose, check=true) {
+  async place(p:Pose, check:boolean|'resume'=true) {
     const a=await this.registry.load(p.floor)
+    if (this.registry.disposed) return false
     if (!a) throw Error('无法载入 '+p.floor)
-    if (check && !this.fits(a,p)) {
+    try {
+      const next=check==='resume'?a.recoverPosition?.(p)??p:p
+      if (!check || (next.floor===a.floor && (next===p || a.room(next)===a.room(p)) && this.fits(a,next))) {
+        this.swap(a,next)
+        return true
+      }
+      if(check==='resume' && a.resumeRoom){
+        const safe=this.landing(a,a.resumeRoom)
+        if(!safe)throw Error('无效的续档落点 '+a.resumeRoom)
+        this.swap(a,safe)
+        return true
+      }
+      return false
+    } finally {
       // A corrupt slot can name an isolated, normally invisible floor.
       // Do not retain it when recovering to another wing.
       if (this.active!==a && !this.neighbours.has(p.floor)) this.registry.unload(p.floor)
-      return false
     }
-    this.swap(a,p)
-    return true
   }
   async rift(id:Rift) {
-    if(this.changing)return
+    if(this.changing||this.registry.disposed)return
     const save=this.ctx.save, p=save.pose
     const link=riftTo(id,p.floor,this.active.room(p),save.flags)
     if(!link)return
     this.changing=true
     try {
       await this.cut(true)
+      if(this.registry.disposed)return
       const a=await this.registry.load(link.target)
-      const landing=a?.arrive?.(link.to)
-      if(!a||!landing||!this.fits(a,landing)) throw Error('无效的异门落点 '+id)
+      if(this.registry.disposed)return
+      const landing=a && this.landing(a,link.to)
+      if(!a || !landing)throw Error('无效的异门落点 '+id)
       this.swap(a,landing,id)
       await this.cut(false)
-    } catch(e) { this.failure(e) }
-    finally { this.changing=false }
+    } catch(e) {
+      if(this.registry.disposed)return
+      // A throwing arrival adapter and an invalid anchor both leave the
+      // source active. Drop the failed destination so a retry starts clean.
+      if(this.active.floor!==link.target){
+        this.neighbours.delete(link.target)
+        this.registry.unload(link.target)
+      }
+      this.failure(e)
+    } finally { this.changing=false }
   }
-  prefetch(floor:Floor) {
+  prefetch(floor:Floor,visible=false) {
     if (this.active?.floor===floor || !this.registry.has(floor)) return
-    const loading=this.neighbours.has(floor)
-    this.neighbours.set(floor,this.time)
-    if (!loading) void this.registry.load(floor).catch(this.failure)
+    let stamp=this.neighbours.get(floor)
+    if (!stamp) {
+      stamp={used:this.time,visible:-Infinity}
+      this.neighbours.set(floor,stamp)
+      void this.registry.load(floor).catch(e=>{if(!this.registry.disposed)this.failure(e)})
+    }
+    stamp.used=this.time
+    // K and L share an owner. A second, hidden approach must never
+    // cancel the view already requested by the first passage this tick.
+    if(visible)stamp.visible=this.time
   }
   // A still frame cannot rely on another simulation tick to finish the
   // adjoining landing. Wait only for the same neighbours as real play.
@@ -91,32 +127,28 @@ export class Journey {
   stream(dt:number) {
     // A rift can still be awaiting an earlier prefetch when its retirement
     // timer expires. The cut owns both ends until the new landing is ready.
-    if(this.changing)return
+    if(this.changing||this.registry.disposed)return
     this.time+=dt
     const p=this.ctx.save.pose
-    const q=transfer(p,'M1')
-    for(const s of seams) {
-      const pair=passages[s.id]
-      if (!pair.includes(p.floor)) continue
-      const other=pair[pair[0]===p.floor?1:0]
-      const dist=Math.hypot(q.x-s.x,q.z-s.z,(q.y-s.y)*2)
-      const near=dist < (p.floor==='M1'?(s.id==='J'?29:18):24)
-      if(near||this.active.sightline?.(s.id,p))this.prefetch(other)
+    const exits=exitsFrom(p.floor)
+    for(const s of exits) {
+      const dist=Math.hypot(p.x-s.x,p.z-s.z,(p.y-s.y)*2)
+      const warm=this.active.preload?.(s.seam.id,p,dist)
+      const near=dist < (warm===undefined?s.radius:1.75)
+      if(near||this.active.sightline?.(s.seam.id,p))this.prefetch(s.other,true)
+      else if(warm)this.prefetch(s.other)
     }
     for(const [floor,seen] of this.neighbours) {
       const a=this.registry.get(floor)
-      if(a)a.root.visible=this.time-seen<.15 && seams.some(s=>{
-        const pair=passages[s.id]
-        return pair.includes(p.floor)&&pair.includes(floor)
-      })
-      if(this.time-seen>6){
+      if(a)a.root.visible=this.time-seen.visible<.15 && exits.some(s=>s.other===floor)
+      if(this.time-seen.used>6){
         this.registry.unload(floor)
         this.neighbours.delete(floor)
       }
     }
   }
   move(dx:number,dz:number) {
-    if(this.changing||this.active.locked?.())return
+    if(this.changing||this.registry.disposed||this.active.locked?.())return
     const p=this.ctx.save.pose
     const n=Math.ceil(Math.hypot(dx,dz)/.045)
     if(!n)return
@@ -141,7 +173,7 @@ export class Journey {
         return
       }
       const other=this.registry.get(dest)
-      if(!other){this.prefetch(dest);return}
+      if(!other){this.prefetch(dest,true);return}
       const after=transfer({...p,x,z},dest)
       if(!this.fits(other,after))return
       this.swap(other,after,link)

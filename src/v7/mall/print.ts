@@ -18,7 +18,8 @@ const routes: Record<string,string> = {
 const paper='#ece0bf', ivory='#faefcf', petrol='#1f4646', red='#983a2c', gold='#d19a48', black='#201e1a'
 const mono='"Courier New", monospace', serif='Georgia, serif', sans='Arial, sans-serif'
 
-function artwork(c: CanvasRenderingContext2D,key:string,w:number,h:number) {
+type Painter=(c:CanvasRenderingContext2D,key:string,w:number,h:number)=>void|Promise<void>
+async function artwork(c: CanvasRenderingContext2D,key:string,w:number,h:number) {
   const [part,id='']=key.split(':')
   const seed=Array.from(key).reduce((sum,a)=>Math.imul(sum^a.charCodeAt(0),16777619),4375)
   const r=random(seed)
@@ -357,13 +358,22 @@ function artwork(c: CanvasRenderingContext2D,key:string,w:number,h:number) {
     if(mural){
       text('T I D E L I N E',.25,.13,'#283f3d',serif,'bold',.232,.352)
       text('G A L L E R I A',.25,.13,'#283f3d',serif,'bold',.768,.352)
-      for(let y=0;y<h;y+=6)for(let x=0;x<w;x+=6){
-        c.fillStyle='rgba(255,244,211,'+(r()*.13)+')'
-        c.fillRect(x+.3,y+.3,5.4,5.4)
-        c.fillStyle='rgba(34,43,34,.32)'
-        c.fillRect(x,y,6,.62)
-        c.fillRect(x,y,.62,6)
+      // Keep the seeded tile variation. Parsing a different CSS string
+      // for each of 19,296 tiles stalled the first visible K/L approach.
+      c.fillStyle='#fff4d3'
+      for(let y=0;y<h;y+=6){
+        // One uninterrupted 1,728 px panel took a whole refresh on its
+        // own. Advance the same random sequence in sixteen-row strips.
+        if(y && y%96===0)await nextFrame()
+        for(let x=0;x<w;x+=6){
+          c.globalAlpha=r()*.13
+          c.fillRect(x+.3,y+.3,5.4,5.4)
+        }
       }
+      c.globalAlpha=1
+      c.fillStyle='rgba(34,43,34,.32)'
+      for(let y=0;y<h;y+=6)c.fillRect(0,y,w,.62)
+      for(let x=0;x<w;x+=6)c.fillRect(x,0,.62,h)
     }else{
       text('SOLSTICE',.117,.098,'#203c3a',serif)
       text('W H I T E C A P     /     9 4',.911,.032,ivory,sans)
@@ -378,27 +388,45 @@ function artwork(c: CanvasRenderingContext2D,key:string,w:number,h:number) {
   }
 }
 
-export async function printAtlas(g:Joinery, mobile:boolean) {
-  if(g.print.height>PAPER) throw Error('M1 print exceeds 4096 pixels')
+export async function printAtlas(g:Joinery, mobile:boolean, paint:Painter=artwork, signal?:AbortSignal, pause=nextFrame) {
+  if(g.print.height>PAPER) throw Error('Mall print exceeds 4096 pixels')
   const sheet=document.createElement('canvas')
   const height=Math.ceil(g.print.height/8)*8, ratio=mobile?.625:1
   sheet.width=PAPER*ratio
   sheet.height=height*ratio
-  const c=sheet.getContext('2d')!
+  // A GPU-backed 4k Canvas2D competing with the game context can stall
+  // a whole frame on ANGLE. The lighting stage uploads this CPU sheet
+  // in strips, then generates the mip chain once.
+  const c=sheet.getContext('2d',{willReadFrequently:true})!
   c.scale(ratio,ratio)
-  let since=performance.now()
-  function draw({key,x,y,w,h}:Plate) {
+  let since=performance.now(),pixels=0
+  async function draw({key,x,y,w,h}:Plate) {
     c.save()
     c.translate(x,y)
     c.beginPath()
     c.rect(0,0,w,h)
     c.clip()
-    artwork(c,key,w,h)
+    await paint(c,key,w,h)
     c.restore()
   }
-  for(const tile of g.plates.values()){
-    draw(tile)
-    if(performance.now()-since>9){await nextFrame();since=performance.now()}
+  try {
+    for(const tile of g.plates.values()){
+      signal?.throwIfAborted()
+      await draw(tile)
+      // The 2D context can defer rasterisation until the next refresh.
+      // Five ms of issuing type and ink commands took up to 66 ms with
+      // the game running. Limit both queued area and time, even on a
+      // fast CPU. Keep the same paint order, clip, density and mipmaps.
+      pixels+=tile.w*tile.h
+      if(pixels>=512*1024 || performance.now()-since>1.4){
+        await pause()
+        since=performance.now()
+        pixels=0
+      }
+    }
+  } catch(error) {
+    sheet.width=sheet.height=1
+    throw error
   }
   const texture=new T.CanvasTexture(sheet)
   texture.flipY=false

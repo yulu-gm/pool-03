@@ -3,7 +3,23 @@ import type { Door, Room } from '../plan.ts'
 import { angleDelta, at, dist, mix, type Site, type State } from './state.ts'
 
 const directions:Record<Door['s'],XZ>={N:[0,-1],S:[0,1],W:[-1,0],E:[1,0]}
+// Ordered nearest first. The wider offsets back out of tapering gaps
+// (e.g. the snack counter against the east wall), still inside the
+// player's 310 mm footprint. These are goals, never direct motion.
+const offsets:XZ[]=Object.values(directions).map(([x,z])=>[.05*x,.05*z])
+for(const x of [-1,1])for(const z of [-1,1])offsets.push([.05*x,.05*z])
+for(const x of [-1,1])for(const z of [-1,1])offsets.push([.05*x,.27*z],[.27*x,.05*z])
 const inside=([x,z]:XZ,r:Room)=>x>=r.l && x<=r.right && z>=r.t && z<=r.b
+
+// The player fits closer to walls than the pursuit raster. At a
+// concave corner both clearances may need to increase at once.
+export function approach(nav:Site['nav'],end:XZ):XZ {
+  if(!nav.clear(end,end))for(const [dx,dz] of offsets) {
+    const alt:XZ=[end[0]+dx,end[1]+dz]
+    if(nav.clear(alt,alt))return alt
+  }
+  return end
+}
 
 // A glass storefront can put a target one metre away by sight, but
 // fifty metres by foot. Use the cheapest chain of actual openings and
@@ -53,15 +69,7 @@ export function steer(who:State['hunter'],map:Pick<Site,'ground'|'nav'>,rooms:Ro
     last=goal
     if(dist(from,goal)<.12){path=[];return}
     if(nav.clear(from,goal)){path=[goal];return}
-    let end=portal(rooms,from,goal,open)
-    // A player may stand six millimetres closer to a surface than this
-    // navigation cylinder. Project to the same side of the obstacle.
-    if(!nav.clear(end,end)) {
-      for(const [dx,dz] of Object.values(directions)) {
-        const alt:XZ=[end[0]+.05*dx,end[1]+.05*dz]
-        if(nav.clear(alt,alt)){end=alt;break}
-      }
-    }
+    const end=approach(nav,portal(rooms,from,goal,open))
     const route=nav.route(from,end)
     if(route)path=route.slice(1)
   }
@@ -78,7 +86,7 @@ export function steer(who:State['hunter'],map:Pick<Site,'ground'|'nav'>,rooms:Ro
       const step=Math.min(budget,d)
       const dest:XZ=[mix(who.x,to[0],step/d),mix(who.z,to[1],step/d)]
       // A door may close mid-route. Sweep every stride.
-      if(!nav.clear(from,dest)){reset();break}
+      if(!nav.stride(from,dest)){reset();break}
       who.x=dest[0]
       who.z=dest[1]
       who.distance+=step

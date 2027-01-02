@@ -1,14 +1,38 @@
 import type { Frame, Pose } from '../../shared/contract.ts'
 import { WALKER, type XZ } from '../../shared/space.ts'
-import { chases, rooms } from '../plan.ts'
+import { chases as firstTrials, rooms as firstRooms } from '../plan.ts'
 import { rows } from '../circuits.ts'
+import type { shelter } from './cover.ts'
 import { facing as face, steer } from './steer.ts'
 import { at, dist, smooth, type Context } from './state.ts'
 
 type Signal = { t:number; point:XZ; run:boolean }
-// The M1 studies are not the mission in M−1. Keep the large effigy on
-// the plate track, and steer the smaller pursuer using the M1 shop tests.
-export function pursuit({ctx,map,state}:Context, entrance:()=>XZ|undefined, release:()=>void) {
+export type Patrol={
+  floor:'M1'|'M2'; rooms:typeof firstRooms; chases:typeof firstTrials; key:string
+  height:(x:number,z:number)=>number
+  trigger:(i:number,p:Pose)=>boolean
+  bank:(i:number)=>{feed:XZ[]; h:number; wake:number; relay?: (i:number)=>void}
+  searchTime:(i:number)=>number
+}
+// Keep trigger volumes, power circuits and progress local to the plate.
+// Arrival, detection, body sweeps and pursuit memory are shared.
+function first({ctx}:Context):Patrol {
+  return {floor:'M1',chases:firstTrials,rooms:firstRooms,key:'chase.',height:()=>0,
+    trigger:(i,p)=>(i!==2 || !!ctx.save.flags.film && !ctx.save.flags.call) &&
+      dist(at(p),firstTrials[i].start)<1.6,
+    bank(i){
+      const row=i===1?rows.north:rows.prom
+      const x=i===1?row.x.slice(0,4):row.x.slice(-6).reverse()
+      return {feed:x.map(u=>[u,row.z]),h:4.69,wake:i===1?1.46:1.92}
+    },
+    searchTime:()=>8.6}
+}
+export function pursuit(context:Context, cover:Pick<ReturnType<typeof shelter>,'entrance'|'clearance'>, release:()=>void,
+    patrol:Patrol=first(context)) {
+  const {ctx,map,state}=context
+  const {chases,rooms,height,key}=patrol
+  const mall=ctx.save.areas.mall, graceKey=patrol.floor==='M2'?'upperGraceMs':'courtGraceMs'
+  const onFloor=(p:Pose,tolerance:number)=>Math.abs(p.y-height(p.x,p.z))<=tolerance
   const who=state.hunter, nav=map.nav
   let trial=0, t=0, next=0, quiet=0, cooling=0, contact=0, stride=0
   let lastSeen=0, lastStep=0, inspect=0, lureUntil=0, wake=0
@@ -17,23 +41,34 @@ export function pursuit({ctx,map,state}:Context, entrance:()=>XZ|undefined, rele
   const steps:Signal[]=[]
   let resume:Pose, sweep=false, inspecting=false
   const strip=state.circuit
-  let sequence:number[]=[],relay=0
+  let bank:ReturnType<Patrol['bank']>,relay=0
 
   // A run of individual contactors trips from behind the next corner.
   // The inverters on the emergency fittings stay on. Briefly lose the
   // whole feed only at the instant the figure crosses the threshold.
   function feeders(cut:number) {
+    const sequence=bank.feed
     const first=.29, interval=(wake-first-.28)/Math.max(1,sequence.length-1)
     while(relay<sequence.length && t>=first+relay*interval) {
-      const x=sequence[relay++]
-      strip.low=Math.min(x,sequence[0])
-      strip.high=Math.max(x,sequence[0])
-      ctx.emit({sound:'switch',at:[x,4.69,strip.z],gain:.39})
+      const [x,z]=sequence[relay++]
+      strip.low=Math.min(x,sequence[0][0])
+      strip.high=Math.max(x,sequence[0][0])
+      strip.z=z
+      ctx.emit({sound:'switch',at:[x,bank.h,z],gain:.39})
+      bank.relay?.(relay)
     }
     strip.drop=relay ? 1-smooth(-.02,.152,cut) : 0
   }
 
-  function reset() {
+  function cooldown(seconds:number){
+    cooling=Math.max(0,seconds)
+    if(cooling>0)mall[graceKey]=Math.ceil(cooling*1000)
+    else if(graceKey in mall)delete mall[graceKey]
+  }
+  function reset(grace:number|'resume'=0) {
+    // A safe checkpoint after capture carries the remaining time, not
+    // the live actor. Walking out ends that visit, even on a cached floor.
+    cooldown(grace==='resume'?Math.min(7000,mall[graceKey]??0)/1000:grace)
     who.visible=false
     who.speed=who.distance=0
     state.phase='idle'
@@ -48,7 +83,7 @@ export function pursuit({ctx,map,state}:Context, entrance:()=>XZ|undefined, rele
   const point=()=>at(who)
   function startChase(index=0) {
     const p=ctx.save.pose, q=chases[index]
-    if(!q || state.cover || state.phase!=='idle' || p.floor!=='M1' || Math.abs(p.y)>.015)return false
+    if(!q || state.cover || state.phase!=='idle' || p.floor!==patrol.floor || !onFloor(p,.015))return false
     if(!nav.clear(q.hunter,q.hunter) || dist(at(p),q.hunter)<3)return false
     reset()
     trial=index
@@ -58,12 +93,10 @@ export function pursuit({ctx,map,state}:Context, entrance:()=>XZ|undefined, rele
     who.z=q.hunter[1]
     goal=memory=at(p)
     who.yaw=heading=face(q.hunter,goal)
-    // The shorter north-street head start needs an audible warning too.
-    wake=trial===1?1.46:1.92
-    const row=trial===1?rows.north:rows.prom
-    strip.z=row.z
-    sequence=trial===1?row.x.slice(0,4):row.x.slice(-6).reverse()
-    ctx.emit({sound:'heavy',at:[who.x,.08,who.z],gain:.58})
+    bank=patrol.bank(trial)
+    wake=bank.wake
+    strip.z=bank.feed[0][1]
+    ctx.emit({sound:'heavy',at:[who.x,height(who.x,who.z)+.08,who.z],gain:.58})
     return true
   }
   function lure(dest:XZ) {
@@ -72,7 +105,7 @@ export function pursuit({ctx,map,state}:Context, entrance:()=>XZ|undefined, rele
     goal=dest
     lureUntil=t+6.8
     next=quiet=inspect=0
-    inspecting=state.witnessed=false
+    inspecting=sweep=state.witnessed=false
     steps.length=0
     return true
   }
@@ -80,7 +113,7 @@ export function pursuit({ctx,map,state}:Context, entrance:()=>XZ|undefined, rele
     state.phase='caught'
     contact=t
     who.speed=0
-    ctx.emit({sound:'caught',at:[who.x,1.65,who.z]})
+    ctx.emit({sound:'caught',at:[who.x,height(who.x,who.z)+1.65,who.z]})
   }
   function recover(f:Frame) {
     const d=t-contact
@@ -93,8 +126,7 @@ export function pursuit({ctx,map,state}:Context, entrance:()=>XZ|undefined, rele
       ctx.message(inspecting?'它看见我躲进去了。':'刚才那段磁带又转了回来。',2.6)
     }
     if(d>=1.56) {
-      reset()
-      cooling=7
+      reset(7)
     }
   }
   function retreat() {
@@ -104,15 +136,14 @@ export function pursuit({ctx,map,state}:Context, entrance:()=>XZ|undefined, rele
     state.witnessed=false
     steps.length=0
   }
-  function escaped() {
-    ctx.save.areas.mall['chase.'+trial]=1
-    reset()
-    cooling=4
+  function escaped(grace=4) {
+    ctx.save.areas.mall[key+trial]=1
+    reset(grace)
   }
   // Only emit sound at actual footfalls. A radius test attenuates movement
   // behind shelves, and an older sample can never supersede a newer sighting.
   function receive(f:Frame,p:XZ,clear:boolean,visible:boolean,d:number) {
-    if(state.cover || Math.abs(f.pose.y)>.12)steps.length=0
+    if(state.cover || !onFloor(f.pose,.12))steps.length=0
     else if(f.speed>.66 && (t-lastStep)*f.speed>.78) {
       lastStep=t
       const run=f.speed>2.9
@@ -137,8 +168,11 @@ export function pursuit({ctx,map,state}:Context, entrance:()=>XZ|undefined, rele
   // used to choose a search turn or a hiding-place exit.
   function investigate() {
     sweep=true
-    for(const length of [5,2.8])for(const angle of [0,.79,-.79,1.57,-1.57,Math.PI]) {
-      const yaw=heading+angle
+    const relative=[0,.79,-.79,1.57,-1.57,Math.PI].map(angle=>heading+angle)
+    // From a narrow landing none of the memory-relative headings may
+    // fit. Search along the actual row before stopping at the projector.
+    const along=[0,Math.PI/2,-Math.PI/2,Math.PI]
+    for(const length of [5,2.8,1.45])for(const yaw of length===5?relative:[...relative,...along]) {
       const end:XZ=[who.x+Math.sin(yaw)*length,who.z+Math.cos(yaw)*length]
       if(nav.clear(point(),end)) {
         goal=end
@@ -152,20 +186,25 @@ export function pursuit({ctx,map,state}:Context, entrance:()=>XZ|undefined, rele
       driver.plan(goal,state.slide>.22)
       next=t+(state.phase==='hunt'?.28:state.phase==='search'?.62:.91)
     }
+    if(state.cabinet)speed=Math.min(speed,cover.clearance()/Math.max(.10,dt))
     if(driver.move(dt,speed) && dist(point(),goal)>.62)next=Math.min(next,t+.06)
-    if(who.distance>stride+.81) {
-      stride=who.distance
-      ctx.emit({sound:'heavy',at:[who.x,.11,who.z]})
+    // On the rake the first 5.5% of the 1.62 m cycle is flight. Keep
+    // the heel cue on the distance grid even at an 80 ms frame time.
+    const rake=patrol.floor==='M2'
+    if(rake?who.distance>=stride+.81+.09:who.distance>stride+.81) {
+      stride=rake?stride+.81:who.distance
+      ctx.emit({sound:'heavy',at:[who.x,height(who.x,who.z)+.11,who.z]})
     }
   }
   function update(f:Frame) {
     const p=at(f.pose),dt=f.dt
     if(state.phase==='idle') {
-      cooling=Math.max(0,cooling-dt)
-      if(cooling || state.cover || f.speed<.3 || Math.abs(f.pose.y)>.015)return
-      for(const [i,q] of chases.entries()) {
-        if(i===2 && (!ctx.save.flags.film || ctx.save.flags.call))continue
-        if(!ctx.save.areas.mall['chase.'+i] && dist(p,q.start)<1.6 && startChase(i))break
+      if(cooling>0)cooldown(cooling-dt)
+      // M2 trips as soon as the operator starts to leave after a print.
+      // A short touch drag moves more slowly than the street threshold.
+      if(cooling || state.cover || f.speed<(patrol.floor==='M2'?.001:.3) || !onFloor(f.pose,.015))return
+      for(let i=0;i<chases.length;i++) {
+        if(!ctx.save.areas.mall[key+i] && patrol.trigger(i,f.pose) && startChase(i))break
       }
       return
     }
@@ -174,7 +213,7 @@ export function pursuit({ctx,map,state}:Context, entrance:()=>XZ|undefined, rele
     const d=dist(p,point())
     if(state.phase==='warning') {
       const cut=t-wake
-      if(t>=.62 && t-dt<.62)ctx.emit({sound:'heavy',at:[who.x,.11,who.z]})
+      if(t>=.62 && t-dt<.62)ctx.emit({sound:'heavy',at:[who.x,height(who.x,who.z)+.11,who.z]})
       feeders(cut)
       const sag=.11*smooth(.54,.7,t)+.87*smooth(-.24,-.02,cut)
       state.loss=Math.max(state.loss,sag*(1-smooth(.025,.198,cut)))
@@ -195,8 +234,8 @@ export function pursuit({ctx,map,state}:Context, entrance:()=>XZ|undefined, rele
       if(cut<(trial===1?.81:.23))return
       state.phase='hunt'
     }
-    const clear=nav.visible(point(),p)
-    const exposed=clear && Math.abs(f.pose.y)<.14 && !state.hidden
+    const clear=map.ground.sight(point(),p,height(who.x,who.z)+1.58,false,f.pose.y+Math.min(f.eye,1.58))
+    const exposed=clear && onFloor(f.pose,.14) && !state.hidden
     const visible=exposed && d<32 && (d<2.5 || Math.cos(who.yaw-face(point(),p))>-.05)
     quiet+=dt
     state.pressure=Math.max(0,1-d/20)*(exposed?1:.65)
@@ -218,7 +257,7 @@ export function pursuit({ctx,map,state}:Context, entrance:()=>XZ|undefined, rele
       }
       return
     }
-    const front=entrance()
+    const front=cover.entrance()
     if(t<lureUntil) {
       state.phase='lured'
       quiet=0
@@ -245,15 +284,20 @@ export function pursuit({ctx,map,state}:Context, entrance:()=>XZ|undefined, rele
     }
     // Physical reach matters as well as vision. Glass can reveal a player
     // but the hunter must still get to the same side of it.
-    const contactNow=()=>exposed && dist(point(),p)<.76 && map.ground.sight(point(),p,.52,true) &&
-      map.ground.sight(point(),p,1.35,true)
+    const contactNow=()=>{
+      if(!exposed || dist(point(),p)>=.76)return false
+      const y=height(who.x,who.z)
+      // Sweep the full span from knees to chest. A queue rope can
+      // fall between two infinitely thin eye and waist rays.
+      return Math.abs(y-f.pose.y)<.49 && map.ground.sight(point(),p,y+.91,true,f.pose.y+.91,.515)
+    }
     if(contactNow()){catchUp();return}
-    if(!inspecting && (quiet>8.6 || (d>1.25 && dist(p,chases[trial].dest)<1.48 && Math.abs(f.pose.y)<.15))) {
+    if(!inspecting && (quiet>patrol.searchTime(trial) || (d>1.25 && dist(p,chases[trial].dest)<1.48 && onFloor(f.pose,.15)))) {
       retreat()
       return
     }
     follow(dt,state.phase==='hunt'?3.6:state.phase==='lured'?3.4:2.89)
     if(contactNow())catchUp()
   }
-  return { startChase, update, lure, reset }
+  return { startChase, update, lure, reset, escape:escaped, trial:()=>trial }
 }

@@ -7,6 +7,10 @@ import { standIns } from './stubs/register'
 // The only composition point. Replace standIns with main/register when
 // the building is ready. Private room and renderer code stays lazy.
 const wings: Record<Wing, WingModule> = {mall, main:standIns}
+export function supportsCheckpoint(floor: Floor) {
+  const load=wings[owner(floor)].floors[floor]
+  return !!load && !load.transient
+}
 const entries: WingModule['entries'] = Object.create(null)
 export const views: Record<string,Pose> = Object.create(null)
 for (const wing of Object.values(wings)) {

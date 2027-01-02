@@ -26,7 +26,9 @@ export function* shell(g: Joinery, s: Survey): Generator<void> {
   atriumWalls(g, s, byId.foam)
   for (let i = 0; i < windows.length; i++) {
     g.detail(6, () => courtWindows(g, s, i))
-    if (i % 6 === 5) yield
+    // Six consecutive dressed windows can block a sprint out of M2.
+    // The caller decides when to suspend. Keep every pane in its batch.
+    yield
   }
   yield
   yield* gallery(g, s)

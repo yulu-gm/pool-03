@@ -175,8 +175,8 @@ export function* seating(g:Joinery,s:Survey):Generator<void> {
       const x=foam.x+offset,z=foam.z+sign*7.4
       bed(g,s,x,z,3.38,.883,seq++,.506)
       seat(g,s,x,z-sign*.823,-sign,seq)
+      yield
     }
-    yield
   }
   g.group('phone:planting')
   for(const side of both) bed(g,s,phone.x+side*3.3,phone.b-3.8,.77,3.3,seq++)
@@ -189,20 +189,22 @@ export function* seating(g:Joinery,s:Survey):Generator<void> {
     const z=northWalk.z+sign*1.832
     seat(g,s,northWalk.x+x,z,-sign,seq++)
     for(const t of both) bed(g,s,northWalk.x+x+t*1.871,z,.745,.8,seq++,.788)
+    yield
   }
-  yield
   for(const sign of both) {
     g.group('east:seating:'+sign)
     for(const t of both) bed(g,s,east.x+t*5.57,east.z+sign*7.877,.924,2.88,seq++)
+    yield
     for(const offset of [-4.29,3.61]) {
       const x=east.x+offset
       sofa(g,s,x,east.z+sign*3.54,-sign,sign===1?0x6e4840:0x466159)
       bed(g,s,x,east.z+sign*2.1,1.39,.63,seq++)
+      yield
     }
-    yield
   }
   g.group('east:cinema')
   g.detail(8,()=>cinema(g))
+  yield
   g.group('east:plinth')
   const stage=east.b-1.47
   s.block(obstacle('exhibit',east.x,stage,8.53,1.93,.46))
@@ -242,4 +244,5 @@ export function* seating(g:Joinery,s:Survey):Generator<void> {
       pendant(g,x,-.094,.65)
     }
   })
+  yield
 }

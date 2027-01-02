@@ -2,7 +2,7 @@ import type { Action, Frame, Pose, Services } from '../../shared/contract.ts'
 import { Timeline } from '../../shared/timeline.ts'
 import { WALKER, type XYZ } from '../../shared/space.ts'
 import { riftTo, type Passage, type Rift } from '../../shared/world.ts'
-import { anchors } from '../plan.ts'
+import { westBell } from '../plan.ts'
 import { shelter } from './cover.ts'
 import { freight } from './freight.ts'
 import { pursuit } from './pursuit.ts'
@@ -10,7 +10,8 @@ import { at, faces, initial, smooth, type Site } from './state.ts'
 
 export type { State } from './state.ts'
 
-const phone:XYZ=[-35.45,1.5,-5]
+const phone:XYZ=[westBell[0],1.5,westBell[2]]
+const callSeconds=2.92
 const enlarger:XYZ=[-26.071,1.53,-19.061]
 const record:XYZ=[-1.976,1.025,-15.72]
 
@@ -18,7 +19,7 @@ export function gameplay(ctx:Services,map:Site,poseDoors:Site['set']) {
   const state=initial(), context={ctx,map,state}
   const cover=shelter(context), cargo=freight(context)
   const resetPhysical=()=>{cover.reset();cargo.reset();sync()}
-  const pursuitAI=pursuit(context,cover.entrance,resetPhysical)
+  const pursuitAI=pursuit(context,cover,resetPhysical)
   const {flags,areas:{mall}}=ctx.save
   const beat=new Timeline()
   let ring=0, reading=0, eye:number=WALKER.eye
@@ -34,7 +35,7 @@ export function gameplay(ctx:Services,map:Site,poseDoors:Site['set']) {
     sound('knock',source,.46,headphones?.93:undefined)
     sound('knock',source,.72,headphones?.93:undefined)
     sound('scrape',source,1.15,headphones?-.93:undefined)
-    reading=beat.now+(device==='receiver'?2.92:1.64)
+    reading=beat.now+(device==='receiver'?callSeconds:1.64)
   }
   function devices(f:Frame){
     const clock=beat.now
@@ -53,6 +54,7 @@ export function gameplay(ctx:Services,map:Site,poseDoors:Site['set']) {
       !faces(f.pose,phone[0],phone[2],.13) || state.phase==='caught'))returning=clock
     const down=returning?Math.min(2.38,returning-pickedUp):2.38
     state.receiver=smooth(0,.45,lift)*(1-smooth(down,down+.48,lift))
+    if(state.phase==='caught')state.dial=-1
     if(state.dial>=0) {
       state.dial+=f.dt
       if(state.dial>=.462) {
@@ -139,7 +141,7 @@ export function gameplay(ctx:Services,map:Site,poseDoors:Site['set']) {
       if(cargo.nearMotor(f.pose)||state.phase==='warning'||state.phase==='caught'||clock<reading)
         ring=Math.max(ring,clock+.56)
       else if(clock>=ring) {
-        sound('ring',[anchors.call[0],1.36,phone[2]])
+        sound('ring',westBell)
         vibrating=clock
         ring=clock+4.4
       }
@@ -147,9 +149,9 @@ export function gameplay(ctx:Services,map:Site,poseDoors:Site['set']) {
     devices(f)
     eye=f.eye
   }
-  function leave() {
+  function resetVisit(resume=false) {
     resetPhysical()
-    pursuitAI.reset()
+    pursuitAI.reset(resume?'resume':0)
     state.loss=state.blackout=reading=0
     state.receiver=state.rattle=state.discSpin=state.printsFlash=returning=0
     state.clockStopped=!!mall.listen
@@ -159,13 +161,15 @@ export function gameplay(ctx:Services,map:Site,poseDoors:Site['set']) {
     eye=WALKER.eye
   }
   function entered(via?:Passage|Rift) {
-    leave()
+    resetVisit(!via)
     ring=.68
     if(via==='K')flags.view=1
   }
   return {
-    action, update, leave, entered, state, startChase:pursuitAI.startChase,
+    action, update, leave:resetVisit, entered, state, startChase:pursuitAI.startChase,
     locked:()=>!!state.cover || state.phase==='caught' || state.dial>=0,
-    canSave:()=>!state.cover && !cargo.busy() && state.phase==='idle' && state.dial<0,
+    // The call flag silences the ringer immediately. Don't persist it
+    // before both knocks and the scrape have finished on this visit.
+    canSave:()=>!state.cover && !cargo.busy() && state.phase==='idle' && state.dial<0 && beat.now>=pickedUp+callSeconds,
   }
 }

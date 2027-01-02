@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>POOL-03　潮汐广场 / 实走回放</title>
+<style>
+  :root{color-scheme:dark;--line:#303936;--pale:#e5e6da;--warm:#f4c585;--ink:#a6b3ac;--mono:Consolas,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:#0d1110;color:var(--pale);font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+  a,button{color:inherit;text-decoration:none;font:inherit;cursor:pointer}
+  a:hover,button:hover{color:var(--warm)}
+  :focus-visible{outline:2px solid var(--warm);outline-offset:2px}
+  header,footer,.bar,.lead,.key,.links{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  header{height:65px;padding:0 3vw;border-bottom:1px solid var(--line)}
+  header b{font:600 18px var(--mono);letter-spacing:2px}
+  header b:before{content:'';display:inline-block;background:#d8634f;width:9px;height:9px;border-radius:50%;margin-right:10px;vertical-align:2px}
+  header span{margin-left:18px;font-size:13px;color:var(--ink);letter-spacing:2px}
+  header nav,.links{display:flex;gap:22px}
+  main{width:min(94%,1660px);margin:clamp(14px,4vh,54px) auto}
+  h1,h2,p{margin:0;font-weight:450}
+  h1{font-size:clamp(20px,1.8vw,31px);letter-spacing:.05em}
+  .lead{align-items:baseline}
+  .lead p,footer,.key,.bar,.links{font-size:13px;color:var(--ink)}
+  .media{display:grid;grid-template-columns:1.05fr 1fr;gap:2.5vw;margin:2.4vh 0 3vh;align-items:center}
+  video{width:100%;aspect-ratio:4/3;display:block;background:#070908}
+  .chart{min-width:0}
+  .bar{margin:0 0 10px;align-items:baseline}
+  h2{color:var(--pale);font-size:17px}
+  #range{font:14px var(--mono);color:var(--warm)}
+  canvas{display:block;width:100%;height:auto;background:#141a18;border:1px solid var(--line)}
+  .key{justify-content:flex-start;flex-wrap:wrap;gap:3px 18px;margin:8px 0}
+  .key i{display:inline-block;width:8px;height:8px;vertical-align:1px;margin-right:7px}
+  .links,footer{padding-top:12px;border-top:1px solid var(--line);flex-wrap:wrap}
+  .links{gap:3px 12px;padding-top:10px}
+  .links a{color:#a6d7d4}
+  .links a:hover{color:var(--warm)}
+  #chapters{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:12px 0 26px}
+  #detail{margin-left:auto;background:none;color:var(--warm);border:0;padding:2px 0;white-space:nowrap}
+  button{border:none;border-top:2px solid #3b4642;background:#171e1b;padding:12px 10px 13px;text-align:left;line-height:1.35}
+  button small{display:block;color:var(--ink);font:13px var(--mono);margin-bottom:7px}
+  button[aria-current=true]{border-color:var(--warm);color:var(--warm);background:#2e2c23}
+  footer{font-size:12px}
+  @media(max-width:1100px){.media{gap:16px}.links,.key{font-size:12px}.links{gap:4px 8px}button{font-size:13px;padding:9px 6px}}
+  @media(max-width:900px){
+    header span{display:none}.lead{display:block}.lead p{margin-top:5px}
+    .media{display:flex;flex-direction:column;margin-top:12px}video{max-height:55vh;width:auto;max-width:100%}.chart{width:min(100%,680px)}
+    #chapters{grid-template-columns:repeat(4,1fr)}main{width:min(93%,680px)}header{height:54px}
+  }
+  @media(max-width:530px){
+    header nav{font-size:12px;gap:12px}header b{font-size:15px}.bar{margin:0 0 6px}h2{font-size:15px}#range{font-size:12px}
+    .key{gap:3px 11px}.links{display:grid;grid-template-columns:1fr 1fr}.links>a{padding:3px 0}
+    button{font-size:12px;text-align:center;padding:9px 3px}button small{font-size:12px}.lead p{font-size:12px}
+  }
+</style>
+<header>
+  <div><b>POOL-03</b><span>潮汐广场　/　M2 实走回放</span></div>
+  <nav><a href="index.html">取景记录 ↗</a><a href="walkthrough.mp4">原片 ↗</a></nav>
+</header>
+<main>
+  <div class="lead"><h1>从西侧步桥到东梯</h1><p id="distance"></p></div>
+  <div class="media">
+    <video src="walkthrough.mp4" controls playsinline aria-label="二层连续实机录像"></video>
+    <div class="chart">
+      <div class="bar"><h2 id="place"></h2><output id="range"></output></div>
+      <canvas width="1830" height="1110" aria-label="与实机同步的二层碰撞轮廓、行走路线、追兵和藏身点"></canvas>
+      <div class="key">
+        <span><i style="background:#f4c585;border-radius:50%"></i>玩家</span>
+        <span><i style="background:#fa806b;border-radius:50%"></i>追兵</span>
+        <span><i style="border:2px solid #8bd8d3"></i>藏身点</span>
+        <span><i style="background:#697a74"></i>墙体与陈设</span>
+        <button id="detail" aria-pressed="false">跟随放大 ＋</button>
+      </div>
+      <nav class="links" aria-label="查看藏身点实拍"></nav>
+    </div>
+  </div>
+  <nav id="chapters" aria-label="跳转到实机时刻"></nav>
+  <footer>
+    <span>验收用平面图　/　北向上，每格 5 米。点选时刻可回看。录像含短暂闪灯。</span>
+    <a href="../POOL-03-V7-M2.html?entry=balcony">从录像起点试玩 ↗</a>
+    <a href="walkthrough.json" id="source">拍摄记录 ↗</a>
+  </footer>
+</main>
+<script>
+  const {plan,trackLog,rooms,transitions,bells,duration,dist,closest,sha256}=/* RECORDED */
+  const find=s=>document.querySelector(s)
+  const film=find('video'),view=find('canvas'),ctx=view.getContext('2d')
+  const {width:w,height:h}=view
+  const base=document.createElement('canvas')
+  base.width=w
+  base.height=h
+  const map=base.getContext('2d')
+  const origin=g=>g.transform(30,0,0,30,w/2,h/2+270)
+  origin(map)
+  const gold='#f4c585',red='#fa806b'
+  function path(g,points,colour,width){
+    g.beginPath()
+    for(const [x,z] of points)g.lineTo(x,z)
+    g.strokeStyle=colour
+    g.lineWidth=width
+    g.stroke()
+  }
+  function name(text,x,z,size=1.184,tone='#d2ded6'){
+    map.save()
+    map.translate(x,z)
+    map.font='500 '+size+'px system-ui,Microsoft YaHei,sans-serif'
+    map.textAlign='center'
+    map.textBaseline='middle'
+    map.lineWidth=.302
+    map.strokeStyle='#101613'
+    map.strokeText(text,0,0)
+    map.fillStyle=tone
+    map.fillText(text,0,0)
+    map.restore()
+  }
+  for(const {x,z,w,d} of plan.rooms){
+    map.fillStyle='#25302d'
+    map.fillRect(x-w/2,z-d/2,w,d)
+  }
+  for(let i=-30;i<=30;i+=5){
+    path(map,[[i,-28],[i,10]],'#6e93803b',.043)
+    path(map,[[-31,i],[31,i]],'#6e93803b',.043)
+  }
+  map.fillStyle='#697a74'
+  for(const [x,z,a,b] of plan.solids){
+    if(b)map.fillRect(x-a/2,z-b/2,a,b)
+    else{map.beginPath();map.arc(x,z,a,0,Math.PI*2);map.fill()}
+  }
+  for(const {id,x,z,title} of plan.rooms){
+    const vertical=['pantry','eastLink','bride'].includes(id)
+    const text=vertical?[...title]:[title]
+    const offset={promenade:1.01,film:-7.30,filmExit:1.45,boxOffice:-.49,bride:2.46,kitchen:-1.92,lightTrap:-2.29}
+    const u=id==='boxOffice'?x+4.54:x
+    text.forEach((q,j)=>name(q,u,z+(offset[id]||0)+(j-(text.length-1)/2)*1.39))
+  }
+  for(const {id,x,z,name:title} of plan.cover) {
+    map.fillStyle='#142a28'
+    map.strokeStyle='#8bd8d3'
+    map.lineWidth=.164
+    map.fillRect(x-.41,z-.41,.82,.82)
+    map.strokeRect(x-.41,z-.41,.82,.82)
+    const a=document.createElement('a')
+    a.textContent=title+' ↗'
+    a.href='index.html#'+id+'/clean'
+    find('.links').append(a)
+  }
+  for(const [id,[x,z]] of Object.entries(plan.landings)) {
+    const sign=id==='K'?1:-1
+    path(map,[[x-.87,z],[x+.87,z]],gold,.137)
+    name(id,x,z+1.01*sign,1.08,gold)
+  }
+  // Quiet broken line for the rest of the take, solid amber for the
+  // path already walked. Heading is the player's yaw, not the DV sway.
+  map.setLineDash([.347,.273])
+  path(map,trackLog.map(p=>p.slice(2,4)),'#f4c58585',.129)
+  const locate=id=>rooms.find(r=>r[1]===id)[0]
+  const chapters=[
+    [0,'K 步桥'],[locate('boxOffice'),'售票厅'],[locate('lightTrap'),'检票暗廊'],
+    [locate('film'),'进入影院'],[bells[2],'第三声铃'],[transitions.find(r=>r[1]==='hunt')[0],'近身追逐'],
+    [locate('filmExit'),'散场门'],[locate('eastLink'),'东梯前室']
+  ]
+  const time=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,'0')).join('∶')
+  const buttons=chapters.map(([t,title])=>{
+    const button=document.createElement('button')
+    const stamp=document.createElement('small')
+    const seek=trackLog.find(p=>p[1]>=t)[0]+.025
+    stamp.textContent=time(seek)
+    button.append(stamp,title)
+    button.onclick=()=>{film.currentTime=seek}
+    find('#chapters').append(button)
+    return button
+  })
+  find('#distance').textContent=duration+' 秒　/　实走 '+dist.toFixed(1)+' m　/　同框最近 '+closest.toFixed(2)+' m'
+  const states={idle:'',warning:'灯组断电',search:'搜寻',hunt:'追逐',retreat:'撤离'}
+  function spot(g,x,z,tone){
+    g.fillStyle=tone
+    g.strokeStyle='#101612'
+    g.lineWidth=.136
+    g.beginPath()
+    g.arc(x,z,.414,0,2*Math.PI)
+    g.fill()
+    g.stroke()
+  }
+  find('#source').title='MP4  SHA-256  '+sha256
+  let previous=-1,zoom=false
+  find('#detail').onclick=()=>{
+    zoom=!zoom
+    find('#detail').textContent=zoom?'全层缩小 −':'跟随放大 ＋'
+    find('#detail').setAttribute('aria-pressed',String(zoom))
+    previous=-1
+    update()
+  }
+  function update(){
+    const i=Math.max(0,trackLog.findLastIndex(p=>p[0]<=film.currentTime))
+    if(i===previous)return
+    previous=i
+    const [,t,x,z,yaw,walk,hx,hz,inFrame]=trackLog[i]
+    const room=rooms.findLast(r=>r[0]<=t)?.[1]||rooms[0][1]
+    const state=states[transitions.findLast(r=>r[0]<=t)?.[1]]
+    find('#place').textContent=plan.rooms.find(r=>r.id===room).title+(state?'　/　'+state:'')
+    find('#range').textContent=walk.toFixed(1)+' m'+(inFrame?'　·　同框 '+Math.hypot(hx-x,hz-z).toFixed(1)+' m':'')
+    const current=chapters.findLastIndex(q=>q[0]<=t)
+    buttons.forEach((b,i)=>b.setAttribute('aria-current',String(i===current)))
+    ctx.resetTransform()
+    ctx.clearRect(0,0,w,h)
+    if(zoom){
+      const factor=2.25
+      const shift=(a,s)=>Math.max(0,Math.min(a*factor-s/2,(factor-1)*s))
+      ctx.setTransform(factor,0,0,factor,-shift(x*30+w/2,w),-shift((z+9)*30+h/2,h))
+    }
+    ctx.drawImage(base,0,0)
+    origin(ctx)
+    ctx.beginPath()
+    for(let j=0;j<=i;j++)ctx.lineTo(trackLog[j][2],trackLog[j][3])
+    ctx.lineWidth=.164
+    ctx.strokeStyle=gold
+    ctx.stroke()
+    if(hx!=null){
+      if(inFrame)path(ctx,[[hx,hz],[x,z]],red,.098)
+      spot(ctx,hx,hz,red)
+    }
+    ctx.translate(x,z)
+    ctx.rotate(-yaw)
+    ctx.fillStyle=gold
+    ctx.beginPath()
+    ctx.moveTo(0,-1.31)
+    ctx.lineTo(.392,-.54)
+    ctx.lineTo(-.392,-.54)
+    ctx.fill()
+    spot(ctx,0,0,gold)
+  }
+  let raf=0
+  function draw(){
+    cancelAnimationFrame(raf)
+    update()
+    if(!film.paused&&!film.ended)raf=requestAnimationFrame(draw)
+  }
+  for(const event of ['seeked','timeupdate','loadeddata','pause'])film.addEventListener(event,update)
+  film.addEventListener('play',draw)
+  update()
+</script>
+</html>

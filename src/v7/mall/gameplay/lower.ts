@@ -18,6 +18,7 @@ const units:Record<Station,Unit> = {
   hatch:{label:'抽出维修单',secs:1.54,source:[16.01,1.12,13.19],face:[16.01,13.06]},
 }
 const stations=Object.keys(units) as Station[]
+const entrance={M:1,N:2,dispatch:3}
 const bell:XZ=[6.65,1.6]
 const receipt='1994 年拆线。二楼试映第三铃，西门接回线。'
 const hint='寄存窗连着广播。卸货口和电器维修铺各有一路电源。'
@@ -25,7 +26,7 @@ type Phase='idle'|'warning'|'hunt'|'search'|'lured'|'caught'|'won'
 const folded=()=>({x:0,z:0,yaw:0,distance:0,speed:0,visible:false})
 
 export function lower(ctx:Services,map:Pick<Site,'ground'|'nav'>) {
-  const flags=ctx.save.flags,hunter=folded()
+  const {flags,areas:{mall}}=ctx.save,hunter=folded()
   const driver=steer(hunter,map,basement.rooms as Room[])
   const initial=()=>({
     hunter,t:0,phase:(flags.repair?'won':'idle') as Phase,pressure:0,blackout:0,
@@ -33,10 +34,10 @@ export function lower(ctx:Services,map:Pick<Site,'ground'|'nav'>) {
     power:false,item:false,annex:false,latched:!!flags.repair,signal:false,holding:0,
   })
   const s=initial()
-  let resume:Pose,entry='',next=0,wake=0,stride=0,caught=0,lastSeen=0,lastStep=0
+  let resume:Pose,next=0,wake=0,stride=0,caught=0,lastSeen=0,lastStep=0
   let goal:XZ=[0,0]
   const steps:{point:XZ;t:number}[]=[]
-  function leave(){
+  function reset(){
     Object.assign(hunter,folded())
     Object.assign(s,initial())
     driver.reset()
@@ -44,11 +45,18 @@ export function lower(ctx:Services,map:Pick<Site,'ground'|'nav'>) {
     next=wake=stride=caught=lastSeen=lastStep=0
   }
   function entered(via?:Passage|Rift){
-    leave()
+    reset()
     resume={...ctx.save.pose}
-    entry=via==='dispatch'?'sorting':via==='N'?'escalator':via==='M'?'market':
-      basement.rooms.find(r=>resume.x>=r.l&&resume.x<=r.right&&resume.z>=r.t&&resume.z<=r.b)?.id??'market'
-    if(!flags.repair)ctx.message((via==='dispatch'?'背门不见了。':'')+hint,5)
+    if(flags.repair){delete mall.lowerEntry;return}
+    if(via==='M'||via==='N'||via==='dispatch')mall.lowerEntry=entrance[via]
+    else if(!Object.values(entrance).includes(mall.lowerEntry??0)){
+      // Before the receipt neither exit opens. The first basement visit
+      // in an old save identifies its entrance even after a long walk.
+      const room=ctx.save.visited.find(k=>k.startsWith('M−1.'))?.slice('M−1.'.length)??
+        basement.rooms.find(r=>resume.x>=r.l&&resume.x<=r.right&&resume.z>=r.t&&resume.z<=r.b)?.id
+      mall.lowerEntry=room==='sorting'?entrance.dispatch:room==='escalator'||room==='serviceLab'?entrance.N:entrance.M
+    }
+    ctx.message((via==='dispatch'?'背门不见了。':'')+hint,5)
   }
   function inReach(p:Pose,id:Station){
     const {source:[x,,z],face}=units[id]
@@ -99,8 +107,8 @@ export function lower(ctx:Services,map:Pick<Site,'ground'|'nav'>) {
       s.annex=id==='feed'
       // Delay the whitebox wake timer until power. The first-person
       // player must first locate the switch, without an overhead map.
-      const far=entry==='escalator'||entry==='serviceLab'
-      const start:XZ=s.annex?(far||entry==='sorting'?[-20.8,11.25]:[-29.18,.1]):[21.8,.1]
+      const far=mall.lowerEntry===entrance.N
+      const start:XZ=s.annex?(far||mall.lowerEntry===entrance.dispatch?[-20.8,11.25]:[-29.18,.1]):[21.8,.1]
       wake=s.t+(s.annex?2:far?9.1:4.75)
       hunter.x=start[0]
       hunter.z=start[1]
@@ -116,6 +124,7 @@ export function lower(ctx:Services,map:Pick<Site,'ground'|'nav'>) {
       ctx.message(s.annex?'播音后，沿拆件后场绕去寄存窗。':'试音带就位。播音，把它引上南扶梯前的铜板。',4)
     }else{
       flags.repair=1
+      delete mall.lowerEntry
       s.step=3
       s.phase='won'
       s.pressure=0
@@ -158,7 +167,8 @@ export function lower(ctx:Services,map:Pick<Site,'ground'|'nav'>) {
     }
     if(clear){goal=p;lastSeen=s.t}
     s.pressure=Math.max(0,1-dist(p,q)/20)*(clear?1:.65)
-    if(s.t<wake)return
+    // Roundoff in the pre-power clock must not add a frame after reload.
+    if(wake-s.t>1e-9)return
     s.phase=s.signal?'lured':clear?'hunt':'search'
     const target=s.signal?bell:goal
     if(s.t>=next){
@@ -196,7 +206,7 @@ export function lower(ctx:Services,map:Pick<Site,'ground'|'nav'>) {
         f.eye=WALKER.eye
         ctx.message('磁带又转了回来。换条路，别和它迎面碰上。',3.8)
       }
-      if(t>=1.56)leave()
+      if(t>=1.56)reset()
       return
     }
     const p=at(f.pose)
@@ -209,7 +219,8 @@ export function lower(ctx:Services,map:Pick<Site,'ground'|'nav'>) {
     }
     if(s.power&&!flags.repair)chase(f,p)
   }
-  return {action,update,entered,leave,state:s,
+  return {action,update,entered,state:s,
+    leave(){reset();delete mall.lowerEntry},
     canSave:()=>!s.job&&(s.phase==='idle'||s.phase==='won'),
     locked:()=>s.phase==='caught'}
 }

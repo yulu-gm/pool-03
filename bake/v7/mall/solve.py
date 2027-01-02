@@ -84,7 +84,11 @@ def encode(texture, name, w, h):
     output[:, :, :3] *= 255 / 9
     output[:, :, 3] = 32 + output[:, :, 3] * 223 / 9
     data = np.clip(np.rint(output), 0, 255).astype(np.uint8)
-    if name == "environment.webp":
+    if name == "projection.webp":
+        # Grayscale irradiance is stored as VP8L, uploaded as R8.
+        data[:, :, 1] = data[:, :, 0]
+        data[:, :, 2] = data[:, :, 0]
+    if name in ("environment.webp", "projection.webp"):
         data[:, :, 3] = 255
     path = tmp / name
     Image.fromarray(data).save(path, lossless=True, method=3, exact=True)
@@ -116,5 +120,15 @@ run(program.probes, env_width * env_height, *world, a, upload(origins), env,
     integer(env_width), integer(reflection_samples))
 # The appended rows are private to neighbouring receivers. Do not upload
 # them with the M1 volume or charge memory for inactive floors at runtime.
-encode(a, "m1.webp", width, settings["height"])
+encode(a, settings["chartFile"], width, settings["height"])
 encode(env, "environment.webp", env_width, env_height)
+screen = settings.get("screen")
+if screen:
+    frame = np.array([*screen["centre"], screen["aperture"], screen["height"]], np.float32)
+    run(program.printLight, width * height, *world, *chart, upload(frame),
+        integer(area_samples * 4), direct)
+    for num, samples in enumerate(bounces[-3:]):
+        run(gather, width * height, *world, *chart, direct, direct if num == 0 else a, b,
+            integer(-1-num), integer(samples))
+        run(smooth, width * height, b, chart[-1], a, integer(height))
+    encode(a, "projection.webp", width, settings["height"])

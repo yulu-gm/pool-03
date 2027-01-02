@@ -27,8 +27,7 @@ export function* geometry(g: Joinery, s: Survey = noop): Generator<void> {
   g.density = 10
   yield* shell(g, s)
   g.group('fixtures')
-  fixtures(g, rooms)
-  yield
+  yield* fixtures(g, rooms)
   yield* shops(g, s)
   yield* concourse(g, s)
   g.group('end')

@@ -29,9 +29,13 @@ export function input(canvas:HTMLCanvasElement, invoke:(button:Button)=>void) {
   canvas.addEventListener('pointerdown',e=>{
     if(e.button!==0)return
     if(!started)invoke('start')
-    if(document.pointerLockElement)return
+    if(!started || document.pointerLockElement)return
+    // Each thumb owns its gesture until release. A stray finger on the
+    // same side must not steal the stick and inherit its previous speed.
+    const stick=e.pointerType==='touch' && e.offsetX<canvas.clientWidth*.44
+    if((stick?move:drag)!==-1)return
     canvas.setPointerCapture(e.pointerId)
-    if(e.pointerType==='touch' && e.offsetX<canvas.clientWidth*.44){
+    if(stick){
       move=e.pointerId
       mx=e.clientX
       my=e.clientY
@@ -58,18 +62,25 @@ export function input(canvas:HTMLCanvasElement, invoke:(button:Button)=>void) {
       turnY+=e.movementY
     }
   },opts)
-  canvas.addEventListener('lostpointercapture',e=>{
+  const release=(e:PointerEvent)=>{
     if(e.pointerId===move){tx=ty=0;move=-1}
     if(e.pointerId===drag)drag=-1
-  },opts)
+  }
+  canvas.addEventListener('pointerup',release,opts)
+  canvas.addEventListener('pointercancel',release,opts)
+  canvas.addEventListener('lostpointercapture',release,opts)
+  const range=(value:number)=>Math.min(4.4,Math.max(1,value))
   canvas.addEventListener('wheel',e=>{
     e.preventDefault()
-    wantedZoom=Math.min(4.4,Math.max(1,wantedZoom*Math.exp(-e.deltaY*.0015)))
+    wantedZoom=range(wantedZoom*Math.exp(-e.deltaY*.0015))
   },{...opts,passive:false})
-  function reset(){
+  function reset(power=1){
+    // A blur, pause or rift may interrupt either thumb before pointerup.
+    // Ignore that contact until the player begins a fresh gesture.
+    drag=move=-1
     dx=dz=tx=ty=turnX=turnY=pace=yawImpulse=pitchImpulse=0
     keys.clear()
-    zoom=wantedZoom=1
+    zoom=wantedZoom=range(power)
     cameraBody.reset()
   }
   function live(value:boolean,pointer=true){

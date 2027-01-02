@@ -1,14 +1,14 @@
 import { Color, Matrix4, Quaternion, Vector3 } from 'three'
 
-// Borrow the actual neighbouring plates, jambs and ceiling light positions
-// for transport across K/L/M/N. These small, low density charts are private
+// Borrow the basement's jambs, soffits and ceiling light positions
+// for transport across M/N. These small, low density charts are private
 // to the solver. Neither neighbouring model is linked into the M1 renderer.
 export function thresholds(g, { buildDeck, seams, passages, origin, k }) {
   const matrix = new Matrix4(), position = new Vector3(), size = new Vector3()
   const color = new Color(), rotation = new Quaternion()
   const floor0 = new Vector3(...origin.M1)
   g.density = 1.25
-  for (const floor of ['M2', 'M−1']) {
+  for (const floor of ['M−1']) {
     const ports = seams.filter(q => passages[q.id].includes(floor))
     const area = buildDeck(floor)
     try {
@@ -33,7 +33,7 @@ export function thresholds(g, { buildDeck, seams, passages, origin, k }) {
           // Use only fixtures that are actually modelled. Each aperture
           // keeps a nearby battery fitting live during an M1 outage.
           const tint = color.multiplyScalar(1/color.r).getHex()
-          const flux = floor === 'M2' ? 2.86 : 1.37
+          const flux = 1.37
           g.lamp(x, y-h/2-.018, z, tint, flux, w/2, gap < 3.6 ? -3 : -1)
           g.flat(x-w/2, x+w/2, z-d/2, z+d/2, y-h/2, tint, k.bulb, true, 2.65)
         } else if (w*h*d > .002) {

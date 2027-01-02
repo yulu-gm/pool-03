@@ -27,9 +27,13 @@ export type Mix = {
   surface: 'tile'|'metal'|'concrete'|'carpet'
   height?: number
 }
-export type Cue = { sound: string; at: XYZ; gain?: number; stereo?: number }
+// Coordinates belong to the emitting floor, normally the active one.
+export type Cue = { sound: string; at: XYZ; floor?: Floor; gain?: number; stereo?: number }
 export type Action = { label: string; run: () => void }
 export type Services = {
+  // Per visit, aborted on retirement even if create() has not returned.
+  // Never propagate this into shared decodes still leased by a neighbour.
+  signal?: AbortSignal
   renderer: WebGLRenderer
   scene: Scene
   camera: PerspectiveCamera
@@ -64,18 +68,32 @@ export type Area = {
   ambient: (pose: Pose) => Mix
   action?: (pose: Pose) => Action | undefined
   boundary?: (pose: Pose, next: XYZ) => Passage | undefined
+  // A boolean selects explicit staging for this passage. Only its
+  // threshold and sightlines draw. Undefined keeps the default radius.
+  preload?: (id: Passage, pose: Pose, metres: number) => boolean | undefined
   // Extend the automatic landing radius for long, unobstructed views.
   sightline?: (id: Passage, pose: Pose) => boolean
   arrive?: (room: string) => Pose
+  // Called only for resume, before accepting even a collision-free pose.
+  // A sealed cabinet may contain an empty but unreachable pocket.
+  // Return undefined to use the original. Journey checks the landing.
+  recoverPosition?: (saved: Readonly<Pose>) => Pose | undefined
+  // If the original and local recovery both fail, a locked area may
+  // require a valid arrival on this floor instead of the game opening.
+  resumeRoom?: string
   entered?: (via?: Passage | Rift) => void
   leave?: () => void
   update: (frame: Frame) => void
+  // Runs on every visible area before the first mirror or camera pass.
+  prepareFrame?: (frame: Frame) => void
   render?: (frame: Frame) => void
   restore?: () => Promise<void>
   dispose: () => void
 }
 export type Factory = (services: Services) => Promise<Area>
-export type ImportArea = () => Promise<{ create: Factory }>
+// Mark the individual loader so mixing real floors and substitutes
+// during a phased hand-off keeps each one's checkpoint policy.
+export type ImportArea = (() => Promise<{ create: Factory }>) & {transient?: boolean}
 export type WingModule = {
   floors: Partial<Record<Floor, ImportArea>>
   entries: Record<string, {pose:Pose; flags:Flags}>

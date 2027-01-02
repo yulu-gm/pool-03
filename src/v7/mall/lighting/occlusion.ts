@@ -1,9 +1,23 @@
 import { sun } from './daylight'
+import { settings } from '../upper/tenants/settings'
 
-// Evaluate just the moving silhouettes over the precomputed static solve.
+// Round only when writing the four pairs of slab-space contact centres.
+const bottles=settings.map(({x,z,ketchup:a,mustard:b})=>
+  'vec4('+[x+a[0],z+a[1],x+b[0],z+b[1]].map(v=>v.toFixed(4)).join(',')+')')
+
+// Moving silhouettes and small contacts over the precomputed static solve.
 export const occlusion = /* glsl */ `
 uniform vec3 leftFoot,rightFoot;
 uniform vec2 gait;
+float bottleContact() {
+  vec4 pair=${settings.slice(0,-1).map(({x},i)=>
+    'P.x<'+((x+settings[i+1].x)/2).toFixed(4)+'?'+bottles[i]+':').join('')+bottles.at(-1)};
+  vec4 d=P.xzxz-pair;
+  float r=sqrt(min(dot(d.xy,d.xy),dot(d.zw,d.zw)));
+  // 31 mm foot, 37 mm barrel. A tight contact line inside the softer
+  // occlusion under the lip, with no change to the distant table.
+  return .49*smoothstep(.026,.041,r)+.29*smoothstep(.029,.064,r)+.22;
+}
 const vec2 sunOffset=vec2(${-sun.x},${-sun.z});
 float shadow(vec2 p,vec2 a,vec2 b,float ra,float rb,float blur) {
   vec2 d=b-a;
@@ -14,6 +28,7 @@ float shadow(vec2 p,vec2 a,vec2 b,float ra,float rb,float blur) {
 float footing(vec3 foot) {
   vec2 d=P.xz-foot.xz;
   vec2 local=mat2(gait.x,gait.y,-gait.y,gait.x)*d;
+  if(P.y>foot.y+.057)return 0.;
   float lift=max(0.,foot.y-P.y);
   vec2 ext=vec2(.099,.179)+lift*.66;
   vec2 v=local/ext;
@@ -45,11 +60,26 @@ float castHunter(vec2 d) {
   float b=shadow(d,rightFoot.xz-threat.xz+rightFoot.y*sunOffset,hips,.072,.111,.046);
   return max(max(body,head),max(a,b));
 }
+uniform vec3 fingertips[2];
+// The offscreen teller rests on the stone lip. Keep the tight line
+// beneath the fingertips and a much wider shadow under the palm.
+// The hand that reaches for the receiver lifts clear of both lobes.
+float printHand(vec3 fingertip){
+  float h=max(0.,fingertip.y-P.y);
+  vec2 d=P.xz-fingertip.xz;
+  vec2 tip=vec2(d.x,d.y+.22*d.x)/(.002+h+vec2(.049,.016));
+  vec2 palm=(d+vec2(.013,.052))/(.24*h+vec2(.072,.083));
+  return .64*exp(-dot(tip,tip)-42.*h)+.61*exp(-dot(palm,palm)-13.*h);
+}
 vec3 movingShadow(vec3 lux,vec3 n) {
-  if (n.y<.55 || abs(P.y)>.115 || (actor.w+threat.w)<.5) return vec3(1.);
+  if(fingertips[0].y>.0 && n.y>.86 && abs(P.y-.965)<.003){
+    float shade=max(printHand(fingertips[0]),printHand(fingertips[1]));
+    return vec3(1.-min(.962,shade));
+  }
+  if (n.y<.55 || (upstairs<.5 ? abs(P.y)>.115 : (P.y>1.69 || P.y<-.05)) || (actor.w+threat.w)<.5) return vec3(1.);
   // Only the two roof openings admit a hard, directional beam. A bright
   // shop fitting or a flash near the floor must never cast a sun shadow.
-  bool sky=P.z> -8.05 && (P.x>22.75 || (P.x> -27.65 && P.x<7.35));
+  bool sky=upstairs<.5 && P.z> -8.05 && (P.x>22.75 || (P.x> -27.65 && P.x<7.35));
   float sun=sky?smoothstep(.241,.667,dot(lux,vec3(.241,.673,.086))):0.;
   float shade=0., projection=0.;
   if (actor.w>.5) {
@@ -65,9 +95,9 @@ vec3 movingShadow(vec3 lux,vec3 n) {
   if (threat.w>.5) {
     vec2 d=P.xz-threat.xz;
     float r2=dot(d,d);
-    if (r2<5.2) {
+    if (r2<5.2 && abs(P.y-threat.y)<.49) {
       float ambient=.233*exp(-r2*3.62)+.119*exp(-r2*.87);
-      shade=max(shade,ambient+max(footing(leftFoot),footing(rightFoot)));
+      shade=max(shade,ambient*(1.-smoothstep(.1,.49,abs(P.y-threat.y)))+max(footing(leftFoot),footing(rightFoot)));
       if (sun>.002) projection=max(projection,sun*castHunter(d));
     }
   }

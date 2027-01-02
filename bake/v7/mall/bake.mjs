@@ -5,17 +5,21 @@ import { execFileSync } from 'node:child_process'
 import { resolve, delimiter, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { hierarchy } from './tree.mjs'
-import { thresholds } from './thresholds.mjs'
+import { openings } from './openings.mjs'
 
 process.chdir(fileURLToPath(new URL('../../../', import.meta.url)))
 const opt = key => process.argv.includes('--' + key)
 const quality = opt('draft') ? 'draft' : opt('review') ? 'review' : 'final'
 const work = resolve('bake/tmp/v7-mall')
-const dest = opt('preview') ? resolve(work, 'preview') : 'assets/v7/mall/light'
+const upstairs = opt('upper')
+const floor = upstairs ? 'M2' : 'M1'
+const chartFile = floor.toLowerCase()+'.webp'
+const dest = resolve(opt('preview') ? work+'/preview' : 'assets/v7/mall/light',upstairs?'upper':'')
 const bundle = await build({
   stdin: { contents: [
     "export { geometry, chartLayout } from './src/v7/mall/geometry.ts'",
-    "export { cells, volume } from './src/v7/mall/lighting/probes.ts'",
+    "export { upperGeometry, film } from './src/v7/mall/upper/geometry.ts'",
+    "export { cells, volume } from './src/v7/mall/"+(upstairs?'upper':'lighting')+"/probes.ts'",
     "export { roofs, sun } from './src/v7/mall/lighting/daylight.ts'",
     "export { Joinery, k, WIDTH, PAPER } from './src/galleria/kit.ts'",
     "export { buildDeck } from './src/v7/mall/adjacent/index.ts'",
@@ -31,17 +35,20 @@ function checksum(folder, name) {
   const bytes = readFileSync(folder + '/' + name)
   // VP8L stores two 14-bit dimensions after the 0x2f signature.  Keep
   // this check Node-only so CI does not need Python or a graphics driver.
-  const [w, h] = name === 'm1.webp' ? [width, height] : [256, cells.length * 128]
+  const [w, h] = name !== 'environment.webp' ? [width, height] : [256, cells.length * 128]
   const shape = bytes.readUInt32LE(21)
   if (bytes.toString('ascii', 8, 16) !== 'WEBPVP8L' || bytes[20] !== 47 ||
       (shape & 16383) + 1 !== w || ((shape >>> 14) & 16383) + 1 !== h)
     throw Error('Unexpected lossless WebP layout: ' + name)
   return createHash('sha256').update(bytes).digest('hex')
 }
-for (const name of ['tree.mjs', 'bake.mjs', 'solve.py', 'transport.cl', 'thresholds.mjs'])
+for (const name of ['tree.mjs', 'bake.mjs', 'solve.py', 'transport.cl', 'thresholds.mjs','openings.mjs'])
   hash.update(readFileSync('bake/v7/mall/' + name, 'utf8').replaceAll('\r\n','\n'))
-const {roofs,sun}=model
-hash.update(JSON.stringify({ cells, volume, roofs, sun }))
+const {sun,origin}=model
+const delta=origin.M1.map((v,i)=>upstairs?v-origin.M2[i]:0)
+const roofs=model.roofs.map(r=>({...r,x:r.x+delta[0],z:r.z+delta[2],eaves:r.eaves+delta[1]}))
+const screen=upstairs?model.film:undefined
+hash.update(JSON.stringify({ floor,cells,volume,roofs,sun,screen }))
 const pieces = []
 let layout = 0, mainFloor = true
 const kit = new Joinery((part, glass) => {
@@ -92,7 +99,7 @@ const kit = new Joinery((part, glass) => {
   pieces.push(slice)
   hash.update(slice)
 }, true)
-for (const _ of geometry(kit)) {}
+for (const _ of (upstairs?model.upperGeometry:geometry)(kit)) {}
 mainFloor = false
 const staticHeight = kit.map.height
 const v = volume
@@ -105,7 +112,7 @@ for (let z = 0; z < v.ny*6; z++) {
 const width = WIDTH, height = staticHeight + Math.ceil(v.ny*6/v.columns)*v.nz
 const neighbour = new Joinery(kit.send, true)
 neighbour.map.height = height
-thresholds(neighbour, model)
+openings(neighbour, model, upstairs)
 const transportHeight = neighbour.map.height
 const chart = new Float32Array(kit.chartData.length + neighbour.chartData.length)
 chart.set(kit.chartData)
@@ -138,15 +145,15 @@ for (const part of pieces) for(let i=0;i<part.length;i+=16) {
   }
 }
 if (opt('inspect')) process.exit()
-const outputs = ['m1.webp','environment.webp']
+const outputs = [chartFile,'environment.webp',...upstairs?['projection.webp']:[]]
 if (opt('verify')) {
   const saved = JSON.parse(readFileSync(dest + '/manifest.json'))
   if (Object.entries(meta).some(([k,v]) => saved[k] !== v))
-    throw Error('M1 geometry or bake settings changed. Run node bake/v7/mall/bake.mjs')
+    throw Error(floor+' geometry or bake settings changed. Run node bake/v7/mall/bake.mjs'+(upstairs?' --upper':''))
   for (const name of outputs) if (checksum(dest, name) !== saved.checksums[name])
-    throw Error('M1 image mismatch: ' + name)
+    throw Error(floor+' image mismatch: ' + name)
   if (saved.quality !== quality) throw Error('Unexpected bake quality: ' + saved.quality)
-  console.log('M1 bake, geometry and image checksums verified (' + quality + ')')
+  console.log(floor+' bake, geometry and image checksums verified (' + quality + ')')
   process.exit()
 }
 const all = new Float32Array(total)
@@ -160,7 +167,7 @@ if (dirname(tmp) !== work) throw Error('Unexpected bake directory')
 try {
   for (const [key, data] of Object.entries(files))
     writeFileSync(tmp + '/' + key + '.f32', data)
-  writeFileSync(tmp + '/model.json', JSON.stringify({ ...meta, transportHeight, roofs, sun, origins: cells.map(c=>c.probe) }))
+  writeFileSync(tmp + '/model.json', JSON.stringify({ ...meta, transportHeight, roofs, sun, screen, chartFile, origins: cells.map(c=>c.probe) }))
   execFileSync(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'),
     ['bake/v7/mall/solve.py', tmp, quality], {
       stdio: 'inherit',
@@ -170,7 +177,7 @@ try {
   mkdirSync(dest, { recursive: true })
   writeFileSync(tmp + '/manifest.json', JSON.stringify({ ...meta, quality, checksums },null,2)+'\n')
   for (const name of [...outputs, 'manifest.json']) renameSync(tmp + '/' + name, dest + '/' + name)
-  console.log('M1 ' + quality + ' light and environment -> ' + dest)
+  console.log(floor+' ' + quality + ' light and environment -> ' + dest)
 } finally {
   const inputs = Object.keys(files).map(key => key + '.f32')
   for (const file of [...inputs, ...outputs, 'model.json', 'manifest.json'])

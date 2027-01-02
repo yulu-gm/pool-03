@@ -130,8 +130,11 @@ const banks: Record<string, Bank> = {
   stockRun: [[-25.2, -18, -10.8, -3.6, 3.6, 10.8, 18], [-38.4], 0xb5d6d8, 2.31],
 }
 
-export function fixtures(g: Joinery, rooms: readonly Room[]) {
-  for(const roof of roofs)lantern(g,roof)
+export function* fixtures(g: Joinery, rooms: readonly Room[]) {
+  for(const roof of roofs){
+    lantern(g,roof)
+    yield
+  }
   const rand = random(731601)
   g.detail(4, () => {
     g.group('lights-windows')
@@ -149,9 +152,12 @@ export function fixtures(g: Joinery, rooms: readonly Room[]) {
         }
       })
     }
-    for (const room of rooms) {
-      const bank = banks[room.id]
-      if (!bank) continue
+  })
+  yield
+  for (const room of rooms) {
+    const bank = banks[room.id]
+    if (!bank) continue
+    g.detail(4, () => {
       g.group('lights-' + room.id)
       const [xs, zs, color, flux] = bank
       const strip = /Link|Cut|alley|stockRun/.test(room.id)
@@ -163,7 +169,10 @@ export function fixtures(g: Joinery, rooms: readonly Room[]) {
         pan(g, x, 4.8, z, warm ? 0xffd8a3 : color,
           out ? 0 : flux * (.77 + .36 * rand()), strip, dim)
       }
-    }
+    })
+    yield
+  }
+  g.detail(4, () => {
     // The rows of two-metre CRTs completely occlude the perimeter pans
     // at foot level. Separate service tubes light only the rear aisle.
     g.group('lights-arcade-service')
@@ -180,6 +189,9 @@ export function fixtures(g: Joinery, rooms: readonly Room[]) {
         can(g, foam.x + side * 15.78, 9.7, foam.z + z, z === 0)
       }
     }
+  })
+  yield
+  g.detail(4, () => {
     g.group('lights-east')
     for (const s of [-1, 1]) for (const t of [-1, 1]) {
       for (const x of [2.88, 6.84])
@@ -193,4 +205,5 @@ export function fixtures(g: Joinery, rooms: readonly Room[]) {
       pan(g, x, y, z, 0xf2edd4, 2.45, true, z === -17 || x === 25)
     }
   })
+  yield
 }

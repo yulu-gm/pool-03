@@ -153,6 +153,34 @@ __kernel void direct(WORLD, __global const Patch *charts, __global const int *ow
   output[i] = fmin(lux,6.f);
 }
 
+// A white reference print scattered by the 4:3 aperture. The separate
+// transfer coefficient follows the actual screen, masking and tier edges.
+// This is used only while the projector is running.
+__kernel void printLight(WORLD, __global const Patch *charts, __global const int *owner,
+    __global const float *window, int samples, __global float4 *output) {
+  int i=get_global_id(0);
+  output[i]=(float4)0;
+  if (owner[i]<0) return;
+  Patch a=charts[owner[i]];
+  float3 p=point(a,i), N=a.n.xyz;
+  float3 pos=vload3(0,window);
+  if(p.z<pos.z+.006f || p.z>-5.f || fabs(p.x)>10.6f || p.y<-.03f)return;
+  float2 size=(float2)(window[3],window[4]);
+  float2 offset=jitter(i+7703u);
+  float L=0.f;
+  for(int j=0;j<samples;j++){
+    float2 xy=(samplePair(j,samples,offset)-.5f)*size;
+    float3 ray=pos+(float3)(xy,0.f)-p;
+    float dist=length(ray);
+    ray/=dist;
+    float weight=-ray.z*dot(ray,N);
+    if(weight>0.f && trace(nodes,count,mesh,p,ray,dist-.001f,1).id<0)
+      L+=weight/(dist*dist);
+  }
+  float irradiance=fmin(1.f,L*size.x*size.y/(PI*(float)samples));
+  output[i]=(float4)(irradiance,irradiance,irradiance,0.f);
+}
+
 float2 unpack(float i) { int p=(int)i-1; return (float2)(p%WIDTH,p/WIDTH); }
 float4 readLight(__global const float4 *field, Tri hit, float2 uv) {
   float x = 1.f-uv.x-uv.y;
@@ -187,6 +215,10 @@ __kernel void gather(WORLD, __global const Patch *charts, __global const int *ow
   if (owner[i]<0) { output[i] = (float4)0; return; }
   Patch a = charts[owner[i]];
   float3 p = point(a,i), N = a.n.xyz;
+  if(iteration<0 && (p.z>-.1f || fabs(p.x)>16.f || p.y<-.10f)){
+    output[i]=(float4)0;
+    return;
+  }
   float3 X = normalize(cross(N, fabs(N.z)<.95f ? (float3)(0,0,1) : (float3)(1,0,0)));
   float3 Y = cross(N,X);
   float2 off = jitter(i + iteration*632521u);
@@ -198,6 +230,7 @@ __kernel void gather(WORLD, __global const Patch *charts, __global const int *ow
     float3 dir = X*xy.x + Y*xy.y + N*sqrt(1.f-q.x);
     Hit hit = trace(nodes,count,mesh,p,dir,67.f,0);
     if (hit.id<0) continue;
+    if(iteration<0 && mesh[hit.id].a.w==0.f)continue;
     sum += radiance(mesh[hit.id],hit.uv,dir,field,0);
     contact += fmax(0.f, 1.f-hit.distance*5.1f);
   }

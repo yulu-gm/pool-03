@@ -23,6 +23,7 @@ export async function openGame({width=1280, query='qa', mobile=false, url=proces
     })
     await page.route('**/@vite/client',route=>route.fulfill({contentType:'text/javascript',body:''}))
     const base=url?(/^https?:|^file:/.test(url)?url:pathToFileURL(path.resolve(url)).href):'http://127.0.0.1:5177/v7.html'
+    if(base.startsWith('file:'))await page.context().setOffline(true)
     await page.goto(base+'?'+query,{waitUntil:'domcontentloaded',timeout:60000})
     await page.waitForFunction(()=>window.__v7||document.body.dataset.mode==='ready'||document.querySelector('#retry:not([hidden])'),null,{timeout:100000})
     const failure=await page.evaluate(()=>document.querySelector('#retry:not([hidden])')&&document.getElementById('phase').textContent)

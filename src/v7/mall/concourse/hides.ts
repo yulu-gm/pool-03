@@ -5,26 +5,29 @@ import { field } from '../shell/fabric.ts'
 import { alloy, bone, both, bronze, coal, enamel, ink, ivory, rivet } from './hardware.ts'
 
 function locker(g:Joinery) {
-  g.box(0,.067,0,1.22,.134,.92,coal,k.steel)
-  g.box(0,.138,0,1.22,.024,.92,alloy,k.steel)
-  g.box(0,1.17,-.429,1.22,2.06,.062,0x6b7e76,k.enamel)
+  // The sides fit between the back and the folded jambs. Running a
+  // second skin all the way to the face caused a flashing 60 mm strip.
+  g.box(0,.063,0,1.22,.126,.92,coal,k.steel,15)
+  g.box(0,.138,0,1.22,.024,.92,alloy,k.steel,31)
+  g.box(0,1.16,-.429,1.22,2.02,.062,0x6b7e76,k.enamel,15)
   g.box(0,2.035,-.015,1.1,.041,.794,0x7e8f89,k.enamel)
   g.box(0,2.205,0,1.22,.07,.92,enamel,k.enamel)
-  g.box(0,2.134,.421,1.12,.081,.058,0x6f817c,k.enamel)
+  g.box(0,2.132,.421,1.09,.076,.058,0x6f817c,k.enamel,47)
   g.box(0,2.136,.454,.317,.04,.008,0xd3a047,k.enamel)
   for(const side of both) {
-    g.box(side*.58,1.16,0,.06,2.03,.92,0x607673,k.enamel)
-    g.box(side*.578,1.16,.434,.066,2.03,.052,enamel,k.enamel)
-    g.box(side*.529,1.96,.046,.035,.061,.654,0x62756b,k.enamel)
+    g.box(side*.58,1.16,.005,.06,2.02,.806,0x607673,k.enamel,12)
+    g.box(side*.578,1.16,.434,.066,2.02,.052,enamel,k.enamel,15)
+    g.box(side*.5325,1.984,.046,.035,.061,.654,0x62756b,k.enamel,47)
     g.box(side*.542,1.103,-.375,.018,1.901,.047,0x374d49,k.enamel)
-    g.rod([side*.484,1.752,-.39],[side*.484,1.683,-.317],.008,alloy,k.steel,7,.008,true)
+    g.rod([side*.484,1.752,-.403],[side*.484,1.683,-.317],.008,alloy,k.steel,7,.008,true)
     g.rod([side*.484,1.683,-.317],[side*.484,1.725,-.308],.008,alloy,k.steel,7,.009,true)
     for (const y of [.265,1.06,1.986]) rivet(g,side*.582,y,.462,.006)
     for (const y of [.361,1.861]) g.rod([side*.551,y-.064,.46],[side*.551,y+.064,.46],.012,alloy,k.steel,8,.012,true)
+    g.rod([side*.551,1.834,-.128],[side*.532,1.834,-.128],.031,alloy,k.steel,12,.024,true)
   }
-  for (let i=0;i<2;i++)g.box(-.237,2.079+i*.053,0,.337,.049,.34,i?bone:ivory,k.paint)
-  g.rod([-.533,1.834,-.128],[.533,1.834,-.128],.016,alloy,k.stainless,10)
-  g.place(0,0,-.394,0,()=>g.sign('staff:rules',0,1.253,0,.276,.396,224,320,k.print))
+  for (let i=0;i<2;i++)g.box(-.237,2.08+i*.049,0,.337,.049,.34,i?bone:ivory,k.paint)
+  g.rod([-.55,1.834,-.128],[.55,1.834,-.128],.016,alloy,k.stainless,10)
+  g.place(0,0,-.397,0,()=>g.sign('staff:rules',0,1.253,0,.276,.396,224,320,k.print))
 }
 function desk(g:Joinery,h:Hide) {
   for(const sign of both) {
@@ -75,8 +78,8 @@ function desk(g:Joinery,h:Hide) {
   g.rod([-.94,1.216,.008],[-.688,1.216,.014],.006,bronze,k.steel,8,.007,true)
 }
 
-export function shelters(g:Joinery,s:Survey) {
-  for(const h of hides){
+export function shelters(g:Joinery,s:Survey,sites:Hide[]=hides,table=desk) {
+  for(const h of sites){
     g.group('hide:'+h.id)
     g.place(h.x,0,h.z,h.a,()=>{
       const block=(name:string,x:number,z:number,w:number,d:number,hgt:number,low=0)=>{
@@ -89,7 +92,7 @@ export function shelters(g:Joinery,s:Survey) {
         for (const t of both) block('side',t*.58,0,.066,.92,2.23)
         block('shelf',0,0,1.22,.92,2.24,2.014)
       } else {
-        desk(g,h)
+        table(g,h)
         block('worktop',0,0,2.48,1.26,1.10,.903)
         for (const t of both) {
           block('trestle',t*1.178,0,.13,1.23,1.063)
@@ -112,17 +115,28 @@ export function lockerLeaf(g: Joinery, t:number, id:string) {
       g.box(x,y-.004,.024,.319,.01,.013,0x617972,k.enamel)
     }
   }
-  g.box(x+t*.252,1.124,.019,.024,1.901,.016,enamel,k.enamel)
-  g.box(x,1.484,.023,.189,.088,.015,enamel,k.enamel)
-  g.sign('staff:no'+(id==='disc-staff'?3:7)+(t<0?1:2),x,1.484,.032,.162,.069,128,54,k.print)
-  g.box(-t*.451,1.134,.025,.072,.265,.021,coal,k.enamel)
+  lockerHardware(g,t,id==='disc-staff'?3:7)
+}
+
+export function lockerHardware(g:Joinery,t:number,series:number,skin?:number) {
+  const x=-t*.272
+  // The solid door has recessed fittings. On a folded skin the back
+  // of each plate must stop at the outer face, even along the astragal.
+  function plate(u:number,y:number,z:number,w:number,h:number,d:number,col:number,mat:number) {
+    const inset=skin===undefined?0:skin-(z-d*.5)
+    g.box(u,y,z+inset*.5,w,h,d-inset,col,mat)
+  }
+  plate(x+t*.252,1.124,.019,.024,1.901,.016,enamel,k.enamel)
+  plate(x,1.484,.023,.189,.088,.015,enamel,k.enamel)
+  g.sign('staff:no'+series+(t<0?1:2),x,1.484,.032,.162,.069,128,54,k.print)
+  plate(-t*.451,1.134,.025,.072,.265,.021,coal,k.enamel)
   for(const side of both) {
     const y=1.134+side*.081
     g.rod([-t*.451,y,.029],[-t*.451,y,.084],.014,alloy,k.steel,9,.014,true,true)
     rivet(g,-t*.451,1.134+side*.116,.036,.005)
   }
   g.rod([-t*.451,1.053,.084],[-t*.451,1.215,.084],.015,alloy,k.stainless,10,.015,true,true)
-  g.box(-t*.454,.971,.022,.029,.046,.013,bronze,k.brass)
+  plate(-t*.454,.971,.022,.029,.046,.013,bronze,k.brass)
 }
 export function hinges(h: Hide, t:number, open:number) {
   const yaw=h.a+t*open*1.68

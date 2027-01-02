@@ -8,7 +8,8 @@ import { datum, routes } from '../../whitebox/v7h/assembly.js'
 import { circuits } from '../../whitebox/v7h/circuits.js'
 import { retailHides } from '../../whitebox/v7h/retailHides.js'
 import { fronts } from '../../whitebox/v7h/shelters.js'
-import { anchors, landings, shopTests } from '../../whitebox/v7h/mallRoutes.js'
+import { anchors, landings, shopTests, upperTests } from '../../whitebox/v7h/mallRoutes.js'
+import { upperHides } from '../../whitebox/v7h/upperHides.js'
 import { anomalies } from '../../whitebox/v7h/caseflow.js'
 import assert from 'node:assert/strict'
 
@@ -44,7 +45,11 @@ exportData('mall/m1.json', {
 for(const [name,code] of [['upper','M2'],['basement','M−1']]){
   exportData('mall/'+name+'.json',{
     code, rooms:floors[code].list.map(compact), landings:landings[code],
-    anchors:Object.fromEntries(Object.entries(anchors).filter(([key])=>rooms[key]?.f===code))
+    anchors:Object.fromEntries(Object.entries(anchors).filter(([key])=>rooms[key]?.f===code)),
+    ...code==='M2'?{
+      hides:upperHides.map(h=>({...h,fronts:fronts(h)})),
+      circuits:circuits.M2.map(([name,,ids])=>({name,ids})),chases:upperTests,
+    }:{}
   })
 }
 exportData('stubs/rooms.json',['ramp','ghost','desk'].map(k=>({...compact(rooms[k]),floor:rooms[k].f})))

@@ -40,7 +40,9 @@ function field(ac: BaseAudioContext, rt: number, onset: number) {
   }
   return tail
 }
-export function roomTone(ac: BaseAudioContext, bus: AudioNode) {
+// Live callers can schedule the three expensive impulse installations
+// separately. Existing callers and offline renders are synchronous.
+export function roomTone(ac: BaseAudioContext, bus: AudioNode, schedule?: (install: () => void) => void) {
   const input = ac.createGain(),
     bass = ac.createBiquadFilter(),
     air = ac.createBiquadFilter()
@@ -55,7 +57,9 @@ export function roomTone(ac: BaseAudioContext, bus: AudioNode) {
   const sends = spans.map((rt, i) => {
     const echo = ac.createConvolver()
     echo.normalize = false
-    echo.buffer = field(ac, rt, [0.011, 0.021, 0.039][i])
+    const install = () => { echo.buffer = field(ac, rt, [0.011, 0.021, 0.039][i]) }
+    if (schedule) schedule(install)
+    else install()
     const send = ac.createGain()
     send.gain.value = 0
     air.connect(send)

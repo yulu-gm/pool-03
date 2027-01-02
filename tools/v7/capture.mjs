@@ -5,7 +5,7 @@ const dest=process.env.OUT||'bake/tmp/v7-mall/game'
 const scenes=process.argv.slice(2)
 const modes=(process.env.MODES||'tape,clean,clay').split(',')
 await mkdir(dest,{recursive:true})
-const {page,browser,errors}=await openGame({width:+process.env.WIDTH||1280})
+const {page,browser,errors}=await openGame({query:process.env.QUERY||'qa',width:+process.env.WIDTH||1280})
 try {
   const results=[]
   for(const name of scenes.length?scenes:['court','phone','prom','arcade','mezzanine']){

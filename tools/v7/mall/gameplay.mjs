@@ -14,8 +14,9 @@ const m=await buildSite()
 const pos=p=>[p.x,p.z]
 const gap=(p,q)=>Math.hypot(q[0]-p[0],q[1]-p[1])
 const stats={frames:0,pursuit:0,steps:0,closet:0,crawl:0}
-function fixture(pose,flags={},dt=1/30,data=m) {
+function fixture(pose,flags={},dt=1/30,data=m,mall={}) {
   const map=m.site(data),save=fresh(pose,flags),p=save.pose
+  Object.assign(save.areas.mall,mall)
   const cues=[],notes=[],rifts=[],prefetches=[],stereo=[]
   const ctx={save,message:x=>notes.push(x),emit:x=>{cues.push(x.sound);if(x.stereo)stereo.push([x.sound,Math.sign(x.stereo)])},
     prefetch:x=>prefetches.push(x),rift:x=>rifts.push(x)}
@@ -187,14 +188,22 @@ for(const flags of [{},{power:1},{night:1},{power:1,night:1}]) {
   t.save.flags.film=1
   t.wait(1)
   assert(t.cues.includes('ring'))
-    assert(Math.abs(t.s.rattle)>.01)
+  assert(Math.abs(t.s.rattle)>.01)
+  assert(t.game.canSave())
   t.use(/接起/)
   assert.equal(t.save.flags.call,1)
+  assert(!t.game.canSave(),'Saved a disconnected line before either knock')
+  t.frame.active=false
+  t.tick()
+  assert(!t.game.canSave() && t.cues.at(-1)==='pickup')
+  t.frame.active=true
   t.wait(2)
-    assert.equal(t.s.receiver,1)
-    assert(!t.game.action(t.p),'the 041 dial cannot cut off the first recording')
-    t.wait(1)
-    assert.equal(t.s.receiver,0)
+  assert.equal(t.s.receiver,1)
+  assert(!t.game.action(t.p),'the 041 dial cannot cut off the first recording')
+  t.wait(.9)
+  assert(!t.game.canSave(),'Saved during the first recording')
+  t.tick()
+  assert(t.game.canSave() && t.s.receiver===0)
   assert.deepEqual(t.cues.slice(-4),['pickup','knock','knock','scrape'])
   assert(!t.stereo.length,'payphone must stay spatial')
   if(flags.night && !flags.power) {
@@ -241,6 +250,27 @@ for(const flags of [{},{power:1},{night:1},{power:1,night:1}]) {
   assert(t.game.canSave() && !t.s.hunter.visible)
 }
 console.log('Evidence: stub, third bell, timed knocks, 041, negatives, headphones, deliberate decoy')
+// Race the caller from the west chase trigger. Being caught before
+// the final digit lands must not also transport the player to the desk.
+for(const dt of [1/60,1/30,.08])for(const late of [false,true]){
+  const t=fixture(look(...m.chases[2].start,...m.anchors.call),{night:1,shadow:2,repair:1,film:1},dt)
+  t.tick(2)
+  assert.equal(t.s.phase,'warning')
+  t.follow(t.map.nav.route(pos(t.p),m.anchors.call))
+  t.p.yaw=views.phone.yaw
+  t.use(/接起/)
+  t.until(()=>t.s.phase==='hunt' && gap(pos(t.s.hunter),pos(t.p))<(late?1.58:3.2) &&
+    t.game.action(t.p)?.label==='回拨 041',14,'west pursuit')
+  t.use(/041/)
+  t.until(()=>t.s.phase==='caught'||t.rifts.length,1,'race to 041')
+  if(late){
+    assert.equal(t.s.phase,'caught')
+    t.until(()=>!t.game.locked(),2,'west recovery')
+    assert(t.save.flags.call && t.s.dial===-1)
+    assert.deepEqual(t.rifts,[],'Dial completed after capture')
+  }else assert.deepEqual(t.rifts,['redial'])
+}
+console.log('West chase: early redial, late capture and recovery at 60 Hz, 30 Hz and 80 ms')
 {
   const t=fixture(views.lab)
   t.use(/底片/)
@@ -267,8 +297,21 @@ for(const [i,trial] of m.chases.entries()) {
   assert(t.cues.includes('caught'))
   t.until(()=>!t.game.locked(),2,'recovery '+i)
   assert(gap(pos(t.p),trial.start)<.001 && !t.s.cover && !t.s.hunter.visible)
+  assert.equal(t.save.areas.mall.courtGraceMs,7000)
+  const recoveredAt=t.frame.time
+  t.wait(2.5)
+  const again=fixture(t.p,t.save.flags,t.frame.dt,m,t.save.areas.mall)
+  for(const v of [t,again]){
+    v.tick(2)
+    assert.equal(v.s.phase,'idle','Reload cancelled capture grace')
+    v.wait(4.55)
+    assert.equal(v.save.areas.mall.courtGraceMs,undefined)
+    v.tick(2)
+    assert.equal(v.s.phase,'warning','Reload granted extra grace')
+    v.game.leave()
+  }
   assert(t.game.startChase(i),'repeatable chase')
-  console.log(trial.label,'standing still → caught and recovered after',t.frame.time.toFixed(2),'s')
+  console.log(trial.label,'standing still → caught and recovered after',recoveredAt.toFixed(2),'s')
 }
 {
   const h=m.hides.find(h=>h.id==='disc-staff')

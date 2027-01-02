@@ -186,9 +186,28 @@ export function shin(g:Joinery){
   g.rod([0,-.404,0],[0,-.502,0],.072,boot,k.vinyl,14,.066,true,true)
 }
 export function shoe(g:Joinery){
+  const begin=g.q.uv.length
   skin(g,[[-.08,.069,.136,.058],[-.068,.076,.151,.058],[-.039,.075,.151,.059]],0x161614,k.rubber)
-  skin(g,[[-.043,.071,.146,.059],[-.016,.072,.144,.061],[.016,.067,.12,.046],
-    [.051,.06,.086,.005],[.094,.059,.055,0]],boot,k.vinyl)
   g.box(0,-.067,-.028,.126,.026,.106,0x171513,k.rubber)
-  for(let i=0;i<4;i++)g.rod([-.043,.014+i*.011,.141-i*.021],[.043,.014+i*.011,.141-i*.021],.004,coal,k.cloth,5)
+  // The welt sits proud of the leather, inside the 302 mm outsole.
+  // Leave a dark line below the binding and taper the worn edge inwards.
+  skin(g,[[-.039,.075,.151,.059],[-.033,.075,.15,.059],[-.03,.072,.147,.059]],0x6a513a,k.vinyl)
+  const upper=skin(g,[[-.03,.072,.147,.059],[-.016,.072,.144,.061],[.016,.067,.12,.046],
+    [.051,.06,.086,.005],[.094,.059,.055,0]],0x3b3028,k.vinyl)
+  // Follow the actual instep between the eyelets. A straight lace would
+  // disappear inside the curved upper. The front vertex is at index 0.
+  for(let i=0;i<4;i++){
+    const from=upper[i===0?1:2],to=upper[i===0?2:3],f=i===0?.88:(i-.25)/3
+    const points=[18,19,0,1,2].map(j=>{
+      const a=from[j],b=to[j]
+      return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f+.001,
+        a[2]+(b[2]-a[2])*f+.002] as V
+    })
+    cable(g,points,.0031,coal,k.cloth,5)
+    for(const p of [points[0],points[4]])
+      g.rod([p[0],p[1]-.004,p[2]-.004],p,.006,bronze,k.brass,6,.005,true)
+  }
+  // These unprinted parts receive the riser lights, never their own
+  // floor shadow. -2 keeps this tag outside the lens coating's [-1,1] UVs.
+  for(let i=begin+1;i<g.q.uv.length;i+=2)g.q.uv[i]=-2
 }

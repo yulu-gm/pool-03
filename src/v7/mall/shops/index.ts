@@ -11,7 +11,7 @@ import { arcade, electrical } from './video.ts'
 import { bookcase } from './books.ts'
 
 const tenants: [string, ...Array<(f: Fit) => void>][] = [
-  ['store', island, ...[0, 1, 2, 3].map((bank) => (f: Fit) => rails(f, bank))],
+  ['store', island],
   ['lab', darkroom, photo],
   ['disc', listening, records],
   ['optics', optical],
@@ -37,5 +37,6 @@ export function* shops(g: Joinery, s: Survey): Generator<void> {
       g.place(room.x, 0, room.z, 0, () => g.detail(7, () => run(f)))
       yield
     }
+    if (id==='store') yield* rails(f)
   }
 }

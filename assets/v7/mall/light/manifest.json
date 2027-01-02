@@ -1,16 +1,16 @@
 {
   "width": 4096,
-  "height": 2013,
-  "staticHeight": 1821,
-  "layout": 1348737384,
-  "charts": 442500,
-  "lamps": 270,
-  "triangles": 505512,
+  "height": 2023,
+  "staticHeight": 1831,
+  "layout": 1398272530,
+  "charts": 443772,
+  "lamps": 295,
+  "triangles": 508094,
   "probes": 21,
-  "signature": "4aac31fb599d6d68c832b4adfebdffea0032a7af1b455283eb5a845f86eed60f",
+  "signature": "c28b12d14884f31b4e9c29f0d7371c0909e094c5fb9c87628f9a7b295a060784",
   "quality": "final",
   "checksums": {
-    "m1.webp": "163aa1d5f58871e1d6857f51fb428104b54c5de65fc41393387a11b38a28dca2",
-    "environment.webp": "7acd06628e980a55ebc2ec64b5bcf23b6c8c00291540d1b55855028396301995"
+    "m1.webp": "a8403139e8133adc910b81b19f9325fffc6eb01b251cbda5ea40c1d5e7d1ade9",
+    "environment.webp": "4000f36d1b7e8637d24a06e03cbb24f2b6094a14f9b361f6f8ae4561958fbe94"
   }
 }
