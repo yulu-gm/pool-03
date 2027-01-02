@@ -430,6 +430,19 @@ async function init(){
       },
       async wait(){for(const name of g.areas.wanted)await g.areas.load(name);return state()},
       floorSpec:(enabled:boolean)=>{for(const {u} of g.areas.active.values())u.slabRow.value=Math.abs(u.slabRow.value)*(enabled?1:-1)},
+      // Read back the exact texture bound by the water pass. A control
+      // frame switches only this material to the generic shallow pool.
+      waterEntry(enabled=true){
+        const layer=g.areas.active.get('P−1')
+        if(!layer)throw Error('Pool wing is not loaded')
+        const water=layer.mats[2].uniforms
+        const map=layer.u.tLight.value
+        const {width,height}=map.image
+        const rows=Math.round(height*layer.u.returnBand.value)
+        water.returnBand.value=enabled?layer.u.returnBand.value:0
+        const texture=(renderer.properties.get(map) as {__webglTexture:WebGLTexture}).__webglTexture
+        return {texture,width,height,rows}
+      },
       relief:(strength:number)=>{for(const layer of g.areas.active.values())layer.u.incidentResponse.value=Math.min(1,Math.max(0,strength))},
       porterShadow:view.porterShadow,torch:()=>view.light(),stabilize:()=>g.body.stabilize(),
       point:(pose:Partial<Pose>)=>{Object.assign(g.p,pose);return state()},

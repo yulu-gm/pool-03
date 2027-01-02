@@ -248,8 +248,10 @@ try{
       const s=a.draw('clean')
       const areas={centre:[478,325,644,541]}
       if(name==='lane'){
-        areas.sun=[748,746,866,780]
-        areas.shade=[395,766,493,814]
+        // Same depth, same white porcelain. The old shade patch is now
+        // inside the second pane's beam. Stay clear of the lane stripe.
+        areas.sun=[395,751,482,787]
+        areas.shade=[58,751,144,787]
       }
       const {ev,peak,dark,patch,hdr}=inspectLight(areas)
       return {room:s.room,gpu:s.gpu,shading:s.lastPlane,programs:s.programs,mem:s.buffers,stats:s.stats.find(x=>x.id==='P−1'),ev,peak,dark,patch,hdr}

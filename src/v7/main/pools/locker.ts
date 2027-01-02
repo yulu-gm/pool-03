@@ -187,10 +187,10 @@ export function changing(b:Kit){
     b.box(x,4.149,11.495,.296,.302,11.27,overhead)
     for(const z of [7.08,11.52,15.96]){
       const spare=i===2&&z>15,failed=i===0&&z>15||i===1&&z<8
-      strip(b,x,3.998,z,0,'04 wet fitting',failed?0:spare?.52:.919,spare?7:0)
+      strip(b,x,3.998,z,0,'04 wet fitting',failed?0:spare?.285:([.315,.846,.729,.204][i])*(z<8?.83:z>14?.96:1),spare?7:0)
     }
   }
-  for(const x of [2.53,8.78])strip(b,x,4.3,13.114,pi/2,'04 face light',1.071)
+  for(const x of [2.53,8.78])strip(b,x,4.3,13.114,pi/2,'04 face light',x>5?.789:.155)
   // A trapped grate catches the drips below the valve and clean-up hose.
   b.box(8.794,.002,10.627,1.256,.004,.226,dull)
   for(let j=-18;j<=18;j++)b.box(8.794+.032*j,.004,10.627,.014,.002,.184,black)

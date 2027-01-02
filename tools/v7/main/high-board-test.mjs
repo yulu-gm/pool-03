@@ -101,11 +101,25 @@ function construction(){
     return {p,x:e[12],y:e[13],z:e[14],w:radius(0),h:radius(1),d:radius(2)}
   })
   const source=survey.lights.filter(q=>q.id==='01 eastern light')
-  const solar=survey.lights.find(q=>q.id==='02 rooflight').sun
+  // Both side windows see the same exterior sun. The prismatic
+  // rooflights bend that incident direction at their two interfaces.
+  const solar=survey.lights.find(q=>q.id==='03 / 0').sun
+  const roofs=survey.lights.filter(q=>['02 rooflight','08 roof'].includes(q.id))
+  assert.equal(roofs.length,14)
+  for(const roof of roofs){
+    const [x,h,z]=roof.sun,cos=Math.cos(.24),sin=Math.sin(.24)
+    // Trace the outgoing ray back up through the 13.75° ribs.
+    const tangent=z*cos-h*sin
+    const normal=Math.sqrt(1.493**2-x*x-tangent*tangent)
+    const rz=sin*normal+cos*tangent
+    const air=[x,Math.sqrt(1-x*x-rz*rz),rz]
+    assert(air.every((v,i)=>near(v,solar[i],.00001)),'Exterior sun differs above '+roof.id)
+    assert(h>solar[1]&&roof.sunPower*h<=6.13*solar[1],'Roof glazing must not amplify sunlight')
+  }
   assert.equal(source.length,2)
   for(const light of source){
     assert(light.fixedSun&&light.normal[0]<-.999)
-    assert(light.sun.every((v,i)=>near(v,solar[i])),'01 must see the same sun as 02')
+    assert(light.sun.every((v,i)=>near(v,solar[i])),'01 must see the same exterior sun as 02 and 03')
     const cover=boxes.filter(b=>b.p.mat.mat==='sky'&&near(b.x,14.641)&&Math.abs(b.z-light.z)<light.w/2)
     assert.equal(cover.length,6)
     assert(cover.every(b=>near(2*b.d,.78)&&near(b.y,light.y)))

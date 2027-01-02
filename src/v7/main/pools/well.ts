@@ -2,9 +2,9 @@ import { graphic } from '../../../print'
 import type { Kit, Surface } from '../../shared/kit'
 import { dryBed } from './retired'
 import {wellPrints} from './trail'
-import { waters } from './data'
+import { waters,prismRay,skylightPower } from './data'
 import { arch, black, coping, dull, glass, guard, lining, notice, orange, overhead,
-  paint, paintText, pi, sides, sky, slab, solid, stairs, steel, strip, sunDir, surface, tile, trim, up, windowBay } from './construction'
+  paint, paintText, pi, sides, sky, slab, solid, stairs, steel, strip, surface, tile, trim, up, windowBay } from './construction'
 import { lifering } from './rescue'
 import { corner, depth, edge, copingHeight } from './rim'
 import { dryFittings, laneReturn, wellFittings, wellReturn } from './dry-traces'
@@ -48,7 +48,7 @@ function courtLight(b:Kit){
     }
   }
   for(const side of sides)b.light({x:x+side*w*.25,y:4.93,z:0,w:w*.5,d:z*2,color:0xd5e8fd,
-    circuit:8,fixedSun:true,sun:sunDir,sunPower:4.35,power:5.37,id:'02 rooflight'})
+    circuit:8,fixedSun:true,sun:prismRay,sunPower:skylightPower,power:2.31,id:'02 rooflight'})
 }
 
 function waterGate(b:Kit){
@@ -115,7 +115,7 @@ export function well(b:Kit){
   notice(b,2.54,1.64,-5.659,.82,.249,0,'01','HIGH BOARD')
   notice(b,14.419,1.65,3.51,.796,.251,-pi/2,'03','MAIN BATH')
   for(const x of [-2.62,4.388,10.854]){
-    for(const s of sides)strip(b,x,4.3,s*4.629,pi/2,'02 perimeter',x===4.388?.48:x<0&&s>0?0:.67,s>0&&x===4.388?7:0)
+    for(const s of sides)strip(b,x,4.3,s*4.629,pi/2,'02 perimeter',x===4.388?.129:x<0&&s>0?0:s<0&&x<6?.134:.398,s>0&&x===4.388?7:0)
   }
 }
 
@@ -209,13 +209,13 @@ export function training(b:Kit){
       solid(b,v,sill*.5,17.28,p-.604,sill,.30,tile,'25-sill')
       if(lower){
         solid(b,v,2.4445,17.28,p-.604,.107,.30,tile,'25-transom')
-        windowBay(b,v,1.7555,17.28,p-.604,1.271,pi,3,'25 borrowed light',1.63,true)
+        windowBay(b,v,1.7555,17.28,p-.604,1.271,pi,3,'25 borrowed light',1.197,true)
       }
-      windowBay(b,v,3.241,17.28,p-.604,1.486,pi,3,'25 clerestory',2.09,true)
+      windowBay(b,v,3.241,17.28,p-.604,1.486,pi,3,'25 clerestory',1.747,true)
       for(const z of [-1.418,7.11,15.631]){
         const standby=i===1&&z<0
         const dark=z>10||i===4&&z>0||i===2&&z<0
-        strip(b,v,4.3,z,pi/2,'25 ballast',dark?0:standby?.43:.72,standby?7:0)
+        strip(b,v,4.3,z,pi/2,'25 ballast',dark?0:standby?.309:i===5?.72:.243,standby?7:0)
       }
     }
     if(i&&i<n)b.box(x,4.112,5.76,.44,.376,22.79,overhead)

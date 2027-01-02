@@ -7,8 +7,8 @@ import {emitterFrame} from '../shared/survey'
 import type {Source,XYZ} from '../shared/kit'
 import type {Game} from './game'
 import type {Layer} from './layer'
+import {halfShadow as splitWidth} from './direct-shadow'
 type Operator=ReturnType<typeof reflectedOperator>
-const splitWidth=1.375
 export function apertureHull(l:Source,first:XYZ){
   const {n,u,v}=emitterFrame(l)
   const direction=new T.Vector3(...l.sun!).normalize()
@@ -29,7 +29,10 @@ export function apertureHull(l:Source,first:XYZ){
 }
 export function daylight(renderer:T.WebGLRenderer,low:boolean){
   const size=low?128:256
-  const target=new T.WebGLRenderTarget(size,size,{depthBuffer:true,stencilBuffer:false})
+  // The wave return uses a filtered solid angle of the same silhouette.
+  // Reuse its RGBA coverage and avoid any broad blur on dry surfaces.
+  const target=new T.WebGLRenderTarget(size,size,{depthBuffer:true,stencilBuffer:false,
+    generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   const eye=new T.OrthographicCamera(-splitWidth,splitWidth,splitWidth,-splitWidth,.1,4.5)
   const view=new T.Scene(),centre=new T.Vector3(),toward=new T.Vector3()
   const paint=new T.ShaderMaterial({

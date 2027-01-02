@@ -16,10 +16,10 @@ const outName=args.find(a=>a.startsWith('--out='))?.slice(6)??('stairs'+(win?'-w
 assert(/^[\w-]+$/.test(outName))
 const target=args.find(a=>a.startsWith('--target='))?.slice(9)
 const out='checks/v7/'+outName,file=target||(flags.has('--main-only')?'dist/main/POOL-03-V7.html':'dist/POOL-03-V7.html')
-const {build,measure,frame,links,physics,charts,layout,pack,ShaderMaterial,Vector3,Box3}=await modules(`
+const {build,measure,frame,links,rooms,floors,mainFloors,physics,charts,layout,pack,ShaderMaterial,Vector3,Box3}=await modules(`
  export {build} from './src/v7/main/flights'
  export {measure} from './src/v7/shared/survey'
- export {links,frame} from './src/v7/shared/world'
+ export {links,frame,rooms,floors,mainFloors} from './src/v7/shared/world'
  export {physics} from './src/v7/shared/physics'
  export {charts} from './src/v7/shared/charts'
  export {layout} from './src/v7/shared/print-layout'
@@ -33,6 +33,41 @@ const output={shots:{},shape:{}}
 const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex')
 const contract=digest([stairs.walks,stairs.solids,stairs.joints,stairs.lights])
 console.log('Flight surfaces, solids, joints and lights',contract)
+// The transport solver only sees this unit. Guard against borrowed sun
+// through a neighbouring floor. Sweep each full opening to infinity,
+// including the solar disk used in transport.cpp. Account for mirrored
+// floors and leave space for the outside faces of the wall and slab.
+function checkOutside(windows){
+ const envelopes=[]
+ for(const id of mainFloors)for(const key of floors[id].rooms){
+   const {l,t,right,b,h}=rooms[key],f=frame(id)
+   const a=f.world(l,0,t),c=f.world(right,h,b)
+   envelopes.push({key,lo:a.map((x,i)=>Math.min(x,c[i])-.30),hi:a.map((x,i)=>Math.max(x,c[i])+.30)})
+ }
+ let swept=0
+ for(const l of windows){
+   const p=frame('flights').world(l.x,l.y,l.z)
+   const [nx,,nz]=l.normal
+   const size=[Math.abs(nz)*l.w/2,l.d/2,Math.abs(nx)*l.w/2]
+   const check=(d,spread,end)=>{
+     for(const {key,lo,hi} of envelopes){
+       let start=0,stop=end
+       for(let i=0;i<3;i++)for(const s of [-1,1]){
+         const slope=s*d[i]+spread
+         const gap=s*((s===1?lo[i]:hi[i])-p[i])-size[i]
+         if(slope>1.e-9)start=Math.max(start,gap/slope)
+         else if(slope< -1.e-9)stop=Math.min(stop,gap/slope)
+         else if(gap>0)stop=-1
+       }
+       assert(start>stop,l.id+' at '+p+' blocked by '+key+' at '+start.toFixed(3)+' m')
+       swept++
+     }
+   }
+   check([-nx,0,-nz],0,2)
+   if(l.sun)check(l.sun,.00465,Infinity)
+ }
+ return swept
+}
 // The sloping soffits require an oriented section, not a world AABB.
 // Measure all joints in L0 metres, independent of the loaded neighbours.
 function inspectStairs(data){
@@ -62,8 +97,9 @@ function inspectStairs(data){
  const markers=data.lights.filter(l=>l.id?.startsWith('marker:'))
  assert.deepEqual(markers.map(l=>l.id),['marker:C','marker:E'])
  assert.equal(data.lights.length,lights.length+windows.length+markers.length+12)
- assert.equal(windows.length,7)
+ assert.equal(windows.length,8)
  assert.equal(windows.filter(l=>l.sun).length,6)
+ const exposureChecks=checkOutside(windows)
  assert.equal(lights.filter(l=>Math.min(l.w,l.d)<.1).length,20)
  assert.equal(lights.length,39)
  assert.equal(rods.length,lights.length*2)
@@ -95,7 +131,7 @@ function inspectStairs(data){
    }
  }
  const panes=new Set(bounds.filter(o=>o.p.mat.mat==='glass'))
- assert.equal(panes.size,37)
+ assert.equal(panes.size,40)
  const directions=new Map()
  for(const l of windows){
    const [nx,ny,nz]=l.normal
@@ -126,6 +162,8 @@ function inspectStairs(data){
      assert(sy>0&&sx*nx+sz*nz<0,'sun from inside '+l.id)
      const wing=l.id==='daylight:D'?'north':'pool'
      const v=new Vector3(sx,sy,sz)
+     const axis=wing==='north'?[-.248,.344,-1]:[-.647,.246,1]
+     assert(v.distanceTo(new Vector3(...axis).normalize())<1.e-6,'wrong world direction for '+wing)
      if(directions.has(wing))assert(v.distanceTo(directions.get(wing))<1.e-6,'inconsistent sunlight in '+wing)
      directions.set(wing,v)
    }
@@ -173,7 +211,7 @@ function inspectStairs(data){
  }
  const inserts=parts.filter(({p})=>p.mat.mark?.key.startsWith('flight:nose:'))
  assert.equal(inserts.length,190)
- return {lamps:lights.length,markers:markers.length,windows:windows.length,pendants:rods.length,feet:bases.length,welds:joints,stops,nosings:inserts.length}
+ return {lamps:lights.length,markers:markers.length,windows:windows.length,exposureChecks,pendants:rods.length,feet:bases.length,welds:joints,stops,nosings:inserts.length}
 }
 output.structure=inspectStairs(stairs)
 console.log(output.structure)
@@ -232,10 +270,12 @@ Object.assign(views,{
  litesA:['A',-79.8,0,1.02,1.58,-77.65,1.79,2.06],
  spillA:['A',-75.7,0,1.65,1.58,-77.14,1.18,.34],
  grazingB:['B',-64.00,0,-26.65,1.58,-65.45,1.62,-24.2],
+ hopperB:['B',-64.00,0,-26.65,1.58,-65.45,1.79,-28.68],
  railB:['B',-64.25,0,-23.01,1.58,-63.2,1.064,-21.04],
  backlightB:['B',-64.33,0,-17.61,1.58,-64.22,1.32,-29.32],
  sillD:['D',-8.05,1.24,-1.75,1.58,-7.091,4.39,-2.71],
  wallD:['D',-20.82,4.3,1.19,1.58,-21.96,6.62,.02],
+ transomD:['D',-11.48,4.3,.93,1.58,-9.08,5.96,-2.92],
  crossD:['D',-17.56,4.3,.68,1.58,-20.99,5.73,1.85],
  jambF:['F',-5.49,6.575,6.88,1.58,-4.4,8.38,7.19],
  cornerLight:['C',-6.12,-10.98,6.09,1.58,-5.17,-8.92,6.723],
@@ -363,8 +403,8 @@ async function traverse({apiFlags,journeys,cameras}){
 // Meter fixed regions directly on the camera input before tape or clay.
 // The paired small windows on each diffuser straddle the gap between tubes.
 const fields={
- spillA:{sun:[679,237,743,290],cold:[301,309,328,342],mullion:[824,238,845,273]},
- stackB:{sun:[220,590,246,635],cold:[123,540,149,582]},
+ spillA:{sun:[695,180,754,239],cold:[301,309,328,342],mullion:[890,182,911,228]},
+ stackB:{sun:[98,437,153,492],cold:[10,437,65,492]},
  returnD:{sun:[563,337,590,356],cold:[466,332,506,355]},
  bottomC:{step:[429,603,607,656],beam:[517,733,677,755]},
  catchE:{light:[548,414,610,447],leaf:[369,409,391,458]},

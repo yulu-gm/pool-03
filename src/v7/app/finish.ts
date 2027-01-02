@@ -1,4 +1,6 @@
+import {directShadow,reflectedShadow} from './direct-shadow'
 import * as T from 'three'
+import {polished,fenestration,lensCover,poolGlass} from '../main/pools/light-finish'
 import {wallLamp} from '../../lampProfile'
 import {returnLight} from '../main/pools/return-light'
 import {waveOptics} from './ripple'
@@ -6,7 +8,7 @@ import {ray as moonRay} from '../main/moon/night'
 import {wallFinish,officePile,ceilingFinish,timberFinish,hardFinish} from './history'
 import {finishes} from '../shared/kit'
 import {apparentDepth} from '../main/pools/optics'
-import {waters,sunDir,extinction03} from '../main/pools/data'
+import {waters,sunDir,prismRay,flutes,extinction03} from '../main/pools/data'
 import {receivedShadows,shadowUniforms} from '../main/porter/shadow'
 import type {Zone} from '../shared/world'
 const kinds=finishes.map((x,i)=>'const int '+x.toUpperCase()+'_ID='+i+';').join('\n')
@@ -162,24 +164,8 @@ float waterline(vec3 p){
   }
   return -85.;
 }
-// Daylit floors reserve the auxiliary channel for *direct* solar
-// irradiance. Attenuate it with PCF over the photographer's silhouette.
-// Sky illumination, wall bounce, fluorescent and emergency lamps survive.
-float maskSample(vec2 st,float z){
-  vec4 tap=texture2D(tBanks,st);
-  return tap.a*smoothstep(.0012,.0033,z-tap.r/max(.001,tap.a));
-}
-float eclipse(float beam,vec3 receiver){
-  if(abs(solar)!=1.||beam*solar<.01)return 0.;
-  vec3 shadow=(sunPV*vec4(receiver,1.)).xyz*.5+.5;
-  if(any(greaterThan(abs(shadow.xy-.5),vec2(.496)))||shadow.z<.196)return 0.;
-  float spread=.0013+.00465*1.6*max(.0,shadow.z-.5);
-  vec2 u=vec2(spread*.9239,spread*.38268),v=vec2(-u.y,u.x);
-  float sum=maskSample(shadow.xy,shadow.z)*2.;
-  sum+=maskSample(shadow.xy+u,shadow.z)+maskSample(shadow.xy-u,shadow.z);
-  sum+=maskSample(shadow.xy+v,shadow.z)+maskSample(shadow.xy-v,shadow.z);
-  return abs(beam)*sum/6.;
-}
+${directShadow}
+${reflectedShadow}
 float switchAt(vec3 p){
   if(office<.5)return branch[0];
   float off=branch[0];
@@ -201,6 +187,7 @@ float switchAt(vec3 p){
 // A fluorescent strip or a glazed aperture has an extent. Integrate a
 // rough lobe across the rectangle instead of a point at its centre.
 vec2 tail(vec2 v,float a){return v*inversesqrt(v*v+max(1.e-6,a));}
+${fenestration}
 vec2 tail(vec2 v,vec2 a){return v*inversesqrt(v*v+max(vec2(1.e-6),a));}
 // A broad sealed slab cannot share four lamp indices picked once at its
 // centre. Back-project the specular ray to each mounting plane in metres.
@@ -388,13 +375,15 @@ void main(){
         vec3 backRay=vec3(${sunDir.map(v=>v.toFixed(4))})*vec3(-1.,-1.,1.);
         float travel=(${waters.sun.level}-p.y)/backRay.y;
         vec3 hit=worldP+travel*backRay;
-        float blocked=eclipse(back,hit);
+        float rayLength=length(backRay)*travel;
+        float blocked=waveEclipse(back,hit,rayLength,-normalize(backRay).y);
         // At grazing incidence one wall patch collects many ripples.
         // The fine structure softens across the long reflected path.
         float swell=waveLens(hit.xz*.478,time*.628).z;
         float fine=waveLens(hit.xz*1.03,time*.917).z;
-        float fluct=.722*swell+mix(.533,.143,smoothstep(1.,10.,travel))*fine;
-        float delta=clamp(fluct,-.51,.951)*(1.-smoothstep(.043,.19,deriv.x+deriv.y));
+        float farPath=smoothstep(1.,15.,rayLength);
+        float fluct=mix(.631,.294,farPath)*swell+mix(.383,.041,farPath)*fine;
+        float delta=clamp(fluct,-.405,.688)*(1.-smoothstep(.043,.19,deriv.x+deriv.y));
         energy=max(.04*energy,energy+vec3(1.,.92,.755)*((back-blocked)*delta-blocked));
       }
     }
@@ -507,7 +496,7 @@ void main(){
       vec2 surface=brightPool?entry.xz:worldP.xz+vec2(-.423,.698)*depth;
       float caustic=waveLens(surface*1.03,time*.917).z;
       float focus=.021+.979*smoothstep(.0,.715,depth);
-      float strength=brightPool?.207+1.46*smoothstep(.034,.67,sunBeam):.156+.584*smoothstep(.048,.91,light.g);
+      float strength=brightPool?.132+.916*smoothstep(.034,.67,sunBeam):.156+.584*smoothstep(.048,.91,light.g);
       strength*=focus*exp(-.103*depth);
       gloss*=mix(.17,.62,smoothstep(.06,.81,depth));
       light*=1.+strength*max(-.45,caustic)*(1.-smoothstep(.036,.18,deriv.x+deriv.y));
@@ -528,7 +517,9 @@ void main(){
   }else if(m==STEEL_ID||m==BRASS_ID||m==MIRROR_ID||m==ENAMEL_ID||m==PAINT_ID){
     ${hardFinish}
   }else if(m==LAMP_ID){
-    if(trim.y>.88&&(trim.x>.39||office>.5&&abs(trim.x-.264)<.003)&&abs(n.y)>.51){
+    if(basin==1.&&abs(trim.x-.197)<.001&&abs(trim.y-1.222)<.001&&abs(n.y)>.9){
+      ${lensCover}
+    }else if(trim.y>.88&&(trim.x>.39||office>.5&&abs(trim.x-.264)<.003)&&abs(n.y)>.51){
       // Only the underside of the 527 by 1125 mm north-wing pan.
       // The seven crosswise luminaires in the service corridor share
       // the diffuser, but parallax and dirt follow the rotated fixture.
@@ -638,7 +629,7 @@ void main(){
         recess=min(edge.x,edge.y);
         pane=hash(floor(cell)+113.)-.5;
       }else if(!roof&&basin>.5&&basin<1.5&&p.z>17.22){
-        float panes=trim.y>2.?4.:3.;
+        float panes=3.;
         float row=st.y>.657?1.:0.;
         float bar=abs(fract(st.x*panes+.5)-.5)*trim.x/panes;
         recess=min(recess,min(bar,abs(st.y-.657)*trim.y));
@@ -648,10 +639,20 @@ void main(){
       float gasket=1.-smoothstep(.023,.168,recess+.021*fogging);
       float haze=grime(V.xz*vec2(5.,10.)+V.y*4.1);
       vec3 sunward=roof&&p.y>14.?vec3(.328,1.,.374):vec3(${sunDir.map(v=>v.toFixed(4))});
+      if(roof&&basin==1.){
+        // Prismatic rooflights of 02 and 08. The ribs are parallel to X.
+        // Suppress the cross-section below Nyquist at shallow view angles.
+        sunward=vec3(${prismRay.map(v=>v.toFixed(6))});
+        float rib=p.z/${flutes.pitch},blur=(abs(dx.z)+abs(dy.z))/${flutes.pitch};
+        float facet=(fract(rib)-.5)*(1.-smoothstep(.13,.69,blur));
+        pane+=facet*.605;
+        fogging+=.251*grime(film*vec2(.164,2.84));
+      }
       if(northWing>.5)sunward=vec3(-.248,.344,-1.);
       else if(!roof&&basin<.5)sunward=abs(n.x)>.9?vec3(1.,.473,-.281):vec3(-.21,.486,-1.);
       float sun=pow(sat(dot(-V,normalize(sunward))),11.)*step(.01,-dot(n,sunward));
       vec3 sky=mix(vec3(1.013,1.002,.945),vec3(.571,.752,1.04),up);
+      ${poolGlass}
       float transmission=clamp(.829+.232*pane+.199*fogging-.562*gasket,.134,1.13);
       color*=(sky*(.828+.321*haze)+.59*sun*vec3(1.08,1.,.87))*transmission;
     }
@@ -754,6 +755,7 @@ void main(){
   if(bay>0&&clay<.5&&rough<.77)shine=reflectedRoom(bay,p,R,rough,shine,light,activePower,steel,rim);
   if(m==BRASS_ID)shine*=vec3(1.03,.673,.328);
   vec3 objectColor=color*(1.-steel*.71);
+  ${polished}
   if(m==BRASS_ID&&kind.w>1.5&&clay<.5){
     // A fixed escutcheon sees its own shade a handspan away. The room
     // capture is too far to see this reflection parallax. Intersect a

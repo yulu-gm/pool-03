@@ -77,6 +77,38 @@ int main(){
     lights[0].bottom=-1;
     assert(back().returned==0);
   }
+  // The optional entry atlas deliberately shares the red component
+  // with wall return light. Preserve it even under a total eclipse.
+  width=2048;height=171;threads=3;
+  l.left=l.top=-8;l.right=l.bottom=8;l.n={0,0,-1};
+  l.sun=V{.6f,.285f,1}.norm();l.p={6,2.85f,10};
+  l.u={2,0,0};l.v={0,1.5f,0};l.area=12;
+  lights={l};
+  auto entry=[&](V centre,float size){
+    block(centre,size);
+    vector<unsigned char> pixels(width*height*4,73);
+    waterApertures(pixels,86);
+    auto at=[&](int i,int j,int k=1){return pixels[4*(width*(85+j)+i)+k];};
+    for(int j=0;j<86;j++)for(int i=0;i<width;i++){
+      assert(at(i,j,0)==73&&at(i,j,3)==73);
+      if(j>=82){assert(at(i,j)==73&&at(i,j,2)==73);continue;}
+      for(int k:{1,2}){
+        if(i%512==0)assert(at(i,j,k)==at(i+1,j,k));
+        if(i%512==511)assert(at(i,j,k)==at(i-1,j,k));
+        if(j==81&&i<1536)assert(at(i,j,k)==at(i+512,1,k));
+        if(j==0&&i>=512)assert(at(i,j,k)==at(i-512,80,k));
+      }
+    }
+    assert(at(2*512+9,1)==0);
+    return array<int,2>{at(2*512+256,1),at(2*512+256,1,2)};
+  };
+  const auto open=entry({0,0,-9},.1f);
+  assert(open[0]==255&&open[1]>=10);
+  const auto stopped=entry(l.p*.5f,6);
+  assert(stopped[0]==0&&stopped[1]==0);
+  assert(entry(l.p*1.5f,6)==open);
+  assert(entry({.0f,-.5f,.0f},.14f)==open);
+  puts("PASS on surface entry paths, four folds, guard samples and channel isolation");
   puts("PASS 22 reflected solar paths, separate incident / return occlusion and independent direct energy");
   puts("PASS 2170 incidence/azimuth pairs, Snell, spectral loss, independent Fresnel, finite sky, two blocker legs and coping");
 }

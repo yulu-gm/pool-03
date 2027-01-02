@@ -156,6 +156,8 @@ function* plan(s:Survey):Generator<void,Charts>{
   place(0)
   bottom+=returnRows
   if(returnRows)hash(returnRows)
+  // Green and blue store the entry field below the direct-sun receivers.
+  if(pool&&returnRows>=82)hash(510320)
   for(const l of s.lights){
     for(const v of [l.x,l.y,l.z,l.w,l.d,l.power,l.color,l.circuit??0,+!!l.transfer,...l.normal??[],...l.sun??[]])hash(v)
     if(l.distribution==='prism'||l.distribution==='strip'){

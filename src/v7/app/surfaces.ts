@@ -4,7 +4,9 @@ import {ray as moonRay} from '../main/moon/night'
 import {basinHeight,moonBasin} from '../main/moon/apertures'
 import {seenWater} from './water-sight'
 import {seesWall} from '../main/hotel/return'
-import {waters,extinction03,type Tank} from '../main/pools/data'
+import {poolRadiance} from '../main/pools/column'
+import {directShadow} from './direct-shadow'
+import {waters,type Tank} from '../main/pools/data'
 import {bankProfile} from '../main/pools/banks'
 import {fileLeak} from '../main/continuity'
 import {frame,rooms,type Zone} from '../shared/world'
@@ -46,6 +48,9 @@ uniform float returnGuard;
 uniform mat4 reflectPV;
 uniform sampler2D tClear,tZ,tReflection,tWave,tFlow,tSea;
 uniform float seaActive;
+uniform mat4 sunPV;
+uniform sampler2D tLight,tBanks;
+uniform float solar,returnBand;
 uniform float time,under,reflectY,reflective,night,clay;
 uniform vec4 ripple;
 uniform vec2 invSize,lens;
@@ -58,6 +63,8 @@ float sat(float x){return clamp(x,0.,1.);}
 vec4 sampleReflection(vec2 uv){
   return ocean>.5?texture2D(tSea,uv):texture2D(tReflection,uv);
 }
+${directShadow}
+${poolRadiance}
 ${waveOptics}
 ${bankProfile}
 vec2 swell(vec2 x){
@@ -129,12 +136,12 @@ void main(){
   vec2 q=screen+.47*n*sat(path*.63)/(1.+dist*.048);
   bool pool=!sheet&&ocean<.5&&under<.5;
   float travel=path*dist/max(.01,z)/.7502;
+  vec3 T=-eta*V+(eta*viewCos-through)*N;
   if(pool){
     // The lens already sees a refraction mesh for still water. Move
     // only by the *difference* of the two transmitted directions, at
     // the same depth, as each new wave reaches the pixel.
     vec3 flatT=refract(-V,vec3(0.,1.,0.),eta);
-    vec3 T=-eta*V+(eta*viewCos-through)*N;
     vec2 delta=(T.xz*(flatT.y/min(T.y,-.23))-flatT.xz)*min(travel,4.75);
     vec3 view=mat3(viewMatrix)*vec3(delta.x,0.,delta.y);
     vec2 shift=(lens*view.xy+(screen-.5)*view.z)/max(.01,bottomZ-view.z);
@@ -156,11 +163,12 @@ void main(){
   }
   vec3 coefficient=vec3(.35,.096,.071);
   vec3 scattering=mix(vec3(.025,.164,.166),vec3(.0018,.0092,.0142),night);
-  if(pool&&night<.5&&floorPoint.x>=${waters.sun.l-.01}){
-    coefficient=vec3(${extinction03});
-    scattering=vec3(.007,.21,.395);
-  }
-  if(under<.5){
+  bool day03=night<.5&&pool&&returnBand>.0&&floorPoint.x>=${waters.sun.l-.01};
+  vec2 opening=vec2(.0);
+  if(day03){
+    opening=aperture03(floorPoint,floorPoint,p);
+    transmission=column03(transmission,T,min(behind,column/max(.23,-T.y)),floorPoint,p,opening);
+  }else if(under<.5){
     vec3 absorb=exp(-coefficient*min(35.,behind));
     float fall=exp(-.078*behind);
     transmission=transmission*absorb+scattering*(1.-absorb)*(.126+.874*fall);
@@ -226,7 +234,13 @@ void main(){
     fresnel=clamp(.024+.976*pow(1.-viewCos,4.64),.024,.971);
   }
   vec3 c=mix(transmission,bounced,fresnel);
-  if(under<.5&&ocean<.5){
+  if(day03){
+    // Very narrow solar reflection over the broader moving image of the
+    // glass. A broader glint accounts for unresolved ripples.
+    float alignment=sat(dot(reflect(-V,N),sun03));
+    float shine=pow(alignment,1670.)*(.53+3.86*fresnel)+.078*pow(alignment,119.);
+    c+=vec3(1.,.928,.789)*shine*opening.x*sat(path*7.);
+  }else if(under<.5&&ocean<.5){
     // Small glints from the real reflected aperture. Never place a sun
     // highlight under a closed ceiling or on a dry patch of the tank.
     float daylight=smoothstep(.89,2.35,max(mirrored.g,mirrored.b))*reflective*zone;
@@ -240,9 +254,10 @@ void main(){
   if(clay>.5)c=mix(c,vec3(dot(c,vec3(.24,.645,.115))),.81);
   gl_FragColor=vec4(c,1.);
 }`
-export function waterShader(zone:Zone){
+export function waterShader(zone:Zone,light:Record<string,T.IUniform>){
   const [x,,z]=frame('L0').world(fileLeak.x,fileLeak.level,fileLeak.z)
   const uniforms:Record<string,T.IUniform>={
+    sunPV:light.sunPV,tLight:light.tLight,tBanks:light.tBanks,solar:light.solar,returnBand:{value:light.returnBand.value},
     waterEdges:{value:new T.Matrix4()},returnGuard:{value:.002},tReturnDepth:{value:null},returnDepth:{value:new T.Vector4()},
     poolOrigin:{value:zone==='P−1'?frame(zone).oy:-99},tClear:{value:null},tZ:{value:null},tReflection:{value:null},tWave:{value:null},tFlow:{value:null},reflectPV:{value:new T.Matrix4()},
     seaPV:{value:new T.Matrix4()},seaActive:{value:0},tSea:{value:null},

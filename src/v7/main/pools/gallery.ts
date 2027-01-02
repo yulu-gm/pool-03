@@ -22,8 +22,8 @@ export function colonnade(b:Kit){
     b.box(x,4.205,-11.52,.672,.19,11.32,overhead)
     if(i===8)continue
     const spare=i===2||i===7
-    strip(b,x+p/2,4.3,-11.52,0,'columns / '+i,i===3||i===5?0:spare?.491:i===0?.57:.912,spare?7:0)
-    if(i%3===1)for(const a of sides)strip(b,x+p/2,4.3,-11.52+a*4.578,pi/2,'columns perimeter',a<0?.77:.434)
+    strip(b,x+p/2,4.3,-11.52,0,'columns / '+i,[.245,.809,.217,0,.674,0,.164,.321][i],spare?7:0)
+    if(i%3===1)for(const a of sides)strip(b,x+p/2,4.3,-11.52+a*4.578,pi/2,'columns perimeter',a<0?.514:.158)
   }
   for(const s of sides){
     const z=-11.52+2.62*s
@@ -40,7 +40,7 @@ export function colonnade(b:Kit){
   solid(b,-37.4,4.086,-11.52,.3,.428,11.52,tile,'shallow-head')
   for(let i=0;i<2;i++){
     const z=-14.4+i*5.76
-    windowBay(b,-37.4,3.176,z,4.74,1.392,pi/2,5,'column borrowed light',2.673)
+    windowBay(b,-37.4,3.176,z,4.74,1.392,pi/2,5,'column borrowed light',4.668)
   }
   for(const [z,w] of [[-17.025,.51],[-11.52,1.02],[-6.015,.51]])
     solid(b,-37.4,3.176,z,.3,1.392,w,tile,'shallow-mullion')
@@ -94,7 +94,7 @@ export function platform(b:Kit){
   for(const x of [-3.881,1.381,6.643,11.905]){
     b.box(x,5.255,-11.495,.351,.39,11.27,overhead)
     const spare=x>11
-    for(const z of [-8.4,-15.5])strip(b,x,5.06,z,0,'01 board',spare&&z<-11?.578:x<0&&z<-11?.832:1.204,
+    for(const z of [-8.4,-15.5])strip(b,x,5.06,z,0,'01 board',spare&&z<-11?.233:x<0&&z<-11?.466:x<8?(z<-11?.808:.184):.455,
       spare&&z<-11?7:0)
   }
   waste(b)

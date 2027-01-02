@@ -7,15 +7,20 @@ import {trim,ink,pi,sides,bronze,nickel,reveal} from './finish'
 // side of the building faces south-west. D sits above the north wing.
 // These are the local, inward-looking frames of the four exposed walls.
 type LightWell={x:number;y:number;w:number;h:number;n:number;flux:number;sun?:XYZ;hood?:boolean}
-const south:XYZ=[.587,.316,-1],west:XYZ=[-1,.316,-.587]
-const north:XYZ=[-.21,.486,-1]
+const south:XYZ=[.647,.246,-1],west:XYZ=[-1,.246,-.647]
+const north:XYZ=[-.248,.344,-1]
 const westStair:LightWell[]=[{x:3.86,y:1.782,w:2.087,h:1.302,n:3,flux:1.26,sun:south}]
-const clerestory:LightWell[]=[5.429,7.04,8.651].map(x=>({
-  x,y:1.722,w:1.164,h:1.571,n:2,flux:.765,sun:west
+const clerestory:LightWell[]=[2.73,4.116,5.502].map(x=>({
+  x,y:1.824,w:1.164,h:1.571,n:2,flux:.765,sun:west
 }))
-const service:LightWell[]=[{x:8.12,y:2.25,w:1.94,h:.63,n:3,flux:.544,sun:north,hood:true}]
+// The service corridor sits under the banquet hall slab. Only the
+// diffuse sky of its narrow light well reaches these three louvres.
+const service:LightWell[]=[{x:8.12,y:2.25,w:1.94,h:.63,n:3,flux:.762,hood:true}]
 const east:LightWell[]=[{x:1.09,y:1.79,w:1.791,h:1.496,n:3,flux:1.286}]
-const returnWell:LightWell[]=[{x:35.954,y:4.679,w:3.784,h:2.117,n:5,flux:3.62,sun:north}]
+const returnWell:LightWell[]=[
+  {x:33.515,y:6.412,w:.898,h:.615,n:3,flux:.32,sun:north,hood:true},
+  {x:35.954,y:4.679,w:3.784,h:2.117,n:5,flux:3.62,sun:north}
+]
 
 const sash={...ink('enamel',0x777963,.48),density:7}
 const seal=trim('rubber',0x302f28,.72)

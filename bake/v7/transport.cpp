@@ -542,6 +542,71 @@ template<class F> void parallel(int n,F fn){
   });
   for(auto& t:pool)t.join();
 }
+#ifdef FIXED_SUN
+// Lay out the horizontal water surface in the two free channels of the
+// reflected-sun band. Keep the same aspect and coverage in physical metres
+// at the three folds. Independent gutters copy the adjacent strip's samples.
+// G = visible fraction of the solar disc. B = sqrt of the diffuse, transmitted
+// view factor of the sky, cosine-weighted in air. Neither includes a colour
+// grade, the attenuation along the camera path, or a wall's irradiance.
+void waterApertures(vector<unsigned char>& out,int rows){
+  constexpr int stride=512,cols=stride-2,strip=80,high=4*strip;
+  if(rows<strip+2||width!=4*stride)return;
+  vector<const Light*> windows;
+  for(const Light& l:lights)if(l.level>l.bed&&l.sun.y>.0f)windows.push_back(&l);
+  if(windows.empty())return;
+  const Light& box=*windows.front();
+  const V axis=box.sun, A=axis.cross(fabsf(axis.z)>.99f?V{1,0,0}:V{0,0,1}).norm(),B=axis.cross(A);
+  const int rays=quality>=8?24:quality?6:1;
+  const float dx=(box.right-box.left)/cols,dz=(box.bottom-box.top)/high;
+  vector<float> beam(high*cols),sky(high*cols);
+  parallel(high,[&](int j){
+    for(int i=0;i<cols;i++){
+      const int index=i+cols*j;
+      const float su=rand01(index+461651u),sv=rand01(index+911u);
+      const V p={box.left+dx*(i+.5f),box.level,box.top+dz*(j+.5f)};
+      float fill=0;
+      int visible=0;
+      for(int k=0;k<rays;k++){
+        const float r=.00465f*sqrtf((k+.5f)/rays),a=(su+k*.61803399f)*2*pi;
+        const V d=axis+A*(r*cosf(a))+B*(r*sinf(a));
+        const V o=p+V{dx*(fract(sv+.754877666f*k)-.5f),0,dz*(fract(su+.56984029f*k)-.5f)};
+        bool hit=false;
+        for(const auto* win:windows){
+          const Light& l=*win;
+          const float t=(o-l.p).dot(l.n)/max(.0001f,-d.dot(l.n));
+          const V q=o+d*t-l.p;
+          if(!hit&&t>.009f&&fabsf(l.u.dot(q))<=l.u.sq()&&fabsf(l.v.dot(q))<=l.v.sq())
+            hit=trace<true>(o,d,t-.009f,-1).id<0;
+          const V skyRay=l.p+l.u*(2*fract(su+(k+.5f)/rays)-1)+l.v*(2*fract(sv+.61803399f*k)-1)-p;
+          const float rr=skyRay.sq(),len=sqrtf(rr);
+          if(skyRay.y<=0||len<.01f)continue;
+          const V ray=skyRay/len;
+          const float cosLight=-ray.dot(l.n);
+          if(cosLight>0&&trace<true>(p,ray,len-.009f,-1).id<0)
+            fill+=pass(ray.y,transmit(ray).y)*ray.y*cosLight*l.area/rr;
+        }
+        visible+=hit;
+      }
+      beam[index]=float(visible)/rays;
+      sky[index]=fill/(pi*rays);
+    }
+  });
+  // The sky spans several metres. Filter only its Monte Carlo noise, never
+  // smear a glazing bar across the entry field of the direct beam.
+  parallel(4,[&](int band){
+    for(int y=0;y<strip+2;y++)for(int x=0;x<stride;x++){
+      const int i=clamp(x-1,0,cols-1),j=clamp(y-1+band*strip,0,high-1);
+      const int dest=4*(width*(height-rows+y)+band*stride+x);
+      float avg=0;
+      for(int v=-2;v<=2;v++)for(int u=-2;u<=2;u++)
+        avg+=sky[clamp(i+u,0,cols-1)+cols*clamp(j+v,0,high-1)]*((3-abs(u))*(3-abs(v)));
+      out[dest+1]=int(255*beam[i+cols*j]+.5f);
+      out[dest+2]=min(255,int(255*sqrtf(avg/81)+.5f));
+    }
+  });
+}
+#endif
 void joinBarrels(vector<C>& dest){
   // Adjacent quadrants share their last and first angular samples.
   // Equalise their independently stratified estimates before the
@@ -761,6 +826,7 @@ int main(int argc,char**argv){
       int dest=i+(height-rows)*width;
       out[4*dest]=code(directLight[i].returned);
     }
+    waterApertures(out,rows);
   }
 #endif
   FILE* dst=fopen(argv[2],"wb");if(!dst)return 6;

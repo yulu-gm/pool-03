@@ -105,7 +105,7 @@ async function packing(){
    console.log(d.id,r.faces,'sheets',r.points,'samples',r.rows,'rows',corners,'verified vertices, error',maxError,subdivided,'splits',omitted,'buried')
    count++;total+=r.points;vertices+=corners
  }
- assert.equal(count,7)
+ assert.equal(count,8)
  console.log('PASS',total,'independent addresses and',vertices,'packed surface vertices')
 }
 

@@ -1,8 +1,8 @@
 import * as T from 'three'
 import type { Kit, Surface } from '../../shared/kit'
-import { waters } from './data'
+import {prismRay,skylightPower,waters} from './data'
 import { arch, coping, deck, dull, glass, lining, notice, orange, overhead,
-  paint, paintText, pi, sides, sky, slab, solid, sunDir, surface, tile, trim } from './construction'
+  paint, paintText, pi, sides, sky, slab, solid, surface, tile, trim } from './construction'
 import { lifering } from './rescue'
 import { corner, edge } from './rim'
 import { effigy } from './effigy'
@@ -52,8 +52,8 @@ function lancets(b:Kit){
       k.mesh(new T.TorusGeometry(r+.024,.082,9,42,pi),0,spring,.229,mullion)
       for(const s of sides)k.box(s*(r+.031),h/2+1.36,.229,.151,h,.163,mullion)
       k.box(0,1.303,.249,2*r+.224,.138,.469,coping)
-      k.light({x:0,y:1.36+h/2,z:-.141,w:r*2-.092,d:h,color:0xd7effc,power:7.21,normal:[0,0,1],circuit:8,id:'08 north'})
-      k.light({x:0,y:spring+r*.413,z:-.141,w:r*1.51,d:r*.826,color:0xd7effc,power:2.94,normal:[0,0,1],circuit:8,id:'08 fanlight'})
+      k.light({x:0,y:1.36+h/2,z:-.141,w:r*2-.092,d:h,color:0xd7effc,power:5.87,normal:[0,0,1],circuit:8,id:'08 north'})
+      k.light({x:0,y:spring+r*.413,z:-.141,w:r*1.51,d:r*.826,color:0xd7effc,power:2.45,normal:[0,0,1],circuit:8,id:'08 fanlight'})
     })
   }
   pier(end,16.5)
@@ -90,7 +90,7 @@ function roof(b:Kit){
         b.box(x,11.138,t+a*2.21,2.814,.383,.113,iron)
       }
       for(let j=-1;j<=1;j++)b.box(x,11.011,t+j*1.104,2.91,.101,.104,mullion)
-      b.light({x,y:11.112,z:t,w:2.79,d:4.24,power:6.8,circuit:8,color:0xd5e7ef,fixedSun:true,sun:sunDir,id:'08 roof'})
+      b.light({x,y:11.112,z:t,w:2.79,d:4.24,power:3.8,circuit:8,color:0xd5e7ef,fixedSun:true,sun:prismRay,sunPower:skylightPower,id:'08 roof'})
     }
   }
 }
@@ -123,7 +123,7 @@ function galleries(b:Kit){
         f.box(0,4.257,-.41,4.534,.196,.191,dull)
         const working=i!==2&&i!==5
         f.box(0,4.257,-.304,4.41,.134,.049,working?flood:{...paint,color:0x6c8681})
-        if(working)f.light({x:0,y:4.257,z:-.271,w:4.338,d:.132,power:1.221,normal:[0,0,1],color:0xe0faf5,id:'08 recess'})
+        if(working)f.light({x:0,y:4.257,z:-.271,w:4.338,d:.132,power:.569,normal:[0,0,1],color:0xe0faf5,id:'08 recess'})
         f.block(0,3.552,-.612,4.915,7.104,.384,'08-recess')
       })
     }

@@ -3,7 +3,7 @@ import {axes} from './charts'
 import {betweenFrames,complete} from './work'
 
 // A second, much coarser footprint for the directional derivative of
-// diffuse irradiance. It is used only by opaque, stationary flat panels.
+// diffuse irradiance. It is used by flat panels stationary in their light frame.
 // 18 spare bits across three lamp indices give a 512² address space.
 // Slots count from the bottom of the specular field so lobe UVs stay valid.
 export type Incidence={rect:Int32Array;rows:number;checksum:string;faces:number;points:number;floorRows?:number}
@@ -20,7 +20,10 @@ function* plan(s:Survey):Generator<void,Incidence>{
     if(i%512===511)yield
     const p=s.parts[i],m=p.mat
     if(m.reflectFloor)ground=true
-    if(p.kind!=='box'||p.moving>=0||m.emit||m.mark||m.bakeOnly||reject.has(m.mat))continue
+    if(p.kind!=='box'||m.emit||m.mark||m.bakeOnly||reject.has(m.mat))continue
+    // The ceiling lights and the car skin translate together. Exclude
+    // doors and plungers that slide independently of this rest frame.
+    if(p.moving>=0&&s.joints[p.moving].key!=='liftTravel')continue
     const a=p.matrix.elements
     for(let t=0;t<3;t++)sizes[t+1]=Math.hypot(a[t*4],a[t*4+1],a[t*4+2])
     for(let face=0;face<6;face++){

@@ -60,7 +60,7 @@ export async function layer(def:ZoneDef,stock:Record<string,T.Texture>,low:boole
       u.tSite.value=site
       u.site.value.set(history.left,history.top,1/history.width,1/history.height)
     }
-    const mats=[solid,glass,water?waterShader(def.id):solid]
+    const mats=[solid,glass,water?waterShader(def.id,u):solid]
     const grouped=multi&&(def.id==='P−1'||def.id==='H+2')?staticMaterial(solid):undefined
     const bundle=await pack(def.id,survey,atlas,art.cells,mats,probes,grouped,yieldFrame,incidence?.rect)
     signal?.throwIfAborted()

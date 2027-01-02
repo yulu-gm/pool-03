@@ -165,7 +165,9 @@ export function shaft(b:Kit){
   flat(30.9,38.46,-2.76,3.14,-.413)
   flat(30.9,38.46,-2.76,3.14,7.196,true)
   inwardWall(b,'D',-1,30.9,38.572,2.76,-.437,7.23,wall,true)
-  xWall(38.516,-2.76,3.14,-.437,7.23)
+  // The far cheek receives the oblique shadow of the upper sash.
+  // Extra resolution is confined to this face of the return.
+  b.box(38.516,3.3965,.19,.112,7.667,5.9,{...wall,density:24})
   // The shaft mouth is 1.72 m wide. Close just the sides and lintel.
   zWall(3.196,30.9,34.09,-.437,7.23)
   zWall(3.196,37.91,38.572,-.437,7.23)

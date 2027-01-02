@@ -39,7 +39,7 @@ function south(b:Kit){
   for(let i=0;i<n;i++){
     const u=x0+i*(span+m)
     if(i)solid(b,u-m/2,(head+sill)/2,17.28,m,head-sill,.3,tile,'sun-pier')
-    windowBay(b,u+span/2,(head+sill)/2,17.28,span,head-sill,pi,panes,'03 / '+i,4.19,true,waters.sun)
+    windowBay(b,u+span/2,(head+sill)/2,17.28,span,head-sill,pi,panes,'03 / '+i,3.92,true,waters.sun)
   }
   const drain=(span/panes-.064)*.342
   weep(b,x0+span/2-drain,.291,0)

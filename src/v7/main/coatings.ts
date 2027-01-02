@@ -5,7 +5,7 @@ const [carX,carY,carZ]=links.H.path[1]
 // A probe sits in free air on the accessible side of an installation. Small
 // radii are intentional. Do not project a receptionist's room around the
 // corner into the stacks or through the back of the wall behind a lamp.
-export function directional(bake:string){return ['office','flights','north','hotel','pools','plant','moon'].includes(bake)}
+export function directional(bake:string){return ['office','flights','lift','north','hotel','pools','plant','moon'].includes(bake)}
 export const coatings:Record<string,Probe[]>={
   // The mouths of the flights are in L0 coordinates. The three levels
   // of C and D overlap in plan. Keep each field on its side of the slab.

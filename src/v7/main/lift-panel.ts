@@ -6,8 +6,8 @@ export const brass=small(paint('brass',0xb4965d,.27))
 export const bronze=small(paint('brass',0x865e39,.42))
 export const nickel=small(paint('steel',0xb7aa94,.38))
 export const gasket=small(paint('rubber',0x262521,.71))
-const bezel=small(paint('brass',0x996c40,.25))
-const plunger=small(paint('brass',0xc49a57,.22))
+const bezel=small(paint('brass',0x89663b,.278))
+const plunger=small(paint('brass',0xba9257,.18))
 const amber:Surface={mat:'led',color:0xff9a43,emit:2.75,circuit:9}
 const dim=small(paint('plastic',0x6a301b,.23))
 const lit:Surface={mat:'paper',color:0xfff0cf,emit:.25,circuit:9}
@@ -48,6 +48,12 @@ const thumb=graphic('H:hand',178,176,(g,w,h)=>{
     g.beginPath();g.ellipse(w/2,h*.479,rad,rad*(.91+r()*.096),0,a,a+.05+r()*.214)
     g.strokeStyle=i%3?'#4e3e2763':'#aa9b7856';g.lineWidth=.44+r()*.84;g.stroke()
   }
+  // Residue collects against the bottom half of the stationary trim.
+  for(let i=0;i<110;i++){
+    const a=.39+2.29*r(),d=64+r()**3*8
+    const x=w/2+d*Math.cos(a),y=.479*h+d*Math.sin(a)
+    line(g,'#39221970',.47+r(),x,y,x+(r()-.5)*2.45,y+.42+r()**3*4.6)
+  }
 })
 const arrow=graphic('H:arrow',62,58,(g)=>{
   for(let x=-3;x<=3;x++)for(let y=0;y<2;y++){
@@ -61,6 +67,8 @@ function socket(k:Kit,x:number,y:number,z:number,n:number){
   turned(k,[x,y,z+.003],[[.051,0],[.051,.003],[.046,.006],[.044,.011],[.041,.012],
     [.039,.012],[.037,.01],[.037,0]],bezel,n,out)
   turned(k,[x,y,z+.003],[[.0366,.009],[.0357,.009],[.0357,0]],small(api.ink),n,out)
+  // Two opposed flats in the threaded collar accept a pin spanner.
+  for(const s of side)k.cyl(x+s*.04,y,z+.01514,.00144,.00056,small(api.ink),9,out)
 }
 function button(k:Kit,x:number,y:number,z:number,label:string,n:number){
   // Inset 10 mm stroke. Keep the face above the felt bed, and the
@@ -80,6 +88,22 @@ function lens(k:Kit,x:number,y:number,z:number){
   turned(k,[x,y,z+.0064],[[.0104,0],[.0104,.002],[.0091,.0035],[.0058,.0046],
     [0,.0051]],small(paint('glass',0xffc283,.175)),20,out)
 }
+
+// Shallow pressed slots for the arrival gong, in a removable face
+// between the maker's badge and the first station. The folded lip
+// projects past the dark backing of each slot.
+function sounder(t:Kit){
+  t.group(0,1.501,.024,0,k=>{
+    k.box(0,0,.001,.138,.044,.002,roundPlate)
+    for(let i=-2;i<=2;i++){
+      const w=.082-.006*i*i,y=i*.0068
+      k.box(0,y,.00218,w,.0037,.00048,small(api.ink))
+      k.box(0,y+.00191,.003,w+.002,.0012,.0024,brass,[-.23,0,0])
+    }
+    for(const s of side)screw(k,.059*s,0,.002,.0037,bronze)
+  })
+}
+const roundPlate={...nickel,color:0x837d6d,bevel:.00086}
 
 // A six-month maintenance slip in a captive sleeve. The two doors are
 // tested independently. The operator's initials are ballpoint, not print.
@@ -129,7 +153,7 @@ function inspection(q:Kit){
     k.box(0,0,.016,.345,.239,.002,small(paint('glass',0xc8c4b8,.23)))
     for(const s of side){
       k.box(.179*s,0,.015,.015,.27,.012,brass)
-      k.box(0,.122*s,.015,.344,.011,.009,bronze)
+      k.box(0,.122*s,.015,.343,.011,.009,bronze)
       for(const t of side)screw(k,.179*s,.112*t,.021,.005,nickel)
     }
   })
@@ -143,10 +167,11 @@ export function cabinPlate(k:Kit){
     skin(t,[0,1.377,0],[[.238,.635,.021,-.0005],[.235,.633,.019,.006]],gasket,0)
     skin(t,[0,1.377,.006],[[.23,.627,.016,0],[.23,.627,.016,.007],[.221,.615,.015,.012],
       [.205,.597,.012,.012]],bezel,0,3,true,4)
-    t.box(0,1.377,.021,.203,.595,.006,{...nickel,density:32,bevel:.002})
+    t.box(0,1.377,.021,.203,.595,.006,{...nickel,color:0x928d7b,rough:.285,density:94,bevel:.002})
     for(const s of side)for(const u of side)screw(t,.079*s,1.377+u*.277,.024,.0056,brass)
     t.box(0,1.578,.026,.18,.066,.004,bezel)
     t.print(0,1.578,.0285,.17,.056,nameplate)
+    sounder(t)
     for(const [i,y] of heights.entries()){
       const x=-.023
       t.print(x,y-.004,.0244,.145,.148,thumb,[0,0,i?-.21:.23],{mat:'trace',color:0xb99872,rough:.46})
@@ -187,7 +212,7 @@ export function landingSignal(q:Kit,pool:boolean){
   if(pool){
     for(const s of side){
       const x=1.352*s
-      q.box(x,1.132,.165,.166,.37,.046,{...nickel,bevel:.003,density:24})
+      q.box(x,1.132,.165,.166,.37,.046,{...nickel,bevel:.003,density:56,rough:.281})
       q.print(x,1.121,.1885,.149,.15,thumb,0,{mat:'trace',color:0xcfb69a,rough:.56})
       socket(q,x,1.125,.192,23)
       q.print(x,1.016,.189,.123,.028,enamel('05  LOBBY',143,30))

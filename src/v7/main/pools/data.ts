@@ -2,7 +2,18 @@ import type { XYZ } from '../../shared/kit'
 
 // 03 opening directions in the local (reflected-X) floor. The three
 // extinction coefficients are also used by the offline water transport.
-export const sunDir:XYZ=[.587,.316,1]
+export const sunDir:XYZ=[.647,.246,1]
+// In the horizontal rooflights, linear prisms run along the X bars.
+// Apply Snell at the plane face and the angled lower face. Preserve the
+// X tangent and reduce delivered power when a grazing sun is turned down.
+export const flutes={pitch:.0096,index:1.493,angle:.24} as const
+const length=Math.hypot(...sunDir),{index,angle}=flutes
+const x=sunDir[0]/length,z=sunDir[2]/length,h=sunDir[1]/length
+const inside=Math.sqrt(index*index-x*x-z*z)
+const c=Math.cos(angle),s=Math.sin(angle),proj=c*inside+s*z
+const bend=Math.sqrt(1-index*index+proj*proj)-proj
+export const prismRay:XYZ=[x,inside+c*bend,z+s*bend]
+export const skylightPower=6.13*.834*h/prismRay[1]
 export const extinction03:XYZ=[1.18,.238,.077]
 // Feet, handles and still-water levels use P−1 local metres. Shared by the
 // renderer, survey and interaction controller. The 25 m tank is already dry.

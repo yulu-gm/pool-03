@@ -246,12 +246,12 @@ export function strip(b:Kit,x:number,y:number,z:number,yaw:number,id:string,powe
   b.group(x,y,z,yaw,f=>{
     f.box(0,-.038,0,.236,.076,1.314,paint)
     f.box(0,-.08,0,.22,.01,1.275,dull)
-    f.box(0,-.108,0,.197,.048,1.222,power>0?{mat:'lamp',color,circuit,emit:4.15}:{...paint,color:0xbac2b7})
+    f.box(0,-.108,0,.197,.048,1.222,power>0?{mat:'lamp',color,circuit,emit:power*5.24}:{...paint,color:0xbac2b7})
     for(const s of sides){
       f.box(0,-.103,s*.624,.218,.067,.038,paint)
       for(const a of sides)f.box(a*.11,-.067,s*.45,.011,.073,.038,dull)
     }
-    if(power>0)f.light({x:0,y:-.136,z:0,w:.194,d:1.214,color,circuit,power,id})
+    if(power>0)f.light({x:0,y:-.136,z:0,w:.194,d:1.214,color,circuit,power,id,distribution:'strip'})
   })
 }
 
@@ -324,7 +324,7 @@ export function windowBay(b:Kit,x:number,y:number,z:number,w:number,h:number,yaw
       for(const s of sides)screw(f,u+s*.029,top-.005,.0825,.0044,metal)
     }
     f.light({x:0,y:0,z:-.08,w:w-.118,d:h-.106,color:0xe0eeff,circuit:8,power,
-      normal:[0,0,1],fixedSun:true,throughWater,sunPower:throughWater?5.55:undefined,
+      normal:[0,0,1],fixedSun:true,throughWater,sunPower:throughWater?6.13:direct?4.67:undefined,
       sun:direct?[-sunDir[0],sunDir[1],-sunDir[2]]:undefined,id})
   })
 }

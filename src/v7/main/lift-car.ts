@@ -1,15 +1,18 @@
 import type {Kit,Surface} from '../shared/kit'
+import {CylinderGeometry} from 'three'
 import {graphic,line} from '../../print'
 import {trolleyGauge} from './continuity'
 import {out,up,paint,small,round,screw,side,tube,rng,turned} from './craft/shop'
 import {brass,bronze,nickel,gasket,cabSide,cabinPlate} from './lift-panel'
+import {cassettes,grille} from './lift-lamps'
 
 const bay=.692
-const walnut=paint('wood',0x563527,.41)
+const walnut=paint('wood',0x402e24,.338)
 const backs=small(paint('enamel',0x382d27,.7))
-const satin=paint('steel',0xb4a58e,.46)
-const cream=paint('enamel',0xd6c7a8,.39)
-const verd=paint('stone',0x434c41,.4)
+const satin=paint('steel',0xa5a499,.39)
+const cream=paint('enamel',0xe5dece,.39)
+const verd=paint('stone',0x26332f,.256)
+const stone=paint('stone',0x857e70,.224)
 const trace=small(paint('trace',0xd9cbb3,.89))
 const mark=small(paint('trace',0xc3b8a1,.44))
 const pinned=(s:Surface):Surface=>({mat:s.mat,color:s.color,density:2,bakeOnly:true})
@@ -52,31 +55,74 @@ const strikes=graphic('H:rim',508,62,(g,w,h)=>{
     line(g,i%4?'#402a1e93':'#e6d4ac65',.54+r()*1.6,z,y,z+r()*28,y+1.45-r()*5)
   }
 })
-const vent=graphic('H:vent',245,96,(g,w,h)=>{
-  for(let j=0;j<7;j++)for(let i=0;i<17;i++){
-    const x=6+14*i,y=9+j*13
-    line(g,'#fff0ca95',2.1,x,y+2,x+8,y+2)
-    line(g,'#201c16',4,x,y,x+8,y)
-  }
-})
-const diffuser=graphic('H:prism',213,565,(g,w,h)=>{
-  const r=rng(2938)
-  for(let j=1;j<h;j+=4){
-    line(g,'#866d4841',.59,0,j,w,j)
-    line(g,'#f2eee54e',.4,0,j+1,w,j+1)
-  }
-  for(let i=0;i<638;i++){
-    const u=r(),v=r()
-    const y=i%3?v*h:(i%2?h-v**4*48:v**4*48)
-    g.fillStyle=i%6?'#785e443b':'#3e302374'
-    g.fillRect(u*w,y,.48+r()*.85,.47+r()**5*2.46)
-  }
-})
 const filing=graphic('H:runner',527,50,(g,w,h)=>{
   const r=rng(5953)
   for(let i=0;i<342;i++){
     const x=r()*w,y=r()*h
     line(g,i%7?'#3b2a1f6d':'#efe2cea8',.29+r()*.92,x,y,x+1+r()**4*19,y+.15+r()**4*4.8)
+  }
+})
+
+// Short scrapes in the folded stainless kick plates. Contact is heaviest
+// on the meeting leaves, where the trolley stands before the doors part.
+const buffer=(first:boolean,t:number)=>graphic('H:toe:'+first+':'+t,201,93,(g,w,h)=>{
+  const r=rng((first?1224:2657)+17*t)
+  for(let i=0;i<(first?50:27);i++){
+    const x=r()*w,y=h*(.84-.66*r()**2),dx=.47+14*r()**3,dy=(r()-.63)*dx*.53
+    line(g,'#d1c0a78e',.39+.52*r(),x,y,x+dx,y+dy)
+    if(i%3)line(g,'#f1e6d5ab',.49,x,y+.67,x+dx,y+dy+.67)
+  }
+})
+export function kick(k:Kit,x:number,z:number,s:number,t:number,first:boolean){
+  k.group(x,.117,z-.028*s,s>0?Math.PI:0,p=>{
+    // Alpha-tested nicks share the opaque door draw. A separate sheet
+    // of glazing here would add a transparent batch to every carrier.
+    p.print(0,0,.00048,.364,.18,buffer(first,t),s<0?[0,0,Math.PI]:0,nickel)
+    // Countersink the heads. A proud slotted screw would graze the
+    // compressible pocket seal 2.5 mm beyond this sliding face.
+    for(const u of side)for(const v of side)screw(p,u*.166,v*.072,-.00135,.0046,nickel)
+  })
+}
+
+// Each stone is sawn separately. The lightly clouded veins terminate at
+// the grout; a few trapped grains and heel turns follow the aisle instead.
+const mineral=graphic('H:marfil',296,444,(g,w,h)=>{
+  const r=rng(259110),span=w/4
+  for(let j=0;j<6;j++)for(let i=0;i<4;i++){
+    g.save()
+    g.translate(i*span,j*span)
+    g.beginPath();g.rect(0,0,span,span);g.clip()
+    const turn=r()>.5?1:-1,tilt=(.19+r()*.88)*turn
+    const veins=1+Math.floor(5*r()**1.5)
+    const sheet=r()
+    for(let k=0;k<veins;k++){
+      let x=r()*span*1.92-.46*span
+      const points:number[]=[]
+      const bow=(r()-.5)*3.7,origin=1.18*r()
+      for(let y=0;y<=span+2;y+=2){
+        points.push(x+bow*Math.sin(.19*y+origin),y)
+        x+=tilt*2+(r()-.5)*3.11
+      }
+      g.globalAlpha=.31+sheet*.64
+      line(g,'#866c5510',3.54+r()*6.2,...points)
+      line(g,k%2?'#7155431a':'#a29d901c',1.1+r()*.72,...points)
+      line(g,k===2?'#66483724':'#e6dfd825',.34+r()*.52,...points)
+    }
+    g.globalAlpha=1
+    for(let k=0;k<129;k++){
+      g.fillStyle=k%3?'#79563e1b':'#3c362c49'
+      g.fillRect(r()*span,r()*span,.26+r()**2*.8,.21+r()*.42)
+    }
+    g.restore()
+  }
+  for(let i=0;i<51;i++){
+    const x=w*(.5+.53*(r()-.5)),y=h*(i%2?r()**3:1.-r()**3)
+    const a=6.28*r(),arc=.49+r()*.84,rad=4+r()*17
+    for(let j=0;j<3;j++){
+      g.beginPath()
+      g.arc(x,y,rad+r()*1.9,a+r()*.204,a+arc)
+      g.lineWidth=.26+r()*.73;g.strokeStyle='#48392829';g.stroke()
+    }
   }
 })
 
@@ -98,7 +144,10 @@ function rail(k:Kit){
   // Two swept returns and a pair of intermediate saddles fasten the tube
   // to a folded strip. The side frame normal points towards the passenger.
   const level=.887
-  k.rod(-1.516,level,.0955,1.516,level,.0955,.025,brass,20)
+  // Curved receivers read the atlas at vertices. Divide this 3 m tube
+  // along its length so the lamps do not interpolate between two dark ends.
+  const pipe=new CylinderGeometry(.025,.025,3.032,24,18,true)
+  k.mesh(pipe,0,level,.0955,{...brass,rough:.216,density:18},[0,0,Math.PI/2])
   for(const s of side){
     tube(k,[[s*1.515,level,.0955],[s*1.535,level,.0955],[s*1.554,level,.09],
       [s*1.565,level,.077],[s*1.57,level,.046]],.025,brass,7,13)
@@ -118,14 +167,14 @@ function sidewall(k:Kit,s:number){
   k.box(0,1.196,-.063,3.91,2.392,.084,backs)
   for(let i=-2;i<=2;i++){
     const x=i*bay
-    const timber={...walnut,color:[0x5b3827,0x563526,0x563225,0x573529,0x583425][2+i*s],density:27,bevel:.0024}
+    const timber={...walnut,color:[0x463328,0x402e24,0x412b21,0x473128,0x412d21][2+i*s],density:41,bevel:.0024}
     k.box(x,.515,-.011,.683,.698,.022,timber)
     k.box(x,1.568,-.011,.683,1.302,.022,timber)
     if(i!==2)k.box(x+bay/2,1.201,-.008,.004,2.03,.022,bronze)
   }
   for(const t of side)k.box(1.733*t,1.18,.001,.014,2.36,.016,bronze)
   k.box(0,.081,.003,3.452,.162,.023,{...satin,density:18,bevel:.002})
-  k.box(0,.011,.016,3.447,.022,.005,gasket)
+  k.box(0,.01125,.016,3.447,.0215,.005,gasket)
   k.box(0,.182,.003,3.45,.058,.028,bronze)
   k.box(0,.184,.019,3.446,.034,.018,round(nickel,.004))
   for(const t of side){
@@ -139,24 +188,34 @@ function sidewall(k:Kit,s:number){
     k.box(0,2.232+t*.034,.019,3.448,.011,.013,bronze)
   }
   rail(k)
-  k.box(0,2.232,.002,3.448,.066,.028,round(nickel,.003))
-  k.box(0,2.318,.003,3.452,.086,.044,backs)
+  k.box(0,2.232,.002,3.446,.066,.028,round(nickel,.003))
+  k.box(0,2.302,.003,3.452,.054,.044,backs)
   k.box(0,2.296,.025,3.448,.043,.017,brass)
   k.box(0,2.36,.006,3.46,.062,.038,cream)
 }
 
 function floor(k:Kit){
   k.box(0,-.101,0,2.66,.166,3.91,satin)
-  k.box(0,-.009,0,2.431,.018,3.47,{mat:'marble',color:0xb1a28a,density:25,rough:.33})
+  // A four by six field cut to the fixed green border. The narrow
+  // joints expose backing, never an additional world-space tile grid.
+  const stepX=2.110/4,stepZ=3.163/6
+  k.box(0,-.009,0,2.431,.018,3.47,{...stone,color:0x605c52,density:15})
+  const slab=[0x7e796c,0x85806f,0x848075,0x797466,0x888272]
+  const r=rng(2809)
+  for(let i=0;i<4;i++)for(let j=0;j<6;j++){
+    const flag={...stone,color:slab[Math.floor(r()*slab.length)],rough:.169+.079*r(),density:29,bevel:.0014}
+    k.box((i-1.5)*stepX,-.004,(j-2.5)*stepZ,stepX-.0019,.0102,stepZ-.0019,flag)
+  }
+  k.print(0,.0015,0,2.11,3.163,mineral,up,{...trace,color:0xb9b7af})
   for(const s of side){
     k.box(1.102*s,.00057,0,.081,.0012,3.338,verd)
-    k.box(0,.00057,1.6285*s,2.124,.0012,.081,verd)
+    k.box(0,.00057,1.6285*s,2.123,.0012,.081,verd)
     for(const t of side){
       const z=1.6285+t*.044
       k.box(s*(1.102+t*.044),.00064,0,.006,.00135,2*z+.006,brass)
       k.box(0,.00064,z*s,2.198+t*.088,.00135,.006,brass)
     }
-    k.print(s*trolleyGauge/2,.00197,0,.077,3.441,tire(s),up,trace)
+    k.print(s*trolleyGauge/2,.0023,0,.077,3.441,tire(s),up,trace)
   }
 }
 
@@ -170,27 +229,11 @@ function ceiling(k:Kit){
     }
   }
   for(const s of side){
-    const x=.66*s
-    k.box(0,2.353,1.159*s,.467,.011,.201,round(backs,.003))
-    k.box(0,2.347,1.159*s,.461,.009,.195,round(nickel,.003))
-    k.print(0,2.342,1.159*s,.421,.166,vent,[Math.PI/2,0,0])
+    grille(k,1.159*s)
     k.box(1.101*s,2.37,0,.166,.045,3.49,cream)
     k.box(1.011*s,2.365,0,.014,.055,3.492,bronze)
-    k.box(x,2.372,0,.616,.042,3.519,{...satin,density:12})
-    k.box(x,2.349,0,.536,.037,2.91,round(gasket,.005))
-    for(const t of side){
-      const z=.707*t
-      k.box(x,2.328,z,.478,.006,1.397,
-        {mat:'lamp',color:t*s>0?0xffefcf:0xffedd1,emit:t*s>0?2.53:2.41,circuit:9})
-      k.print(x,2.3245,z,.473,1.39,diffuser,[Math.PI/2,0,t*s<0?Math.PI:0],trace)
-      k.box(x+.254*t,2.326,0,.03,.018,2.873,round(nickel,.003))
-      k.box(x+.272*t,2.338,0,.006,.026,2.876,brass)
-      k.box(x,2.325,1.419*t,.478,.016,.027,round(nickel,.002))
-      k.box(x,2.321,1.403*t,.473,.008,.006,bronze)
-      for(let i=-2;i<=2;i++)k.cyl(x+.254*t,2.3164,.678*i,.0057,.0024,brass,10)
-    }
-    for(let i=-1;i<=1;i++)k.box(x,2.321,.707*i,.478,.009,i?.009:.019,round(nickel,.002))
   }
+  cassettes(k)
 }
 
 // Replaceable guide shoes engage the slots 7 mm below the walking face.
@@ -201,7 +244,7 @@ export function guides(k:Kit,x:number,z:number){
 
 export function sill(k:Kit,tracks:number[],lo:number,hi:number,w:number){
   const middle=(lo+hi)/2
-  k.box(0,-.011,middle,w,.010,hi-lo,backs)
+  k.box(0,-.010,middle,w,.008,hi-lo,backs)
   let start=lo
   for(const [i,v] of [...tracks,hi+.008].entries()){
     const broad=v-.008-start
@@ -233,17 +276,17 @@ export function interior(k:Kit){
     k.box(0,2.292,1.759*s,2.416,.012,.011,bronze)
     for(const t of side){
       const x=t*.994
-      k.box(x,1.144,1.782*s,.439,2.278,.064,{...satin,bevel:.003})
+      k.box(x+.005*t,1.144,1.782*s,.429,2.278,.064,{...satin,bevel:.003})
       k.box(x,1.166,1.745*s,.374,2.218,.018,{...walnut,density:17,bevel:.0025})
       for(const u of side)k.box(x+.191*u,1.166,1.739*s,.007,2.215,.011,bronze)
       k.box(x,.089,1.733*s,.391,.168,.013,round(nickel,.003))
       k.box(x,.182,1.733*s,.391,.014,.013,brass)
       k.box(t*.773,1.144,1.771*s,.023,2.278,.079,round(brass,.003))
-      k.box(t*.786,1.145,1.8135*s,.034,2.28,.006,gasket)
+      k.box(t*.786,1.1455,1.8135*s,.034,2.279,.006,gasket)
       k.block(x,1.139,1.78*s,.444,2.288,.092,'cab:jamb')
       // Back of the door pocket seen from the landing. Folded steel
       // cladding keeps the black shaft out of the open threshold.
-      k.box(t*.992,1.144,1.945*s,.438,2.278,.014,{...satin,density:12,bevel:.002})
+      k.box(t*.9965,1.144,1.945*s,.429,2.278,.014,{...satin,density:12,bevel:.002})
       k.box(t*.773,1.144,1.945*s,.018,2.278,.015,bronze)
       k.group(t*.992,0,1.952*s,s>0?0:Math.PI,p=>{
         p.box(0,.113,.002,.398,.198,.004,round(nickel,.001))
@@ -261,17 +304,25 @@ export function interior(k:Kit){
 // load-bearing inside faces for bounce and occlusion in the car's rest frame.
 // These never enter the mesh pack, the collision set or the saved world.
 export function lightWell(q:Kit){
-  q.box(0,-.032,0,2.518,.048,3.917,pinned(paint('stone',0xb2a58e)))
+  q.box(0,-.032,0,2.518,.048,3.917,pinned(stone))
   q.box(0,2.416,0,2.518,.031,3.92,pinned(cream))
   for(const s of side){
     q.box(s*1.244,1.201,0,.045,2.411,3.905,pinned(walnut))
     q.box(0,1.149,1.905*s,2.42,2.307,.016,pinned(paint('steel',0xb7a787)))
     q.box(1.205*s,.124,0,.024,.24,3.448,pinned(satin))
     q.box(1.208*s,.887,0,.024,.095,3.448,pinned(satin))
-    q.rod(s*1.118,.887,-1.539,s*1.118,.887,1.539,.019,pinned(satin),10)
+    q.rod(s*1.118,.887,-1.539,s*1.118,.887,1.539,.022,pinned(brass),16)
+    for(const t of side)for(const z of [.49,1.57])
+      q.rod(s*1.189,.887,t*z,s*1.132,.887,t*z,.017,pinned(bronze),12)
+    q.box(s*.66,2.353,0,.524,.043,2.89,pinned(satin))
+    for(const t of side)q.box(s*.66+t*.253,2.327,0,.025,.016,2.868,pinned(satin))
+    q.box(0,2.35,s*1.159,.461,.012,.195,pinned(gasket))
     q.box(1.21*s,2.231,0,.033,.069,3.457,pinned(satin))
     for(const t of side)q.box(.995*t,1.146,1.777*s,.411,2.284,.052,pinned(walnut))
   }
   q.box(1.21,1.377,-.66,.029,.597,.207,pinned(satin))
   q.box(1.211,1.502,.019,.017,.271,.376,pinned(satin))
+  for(const y of [1.407,1.233])
+    q.rod(1.189,y,-.683,1.172,y,-.683,.036,pinned(bronze),16)
+  q.box(1.189,1.501,-.66,.0024,.042,.137,pinned(bronze))
 }
