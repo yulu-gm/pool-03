@@ -20,6 +20,7 @@ export type Surface = {
   partition?: boolean // fixed room divider. Protect buried ends of adjoining light charts
   bakeOnly?: boolean // static stand-in occluder for another module's landing
   density?: number // lightmap texels/metre, 0 to sample local probes
+  reflectFloor?:boolean // sealed slab on the y=0 local datum. Opt into aperture visibility fields.
   reflectShade?: boolean // brass bracket lit by a Source with id "shade" at the physical cone centre
   contact?: number // texels per metre on the upper face of an instrument table
   bevel?: number // optional in metres, for selected close-up boxes
@@ -39,7 +40,7 @@ export type Source = {
   sunPower?:number // normal irradiance in air. Default 3.15. Limit 6.35 on a fixed-sun map.
   // Fixed tank in floor coordinates, independent of the aperture's own frame.
   throughWater?:{l:number;r:number;t:number;b:number;level:number;bottom:number}
-  distribution?:'pleated'|'prism'
+  distribution?:'pleated'|'prism'|'strip'
   // Radii and height of the sewn cone, then centre offset and radii of the frosted bulb.
   pleatSection?:readonly [hem:number,crown:number,height:number,offset:number,radial:number,axial:number]
   circuit?:number; normal?:XYZ; id?:string; sun?:XYZ // optional direction from receiver towards sunlight, limited by this aperture

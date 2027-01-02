@@ -23,6 +23,9 @@ const porcelain=small(a.abs), iron=small(a.iron)
 export function strip(b:Kit,x:number,z:number,alongWall=false,watts=1,color=0xe4fae0,y=2.848,ceiling=3.4){
   b.group(x,y,z,alongWall?pi/2:0,k=>{
     whip(k,ceiling-y)
+    // A spent tube still sits between both porcelain caps. The
+    // surviving one also moves the luminous aperture off centre.
+    const split=watts<.318,working=x<0?1:-1
     const rod=ceiling-y-.114
     for(const s of side){
       k.box(s*.46,ceiling-y-.013,0,.105,.026,.102,iron)
@@ -30,12 +33,14 @@ export function strip(b:Kit,x:number,z:number,alongWall=false,watts=1,color=0xe4
       k.box(s*.46,.088,0,.058,.031,.067,zinc)
       k.box(s*.628,.041,0,.049,.115,.173,porcelain)
       k.box(s*.561,.032,0,.017,.108,.201,zinc)
-      k.cyl(0,0,s*.042,.021,1.208,lamp(0,color,watts*6.2),10,[0,0,pi/2])
+      const intact=!split||s===working
+      k.cyl(0,0,s*.042,.021,1.208,lamp(0,intact?color:0xa59d86,intact?watts*(split?10.2:5.65):0),10,[0,0,pi/2])
     }
     k.box(0,.069,0,1.242,.058,.183,a.sage)
     k.box(0,.031,0,1.212,.016,.177,porcelain)
     k.box(0,.002,0,1.21,.074,.166,small(a.glass))
-    k.light({x:0,y:-.042,z:0,w:1.208,d:.153,power:watts,color,circuit:0})
+    k.light({x:0,y:-.042,z:split?working*.042:0,w:1.208,d:split?.063:.153,power:watts,
+      color,distribution:'strip',circuit:0,id:split?'single-tube':'twin-tube'})
   })
 }
 
@@ -50,10 +55,13 @@ export function bulkhead(b:Kit,x:number,y:number,z:number,yaw:number,power=.33){
       k.box(s*.168,0,.092,.026,.16,.078,iron)
       screw(k,s*.167,0,.131,.006)
     }
-    for(let i=-2;i<=2;i++)k.box(i*.061,0,.118,.006,.17,.006,iron)
-    k.box(0,0,.119,.337,.007,.006,iron)
+    // The opal glass is inside the safety cage. Its shadow is
+    // resolved by the same rays that intersect the exposed support.
+    const cage={...iron,shadow:true}
+    for(let i=-2;i<=2;i++)k.box(i*.061,0,.118,.006,.17,.006,cage)
+    k.box(0,0,.124,.337,.007,.006,cage)
   })
-  b.light({x:x+.139*Math.sin(yaw),y,z:z+.139*Math.cos(yaw),normal:[Math.sin(yaw),0,Math.cos(yaw)],w:.31,d:.145,color:0xffc67c,power,circuit:7})
+  b.light({x:x+.106*Math.sin(yaw),y,z:z+.106*Math.cos(yaw),normal:[Math.sin(yaw),0,Math.cos(yaw)],w:.31,d:.145,color:0xffc67c,power:power*1.1,circuit:7,id:'opal'})
 }
 
 export function plate(b:Kit,x:number,y:number,z:number,yaw:number,w:number,h:number,

@@ -139,7 +139,7 @@ export function emergency(k:Kit,x:number){
 export function ceilingRun(b:Kit,len:number){
   for(const [i,x] of [.96,5.22,9.95,14.18].entries()){
     const color=[0xecf7dd,0xc5dfdb,0xf5e1bd,0xd7ede2][i]
-    strip(b,x,0,true,[.575,.387,.254,.494][i],color,2.22,2.423)
+    strip(b,x,0,true,[.389,.224,.106,.341][i],color,2.22,2.423)
   }
   b.cyl(len/2,2.397,.432,.012,len-.168,iron,7,along)
   for(let i=1;i<=13;i++)b.box(i*len/14,2.399,.432,.021,.053,.043,zinc)

@@ -386,7 +386,7 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
     renderer.info.reset()
     g.body.orient(cam,g.clock,fixed)
     cam.getWorldDirection(worldDir)
-    const natural=g.floor==='B−2'&&!g.flags.power?1.35:g.floor==='00'?1.07:g.floor==='P−1'?(g.body.under?.86-.41*T.MathUtils.smoothstep(-g.local.y,4.5,23):.965):1
+    const natural=g.floor==='B−2'&&!g.flags.power?1.065:g.floor==='00'?1.07:g.floor==='P−1'?(g.body.under?.86-.41*T.MathUtils.smoothstep(-g.local.y,4.5,23):.965):1
     const gain=g.areas.active.get(g.floor)?.state.exposure??1
     const bed=natural*T.MathUtils.clamp(Number.isFinite(gain)?gain:1,.45,2.15)
     lighting=fixed?bed:lighting+(bed-lighting)*(1-Math.exp(-dt*1.76))

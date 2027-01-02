@@ -79,11 +79,11 @@ export function tubing(b:Kit,cx:number){
   for(let i=0;i<5;i++){
     const x=cx-10.19+i*5.019
     b.box(x,3.282,-10.85,.348,.236,10.948,paint('concrete',0x89877e,.77))
-    strip(b,x,-10.85,true,i===3?.67:1.067,cx>0?0xc7e7e8:0xe7edd8,2.853,3.163)
+    strip(b,x,-10.85,true,(cx>0?[.348,.737,.214,.146,.689]:[.76,.323,.213,.748,.455])[i],cx>0?0xbfddea:0xe7edd8,2.853,3.163)
   }
   for(const z of [-8.284,-13.411])for(const s of side){
     const edge=cx+s*(s*cx>0?12.75:12.8)
-    bulkhead(b,edge,2.304,z,-s*pi/2,.239)
+    bulkhead(b,edge,2.304,z,-s*pi/2,.162)
   }
   if(cx<0)panelFeed(b)
   else consoleFeed(b)

@@ -5,13 +5,14 @@ import { api as a, paint, pi, side, screw, small } from '../craft/shop'
 
 const glazing=paint('glass',0x91b6bf,.16)
 const lead=paint('rubber',0x343b39)
-const sill=paint('stone',0xb6b8ac,.64)
-const frame=paint('enamel',0x46534f,.42)
-const handle=paint('enamel',0x6b7570,.43)
+const sill=paint('stone',0xb6a889,.64)
+const facing={...paint('stone',0xb4aa91,.71),density:7}
+const frame=paint('enamel',0x524e42,.42)
+const handle=paint('enamel',0x696860,.43)
 const black={...paint('plaster',0x1e2426,.94),density:4}
-const cream=paint('fabric',0xb9ad93,.95)
-const moss=paint('fabric',0x87918a,.95)
-const smoke=paint('fabric',0x87887e,.95)
+const cream=paint('fabric',0xc4b59c,.95)
+const moss=paint('fabric',0x899799,.95)
+const smoke=paint('fabric',0x999789,.95)
 
 // Two mill runs. The earlier damask has a double ochre selvedge and a
 // lozenge repeat. On both the hem, draw tape and creases follow the cloth.
@@ -38,7 +39,7 @@ const woven=[false,true].map(damask=>graphic('188-gather-'+damask,144,232,(g,w,h
   g.fillStyle=shade;g.fillRect(0,0,w,h)
 }))
 function panel(k:Kit,s:number,width:number,pull:number,mat:Surface,low:boolean){
-  const g=new T.PlaneGeometry(1,1,low?25:15,low?6:3)
+  const g=new T.PlaneGeometry(1,1,low?25:15,low?4:3)
   const {position:p,uv}=g.attributes
   for(let j=0;j<p.count;j++){
     const t=uv.getY(j),u=uv.getX(j),v=s<0?u:1-u
@@ -107,7 +108,7 @@ function returnWall(k:Kit,s:number,low:boolean){
   k.box(.253*s,0,.005,.039,1.822,.038,trim)
   if(low){
     k.box(-.034*s,-.161,-.004,.533,1.429,.02,paint('paint',0x181b1b,.91))
-    k.box(-.318*s,-.146,.006,.042,1.459,.037,trim)
+    k.box(-.3215*s,-.146,.006,.042,1.459,.037,trim)
     k.box(-.035*s,.562,.005,.544,.044,.036,trim)
     k.box(.16*s,-.177,.013,.145,1.417,.012,paint('wood',0x372e26,.66))
     k.box(.126*s,-.226,.022,.018,.098,.006,trim)
@@ -120,9 +121,9 @@ function room(k:Kit,v:number,warm:boolean,low:boolean,random:()=>number){
   const circuit=amber?0:8
   // Backstop, valance, pocket, casement and glass are separate depth layers.
   // The exterior wall remains intact behind the darkest corner of each bay.
-  k.box(0,0,-.021,2.041,1.958,.011,black)
+  k.box(0,0,-.021,2.04,1.958,.011,black)
   if(wash)k.print(0,0,-.013,1.98,1.901,backlight(reading,amber),0,
-    {mat:'led',color:amber?0xffdd99:0xd6edfc,emit:reading?.854:amber?2.84:2.49,circuit})
+    {mat:'led',color:amber?0xffdd99:0xd6edfc,emit:reading?.854:amber?1.31:1.08,circuit})
   const blind=v>.703&&v<.881
   if(blind){
     const n=7+Math.floor(random()*12),tilt=.27+random()*.675
@@ -132,11 +133,11 @@ function room(k:Kit,v:number,warm:boolean,low:boolean,random:()=>number){
   }else{
     const covered=reading&&!warm
     const drawn=covered||v>.379&&v<.703||lit&&(!warm||v>.957)
-    const base=drawn?(lit?.916:covered?.891:.827):reading?.371:.267
+    const base=drawn?(lit?.916:covered?.891:.851):reading?.371:v<.188?.294:.396
     const color=random(),tex=color>.72?moss:color>.207?cream:smoke
-    const mat=lit||covered?{mat:'fabric' as const,emit:covered?(v>.28?.721:.472):amber?2.16:1.98,
+    const mat=lit||covered?{mat:'fabric' as const,emit:covered?(v>.28?.721:.472):amber?1.03:.892,
       color:covered?0xffc186:amber?0xffdf9d:0xd4edfd,circuit}:tex
-    const tie=drawn?random()*(lit?.032:.077):random()*.51
+    const tie=drawn?random()*(lit?.032:.077):random()*.37
     const mark=woven[!lit&&color>.524&&base>.3?1:0]
     for(const s of side)panel(k,s,base+random()*(drawn?.041:reading?.084:.241),tie,{...mat,mark},low)
     k.box(0,.853,.109,1.902,.061,.061,frame)
@@ -161,15 +162,15 @@ function room(k:Kit,v:number,warm:boolean,low:boolean,random:()=>number){
     }
   }
   if(wash)k.light({x:reading?-.229:0,y:reading?-.32:0,z:.153,w:reading?.36:1.77,d:reading?.24:1.655,
-    normal:[0,0,1],power:reading?.055:amber?.396:.427,color:amber?0xffcb89:0xc4e7ff,circuit})
+    normal:[0,0,1],power:reading?.055:amber?.196:.203,color:amber?0xffcb89:0xc4e7ff,circuit})
 }
 
 // Keep the transom glazing independent of the main sash. A few vents are
 // propped open on real scissor stays. Their projection fits above headroom.
 function transom(k:Kit,s:number,open:boolean){
-  const x=s*.471
+  const x=s*.47825
   if(!open){
-    k.box(x,.69,.15,.891,.352,.008,glazing)
+    k.box(x,.69075,.15,.8995,.3485,.008,glazing)
     return
   }
   const pitch=-.39,y=.855
@@ -186,22 +187,29 @@ export function courtWindow(k:Kit,index:number,level:number,random:()=>number){
   // Keep the surveyed pattern of lit bays, curtains, and open vents stable.
   const v=random(),warm=random()>.38
   room(k,v,warm,level<2,random)
-  k.box(0,-.2,.15,1.862,1.333,.008,glazing)
+  // Glazing stops against the stile and transom gaskets. Two 8 mm
+  // panes stop at the structural mullion even where it hides the gap.
   const open=random()>.83?(index%2?1:-1):0
   for(const s of side){
     transom(k,s,s===open)
-    k.box(.975*s,0,.154,.092,1.958,.099,frame)
-    k.box(0,.922*s,.154,1.866,.114,.099,frame)
-    k.box(.925*s,0,.187,.019,1.77,.037,handle)
+    k.box(.974*s,.02925,.154,.092,1.8995,.099,frame)
+    k.box(.47825*s,-.1995,.15,.8995,1.33,.008,glazing)
+    k.box(.46875*s,.491,.186,.8805,.051,.068,handle)
+    k.box(.9185*s,0,.174,.019,1.729,.039,handle)
     if(level<2){
-      k.box(.905*s,-.198,.176,.018,1.337,.034,lead)
-      k.box(.466*s,-.838,.182,.879,.031,.052,handle)
-      k.box(.463*s,.461,.167,.884,.013,.032,lead)
+      k.box(.8995*s,-.1995,.176,.019,1.33,.034,lead)
+      k.box(.45925*s,-.838,.182,.8615,.031,.052,handle)
+      k.box(.45925*s,.459,.17,.8615,.013,.032,lead)
     }
   }
-  k.box(0,0,.182,.057,1.773,.066,handle)
-  k.box(0,.491,.186,1.849,.051,.068,handle)
-  k.box(0,-.979,.145,2.189,.117,.36,sill)
+  k.box(0,.922,.154,1.856,.114,.099,frame)
+  k.box(0,-.8925,.154,1.856,.056,.099,frame)
+  k.box(0,.00025,.182,.057,1.7295,.066,handle)
+  // Sandstone slips terminate against the mitred lintel, which
+  // sheds to a real drip instead of finishing flush with the units.
+  for(const s of side)k.box(1.055*s,.02925,.225,.07,1.8995,.056,facing)
+  k.box(0,1.023,.235,2.217,.088,.076,facing)
+  k.box(0,-.979,.145,2.218,.117,.36,sill)
   k.box(0,-1.041,.292,2.166,.015,.028,handle)
   if(level===0){
     k.box(0,-.184,.231,.037,.132,.038,handle)

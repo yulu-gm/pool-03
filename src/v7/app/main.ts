@@ -429,6 +429,7 @@ async function init(){
         return state()
       },
       async wait(){for(const name of g.areas.wanted)await g.areas.load(name);return state()},
+      floorSpec:(enabled:boolean)=>{for(const {u} of g.areas.active.values())u.slabRow.value=Math.abs(u.slabRow.value)*(enabled?1:-1)},
       relief:(strength:number)=>{for(const layer of g.areas.active.values())layer.u.incidentResponse.value=Math.min(1,Math.max(0,strength))},
       porterShadow:view.porterShadow,torch:()=>view.light(),stabilize:()=>g.body.stabilize(),
       point:(pose:Partial<Pose>)=>{Object.assign(g.p,pose);return state()},

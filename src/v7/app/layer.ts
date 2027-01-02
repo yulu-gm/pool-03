@@ -43,6 +43,7 @@ export async function layer(def:ZoneDef,stock:Record<string,T.Texture>,low:boole
       u.paperRoll.value.set(finish.width,finish.height,finish.contrast)
     }
     if(gloss)u.tGloss.value=gloss
+    if(gloss&&incidence?.floorRows)u.slabRow.value=gloss.image.height-incidence.rows-incidence.floorRows
     u.returnBand.value=atlas.returnRows/atlas.height
     if(survey.lights.some(l=>(l.sunPower??0)>3.175))u.sunStep.value=.05
     u.tBanks.value=circuit??stock.tNoise

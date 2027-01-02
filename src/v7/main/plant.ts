@@ -13,7 +13,8 @@ export const install:ZoneDef['install']=(root,time,low)=>[playback(root,time,low
 
 export const build=staged(function*(b:Kit){
   const lid=paint('concrete',0x89877b,.72)
-  const road=paint('concrete',0x8b877b,.41),utility=paint('concrete',0x928f81,.49)
+  const road={...paint('concrete',0x8b877b,.41),reflectFloor:true}
+  const utility={...paint('concrete',0x928f81,.49),reflectFloor:true}
   const panel=paint('vinyl',0xa09f89,.51)
   shell(b,'B−2',{
     skipFloors:['pipe'],

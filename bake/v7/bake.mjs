@@ -93,6 +93,15 @@ for(const name of targets.length?targets:names){
     const raw=base+'.probe.rgba'
     execFileSync(cmd,[base+'.probe.dat',base+'.rgba',raw,...probe.positions.flatMap(p=>p.slice(0,3).map(String))],{stdio:'inherit'})
     if(oblique){
+      if(oblique.floorRows){
+        const program='bake/v7/footprint.cpp',cmd=bin.replace('transport','footprint')
+        if(!existsSync(cmd)||[source,program].some(p=>statSync(p).mtimeMs>statSync(cmd).mtimeMs))
+          execFileSync(process.env.CXX||'c++',['-std=c++17','-pthread','-O3',program,'-o',cmd],{stdio:'inherit'})
+        const path=base+'.footprint.rgba'
+        execFileSync(cmd,[base+'.probe.dat',path],{stdio:'inherit'})
+        assert.equal(statSync(path).size,oblique.floorRows*probe.width*4)
+        writeFileSync(raw,Buffer.concat([readFileSync(raw),readFileSync(path)]))
+      }
       const program='bake/v7/oblique.cpp',cmd=bin.replace('transport',sun?'oblique.day':'oblique')
       if(!existsSync(cmd)||[source,program].some(p=>statSync(p).mtimeMs>statSync(cmd).mtimeMs))
         execFileSync(process.env.CXX||'c++',['-std=c++17','-pthread','-O3',...argsForDay,program,'-o',cmd],{stdio:'inherit'})

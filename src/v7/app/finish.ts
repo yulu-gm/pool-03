@@ -108,7 +108,7 @@ uniform vec3 localEye;
 uniform vec4 cameraFoot;
 uniform float cartZ;
 uniform float coast;
-uniform float clay,time,branch[10],failure,stain,office,backup,copier,quality,gate08,underwater;
+uniform float slabRow,clay,time,branch[10],failure,stain,office,backup,copier,quality,gate08,underwater;
 uniform vec3 torchDir,actor;
 uniform float torch,actorWeight;
 centroid varying vec2 lm;
@@ -201,7 +201,25 @@ float switchAt(vec3 p){
 // A fluorescent strip or a glazed aperture has an extent. Integrate a
 // rough lobe across the rectangle instead of a point at its centre.
 vec2 tail(vec2 v,float a){return v*inversesqrt(v*v+max(1.e-6,a));}
-vec3 glint(int id,vec3 p,vec3 n,vec3 eye,float rough,float gloss){
+vec2 tail(vec2 v,vec2 a){return v*inversesqrt(v*v+max(vec2(1.e-6),a));}
+// A broad sealed slab cannot share four lamp indices picked once at its
+// centre. Back-project the specular ray to each mounting plane in metres.
+// The aperture lookup changes with view. Visibility at p does not.
+vec2 reflectedPair(vec2 hit,int bank){
+  ivec2 cell=ivec2(floor((hit+vec2(32.,20.))*4.));
+  if(any(notEqual(cell,clamp(cell,ivec2(0),ivec2(255,159)))))return vec2(0.);
+  return floor(.5+255.*texelFetch(tGloss,cell+ivec2(bank*256,int(abs(slabRow))),0).rg);
+}
+float visibleGlass(int i,vec2 delta){
+  if(slabRow<.0)return 0.;
+  vec2 local=delta*(1./.1875);
+  float d=max(abs(local.x),abs(local.y));
+  if(d>=47.)return 0.;
+  vec2 tile=vec2((i%15)/3,i/15)*96.+vec2(48.,slabRow+208.);
+  vec3 cover=textureLod(tGloss,(tile+local)/vec2(textureSize(tGloss,0)),0.).rgb;
+  return cover[i%3]*(1.-smoothstep(37.,47.,d));
+}
+vec3 glint(int id,vec3 p,vec3 n,vec3 eye,float rough,float gloss,bool slab){
   if(id==0)return vec3(0.);
   vec4 src=texelFetch(tSources,ivec2(id,0),0);
   vec3 v=src.xyz-p;
@@ -221,7 +239,14 @@ vec3 glint(int id,vec3 p,vec3 n,vec3 eye,float rough,float gloss){
   float incidence=-dot(R,facing);
   vec3 intercept=R*(receive*d/max(.045,incidence))-v;
   vec2 off=vec2(dot(intercept,U.xyz),dot(intercept,W.xyz));
-  vec2 lit=.5*(tail(off+size,g*g)-tail(off-size,g*g));
+  vec2 lobes=vec2(g*g);
+  if(slab){
+    // Project a circular cone about R onto the emitter. The footprint
+    // elongates along the grazing axis, not across the fluorescent tube.
+    vec2 slope=vec2(dot(R,U.xyz),dot(R,W.xyz))/max(.26,incidence);
+    lobes*=1.+slope*slope;
+  }
+  vec2 lit=.5*(tail(off+size,lobes)-tail(off-size,lobes));
   float card=lit.x*lit.y*smoothstep(.02,.25,incidence);
   float area=size.x*size.y*4.;
   float luma=min(5.3,src.w*1.23/max(.05,area));
@@ -229,6 +254,16 @@ vec3 glint(int id,vec3 p,vec3 n,vec3 eye,float rough,float gloss){
   float broad=.27+.73*sat(cor);
   float fringe=src.w*receive*broad*broad*(.45+rough)/(r2+.15);
   float f=.035+.208*pow(1.-sat(dot(n,eye)),4.);
+  if(slab){
+    float window=visibleGlass(id-1,-v.xz);
+    float spread=length(v.xz-R.xz*v.y/max(.14,R.y));
+    float fade=1.-smoothstep(1.21,2.74,spread);
+    // A tired tube reflects less than a new one of the same length.
+    // Clearcoat catches the luminaire without a second diffuse shadow.
+    luma=tint.w>6.5?4.2:min(6.2,src.w*(area<.15?10.2:5.65));
+    live*=window*fade;
+    fringe*=.25;
+  }
   return tint.rgb*live*gloss*f*(luma*card+.16*min(1.6,fringe));
 }
 // Each capture has three independently prefiltered lobes with seam gutters.
@@ -612,6 +647,13 @@ void main(){
     color*=1.+.115*wide+.065*fibre;
     rough+=.07*wide-.06*wear;
   }
+  bool slab=abs(slabRow)>.0&&n.y>.963&&atFloor>.5&&(m==CONCRETE_ID||m==VINYL_ID||m==TRACE_ID);
+  if(slab&&m==CONCRETE_ID){
+    float sheen=sat(.44+wide*.89+.46*compaction+.78*history.b-.23*fibre);
+    rough=clamp(rough-.107-.145*sheen+.052*fibre,.165,.66);
+    gloss=1.08+.74*sheen;
+    microBump=.046-.025*sheen;
+  }
   if(n.y>.87&&atFloor>.0){
     light*=1.-atFloor*.577*history.r;
     if(m==CONCRETE_ID||m==TILE_ID||m==POOLTILE_ID||m==MARBLE_ID){
@@ -673,9 +715,15 @@ void main(){
   }
   vec3 directSpec=vec3(0.);
   if(gloss>.04&&rough<.815&&dot(light,vec3(.3))>.006&&clay<.5){
-    directSpec=glint(int(lamps.x),p,n,V,rough,gloss)+glint(int(lamps.y),p,n,V,rough,gloss);
-    if(quality>.4)directSpec+=glint(int(lamps.z),p,n,V,rough,gloss)+glint(int(lamps.w)&1023,p,n,V,rough,gloss);
-    directSpec*=smoothstep(.004,.34,light.g);
+    vec4 ids=lamps;
+    if(slab){
+      vec3 reflected=reflect(-V,n);
+      vec2 stepXZ=reflected.xz/max(.14,reflected.y);
+      ids=vec4(reflectedPair(p.xz+stepXZ*2.806,0),reflectedPair(p.xz+stepXZ*2.335,1));
+    }
+    directSpec=glint(int(ids.x),p,n,V,rough,gloss,slab)+glint(int(ids.y),p,n,V,rough,gloss,slab);
+    if(quality>.4)directSpec+=glint(int(ids.z),p,n,V,rough,gloss,slab)+glint(int(ids.w)&1023,p,n,V,rough,gloss,slab);
+    if(!slab)directSpec*=smoothstep(.004,.34,light.g);
     if(m==BRASS_ID)directSpec*=vec3(1.,.705,.406);
   }
   // Small Fresnel return and a rough environment hemisphere. No dynamic
@@ -847,7 +895,7 @@ export function finishesFor(zone:Zone,stock:Record<string,T.Texture>,map:T.Textu
     pixelAngle:value(new T.Vector2()),solar:value(0),sunStep:value(.025),returnBand:value(0),sunPV:value(new T.Matrix4()),courtPV:value(new T.Matrix4()),courtEdges:value(new T.Matrix4()),tGloss:value(stock.tNoise),tMirror:value(stock.tNoise),mirrorPV:value(new T.Matrix4()),realMirror:value(0),polish:value(0),apparent:value(1),basin:value(zone==='P−1'?1:zone==='00'?2:0),drain:value(0),
     tSite:value(stock.tNoise),site:value(new T.Vector4()),tFlow:value(stock.tNoise),tBanks:value(stock.tNoise),tLight:value(map),tPrint:value(prints),tSources:value(table),localFromWorld:value(new T.Matrix4()),
     cartZ:value(0),cameraFoot:value(new T.Vector4(0,0,0,0)),localEye:value(new T.Vector3()),branch:value(new Float32Array(10).fill(1)),copier:value(0),underwater:value(0),
-    paperRoll:value(new T.Vector3(.53,zone==='L0'?.746:.664,.63)),incidentResponse:value(low?0:1),gate08:value(0),coast:value(+(zone==='00')),clay:value(0),failure:value(0),time:value(0),stain:value(0),office:value(zone==='L0'?1:0),backup:value(0),quality:value(low?0:1),
+    slabRow:value(0),paperRoll:value(new T.Vector3(.53,zone==='L0'?.746:.664,.63)),incidentResponse:value(low?0:1),gate08:value(0),coast:value(+(zone==='00')),clay:value(0),failure:value(0),time:value(0),stain:value(0),office:value(zone==='L0'?1:0),backup:value(0),quality:value(low?0:1),
     ...shadowUniforms(),actor:value(new T.Vector3()),actorWeight:value(0),torchDir:value(new T.Vector3()),torch:value(0),
   }
   for(const [k,v] of Object.entries(stock))u[k]=value(v)

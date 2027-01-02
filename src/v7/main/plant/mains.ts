@@ -114,7 +114,7 @@ export function gallery(b:Kit){
         b.cyl(x,y-.043,post-s*.061,.017,.063,zinc,6,out)
       }
       if(i%2===(s<0?0:1)){
-        bulkhead(b,x,2.335,post-s*.052,yaw,.617)
+        bulkhead(b,x,2.335,post-s*.052,yaw,.224)
         b.cyl(x,2.904,post-s*.061,.009,.942,zinc,6)
       }
     }
@@ -150,9 +150,9 @@ export function gallery(b:Kit){
     b.box(12.912,.106,z+s*.784,25.469,.212,.198,paint('concrete',0x837e70))
   }
   station(b)
-  for(let i=0;i<5;i++)strip(b,2.549+5.12*i,.35,true,i===2?.639:1.04,i%2?0xf4ebc2:0xc5e6df)
+  for(let i=0;i<5;i++)strip(b,2.549+5.12*i,.35,true,[.873,.261,.964,.171,.718][i],i%2?0xffe7ba:0xc5e6e7)
   plate(b,25.648,2.871,.35,-pi/2,1.929,.41,'SERVICE STAIR','OFFICES  •  UPPER LEVELS','C',false,true)
-  for(const z of [-1.583,2.286])bulkhead(b,25.649,2.036,z,-pi/2,.534)
+  for(const z of [-1.583,2.286])bulkhead(b,25.649,2.036,z,-pi/2,.359)
   for(const x of [1.633,6.739,11.854,16.96,22.066])b.box(x,.0016,.35,.014,.0031,10.815,charcoal)
   for(const z of [-2.493,3.193])b.box(12.906,.00087,z,25.46,.0017,.052,small(lightBlue))
 }

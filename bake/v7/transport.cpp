@@ -82,6 +82,17 @@ struct Light{
   float profile(float t)const{
     return circuit&256?.14f+2.58f*t*t:1.f;
   }
+  // The pressed metal reflector stops short of the side walls of
+  // the industrial batten. Keep more flux across the tubes than along
+  // the ferrules. Cosine-weighted means of t² and t*y² over the unit
+  // disk are 1/3 and 1/12 respectively. The integrated power stays 1.
+  float falloff(float t,V delta,float r2)const{
+    if(!(circuit&1024))return profile(t);
+    // Rotating a kit by a quarter turn exchanges its aperture extents.
+    const V axis=u.sq()<v.sq()?u:v;
+    const float side=delta.dot(axis);
+    return .20f+t*(2.16f*t+.96f*side*side/max(1.e-12f,axis.sq()*r2));
+  }
   bool within(V p)const{
     return p.x>=left-.006f&&p.x<=right+.006f&&p.z>=top-.006f&&p.z<=bottom+.006f;
   }
@@ -507,7 +518,7 @@ C direct(V p,const Patch& f,const vector<int>& candidates,int id,int seed){
       const V delta=to+l.u*(n==1?0:2*fract(su+.754877666f*k)-1)+l.v*(n==1?0:2*fract(sv+.56984029f*k)-1);
       const float cosP=f.n.dot(delta);if(cosP<=0)continue;
       const float r2=delta.sq(),r=sqrtf(r2),lobe=cosP*back/(r2*max(.025f,r2+l.area*.177f)+1e-6f);
-      if(trace<true>(p,delta/r,r-min(.009f,r*.17f),id).id<0){sum+=lobe*l.profile(back*back/r2);visible++;}
+      if(trace<true>(p,delta/r,r-min(.009f,r*.17f),id).id<0){sum+=lobe*l.falloff(back*back/r2,delta,r2);visible++;}
       if(k==first-1&&quality>=8&&visible>0&&visible<first)n=max(first,min(48,quality*2));
     }
     const float incident=min(9.f,sum*5.7f*l.power/n);

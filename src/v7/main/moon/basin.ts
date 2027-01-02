@@ -62,7 +62,7 @@ function apron(b:Kit){
       b.print(x+s*.474,.004,v,.642,.194,level,[-pi/2,0,s*pi/2])
       port(b,x,v,s)
       b.light({x:x-s*.132,y:-.384,z:v,w:.552,d:.126,color:0x68c9e4,
-        power:k?.124:.091,normal:[-s,.094,0],circuit:9})
+        power:k?.134:.104,normal:[-s,-.591,0],distribution:'prism',circuit:9})
     }
     for(const v of [-9.05,.433])channel(b,x+s*.693,v)
   }
@@ -100,9 +100,9 @@ export function basin(b:Kit){
   plaque(b,-1.096,2.794,1.2375,pi/2,'WAITING ROOM','HOTEL LIFT')
   plaque(b,-1.096,2.794,-9.7625,pi/2,'CAMERA   04','NORTH BANK')
   plaque(b,7.2,2.795,6.632,pi,'SEAWARD WALK','SHALLOW WATER')
-  lantern(b,-1.101,2.957,pi/2,.18)
-  lantern(b,-1.101,-7.97,pi/2,.159)
-  lantern(b,5.427,6.633,pi,.187)
-  lantern(b,9.414,-15.111,0,.109)
+  lantern(b,-1.101,2.957,pi/2,.082)
+  lantern(b,-1.101,-7.97,pi/2,.077)
+  lantern(b,5.427,6.633,pi,.106)
+  lantern(b,9.414,-15.111,0,.183)
   bloom(b,3.891,3.576,-15.106,0,1.284,1.884,2)
 }

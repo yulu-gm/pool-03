@@ -8,5 +8,7 @@ export function probeLayout(entries:Probe[]|undefined,incidence?:import('./incid
   const common={positions:entries,revision:1,width:512,height:Math.ceil(entries.length/8)*48}
   if(!incidence)return common
   const {rows,checksum,points,faces}=incidence
-  return {...common,revision:2,height:common.height+rows,gradients:{rows,checksum,points,faces}}
+  const slopes={...common,revision:2,height:common.height+rows,gradients:{rows,checksum,points,faces}}
+  const floorRows=incidence.floorRows
+  return floorRows?{...slopes,revision:3,height:slopes.height+floorRows,floorRows}:slopes
 }

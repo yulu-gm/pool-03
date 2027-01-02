@@ -1,4 +1,5 @@
-import type { Kit, Surface } from '../../shared/kit'
+import * as T from 'three'
+import type { Kit, Surface, XYZ } from '../../shared/kit'
 import { graphic, fill, type, line, border, stain } from '../../../print'
 import { api as a, pi, side, paint, small, round, screw, rng } from '../craft/shop'
 
@@ -18,13 +19,29 @@ export const seam=small(paint('grout',0x777e73))
 export const lens=(color:number,emit:number,circuit=9):Surface=>
   ({mat:'lamp',color,circuit,emit,shadow:false,density:0})
 
+// Centre and edge transmission are part of the shade. The areas that
+// light the room are independent of that finish. No additive halos.
+export function opal(k:Kit,p:XYZ,rows:[number,number,number][],tint:number,flux:number){
+  const shell=new T.LatheGeometry(rows.map(([r,y])=>new T.Vector2(r,y)),24)
+  const n=shell.attributes.position.count,c=new Float32Array(3*n)
+  for(let i=0;i<n;i++){
+    const strength=rows[i%rows.length][2]
+    c.set([strength,strength**1.12,strength**1.32],i*3)
+  }
+  shell.setAttribute('color',new T.BufferAttribute(c,3))
+  k.mesh(shell,...p,lens(tint,flux))
+}
+
 // An IP-rated surface fitting. The warm light emerges from the opal
 // cylinder in front of the back plate. Its top and base are opaque.
 export function lantern(b:Kit,x:number,z:number,yaw:number,power=.249,y=1.936){
   b.group(x,y,z,yaw,k=>{
     k.box(0,0,.031,.202,.467,.062,round(black,.011))
     k.box(0,0,.061,.147,.418,.025,gilded)
-    k.cyl(0,0,.149,.083,.32,lens(0xffd09a,4.492),24)
+    opal(k,[0,0,.148],[
+      [.074,-.16,.09],[.08,-.148,.22],[.083,-.112,.53],[.083,.026,.996],
+      [.083,.108,.694],[.08,.147,.214],[.074,.16,.092]
+    ],0xffd3a3,1.9)
     for(const s of side){
       k.cyl(0,s*.184,.148,.097,.048,black,20)
       k.cyl(0,s*.164,.148,.1,.014,gilded,20)
@@ -37,16 +54,24 @@ export function lantern(b:Kit,x:number,z:number,yaw:number,power=.249,y=1.936){
       k.cyl(.091*Math.sin(t),0,.148+.091*Math.cos(t),.004,.362,small(gilded),8)
     }
     k.block(0,0,.126,.203,.449,.248,'lamp:cage')
+    // Behind the central bar, two sectors of the cylinder illuminate the
+    // ceramic surround. Both caps shade the return and the opposite wall.
+    const sector={y:0,color:0xffca90,circuit:9,d:.286}
+    k.light({...sector,x:0,z:.236,w:.14,normal:[0,0,1],power:power*.81})
+    for(const s of side)k.light({...sector,x:s*.084,z:.141,w:.087,
+      normal:[s,0,-.376],power:power*.21,transfer:true})
   })
-  b.light({x:x+Math.sin(yaw)*.25,y,z:z+Math.cos(yaw)*.25,w:.161,d:.309,
-    normal:[Math.sin(yaw),0,Math.cos(yaw)],power,color:0xffcf97,circuit:9})
 }
 export function globe(b:Kit,x:number,z:number,power=.48,colour=0xffedc7,y=3.6){
   b.cyl(x,y-.036,z,.229,.072,frame,26)
   b.cyl(x,y-.081,z,.21,.027,gilded,26)
-  b.cyl(x,y-.128,z,.193,.072,lens(colour,3.95),26)
-  b.cyl(x,y-.164,z,.155,.019,lens(colour,3.7),26)
-  b.light({x,y:y-.183,z,w:.351,d:.351,color:colour,power,circuit:9})
+  opal(b,[x,y,z],[
+    [0,-.179,.86],[.091,-.171,.989],[.144,-.157,.712],
+    [.181,-.136,.361],[.19,-.116,.238],[.19,-.094,.1]
+  ],colour,2.81)
+  b.cyl(x,y-.18,z,.027,.007,gilded,16)
+  b.cyl(x,y-.188,z,.011,.01,pin,8)
+  b.light({x,y:y-.194,z,w:.336,d:.336,color:colour,power,circuit:9,distribution:'prism'})
 }
 
 const enamel=(mark:string,caption:string)=>graphic('00:sign:'+mark+caption,321,87,(g,w,h)=>{

@@ -2,9 +2,9 @@ import type { Kit, Surface } from '../../shared/kit'
 import { graphic, fill, line } from '../../../print'
 import { api as a, paint, pi, side, up, rng, small } from '../craft/shop'
 
-const green={...paint('plaster',0x59756f,.66),density:8}
+const green={...paint('tile',0x426556,.28),scale:.72/(6*.3048),density:8}
 const lip=paint('enamel',0x495e56,.39)
-const curb=paint('stone',0xb5b49e,.61)
+const curb=paint('stone',0x4a5041,.48)
 const edge=paint('enamel',0xa0a28f,.47)
 const enamel=paint('enamel',0x515b55,.43)
 const shoe=paint('enamel',0x393f3e,.51)
@@ -30,14 +30,14 @@ export function runoff(k:Kit,x:number,top:number,z:number,w:number,h:number){
   k.print(x,top-h/2,z,w,h,tide,0,stain)
 }
 
-// Run the same oil-paint dado around the recessed door returns. The existing
+// Run the same glazed dado around the recessed door returns. The existing
 // bronze footing inside the wall opening stops just short of this stone cove.
 export function dado(k:Kit,w:number,face=.197,depth=.394){
   k.box(0,.36,face-depth/2,w,.72,depth,green)
-  k.box(0,.71,face+.003,w,.022,.007,lip)
-  k.box(0,.071,face+.007,w,.142,.016,curb)
+  k.box(0,.709,face+.0035,w,.022,.007,lip)
+  k.box(0,.082,face+.008,w,.116,.016,curb)
   k.box(0,.144,face+.007,w,.008,.014,edge)
-  k.box(0,.012,face+.011,w,.024,.014,shoe)
+  k.box(0,.012,face+.011,w,.024,.022,shoe)
 }
 export function recesses(b:Kit){
   // Each return is measured to the outside edge of the corresponding V7H
@@ -51,7 +51,7 @@ export function recesses(b:Kit){
     run(9.35,s*1.478,-pi/2,.556)
   }
   run(-9.35,4.843,pi/2,.514)
-  run(-9.35,7.725,pi/2,.45)
+  run(-9.35,7.7055,pi/2,.411)
 }
 
 export function downpipe(k:Kit,u:number,old:boolean){

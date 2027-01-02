@@ -15,6 +15,20 @@ int main(int argc,char** argv){
       power+=2*c*a.profile(c*c)/4096;
     }
     assert(abs(power-1)<.000001);
+    a.circuit=bank|1024;
+    double strip=0;
+    for(int j=0;j<4096;j++){
+      float c=(j+.5f)/4096,r=sqrt(1-c*c);
+      V d={0,-c,r};
+      a.u=V{.604f,0,0};a.v=V{0,0,.0765f};
+      float across=a.falloff(c*c,d,1);
+      a.u=V{.0315f,0,0};a.v=V{0,0,.604f};
+      float along=a.falloff(c*c,d,1);
+      assert(a.bank()==bank&&across>=along);
+      if(j==2048)assert(across>along+.17f);
+      strip+=c*(along+across)/4096;
+    }
+    assert(abs(strip-1)<.000001);
   }
   assert(argc==2);
   FILE* f=fopen(argv[1],"rb");

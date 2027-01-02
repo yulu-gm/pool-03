@@ -219,8 +219,12 @@ export function carPark(b:Kit){
     const off=x+2.529
     const lamps=[-2.954,5.85,10.568,14.596].filter(z=>i!==2||z!==10.568)
     parkingLightFeed(b,off,lamps)
-    for(const z of lamps){
-      strip(b,off,z,false,z<0?.83:1.17,i%2?0xcbe7df:0xfdedc5)
+    // Separate relamping dates by parking row. The rear row receives
+    // spill from the loading door. Preserve a dark interval between C3
+    // and the permanently lit return to the emergency breaker.
+    const light=[[.78,.483,.224,.682],[.252,1.04,.451,.241],[.592,.197,.88],[.752,.795,.108,.461]][i]
+    for(const [j,z] of lamps.entries()){
+      strip(b,off,z,false,light[j],i%2?0xc1e3e9:0xffe4b6)
     }
   }
   // Expansion joints in the concrete have rubber inserts, separated from
@@ -268,10 +272,10 @@ export function loading(b:Kit){
   for(const [i,{column:x,lamp}] of rampBays.entries()){
     b.box(x,3.217,11.175,.435,.366,10.25,rib)
     for(const s of side)post(b,x,11.2+3.46*s,i,s+1,true)
-    strip(b,lamp,11.2,true,1.28,0xd3eadc)
+    strip(b,lamp,11.2,true,[.887,.238,1.052,.338][i],i===2?0xf1efce:0xd3eadc)
   }
-  strip(b,entryLamp,11.2,true,.778,0xffdf9e)
-  strip(b,endLamp,11.2,true,1.1,0xe2efee)
+  strip(b,entryLamp,11.2,true,.44,0xffdf9e)
+  strip(b,endLamp,11.2,true,.636,0xe2efee)
   for(const s of side){
     for(let j=0;j<12;j++)
       dash(b,2.4+j*1.86,11.2+s*1.24,j)

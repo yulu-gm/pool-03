@@ -399,7 +399,7 @@ export function archives(b:Kit){
   for(const s of side)b.cyl(-12.91+s*.087,1.788,-6.938,.012,.01,zinc,6)
   b.box(-12.91,2.504,-6.802,.526,.223,.07,lacquer)
   // A fixed recorder service light is fed by the activated branch.
-  strip(b,18.04,-9.41,false,.512,0xbad7df)
+  strip(b,18.04,-9.41,false,.389,0xcbdedb)
   desk(b)
   seep(b,20.496,3.338,-16.297,0,.887,2.424,1)
   stainAt(b,-16.82,-11.376,1.733,.855,3)

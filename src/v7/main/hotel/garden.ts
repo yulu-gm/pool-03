@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Kit } from '../../shared/kit'
 import { graphic, fill, line } from '../../../print'
 import { api as a, paint, pi, side, rng, ring } from '../craft/shop'
+import { kentia } from './kentia'
 import { runoff } from './court-detail'
 
 const veins=(grass:boolean)=>graphic('188-leaf-veins-'+grass,94,224,(g,w,h)=>{
@@ -75,7 +76,7 @@ function crown(b:Kit,random:()=>number,size:number,grass:boolean){
     const twist=1.31*(random()-.5),bend=.183*(random()-.5)
     const tone=i===0&&random()>.45?0xab874e:leaves[Math.floor(random()*leaves.length)]
     const top={...paint('vinyl',tone,.6),mark:grass?blades:ribs}
-    const g=new T.PlaneGeometry(1,1,4,grass?8:12)
+    const g=new T.PlaneGeometry(1,1,grass?2:4,grass?8:10)
     const {position:p,uv}=g.attributes
     for(let j=0;j<p.count;j++){
       const u=1-2*uv.getX(j),t=uv.getY(j),r=Math.min(1,Math.max(0,(t-.18)/.82))
@@ -110,7 +111,7 @@ export function planter(b:Kit,x:number,z:number){
       k.box(0,.71,.444*s,2.884,.121,.112,coping)
       k.box(1.379*s,.71,0,.126,.121,.776,coping)
       k.box(0,.716,.382*s,2.632,.062,.012,a.rim)
-      k.box(1.309*s,.716,0,.011,.062,.767,a.rim)
+      k.box(1.309*s,.716,0,.011,.062,.752,a.rim)
       for(const y of [.128,.614])k.box(0,y,.461*s,2.778,.006,.004,a.stone)
       k.cyl(1.223*s,.187,.463,.026,.014,a.iron,14,[pi/2,0,0])
       k.cyl(1.223*s,.187,.471,.018,.004,a.ink,11,[pi/2,0,0])
@@ -132,6 +133,8 @@ export function planter(b:Kit,x:number,z:number){
     }
     for(const u of [-1.04,-.455,.356,.993])
       k.group(u*q,.718,.151,0,c=>crown(c,random,.56+.138*random(),true))
+    // Only the sun-facing bed kept a tall specimen after the roof repairs.
+    if(x<0)kentia(k)
     // A capped standpipe occupies the bare corner at the service end.
     k.cyl(1.197*q,.844,-.284,.018,.261,a.sage,11)
     ring(k,[1.197*q,.964,-.284],.024,.006,a.steel)

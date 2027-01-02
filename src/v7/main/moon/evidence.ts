@@ -68,9 +68,9 @@ export function camera(b:Kit){
   dado(b,-15.447,-9.773,pi/2,10.733)
   dado(b,-8.402,-4.365,pi,14.108)
   plaque(b,-8.4,1.737,-15.103,0,'CAMERA   04','KEEP LINE OF SIGHT CLEAR')
-  globe(b,-7.501,-7.433,.701,0xe9f2e9)
-  lantern(b,-15.451,-10.372,pi/2,.137)
-  lantern(b,-1.3,-7.373,-pi/2,.144)
+  globe(b,-7.613,-8.752,.424,0xdcebf6)
+  lantern(b,-15.451,-10.372,pi/2,.092)
+  lantern(b,-1.3,-7.373,-pi/2,.059)
   bloom(b,-6.976,3.567,-15.107,0,.851,2.071,2)
 }
 
@@ -114,9 +114,9 @@ export function cord(b:Kit){
   dado(b,.152,11,pi/2,8.248)
   dado(b,14.249,11,-pi/2,8.249)
   plaque(b,7.2,2.774,6.839,0,'MOON POOL','00   •   NORTH BANK')
-  lantern(b,.151,11.432,pi/2,.139)
-  lantern(b,14.25,11.432,-pi/2,.139)
-  globe(b,7.55,13.162,.264,0xffddb3)
+  lantern(b,.151,11.432,pi/2,.083)
+  lantern(b,14.25,11.432,-pi/2,.075)
+  globe(b,7.55,13.162,.637,0xffd3a6)
   // A ceramic depth plaque survives on the plinth, on the side facing
   // the approaching visitor. It remains independent of the copper tag.
   b.group(9.06,.446,14,pi,k=>{
