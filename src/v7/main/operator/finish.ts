@@ -12,9 +12,47 @@ varying vec2 stitch;
 // shadow pass. Exclude the two ground-contact quads (coating >= 240) when
 // building a caster. The enclosing material owns the matrix uniform.
 export const skinPosition=/* glsl */`
+// The jacket, zip, satchel and strap share one cut. The hem turns with
+// the pelvis, while the shoulder panel retains the camera's orientation.
+vec3 waist(){
+  vec3 axis=bones[${right+2}][3].xyz-bones[${left+2}][3].xyz;
+  vec3 chest=bones[${torso}][0].xyz;
+  return normalize(mix(vec3(chest.x,0.,chest.z),normalize(axis),.63));
+}
+mat3 jacket(vec3 x,mat4 m){
+  float fit=smoothstep(.166,.874,position.y);
+  vec3 z=vec3(-x.z,0.,x.x);
+  return mat3(normalize(mix(x,m[0].xyz,fit)),mix(vec3(0.,.44,0.),m[1].xyz,fit),
+    normalize(mix(z,m[2].xyz,fit)));
+}
+float fold(float side,float back,vec3 z){
+  float k=mix(dot(z,bones[${left+2}][1].xyz),dot(z,bones[${right+2}][1].xyz),smoothstep(-.092,.092,side));
+  return .103*smoothstep(.153,.448,-k)*(1.-smoothstep(-.113,.083,back));
+}
 vec3 skin(int slot){
   mat4 a=bones[slot];
-  if(slot==${camera}||uv.x<=.0)return (a*vec4(position,1.)).xyz;
+  vec3 p=(a*vec4(position,1.)).xyz;
+  if(slot==${torso}&&position.y<.874){
+    vec3 x=waist(),z=vec3(-x.z,0.,x.x);
+    p=a[3].xyz+jacket(x,a)*position;
+    p.y+=fold(position.x,position.z,z)*(1.-smoothstep(-.094,.52,position.y));
+    return p;
+  }
+  if((slot==${left+2}||slot==${right+2})&&position.y<.612){
+    // Carry the seat of the trousers inside the waistband. Settle the
+    // upper thigh below the raised facing before it exits the garment.
+    vec3 x=waist(),z=vec3(-x.z,0.,x.x),o=bones[${torso}][3].xyz;
+    vec3 seat=o+x*((slot==${left+2}?-.09:.09)+.93*position.x)-z*position.z;
+    p.xz=mix(seat.xz,p.xz,smoothstep(.081,.426,position.y));
+    float side=dot(p-o,x),back=dot(p-o,z),lift=fold(side,back,z);
+    float edge=length(vec2(side/.225,back/.172));
+    float hem=o.y-.084+.76*lift+.24*smoothstep(1.38,1.94,edge)+.13*(1.-smoothstep(.576,.794,edge));
+    p.y=mix(o.y+.03-.64*position.y+.75*lift,p.y,smoothstep(.082,.461,position.y));
+    float margin=max(.0,.025-abs(p.y-hem));
+    p.y=min(p.y,hem)-10.*margin*margin;
+    return p;
+  }
+  if(slot==${camera}||uv.x<=.0)return p;
   mat4 b=bones[slot+1];
   vec3 z=normalize(mix(a[2].xyz,b[2].xyz,uv.x));
   float q=position.y-1.;
@@ -44,6 +82,21 @@ void main(){
   finish=float(slot/16);local=position;ink=pigment;
   N=rotate(joint,normal);
   pos=skin(bone);
+  if(bone==${torso}&&position.y<.874){
+    mat3 m=jacket(waist(),joint);
+    N=normalize(m*vec3(normal.x,normal.y/dot(m[1],m[1]),normal.z));
+  }
+  if((bone==${left+2}||bone==${right+2})&&position.y<.426){
+    vec3 axis=waist();
+    vec3 seat=axis*normal.x+vec3(0.,-normal.y/.64,0.)+vec3(axis.z,0.,-axis.x)*normal.z;
+    N=normalize(mix(seat,N,smoothstep(.081,.426,position.y)));
+  }
+  // Only the projected footprint is flat. Retain the local height for
+  // the roll-off as the heel lifts away from the floor.
+  if(finish>14.5){
+    local.y=pos.y-floorY;
+    pos.y=floorY+.0024;
+  }
   stitch=uv;
   if(bone!=${camera}&&uv.x>.0){
     mat4 next=bones[bone+1];
@@ -79,6 +132,7 @@ void main(){
     vec3 chest=bones[${torso}][3].xyz+.572*bones[${torso}][1].xyz;
     ambient*=.54+.46*smoothstep(.134,.351,length(pos-chest));
     ambient*=.67+.33*smoothstep(.114,.29,length(pos-eye));
+    if(bone==${left+2}||bone==${right+2})ambient*=.6+.4*smoothstep(.12,.41,local.y);
   }
   light=fill*max(.172,ambient);
   for(int i=0;i<3;i++){
@@ -159,11 +213,14 @@ vec3 lens(){
 }
 void main(){
   if(finish>14.5){
-    if(vertical<.5||pos.y-floorY>.032)discard;
-    vec2 d=vec2(local.x*.1,(local.z+.048)*.042)*163.;
-    float shadow=exp(-dot(d,d))*(1.-smoothstep(.003,.033,pos.y-floorY));
-    if(shadow<.008)discard;
-    gl_FragColor=vec4(.002,.002,.001,.79*shadow);
+    if(vertical<.5)discard;
+    float toe=max(.0,-local.z-.098);
+    float gap=max(.0,local.y+1.37*toe*toe+.005*exp(-1024.*(local.z+.023)*(local.z+.023)));
+    vec2 pad=vec2(local.x,local.z-clamp(local.z,-.118,.018));
+    float d=dot(pad,pad);
+    float shadow=.71*exp(-160.*d-37.*gap)+.31*exp(-86.*d-10.*gap);
+    if(shadow<.012)discard;
+    gl_FragColor=vec4(.002,.002,.001,min(.916,shadow));
     return;
   }
   vec3 n=normalize(N),v=normalize(cameraPosition-pos);
@@ -192,11 +249,16 @@ void main(){
       float dart=band(abs(x)-.145,.052,aa)*band(y-.118-abs(x)*.66,.017,aa*2.);
       float yoke=band(y-.725+.163*abs(x),.011,aa*2.);
       float welt=band(abs(x)-.014,.0028,aa);
+      // The webbing follows the same diagonal cut as wardrobe.ts.
+      float strap=atan(x/.218,-local.z/.148)+1.33-1.7992*(y+.126);
+      float pouch=(1.-smoothstep(-.151,-.096,x))*(1.-smoothstep(.178,.324,y));
+      albedo*=1.-.23*band(strap,.122,.084)-.32*pouch;
       albedo*=1.-.38*dart-.31*yoke-.283*welt;
       albedo*=.59+.41*smoothstep(-.19,-.082,y);
     }
   }else if(finish<3.5){
-    albedo*=vec3(.96,1.,1.023);
+    float palm=thread(local,vec3(417.,68.,-327.));
+    albedo*=vec3(.96,1.,1.023)*(.99+.027*palm);
     sheen=.018;focus=19.;
   }else if(finish<4.5)albedo*=.62;
   else if(finish>6.5&&finish<7.5&&clay<.5){
@@ -215,10 +277,11 @@ void main(){
     float x=stitch.x+.043*(1.-stitch.y),dorsal=stitch.y;
     float aa=clamp(fwidth(x)*.61,.006,.16);
     float crease=band(x-.365,.015,aa)+band(x-.608,.009,aa)+.44*band(x-.656,.007,aa);
-    float rim=band(x-.842,.109,aa);
-    float bed=rim*smoothstep(.794,.933,dorsal);
+    float edge=length(vec2((x-.842)*9.12,sqrt(max(0.,1.-dorsal))*2.23));
+    float bed=1.-smoothstep(.84-4.*aa,1.03+4.*aa,edge);
     float cuticle=band(x-.738,.011,aa)*smoothstep(.772,.89,dorsal);
-    albedo*=1.-.134*crease-.146*cuticle;
+    albedo*=1.-.144*crease-.146*cuticle;
+    albedo.gb*=1.-.063*band(x-.805,.166,.07+aa);
     albedo=mix(albedo,albedo*vec3(1.16,1.235,1.298)+.008,bed);
     sheen=.015+.033*bed;
     focus=24.;

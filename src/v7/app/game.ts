@@ -15,6 +15,7 @@ import {elevator} from '../main/lift-control'
 import {interaction,textFor,nextNote,clueFor} from '../main/case'
 import {pressure} from '../main/plant/pressure'
 import {sumpPhase} from '../main/pools/spout'
+import {clearSeat} from '../main/north/seat-plan'
 import {boarding,clearRungs} from '../main/pools/climb'
 import {waters,lockerTravel} from '../main/pools/data'
 import {walker} from './walker'
@@ -141,6 +142,7 @@ export function game(o:Options){
     floor=at;Object.assign(p,pose)
     setLocal()
     if(cut&&at==='P−1'&&clearRungs(local,!!flags.diving))Object.assign(p,frame(at).pose(local))
+    if(cut&&at==='N+1'&&clearSeat(local))Object.assign(p,frame(at).pose(local))
     if(cut){body.reset();o.cut()}
     tag='';room='';prompt='';objective='';press='';progress=delay=0;pressed=true
     lift.reset();climbing=null;counterBell.reset();returnTime=-1;returnStep=0

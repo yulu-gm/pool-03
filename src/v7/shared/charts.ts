@@ -158,6 +158,14 @@ function* plan(s:Survey):Generator<void,Charts>{
   if(returnRows)hash(returnRows)
   for(const l of s.lights){
     for(const v of [l.x,l.y,l.z,l.w,l.d,l.power,l.color,l.circuit??0,+!!l.transfer,...l.normal??[],...l.sun??[]])hash(v)
+    if(l.distribution==='prism'){
+      if(l.sun||l.throughWater||l.transfer)throw Error('Prismatic diffuser on incompatible emitter')
+      hash(198411)
+    }
+    if(l.distribution==='pleated'){
+      if(!l.pleatSection||l.throughWater||l.sun||l.circuit)throw Error('Invalid fixed wall lamp')
+      for(const a of [17839,...l.pleatSection])hash(a)
+    }
     if(l.sunPower!==undefined){
       if(!l.fixedSun||!l.sun||!(l.sunPower>=0&&l.sunPower<=6.35))throw Error('Sun strength outside fixed-light encoding')
       hash(84327);hash(l.sunPower)

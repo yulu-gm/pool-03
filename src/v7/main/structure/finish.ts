@@ -8,8 +8,8 @@ export const ink = (mat: Finish, color: number, rough?: number): Surface => ({ma
 // Avoid baking a full chart per 3 mm folded edge.
 export const trim = (mat: Finish, color: number, rough?: number): Surface =>
   ({mat, color, rough, density: 0, shadow: false})
-export const ochre = ink('wallpaper', 0xd2bc84)
-export const pile = ink('carpet', 0x928069)
+export const ochre = ink('wallpaper', 0xcebe87)
+export const pile = ink('carpet', 0x8b7d63)
 export const lino = ink('tile', 0xbeb79e)
 export const mineral = ink('ceiling', 0xd4d0bf)
 export const cove = trim('rubber', 0x413527, .65)
@@ -19,7 +19,7 @@ export const nickel = trim('steel', 0x9e9c92, .34)
 export const putty = trim('enamel', 0xbcb8a7, .51)
 export const bright = trim('steel', 0xc7c7be, .27)
 export const recess = trim('rubber', 0x27231e)
-export const bronzeRail = trim('wood', 0x815534, .39)
+export const bronzeRail = trim('wood', 0x704d35, .39)
 export const escapeRed = trim('enamel', 0x81382e, .42)
 
 const palette = ['#37392f', '#e6debf', '#bfa374']

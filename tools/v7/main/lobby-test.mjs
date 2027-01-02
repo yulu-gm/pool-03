@@ -165,7 +165,8 @@ function surfaces(fit){
 }
 const report={solids:plan.solids.length,parts:plan.parts.length,charts:atlas.checksum,walks:plan.walks.length,emitters:plan.lights.length,stations:Object.keys(views).length}
 report.sheets=printBudget();report.fittings=fittings()
-assert.equal(report.solids,394)
+assert.equal(plan.solids.filter(p=>p.id==='ceiling:beam').length,8)
+assert.equal(report.solids,394+8)
 assert.equal(report.walks,13)
 assert.equal(report.emitters,114)
 try{

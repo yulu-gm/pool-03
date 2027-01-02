@@ -101,31 +101,36 @@ export function paperTexture(c:HTMLCanvasElement,low=false){
   return map
 }
 function paperPattern(low:boolean){
-  // Two interleaved fronds printed by the same worn cylinder. The 53 cm
-  // drop repeats in material space. Dirt and fading use separate wall coordinates.
+  // Three stems on the 530 mm printing cylinder. The stagger must
+  // cross both sides in register, including the cut between rolls.
   const c=document.createElement('canvas')
   c.width=512;c.height=640
   const g=c.getContext('2d')!
   g.fillStyle='#fdfdfd';g.fillRect(0,0,c.width,c.height)
   g.lineCap='round'
-  for(let col=-1;col<=4;col++)for(let row=-1;row<=3;row++){
+  for(let col=0;col<3;col++)for(let row=-1;row<=3;row++){
     g.save()
-    g.translate(64+128*col,106.66+row*(640/3)+(col&1)*106.66)
-    g.scale(.95,.96)
-    g.strokeStyle='#a9a9a9';g.lineWidth=2.4;g.beginPath()
-    g.moveTo(0,96);g.bezierCurveTo(-4,21,2,-47,0,-92)
+    g.translate((col+.5)*512/3,(row+.5+col/3)*640/3)
+    g.scale(1.21,.972)
+    g.strokeStyle='#bebebe';g.lineWidth=2.1;g.beginPath()
+    g.moveTo(0,98);g.bezierCurveTo(-2,12,2,-50,0,-92)
     g.stroke()
     for(const s of [-1,1]){
       g.save();g.scale(s,1)
-      g.beginPath();g.moveTo(0,-96)
+      g.beginPath();g.moveTo(0,-95)
       g.bezierCurveTo(72,-52,77,14,0,79)
-      g.lineWidth=1.8;g.strokeStyle='#cdcdcd';g.stroke()
-      for(let i=0;i<6;i++){
-        const y=73-i*27,w=[35,47,49,46,34,19][i]
+      g.lineWidth=1.71;g.strokeStyle='#afafaf';g.stroke()
+      for(let i=0;i<5;i++){
+        const y=78-i*32,w=[34,48,54,49,31][i]
         g.beginPath();g.moveTo(1,y)
-        g.bezierCurveTo(w*.34,y-21,w*.96,y-17,w,y-42)
-        g.bezierCurveTo(w*.62,y-21,w*.31,y-32,1,y)
-        g.fillStyle=i%2?'#b7b7b7':'#bdbdbd';g.fill()
+        g.bezierCurveTo(w*.32,y-24,w*.9,y-20,w,y-43)
+        g.bezierCurveTo(w*.82,y-16,w*.31,y-28,1,y)
+        g.fillStyle=i%2?'#bcbcbc':'#acacac';g.fill()
+        g.lineWidth=1.37;g.strokeStyle='#b0b0b0';g.stroke()
+        for(let j=0;j<5;j++){
+          const d=(2+j)*w/8,v=y-31*(d/w)-3
+          g.beginPath();g.moveTo(d,v);g.quadraticCurveTo(d+4,v-3,d+4,v-10);g.strokeStyle='#d6d6d6';g.stroke()
+        }
       }
       g.restore()
     }

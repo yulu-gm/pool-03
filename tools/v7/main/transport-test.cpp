@@ -2,6 +2,20 @@
 #define POOL_CAPTURE
 #include "../../../bake/v7/transport.cpp"
 int main(int argc,char** argv){
+  // A 2x4 troffer and an unprofiled diffuse panel of the same power
+  // integrate to the same flux. The encoded lobe is no circuit number.
+  for(int bank=0;bank<=8;bank++){
+    Light a={};a.circuit=bank;
+    assert(a.bank()==bank&&a.profile(0)==1&&a.profile(1)==1);
+    a.circuit|=256;
+    assert(a.bank()==bank&&a.profile(0)<.15f&&a.profile(1)>2.7f);
+    double power=0;
+    for(int j=0;j<4096;j++){
+      float c=(j+.5f)/4096;
+      power+=2*c*a.profile(c*c)/4096;
+    }
+    assert(abs(power-1)<.000001);
+  }
   assert(argc==2);
   FILE* f=fopen(argv[1],"rb");
   assert(f);

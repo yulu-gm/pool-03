@@ -75,6 +75,13 @@ struct Light{
   float area,power;
   int circuit;
   float sunPower,left,right,top,bottom,level,bed;
+  int bank()const{return circuit&255;}
+  // Split the hemispherical output between a Lambertian return and
+  // the prismatic lobe of the two tubes. With t=cos^2(theta),
+  // integral_0^1 (0.14 + 2.58*t*t) dt = 1. No energy is added.
+  float profile(float t)const{
+    return circuit&256?.14f+2.58f*t*t:1.f;
+  }
   bool within(V p)const{
     return p.x>=left-.006f&&p.x<=right+.006f&&p.z>=top-.006f&&p.z<=bottom+.006f;
   }
@@ -298,7 +305,7 @@ float solarScale=40;
 // blue-green hue. Opaque treads, jambs and rails can obstruct either leg.
 constexpr float eta=.7502f;
 V transmit(V d){return {eta*d.x,sqrtf(max(0.f,1-eta*eta*(1-d.y*d.y))),eta*d.z};}
-V poolFilter(float r){return {expf(-.80f*r),expf(-.154f*r),expf(-.09f*r)};}
+V poolFilter(float r){return {expf(-1.18f*r),expf(-.238f*r),expf(-.077f*r)};}
 inline float sqr(float f){return f*f;}
 float pass(float a,float w){
   return 1-.5f*(sqr((a-eta*w)/(a+eta*w))+sqr((eta*a-w)/(eta*a+w)));
@@ -361,6 +368,67 @@ float reflectedSun(V p,const Patch& f,const Light& l,int id,float su,float sv){
   return result*l.sunPower/rays;
 }
 #endif
+// Same two luminous surfaces as V6 wallLight. The three records keep the
+// specular proxies at the two hoops and at the cone centre. For diffuse
+// transport, sample only the front of the cloth or the visible bulb cap.
+float pleatedLight(V p,V n,const Light& l,int id,float su,float sv){
+  const float hem=l.left,crown=l.right,height=l.top,offset=l.bottom,r=l.level,h=l.bed;
+  V d=l.p-p;
+  const float dd=d.sq(),bound=sqrtf(hem*hem+.25f*height*height);
+  if(dd>46.f||n.dot(d)<-bound||l.power<=0)return 0;
+  const float rho=sqrtf(d.x*d.x+d.z*d.z);
+  // Fine penumbrae at arm's length, fewer rays on the opposite wall.
+  const int count=quality==0?1:dd<1.2f?8*quality:dd<4.f?2*quality:dd<12.f?max(4,quality/2):4;
+  auto transfer=[&](V arm,float projected){
+    const float incoming=arm.dot(n),r2=arm.sq();
+    if(incoming<=0||projected<=0||r2<.000001f)return 0.f;
+    const float distance=sqrtf(r2);
+    return trace<true>(p,arm/distance,distance-.0006f,id).id<0?
+      incoming*projected/(r2*r2):0.f;
+  };
+  float sum=0;
+  if(fabsf(l.n.y)<.5f){
+    // r + slope*y is constant. At every height the same azimuthal
+    // interval is front-facing, including a full turn above the crown.
+    const float slope=(hem-crown)/height,mean=.5f*(hem+crown);
+    const float cutoff=mean+slope*d.y;
+    if(cutoff>=rho)return 0;
+    const float arc=cutoff<=-rho?pi:acosf(cutoff/rho);
+    const V radial=rho>.000001f?V{-d.x/rho,0,-d.z/rho}:V{1,0,0};
+    for(int k=0;k<count;k++){
+      const float t=fract(su+(k+.5f)/count),angle=arc*(2*fract(sv+.61803399f*k)-1);
+      const float a=cosf(angle),b=sinf(angle),radius=hem+(crown-hem)*t;
+      const V across={a*radial.x-b*radial.z,0,b*radial.x+a*radial.z};
+      const V ray=d+across*radius+V{0,(t-.5f)*height,0};
+      const float lining=.32f+.68f*sinf(pi*t);
+      sum+=lining*radius*transfer(ray,rho*a-cutoff);
+    }
+    sum*=.88f*arc/(pi*mean*sqrtf(1+slope*slope));
+  }else{
+    const float sign=l.n.y;
+    if(d.y*sign>=0)return 0;
+    const float lip=.5f*height*sign-offset,aperture=sqrtf(l.area)*.5f;
+    d.y-=lip; // centre of glass, not the exit rectangle
+    if(rho*(fabsf(lip)-h)>(aperture+r)*fabsf(d.y))return 0;
+    // Undo the axial stretch. Sample a projected disk on the unit
+    // sphere, then transform its area-normal back by the cofactor.
+    const V eye={-d.x,-d.y*(r/h),-d.z};
+    const float z=sqrtf(eye.sq()),disk=1-r*r/(z*z);
+    const V axis=eye/z,U=axis.cross(fabsf(axis.y)<.99f?V{0,1,0}:V{1,0,0}).norm(),W=axis.cross(U);
+    for(int k=0;k<count;k++){
+      const float area=disk*fract(su+(k+.5f)/count),cosine=sqrtf(1-area);
+      const float theta=2*pi*fract(sv+.61803399f*k);
+      const V normal=axis*cosine+(U*cosf(theta)+W*sinf(theta))*sqrtf(area);
+      const V glass=normal*V{r,h,r},ray=d+glass;
+      const V edge=glass-ray*((glass.y-lip)/ray.y);
+      if(edge.x*edge.x+edge.z*edge.z>aperture*aperture)continue;
+      // -ray dot (nx,ny*r/h,nz) / cosine cancels the disk PDF.
+      sum+=transfer(ray,z-r/cosine);
+    }
+    sum*=.89f*disk;
+  }
+  return min(9.f,5.7f*l.power*sum/count);
+}
 C direct(V p,const Patch& f,const vector<int>& candidates,int id,int seed){
   C out={};
   for(int lid:candidates){
@@ -368,6 +436,10 @@ C direct(V p,const Patch& f,const vector<int>& candidates,int id,int seed){
     const unsigned key=unsigned(seed)^(unsigned(lid)*0x99e3779bu);
     const float su=rand01(key),sv=rand01(key^11748);
     const V to=l.p-p;float side=to.dot(f.n),back=-to.dot(l.n),dd=to.sq();
+    if(l.circuit&512){
+      out.rgb=out.rgb+l.c*pleatedLight(p,f.n,l,id,su,sv);
+      continue;
+    }
     if(back<.0001f)continue;
     const bool wet=l.wet(p);
 #ifdef FIXED_SUN
@@ -435,17 +507,17 @@ C direct(V p,const Patch& f,const vector<int>& candidates,int id,int seed){
       const V delta=to+l.u*(n==1?0:2*fract(su+.754877666f*k)-1)+l.v*(n==1?0:2*fract(sv+.56984029f*k)-1);
       const float cosP=f.n.dot(delta);if(cosP<=0)continue;
       const float r2=delta.sq(),r=sqrtf(r2),lobe=cosP*back/(r2*max(.025f,r2+l.area*.177f)+1e-6f);
-      if(trace<true>(p,delta/r,r-min(.009f,r*.17f),id).id<0){sum+=lobe;visible++;}
+      if(trace<true>(p,delta/r,r-min(.009f,r*.17f),id).id<0){sum+=lobe*l.profile(back*back/r2);visible++;}
       if(k==first-1&&quality>=8&&visible>0&&visible<first)n=max(first,min(48,quality*2));
     }
     const float incident=min(9.f,sum*5.7f*l.power/n);
 #ifndef FIXED_SUN
-    if(l.circuit==7)out.reserve+=incident;
+    if(l.bank()==7)out.reserve+=incident;
     else
 #endif
     {
       out.rgb=out.rgb+l.c*incident;
-      if(l.circuit>0&&l.circuit<=banks)out.mix[l.circuit-1]+=incident*l.c.y;
+      if(l.bank()>0&&l.bank()<=banks)out.mix[l.bank()-1]+=incident*l.c.y;
     }
   }
   return out;

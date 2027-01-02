@@ -38,12 +38,12 @@ int main(){
     float frac=1-fresnel(a.y,b.y);
     float power=l.sunPower*frac*a.y;
     assert(fabsf(out.reserve-power)<.00002f);
-    assert(fabsf(out.rgb.x-power*expf(-.8f*d))<.00003f);
-    assert(fabsf(out.rgb.y-power*.92f*expf(-.154f*d))<.00003f);
-    assert(fabsf(out.rgb.z-power*.755f*expf(-.09f*d))<.00003f);
+    assert(fabsf(out.rgb.x-power*expf(-1.18f*d))<.00003f);
+    assert(fabsf(out.rgb.y-power*.92f*expf(-.238f*d))<.00003f);
+    assert(fabsf(out.rgb.z-power*.755f*expf(-.077f*d))<.00003f);
     V fill=sky();
     assert(fill.x>0&&fill.x<fill.y&&fill.y<fill.z);
-    assert(fabsf(fill.z/fill.y-expf(.064f*d))<.00005f);
+    assert(fabsf(fill.z/fill.y-expf((.238f-.077f)*d))<.00005f);
     block(hit+a*2);
     assert(shine().reserve==0&&sky().sq()==0);
     block(p+b*.6f);

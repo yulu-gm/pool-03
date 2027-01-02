@@ -37,14 +37,17 @@ export function tailor(low:boolean){
     put(radius?rounded(size,radius):new T.BoxGeometry(...size),tint,kind,at,turn)
   }
   function oval(at:V,size:V,tint:number,kind:number,turn:V=zero,segments=low?8:12){
-    put(new T.SphereGeometry(1,segments,low?5:7).scale(...size),tint,kind,at,turn)
+    // Recessed ear and nostril detail, the cap fasteners and press
+    // studs never need the latitude count of an ear or a microphone.
+    const small=Math.max(...size)<.021
+    put(new T.SphereGeometry(1,small?Math.min(segments,8):segments,small?4:low?5:7).scale(...size),tint,kind,at,turn)
   }
 
   // A loop marks a cut through the garment. The second UV carries fixed
   // occlusion under flaps, at knuckles and along the inside of a fold.
   function loops(rows:number,segments:number,tint:number,kind:number,
     vertex:(i:number,angle:number,p:T.Vector3,color:T.Color)=>number|void,
-    cap=true,bend?:(i:number)=>number){
+    cap:boolean|'start'|'end'=true,bend?:(i:number)=>number){
     const start=xyz.length/3
     for(let i=0;i<rows;i++){
       const blend=bend?.(i)??0
@@ -79,7 +82,10 @@ export function tailor(low:boolean){
     }
     if(cap){
       const end=start+(rows-1)*segments
-      for(let j=1;j<segments-1;j++)faces.push(start,start+j+1,start+j,end,end+j,end+j+1)
+      for(let j=1;j<segments-1;j++){
+        if(cap!=='end')faces.push(start,start+j+1,start+j)
+        if(cap!=='start')faces.push(end,end+j,end+j+1)
+      }
     }
   }
   // Radius along two axes, with optional shading down into a recessed fold.

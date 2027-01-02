@@ -2,8 +2,8 @@ import type { XYZ } from '../../shared/kit'
 
 // 03 opening directions in the local (reflected-X) floor. The three
 // extinction coefficients are also used by the offline water transport.
-export const sunDir:XYZ=[.53,.223,1]
-export const extinction03:XYZ=[.80,.154,.09]
+export const sunDir:XYZ=[.587,.316,1]
+export const extinction03:XYZ=[1.18,.238,.077]
 // Feet, handles and still-water levels use P−1 local metres. Shared by the
 // renderer, survey and interaction controller. The 25 m tank is already dry.
 export const poolActions:Record<'tape'|'valve'|'tracks'|'gauge'|'waterdoor',XYZ>={

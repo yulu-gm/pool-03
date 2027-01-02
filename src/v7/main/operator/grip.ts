@@ -79,12 +79,12 @@ function grip(g:Tailor){
   // Each finger follows its metacarpal into the grip, with a shallow
   // crease at the proximal and distal bends. The nail covers only the
   // outward half of the distal segment. Dimensions here are millimetres.
-  function hand(rows:Ring[],out:Vec,tint:number,digit=false){
+  function hand(rows:Ring[],out:Vec,tint:number,digit:boolean|'cradle'=false){
     for(const r of rows){
       for(let j=0;j<4;j++)r[j]!*=.001
       if(r[4])r[4]*=.001
     }
-    const sides=digit?(low?6:10):(low?8:13)
+    const sides=digit===true?(low?6:10):(low?8:13)
     sweep(rows,out,tint,digit?finger:skin,sides,(i,t,c)=>{
       if(!digit)return
       const fromTip=rows.length-1-i
@@ -95,20 +95,37 @@ function grip(g:Tailor){
   }
   // Left hand cradles the barrel. The index finger supports the front
   // ring while the thumb braces the folded viewfinder side.
-  hand([[-106,-110,125,22,20,.47],[-94,-99,115,28,23,.76],[-75,-84,93,34,22],
-    [-54,-74,76,38,18],[-34,-72,65,37,15],[-18,-69,55,31,13],[-4,-67,45,21,11],
-    [7,-67,37,13,10,.98],[17,-64,32,10,9,.74],[28,-58,30,9,9,.96],
-    [37,-51,29,8.6,8.2],[44,-44,30,8.2,8,.79],[49,-35,31,7.7,7.7],
-    [52,-27,32,7,6.8],[52,-23,33,4.6,4.1]],[.42,-1,-.16],palm)
-  hand([[-83,-82,92,18,17,.74],[-85,-65,84,19,16],[-87,-49,76,16,14],
-    [-89,-39,71,13,11],[-88,-31,64,12,10,.87],[-85,-21,56,10,11],[-81,-13,51,10,10],
-    [-77,-9,48,9,9],[-73,-7,47,5,6]],[-1,0,-.63],tan,true)
-  for(let i=1;i<4;i++){
-    const z=31+i*17.6,r=9.2-.51*i,x=4-i*3,k=i===3?9:i===2?4:0
-    hand([[-44,-72,z+29,r+2,10,.81],[-26,-69,z+13,r+2,11],[-9,-68,z+5,r+1,11,.91],[x,-66,z,r+1,10],
-      [18-k,-61,z-1,r,r*.94,.9],[30-k,-55,z-2,r*.95,r*.86,.86],
-      [38-k,-48,z-2,r*.92,r*.9,1],[44-k,-41,z-1,r*.88,r*.91,.95],
-      [48-k,-34,z,r*.83,r*.84],[52-k,-27,z+1,r*.75,r*.74],[52-k,-23-i*2,z+2,r*.49,r*.45]],[1,-.92,-.11],i%2?tan:palm,true)
+  // The hollow at the base of the thumb flows into the index knuckle.
+  // Keep this whole silhouette in a single loft, including the finger
+  // that curls under the front of the lens.
+  hand([[-108,-115,128,23,21,.53],[-105,-109,124,26,24,.73],[-99,-102,116,29,23,.85],
+    [-91,-95,108,32,23,.91],[-80,-87,98,34,21],[-69,-81,88,37,20],[-61,-79,82,38,18.6],
+    [-53,-77,77,38,16],[-48,-76,73,37,14.6,.96],[-41,-75.5,68,36,14.1,.92],
+    [-34,-75,62,34,14.4,.97],[-29,-74,57.5,31,14.7],[-24,-72,52.5,27,14.3,.98],
+    [-19,-69,47,22,13.1,.93],[-14,-65,41,16,11.9,.96],[-9,-61,35,10,11],
+    [-3,-60,32,10,10],[5,-59.5,30,9.6,9.7],[12,-58,29,9.4,9.1],[18,-56,28,9.3,9],
+    [24,-54,28,9.6,9.2],[31,-50,28,8.9,8.7],[36,-45.6,29,8.7,8.2],
+    [41,-41,30,8.2,8.1],[45,-36.2,31,8.1,7.9],[48.7,-31,32,7.9,7.7],
+    [51,-26,33,7.5,7.1],[52,-22,34,6,5.5],[52,-19,35,3,3]],[.42,-1,-.16],palm,'cradle')
+  hand([[-83,-84,97,18,17,.74],[-84,-74,91,19,18],[-86,-66,83,18,16,.92],
+    [-88,-55,79,16,14],[-89,-47,74,14,12],[-89,-41,69,13,11],[-89,-38,67,12,11,.78],
+    [-87,-33,65,12,11],[-85,-27,63,11,10],[-83,-20,60,10,10],[-80,-14,59,10,10],
+    [-76,-10,59,9,9],[-73,-7,60,5,6]],[-1,0,-.63],tan,true)
+
+  // The first two fingers curl under the focusing collar. Their tips
+  // follow its 51 mm radius. The remaining fingers bear on the flat
+  // underside of the recorder, behind the front edge of the cassette.
+  hand([[-42,-75,79,11,10,.7],[-29,-73,66,11,11],[-17,-70,57,10,10],
+    [-4,-62,51,9.4,10],[12,-59,49,9.1,9.1,.91],[25,-54,48,9,8.6],
+    [37,-46,47,8.6,8.2],[43,-39,48,8.2,8.4],[47,-34,49,8,8],
+    [50,-28,49,7,7],[51,-25,49,4.4,4]],[.5,-1,-.11],tan,true)
+  for(const i of [0,1]){
+    const z=68+i*16.8,r=8.65-.92*i,k=i*11
+    hand([[-44,-75,z+18,r+2,10,.81],[-26,-75,z+8,r+2,11],[-9,-74,z+4,r+1,10,.91],
+      [2,-73,z+2,r+1,10],[17,-73,z+1,r,r,.9],[28-k*.3,-73,z,r*.95,r],
+      [37-k*.45,-72,z,r*.93,r*.9,1],[45-k*.7,-71,z,r*.88,r*.87,.95],
+      [51-k,-70,z-1,r*.85,r*.88],[55-k,-69,z-1,r*.76,r*.76],
+      [58-k,-68,z-2,r*.48,r*.45]],[.22,-1,-.11],i?tan:palm,true)
   }
   // Right palm is cinched against the side grip. The thumb rests on
   // the record switch, the four fingertips wrap over the front corner.
@@ -121,9 +138,9 @@ function grip(g:Tailor){
     const end=[5,-2,.9,10][i],bend=[4,1,-1,-4][i]
     hand([[93,y-3,138,r+5,12,.44],[95,y-1,115,r+2,11,.8],[97,y,100,r+1,11],
       [97,y+1,87+z,r+.7,r],[95,y+2,78+z,r,r*.97],[90,y+3,69+z,r,r],
-      [84+end*.3,y+2+bend*.34,64+z,r*.94,r*.91,.94],[76+end*.5,y+2+bend*.55,60+z,r*.88,r*.89],
-      [69+end*.66,y+2+bend*.78,57+z,r*.85,r*.84],[62+end,y+2+bend,54+z,r*.79,r*.75],
-      [58+end,y+1+bend,53+z,r*.59,r*.59],[56+end,y+1+bend,53+z,r*.31,r*.32]],[.94,.03,-1],i%2?tan:palm,true)
+      [84+end*.3,y+2+bend*.34,66+z,r*.94,r*.91,.94],[76+end*.5,y+2+bend*.55,63+z,r*.88,r*.89],
+      [69+end*.66,y+2+bend*.78,60+z,r*.85,r*.84],[62+end,y+2+bend,59+z,r*.79,r*.75],
+      [58+end,y+1+bend,59+z,r*.59,r*.59],[56+end,y+1+bend,60+z,r*.31,r*.32]],[.94,.03,-1],i%2?tan:palm,true)
   }
   const turn:Vec=[.18,.047,-.04]
   box([.112,-.007,.154],[.013,.042,.124],seal,rubber,.004,turn)

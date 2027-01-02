@@ -9,8 +9,8 @@ import {createHash} from 'node:crypto'
 import {modules} from '../import.mjs'
 import {launch,local,errors} from '../browser.mjs'
 import {installMeter} from './linear.mjs'
-const {pattern,gait,incident,Vector3,Ray,Box3,navigation,measure,build,jointShape}=await modules(`
-  export {pattern} from './src/v7/main/porter/pattern'
+const {pattern,gait,incident,Vector3,Ray,Box3,navigation,measure,build,jointShape,left:leftBase,right:rightBase,leftDart,rightDart}=await modules(`
+  export {pattern,left,right,leftDart,rightDart} from './src/v7/main/porter/pattern'
   export {gait} from './src/v7/main/porter/gait'
   export {incident} from './src/v7/main/story/blackout'
   export {Vector3,Ray,Box3} from 'three'
@@ -135,6 +135,39 @@ function topology(){
   assert.equal(parts(4).length,8)
   assert(locks.length>=100)
   for(const {tree} of locks)assert(visit(tree,scalp.tree,true)||visit(tree,head.tree,true),'Free-floating hair')
+  // The hairline is sewn into the head. Higher up the two closed surfaces
+  // must be separated or the forehead will cut flat strips in the wet hair.
+  const cover=hierarchy(scalp.faces.filter(f=>f.every(i=>position.getY(i)>2.522)))
+  fit(cover)
+  assert(!visit(cover,head.tree,true),'Crown breaks through hair')
+  for(const lock of parts(2))for(const i of lock.indices){
+    assert(Math.abs(finish.getX(i)-2)<.4,'Outside the thread shading interval')
+    assert(Number.isFinite(finish.getY(i)+finish.getZ(i)),'Invalid hair tangent')
+  }
+  // The plate lies opposite the pad, even on the shorter curled fingers.
+  // Check both mirrored hands in bind space. A complete knuckle ring is
+  // 16 samples, beginning at the centre of the back of the digit.
+  const plates=[]
+  for(const hand of [left,right]){
+    const tips=hand.indices.filter(i=>Math.abs(finish.getX(i)-.62)<1e-5&&finish.getX(i-1)>.68)
+    assert.equal(tips.length,5)
+    const bend=[]
+    for(const [digit,start] of tips.entries()){
+      const base=start+1
+      const centre=j=>pos[base+j*16].clone().lerp(pos[base+j*16+8],.5)
+      const nail=base+16*4
+      const back=pos[nail].clone().sub(pos[nail+8]).normalize()
+      const normal=new Vector3().fromBufferAttribute(g.attributes.normal,nail)
+      const side=hand===left?-1:1
+      assert(back.dot(normal)>.94&&back.x*side>.19,'Inverted nail at '+nail)
+      if(digit===4)assert(back.z<-.84,'Thumb plane')
+      const distal=centre(8).sub(centre(0)),middle=centre(14).sub(centre(8))
+      const flex=distal.angleTo(middle)*180/Math.PI
+      bend.push(flex)
+      plates.push({nail,back:back.toArray(),degrees:flex})
+    }
+    assert(bend[3]-bend[0]>9,'Fingers closing in unison')
+  }
   for(const b of parts(4)){
     const support=b.bone===0?placket:b.bone===8?ls:rs
     assert(visit(b.tree,support.tree,true),'Unattached button at '+b.first)
@@ -160,6 +193,8 @@ function topology(){
     indices:shoe.indices.filter(j=>position.getY(j)<.00101),leg:rig.soles[i]
   }))
   let treadChecks=0,minTread=Infinity,maxError=0
+  const bisector=new Vector3(),arm=new Vector3(),dart=new Vector3()
+  let axisError=0
   function frame(info,bind=false){
     if(!bind)for(const g of targets)deform(g)
     for(const [a,b] of pairs){
@@ -167,6 +202,15 @@ function topology(){
       if(overlap)assert.fail('Surface intersection '+overlap+' at '+info)
     }
     if(bind)return
+    // Compare the actual dart axis against the geometric bisector,
+    // independent of wrist twist and the wall-avoidance elbow pole.
+    for(const [base,sleeve] of [[leftBase,leftDart],[rightBase,rightDart]]){
+      bisector.set(0,1,0).transformDirection(rig.palette[base+3])
+      arm.set(0,1,0).transformDirection(rig.palette[base+4])
+      bisector.add(arm).normalize()
+      dart.set(0,1,0).transformDirection(rig.palette[sleeve])
+      axisError=Math.max(axisError,bisector.angleTo(dart))
+    }
     // Reconstruct both planes from the live contact shader inputs. Compare
     // against each vertex of the skinned bottom, including the two rolls.
     for(const {leg,indices} of soles){
@@ -216,6 +260,8 @@ function topology(){
 
   assert(frameChecks===(dense?2862:990))
   assert(minTread>-.00012&&maxError<1e-6&&treadChecks>=40*frameChecks,'Contact patch detached')
+  assert(axisError<1e-6,'Elbow section off axis')
+  summary.close={plates,axisError,coverTriangles:cover.n}
   summary.bind={vertices:position.count,triangles:g.index.count/3,bytes,shells:chunks.length,locks:locks.length,
     poses:frameChecks,checks,treadChecks,minTread,maxError}
   console.log('bind',summary.bind)
@@ -259,6 +305,7 @@ async function render(){
         const areas={
           lunge:{crown:[706,127,775,211],palm:[419,656,465,719],chest:[636,456,704,538]},
           reach:{nail:[412,532,447,548],sleeve:[183,576,249,607],locks:[719,146,775,196]},
+          shroud:{part:[720,122,779,176],throat:[719,368,741,381],elbow:[160,549,206,609],nail:[409,521,436,545]},
           heel:{front:[442,600,495,617],raised:[669,590,694,606]},
           button:{fly:[547,325,579,425],flap:[477,365,520,380]},
         }
@@ -281,20 +328,24 @@ async function render(){
       }
     }
     summary.paths={}
-    for(const [direction,z,steps] of [
+    for(const [direction,z,steps,x=5.26,tx=5.26+14.24*direction,tz=z,time=9] of [
       [1,1.2,{reveal:408,approach:486,duck:511,cuff:542,lunge:544,palm:547,reach:550,shroud:555}],
       [-1,1.2,{reverse:511,west:546}],
       [1,.405,{side:545,snag:550}],
-      [1,2.0,{wall:545,ear:550}]
+      [1,2.0,{wall:545,ear:550}],
+      // Default lens at the closest beat, including the oblique views
+      // between the fingers and the reverse approach under the low sign.
+      [-1,1.2,{westSnap:555},5.26,-2.5,1.2,5],
+      [1,.28,{northSnap:555},5.31,19,.33,5],[1,2.11,{southSnap:555},5.31,19,2.17,5]
     ]){
-      const before=await page.evaluate(async([direction,z])=>{
+      const before=await page.evaluate(async([x,z,tx,tz,time])=>{
         const a=poolQA
-        await a.place('L0',[5.26,1.58,z,5.26+14.24*direction,1.4,z],{tape:1,copy:1},9)
+        await a.place('L0',[x,1.58,z,tx,1.4,tz],{tape:1,copy:1},time)
         await a.wait();await a.step(2)
         const s=await a.step(1,{use:true})
         if(s.clip.stage!=='blackout')throw Error('blackout trigger missed')
         return {...work}
-      },[direction,z])
+      },[x,z,tx,tz,time])
       let n=0
       for(const [name,end] of Object.entries(steps)){
         const s=await page.evaluate(async n=>{const s=await poolQA.step(n);return s.clip},end-n)
@@ -306,33 +357,34 @@ async function render(){
       assert.equal(after.links,before.links,'late linking during approach')
       // inspectLight creates one disposable framebuffer to sample each shot.
       assert.equal(after.targets-before.targets,Object.keys(steps).length,'new render target')
-      summary.paths[direction+':'+z]={before,after}
+      summary.paths[direction+':'+z+(time===9?'':':'+time)]={before,after}
     }
     // Separate from the live approach, restore a still chase body at
     // arm's length. Check both sides of the neck, the undercut and the
     // grazing highlight of the torch in a room on emergency power.
-    for(const [name,yaw,pitch,fuse,torch,eye=1.58,stride=7.81] of [
+    for(const [name,yaw,pitch,fuse,torch,eye=1.58,stride=7.81,x=6.33] of [
       ['front',.5,.65,1,false],['profile',.011,.614,1,false],['nape',-.42,.626,1,false],
       ['emergency',.43,.61,0,true],['tailor',.145,-.501,1,true],
       ['heel',.092,-.736,1,false,.944],['sole',.465,-.785,1,true,.944,7.12],
-      ['button',.445,.344,1,true]
+      ['button',.445,.344,1,true],['body',.5,-.073,1,false,1.58,7.81,8.72],
+      ['turn',-.09,-.084,1,false,1.58,7.31,8.72]
     ]){
-      const s=await page.evaluate(async ([yaw,pitch,l0Fuse,torch,eye,stride])=>{
+      const s=await page.evaluate(async ([yaw,pitch,l0Fuse,torch,eye,stride,x])=>{
         const a=poolQA
         if(a.state().torch)a.torch()
         await a.place('L0',[5.26,eye,1.2,6.33,2.39,1.2],
           {l0Chase:1,l0Fuse,shadow:3,tape:1,copy:1},9,eye)
         await a.wait();await a.step(2)
         const save=a.save(),h=save.scenes.L0.hunter
-        Object.assign(h.body,{x:6.33,z:1.215,yaw:yaw*Math.PI,speed:3.48,stride,bend:0})
+        Object.assign(h.body,{x,z:1.215,yaw:yaw*Math.PI,speed:3.48,stride,bend:0})
         h.path=[]
         save.elapsed+=3
         await a.load(save);await a.wait()
         a.point({pitch})
         if(torch)a.torch()
         return a.state()
-      },[yaw,pitch,fuse,torch,eye,stride])
-      assert(s.clip.porter.visible&&Math.abs(s.clip.porter.x-6.33)<.002)
+      },[yaw,pitch,fuse,torch,eye,stride,x])
+      assert(s.clip.porter.visible&&Math.abs(s.clip.porter.x-x)<.002)
       assert.equal(!!s.torch,torch)
       await take(name)
     }

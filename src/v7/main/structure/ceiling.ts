@@ -19,7 +19,7 @@ function troffer(
   // Relamping records. A new plug-in pair reads cooler. One side of the
   // old fitting can be spent while the rest of the branch is still live.
   const single=index%13===7&&close&&id!=='hall'
-  const tint=single?0xffedc4:index%8===1?0xd4ebe9:index%4===2?0xe2f6db:index%5===3?0xffedc5:0xf1faea
+  const tint=single?0xffedc4:index%8===1?0xd1ecff:index%4===2?0xd5f8e7:index%5===3?0xffe9bf:0xeffaee
   const w=.528,d=1.126,flux=power*(single?.5:1)
   const h=y-.065
   b.box(x,y-.012,z,.586,.024,1.195,aged)
@@ -30,7 +30,7 @@ function troffer(
   if(flux>0){
     b.box(X,h+.006,z,lit,.012,d,{...trim('lamp',tint,.43),density:7,circuit,emit:4.3*power})
     // The emitter follows only the working half of a split diffuser.
-    b.light({x:X,y:h-.0008,z,w:lit,d,color:tint,power:flux,circuit,id:id+':'+index})
+    b.light({x:X,y:h-.0008,z,w:lit,d,color:tint,power:flux,distribution:'prism',circuit,id:id+':'+index})
   }else b.box(x,h+.006,z,w,.012,d,{...trim('lamp',0xb2ae98,.56),density:7,emit:0})
   for(const s of sides){
     b.box(x+.273*s,h+.004,z,.017,.024,1.16,putty)
@@ -89,7 +89,6 @@ export function suspended(b:Kit){
     for(let i=-Math.ceil(r.w/cell);i<=Math.ceil(r.w/cell);i++){
       const x=M+(i+.5)*cell
       if(x<x0+.052||x>x1-.052)continue
-      if(!close&&i%2)continue
       cut.push(x)
       b.box(x,y-.003,r.z,.022,.006,z1-z0,tee)
     }
@@ -97,10 +96,6 @@ export function suspended(b:Kit){
     for(let i=-Math.ceil(r.d/long);i<=Math.ceil(r.d/long);i++){
       const z=Z+(i+.5)*long
       if(z<z0+.052||z>z1-.052)continue
-      if(!close){
-        b.box(r.x,y-.0035,z,x1-x0,.005,.019,cross)
-        continue
-      }
       for(let j=1;j<cut.length;j++){
         const a=cut[j-1],e=cut[j]
         b.box((a+e)/2,y-.0028,z,e-a-.022,.0056,.019,cross)
@@ -112,39 +107,44 @@ export function suspended(b:Kit){
       if(x-.292<x0||x+.292>x1||z-.588<z0||z+.588>z1)throw Error('Light off grid '+id+' '+x+' '+z)
       troffer(b,x,y,z,id,j++,power,circuit,close)
     }
-    const vent=(i:number,k:number,returning=false)=>diffuser(b,M+i*cell,y,Z+k*long,returning,close)
+    const vent=(i:number,k:number,returning=false)=>diffuser(b,M+i*cell,y,Z+k*long,returning,id!=='west'&&id!=='stair')
     if(id==='hall'){
       for(let q=0;q<6;q++){
         const i=7*q, circuit=1+q
-        light(i,0,[1.06,.48,1.10,.87,1.09,.618][q],circuit)
-        light(i+1,-2,[.21,.37,.131,.32,.39,.19][q],circuit)
-        if(q!==2&&q!==4)light(i-1,2,q===3?.52:.27,circuit)
+        light(i,0,[1.01,.154,1.117,.318,1.058,.49][q],circuit)
+        light(i+1,-2,[.14,.23,.096,.15,.405,.068][q],circuit)
+        if(q!==2&&q!==4)light(i-1,2,q===3?.59:.126,circuit)
         if(q%2===0)vent(i+3,1,true)
         else vent(i-2,-1)
         alarm(b,M+(i+1.8)*cell,y,Z+.29)
       }
     }else if(id==='typing'){
-      for(const i of [-9,-3,3,9])for(const s of sides)light(i,2*s,s<0?(i===3?.43:1.05):(i===-3?.54:.84))
-      for(const i of [-6,6])light(i,0,.89)
+      for(const i of [-9,-3,3,9])for(const s of sides)light(i,2*s,s<0?(i===3?.134:i===-9?.296:1.05):(i===-3?.101:i===9?.228:.91))
+      for(const i of [-6,6])light(i,0,i<0?.28:.805)
       vent(-6,-2,true); vent(5,2); vent(10,0,true)
     }else if(id==='ghost'){
       for(const i of [-7,0,7])light(i,0,.25,7)
       vent(4,1,true)
     }else if(id==='cloth'||id==='copy'||id==='wet'){
-      for(const i of [-5,0,5])for(const s of sides)light(i,2*s,id==='wet'?.56:.86)
-      for(const i of [-4,4])light(i,0,.81)
+      const levels=id==='wet'?[.74,.25,.26,.813,.535,.221,.775,.358]:
+        id==='cloth'?[.424,1.071,.93,.212,.551,.764,.204,.623]:
+        [.321,.831,1.034,.295,.842,.39,.696,.588]
+      for(const i of [-5,0,5])for(const s of sides)light(i,2*s,levels[j])
+      for(const i of [-4,4])light(i,0,levels[j])
       vent(0,1,true)
     }else{
       const span=r.w>11.6?6:5
-      const desk=[.93,1.04,.64,.86,0,.434,1.08,.98,.318]
-      const tea=[.89,.71,.94,1.03,.54,.55,.99,.87]
+      const desk=[.955,.693,.28,.426,0,.22,1.03,.874,.16]
+      const tea=[.813,.32,.121,1.06,.34,.215,1.113,.55]
       // Keep the return dim along the double pipe. The west pair was
       // relamped over the board lineup. C retains its half-lit lens.
-      const gate=[.146,.861,.603,.443,.693,.816,.244,1.025,.235]
+      const gate=[.149,.967,.547,.385,.534,.982,.186,1.034,.31]
+      const levels=id==='meet'?[.419,.83,1.029,.573,.857,.474,.291]:
+        id==='wait'?[.69,.412,.66,.288,1.03,.336,.863]:undefined
       for(const i of [-span,0,span])for(const k of [-2,0,2]){
         if(id==='tea'&&k===0&&i===0)continue
         if(!close&&k===0&&i!==0)continue
-        light(i,k,id==='desk'?desk[j]:id==='gate'?gate[j]:id==='tea'?tea[j]:.85)
+        light(i,k,id==='desk'?desk[j]:id==='gate'?gate[j]:id==='tea'?tea[j]:levels?.[j]??.85)
       }
       vent(-2,1,true); vent(2,-1)
     }

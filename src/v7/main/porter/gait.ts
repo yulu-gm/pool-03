@@ -189,8 +189,20 @@ export function gait(){
       beam(id+3,.265*s,elbow,shoulder-elbow,c,a)
       mid.copy(q)
       beam(id+4,.265*s,wrist,elbow-wrist,b,c)
-      const dart=palette[s<0?leftDart:rightDart].makeRotationFromQuaternion(mid.slerp(q,.5))
-      dart.setPosition(shift.set(.265*s,elbow,0).applyMatrix4(dart).negate().add(c))
+      // Halfway between arm rotations can miss the elbow bisector by over
+      // 20 degrees as the hand pronates. Keep the cloth section square to
+      // that bisector, then take up the inner fold towards the arm.
+      dir.subVectors(a,c).normalize()
+      pointer.subVectors(c,b).normalize()
+      shift.copy(dir).sub(pointer)
+      const flex=shift.lengthSq()*.25
+      dir.add(pointer).normalize()
+      mid.slerp(q,.548)
+      q.setFromUnitVectors(pointer.copy(up).applyQuaternion(mid),dir)
+      const dart=palette[s<0?leftDart:rightDart].makeRotationFromQuaternion(mid.premultiply(q))
+      dart.scale(pointer.set(1+.066*flex,1-.122*flex,1+.066*flex))
+      pointer.set(.265*s,elbow,0).applyMatrix4(dart).negate().add(c)
+      dart.setPosition(pointer.addScaledVector(shift,.016*sqrt(flex)))
       const curl=.159-.163*sweep+.466*reach+1.462*grab+.022*sin(4.3*time+s)
       const palm=bind(id+5,.265*s,wrist,0,b,curl,-(.464-.653*grab)*s,(.035+.089*grab+.086*outside)*s)
       pivot.set(.265*s,.731,-.017).applyMatrix4(palm)

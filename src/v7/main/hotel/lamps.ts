@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { Kit, Surface } from '../../shared/kit'
 import { wallLamp,opal } from '../../../lampProfile'
 import { graphic } from '../../../print'
-import { api as a, pi, up, out, side, paint, small, turned, ring, skin, tube, screw } from '../craft/shop'
+import { api as a, pi, up, out, side, paint, small, turned, ring, tube, screw } from '../craft/shop'
 
 export const bronze=paint('brass',0x9a6633,.36)
 export const gold=paint('brass',0xd09a51,.25)
@@ -12,9 +12,13 @@ export const dark=paint('wood',0x412e27,.47)
 export const pearl=paint('marble',0xc8c1ad,.31)
 export const brocade=paint('wallpaper',0xc4baa8,.79)
 export const warm=0xffe2b6
-const {projection,lift,hem,taper,height,bulbOffset}=wallLamp
+const {projection,lift,hem,taper,height,bulbOffset,bulbWidth,bulbHeight}=wallLamp
+const bulbRadius=hem*bulbWidth,bulbLength=height*bulbHeight
+const photometry={distribution:'pleated',pleatSection:[hem,hem*taper,height,bulbOffset,bulbRadius,bulbLength]} as const
+const glass=new T.SphereGeometry(1,16,10).scale(bulbRadius,bulbLength,bulbRadius)
+const hoop=.0058,centre=(radius:number)=>radius*.965,clearance=(radius:number)=>centre(radius)-hoop
 const folds=48
-const cotton=graphic('H-pleats',folds*8,144,(g,w,h)=>{
+const cottonWeave=(lit:boolean)=>graphic(lit?'H-pleats':'H-muslin',folds*(lit?8:4),lit?144:72,(g,w,h)=>{
   // Back-light depends on distance to the bulb, the taper of the panel
   // and angle of incidence. Store the transmission in the shared atlas,
   // so mip filtering averages the 48 folds down the corridor.
@@ -22,22 +26,28 @@ const cotton=graphic('H-pleats',folds*8,144,(g,w,h)=>{
   let seed=1151
   const random=()=>((seed=Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
   const threads=Array.from({length:w},random),slub=Array.from({length:folds},random)
+  const warp=Array.from({length:folds},random)
   for(let j=0;j<h;j++){
     const t=1-(j+.5)/h,r=hem*(1-t*(1-taper)),v=height*(t-.5)-bulbOffset
     const roll=(r+(hem*(1-taper)/height)*v)/Math.pow(r*r+v*v+.0019,1.5)
-    const fade=Math.sqrt(.19+.0117*roll)
-    const weft=.963+.047*random()
+    const squeeze=T.MathUtils.smoothstep(t,.31,.75)
+    const fade=lit?Math.sqrt(.272+.00768*roll)*(1-.282*squeeze):.792
+    const weft=.973+.042*random(),pull=.033*Math.sin(pi*t)
+    const edge=Math.min(t,1-t)
+    const tape=edge<.041?.727:Math.abs(edge-.047)<.004?.754:1
     for(let i=0;i<w;i++){
-      const uv=(i+.5)/w,cycle=uv*folds,n=Math.floor(cycle),theta=cycle*2*pi
-      const hemDist=Math.min(j,h-1-j)
-      const bias=1+.13*Math.cos(theta)+.045*Math.sin(2*theta)+.06*(slub[n]-.5)
-      const foldsDarkened=1-.064*(Math.abs(cycle%8-4)<.15?1:0)
-      const seam=Math.abs(i-.283*w)<1.56?.79:1
-      const band=hemDist<4?.645:hemDist===6?.716:1
-      const stain=.823+.169*threads[i]+.092*random()
-      const light=Math.min(1,fade*bias*weft*foldsDarkened*seam*band*stain)
+      const uv=(i+.5)/w,cycle=uv*folds,n=Math.floor(cycle)
+      const theta=2*pi*(cycle+pull*(warp[n]-.5)+.01*(threads[i]-.5))
+      // Each pleat doubles back into its valley. At the narrow crown,
+      // more of each repeat is covered by the second layer of fabric.
+      const rib=Math.cos(theta)+.188*Math.sin(2*theta)
+      const bias=1+(lit?.227+.236*squeeze:.091)*rib+(lit?.137:.052)*(slub[n]-.5)
+      const web=1-.092*(Math.abs(cycle%8-4)<.15?1:0)
+      const seam=Math.abs(i-.283*w)<1.56?.773:1
+      const stain=.844+.16*threads[i]+.068*random()
+      const light=Math.min(1,fade*bias*weft*web*seam*tape*stain)
       const u=4*(j*w+i)
-      d[u]=255*light;d[u+1]=(235+11*t)*light;d[u+2]=(196+22*t)*light;d[u+3]=255
+      d[u]=255*light;d[u+1]=(lit?233+5*t:244)*light;d[u+2]=(lit?183+12*t:224)*light;d[u+3]=255
     }
   }
   // putImageData bypasses the atlas transform. Copy the sample through
@@ -75,59 +85,82 @@ function shadeCloth(inner:boolean){
   return g
 }
 const shade=shadeCloth(false),lining=shadeCloth(true)
+// The inner panel and unpowered lamps show the weave without a bulb hotspot.
+const cotton=cottonWeave(true),muslin=cottonWeave(false)
 const cottonOuter:Surface={mat:'fabric',color:0xffefd7,emit:1.48,rough:.87,mark:cotton,shadow:false}
-const cottonInside:Surface={mat:'fabric',color:0xffd291,emit:1.45,rough:.84,shadow:false}
-function canopy(b:Kit,power:number){
+const cottonInside:Surface={mat:'fabric',color:0xffd291,emit:2.12,rough:.84,shadow:false,mark:muslin,scale:.42}
+const rolled=side.map(s=>new T.TorusGeometry(centre(hem*(s>0?taper:1)),hoop,6,folds))
+function canopy(b:Kit,power:number,wall=false){
   const lamp=power>0
-  b.mesh(shade,0,0,0,lamp?cottonOuter:{...cottonOuter,emit:0})
+  b.mesh(shade,0,0,0,lamp?cottonOuter:{...cottonOuter,emit:0,mark:muslin})
   b.mesh(lining,0,0,0,lamp?cottonInside:{...cottonInside,emit:0})
-  for(const s of side){
-    const r=hem*(s===1?taper:1)*.965
-    ring(b,[0,s*height*.5,0],r,.0048,bronze,up,42)
-    ring(b,[0,s*(height*.5-.006),0],r-s*.002,.0024,gold,up,42)
-  }
+  // A single rolled binding captures both edges. Its inner radius is
+  // the exact aperture used for rays, and every segment seats a pleat.
+  for(const [i,s] of side.entries())b.mesh(rolled[i],0,s*height*.5,0,small(bronze),up)
+  const wire:Surface={...bronze,density:0}
   for(let j=0;j<3;j++){
     const t=2*pi*j/3+.27
-    b.rod(0,.101,0,.078*Math.sin(t),.115,.078*Math.cos(t),.0023,small(bronze),6)
+    b.rod(0,.101,0,.078*Math.sin(t),.115,.078*Math.cos(t),.0023,wire,6)
   }
-  // Wire harp and top spider close the load path to the socket.
+  // Wire harp and top spider close the load path to the socket. Include
+  // them as blockers, right up to the glass on each aperture ray.
   for(const s of side)tube(b,[[s*.019,-.084,0],[s*.052,-.058,0],[s*.058,.025,0],
-    [s*.039,.086,0],[s*.007,.102,0]],.0024,small(bronze),9,5)
-  b.cyl(0,.103,0,.009,.017,small(bronze),12)
-  b.cyl(0,.113,0,.005,.009,small(gold),8)
-  b.cyl(0,-.077,0,.023,.06,small(bronze),18)
-  b.cyl(0,-.044,0,.014,.037,small(a.iron),15)
-  b.ball(0,bulbOffset,0,.041,{mat:'led',color:0xffdc9e,emit:lamp?5.7:0},16)
+    [s*.039,.086,0],[s*.007,.102,0]],.0024,wire,9,5)
+  b.cyl(0,.103,0,.009,.017,wire,12)
+  b.cyl(0,.117,0,.006,.011,small(gold),10)
+  b.cyl(0,-.079,0,.023,.06,wire,18)
+  b.cyl(0,-.049,0,.018,.021,{...a.iron,density:0},16)
+  b.mesh(glass,0,bulbOffset,0,{mat:'led',color:0xffdc9e,emit:lamp?4.8:0})
   if(!lamp)return
-  // Two exits reproduce the upward and downward lobes on the wall. The
-  // small exit source is deliberately closer to the wall than the bulb.
+  if(wall){
+    for(const sign of side){
+      const width=2*clearance(hem*(sign>0?taper:1))
+      b.light({...photometry,x:0,y:sign*height*.5,z:0,w:width,d:width,normal:[0,sign,0],
+        power:power*.127,color:0xffd8a3})
+    }
+    b.light({...photometry,id:'shade',x:0,y:0,z:0,w:.18,d:height,normal:[0,0,-1],
+      power:.0185*power,color:0xffd79c})
+    return
+  }
+  // Table lamps retain their broad two-sided exit approximation.
   b.light({x:0,y:.108,z:-.011,w:.144,d:.144,normal:[0,1,0],power:power*.044,color:0xffdbac})
   b.light({x:0,y:-.108,z:0,w:.237,d:.237,power:power*.057,color:0xffd9ab})
 }
+// Pressed outer bead, turned-in shoulder and centre dish. The front of
+// the dish meets the nut, with both mounting screws inside the flat.
+function oval(rows:number[][]){
+  return new T.LatheGeometry(rows.map(([r,z])=>new T.Vector2(r,z)),40).scale(1,1,1.73)
+}
+const escutcheon=oval([[.098,0],[.104,.002],[.106,.007],[.106,.01],[.103,.012],
+  [.101,.012],[.1,.014],[.099,.018],[.096,.022],[.091,.023],[.089,.022],[.087,.02]])
+const dish=oval([[.087,.02],[.085,.02],[.083,.022],[.08,.029],[.077,.033],[.073,.035],
+  [.066,.036],[.055,.036],[0,.036]])
 export function sconce(b:Kit,x:number,y:number,z:number,angle=0,power=1){
   b.group(x,y,z,angle,k=>{
-    const base:Surface={...bronze,color:0x805934,rough:.365,reflectShade:!!power,density:34}
-    const polished:Surface={...base,color:0xc99455,rough:.242,density:46}
-    const arm:Surface={...polished,rough:.254,density:9,shadow:undefined}
-    // Stepped escutcheon is machined on an ellipse. It carries the
-    // threaded loop arm. The anchor screws seat outside the return.
-    skin(k,[0,0,0],[[.205,.363,.102,0],[.217,.373,.108,.006],[.215,.376,.107,.016],
-      [.204,.36,.102,.023],[.177,.342,.088,.027]],base,0,9)
-    skin(k,[0,0,.027],[[.175,.34,.087,0],[.16,.321,.079,.009],[.149,.311,.074,.014]],polished,0,8)
+    const base:Surface={...bronze,color:0x795133,rough:.39,scale:.146,reflectShade:!!power,density:34}
+    const polished:Surface={...base,color:0xb98a51,rough:.29,scale:.119,density:46}
+    const arm:Surface={...polished,rough:.331,scale:.17,density:15}
+    k.mesh(escutcheon,0,0,0,base,out)
+    k.mesh(dish,0,0,0,polished,out)
     for(const s of side){
-      ring(k,[0,s*.138,.042],.007,.0015,base,0,12)
-      screw(k,0,s*.138,.043,.0059,arm)
+      ring(k,[0,s*.099,.0368],.0077,.00145,base,0,14)
+      screw(k,0,s*.099,.036,.0066,arm)
     }
-    tube(k,[[0,-.047,.032],[0,-.031,.083],[0,-.099,.164],[0,-.119,.211],[0,-.101,projection],
-      [0,-.056,projection]],.012,arm,23,12)
-    k.cyl(0,-.046,.055,.027,.034,arm,22,out)
-    for(const z of [.045,.067])ring(k,[0,-.046,z],.026,.0029,arm,0)
-    k.cyl(0,-.046,.074,.019,.009,base,17,out)
-    turned(k,[0,-.115,projection],[[0,0],[.011,.008],[.014,.024],[.009,.044],
-      [.018,.052],[.032,.062],[.038,.077],[.023,.092],[.021,.121]],arm,24)
-    k.group(0,lift,projection,0,q=>canopy(q,power))
-    if(power)k.light({id:'shade',x:0,y:lift,z:projection,w:.18,d:.22,normal:[0,0,-1],
-      power:.0091*power,color:0xffdea8})
+    turned(k,[0,-.041,0],[[.029,.036],[.032,.039],[.031,.042],[.025,.044],
+      [.019,.051],[.018,.056],[.021,.059],[.021,.062],[.016,.063]],base,20,out)
+    k.cyl(0,-.041,.067,.018,.009,arm,6,out)
+    tube(k,[[0,-.041,.067],[0,-.043,.091],[0,-.069,.122],[0,-.131,.179],
+      [0,-.143,.219],[0,-.134,projection]],.011,arm,22,11)
+    turned(k,[0,0,projection],[[0,-.19],[.007,-.188],[.012,-.181],[.012,-.175],
+      [.009,-.169],[.017,-.166],[.018,-.162],[.016,-.158],[.018,-.15],[.018,-.121],
+      [.017,-.116],[.023,-.114],[.024,-.109],[.02,-.106],[.014,-.101],[.013,-.087],
+      [.014,-.077],[.019,-.068],[.038,-.062],[.049,-.05],[.052,-.044],[.051,-.04],
+      [.047,-.038],[.037,-.043],[.021,-.045],[.019,-.034]],arm,24)
+    for(const [h,r] of [[-.15,.018],[-.122,.018],[-.045,.051]])
+      ring(k,[0,h,projection],r,.0018,polished,up,24)
+    k.cyl(0,-.017,projection,.021,.052,{...a.ink,density:0},18)
+    ring(k,[0,-.025,projection],.022,.0021,a.ink,up,18)
+    k.group(0,lift,projection,0,q=>canopy(q,power,true))
   })
 }
 export function tableLamp(k:Kit,x:number,y:number,z:number,power=1){
@@ -136,7 +169,7 @@ export function tableLamp(k:Kit,x:number,y:number,z:number,power=1){
       [.042,.053],[.025,.075],[.015,.086],[.013,.238],[.024,.257],[.016,.286],[0,.297]],bronze,23)
     ring(b,[0,.023,0],.111,.0038,gold)
     b.group(0,.407,0,0,q=>canopy(q,power))
-    b.cyl(0,.373,0,.005,.331,small(bronze),9)
+    b.cyl(0,.294,0,.012,.018,small(bronze),12)
     b.ball(0,.537,0,.012,gold,9)
   })
 }

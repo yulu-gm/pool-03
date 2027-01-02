@@ -1,8 +1,8 @@
 // The order deliberately follows the room visit, not filename order.
 // Marks after / are local station names, not directions for progression.
 export const index=[
- ['L0','desk','startup 开机位置/desk 望向东廊/stamp 登记窗口/plunger 柜铃与印台/ballast 吊顶灯盘/registryDeskIn 填表台下/wide 填表人视角/enter 窗口全景/press 录像交接单/trayback 玻璃背面/cabinet 铜牌柜/book 登记簿/brass 空挂钩/line041 041 分机/keypad 电话键盘/capital 柱顶/socket 电源插座/second 墙钟/registryDesk_move 钻进填表台/registryDesk_shoe 台脚/registryDesk_under 台底编号/registryDesk_pass 藏好别出声'],
- ['L0','hall','east 东向/return 西向/echo 脚步声/trips 顺序断电/out 灯灭/reveal 回光/lunge 近身/snap 扑镜/afterimage 恍惚/returnOfLight 恢复照明/window 北墙的时间窗/eastRail 沿栏向东/endNorth 北墙转角/checkIn 收款窗/pullCord 梯带与回单/slats 半落的百叶/capClose 矮隔断端头/bracket 吊点/plug 终端接线/cooling 散热口/binders 铁柜背板/westTee 打字室外/lensDark 低位灯未亮/lensOpen 低位灯亮起/trailOff 贴墙回望/trail 脚印与门洞/midpoint 灯灭前/midpointOpen 外廊亮起/routeR 入口右侧/sign 打字室吊牌'],
+ ['L0','desk','startup 开机位置/desk 望向东廊/stamp 登记窗口/plunger 柜铃与印台/ballast 吊顶灯盘/registryDeskIn 填表台下/wide 填表人视角/enter 窗口全景/press 录像交接单/trayback 玻璃背面/cabinet 铜牌柜/book 登记簿/brass 空挂钩/line041 041 分机/keypad 电话键盘/capital 柱顶/socket 电源插座/second 墙钟/registryDesk_move 钻进填表台/registryDesk_shoe 台脚/registryDesk_under 台底编号/registryDesk_pass 藏好别出声/panCatch 棱晶罩卡口/tees 矿棉板接缝/supplyVent 送风散流器/spent 熄灭的整盘灯'],
+ ['L0','hall','east 东向/return 西向/echo 脚步声/trips 顺序断电/out 灯灭/reveal 回光/lunge 近身/snap 扑镜/afterimage 恍惚/returnOfLight 恢复照明/window 北墙的时间窗/eastRail 沿栏向东/endNorth 北墙转角/checkIn 收款窗/pullCord 梯带与回单/slats 半落的百叶/capClose 矮隔断端头/bracket 吊点/plug 终端接线/cooling 散热口/binders 铁柜背板/westTee 打字室外/lensDark 低位灯未亮/lensOpen 低位灯亮起/trailOff 贴墙回望/trail 脚印与门洞/midpoint 灯灭前/midpointOpen 外廊亮起/routeR 入口右侧/sign 打字室吊牌/prisms 透光棱晶/aisleGrid 灯盘与横梁'],
  ['L0','typing','typing 东照明支路/tape 访客证与打字机/typer 校对台/ribbon 色带与纸架/machineCover 机罩/carrier14 拔下的电源插头/dispatchShelf 分拣架/switchBack 开关背板/switchbox 东廊配电箱/circuit 合闸前/circuitOn 合闸后/typingDeskIn 校对台下/axle 从门内看收款窗/typingDesk_reverse 从另一侧钻入/typingDesk_rail 铁支撑/typingDesk_repair 台面补漆/typingDesk_anchor 桌底锚栓/typingDesk_near 桌边的脚步'],
  ['L0','tea','tea 储物柜与出口/booth 靠墙卡座/bag 午餐袋/cooler 饮水机/coffee 保温壶/rack15 沥水架/sink 洗涤台/swivel 双槽龙头/payClock 考勤钟'],
  ['L0','gate','gate 检修梯前室/foldC 防火隔断/stackC C 组设备柜/scaleC 三相表头/betweenC 两扇梯门/pilotC 待命/pilotKey 有钥匙时/pilotOn 送电后/downC 下行 C 梯/upD 上行 D 梯/pipeC 管线吊架/trimD 设备梯收口/bellC 火警铃'],
@@ -14,7 +14,7 @@ export const index=[
  ['L0','wait','wait 等候席/payDoor 门口/payments 缴费窗/cashier 窗口近景/ticketBox 票盒'],
  ['L0','stair','rear 上行门厅/crossE 交叉走道/lobbyE 东侧前室/signE 后梯技术牌/foldedE 回到考勤板/pilotE 回线中断/relayE 纸带接通后/tapeE 粘封收据/noticeE 默瑟的转存单/filesE 后勤柜/drawerE 救生员档案/ductE 前室吊顶'],
  ['L0','west','west A 梯方向/entryA 隔断之间/lobbyA 泳池入口/bellA 西梯铃/mountA 铃座与固定件/rightA 下行牌/sillA 门槛/matA 吸水垫/ductA 回风口/fileA 文件柜/chairsA 靠墙等候椅'],
- ['P−1','sun','dawn03 靠窗回望/sunlight 日光带/pool 池畔/bounce03 墙面反照/lip03 池沿/waterline03 露出水面/northRail03 扶梯入口/tile03 墙砖/onDeck 拱下/westBeam 梁端/highGlass 高侧窗/lintel 窗楣/stripes0 深色回转砖/stripes2 水下拼缝/line5 泳道中线/d11 北侧滤网/d15 格栅边框/d24 南侧排水盘'],
+ ['P−1','sun','dawn03 靠窗回望/sunlight 日光带/pool 池畔/bounce03 墙面反照/lip03 池沿/waterline03 露出水面/northRail03 扶梯入口/tile03 墙砖/onDeck 拱下/westBeam 梁端/highGlass 高侧窗/lintel 窗楣/stripes0 深色回转砖/stripes2 水下拼缝/line5 泳道中线/d11 北侧滤网/d15 格栅边框/d24 南侧排水盘/d3turn A 梯下水处/d3high 梯后转角/d3bright 迎光的拱券/d3sun 掠水看厅/d3sun2 窗影下沿/d3slope 池北侧岸线/d3arc 台阶回看/d3glass 水下窗格影'],
  ['P−1','lock','lock 更衣柜/box17 17 号柜/cassette 柜内录带/valve 泄水手轮/tap 回水管/gauge04 表盘/readout 泄水前/readoutAfter 泄水后/opening 通向日光厅'],
  ['P−1','well','well 满水/lantern02 天井采光/drained 泄水后/arch02 拱下闸口/scale02 水位尺/nozzle02 喷口'],
  ['P−1','lane','lane 干池底/south25 南侧走道/sealed25 闸门闭合/open25 闸门开启/through25 穿过闸口/coil25 收线盘/touch25 池端/weir25 回水口'],
@@ -31,7 +31,7 @@ export const index=[
  ['N+1','post','post 收件车/slots 信件分类格/folded 退信人/reserve 预留件'],
  ['N+1','claim','claim 案卷区/claimBay 侧架/claimRows 柜列/claimParcel 纸箱/claimDrive 手摇轮/claimTray 索引盘/claimReturn 柜端/claimTag 档案标签'],
  ['N+1','med','med 医务区入口/ward 病床/clinic 护士站/tray 器械盘/blindShadow 百叶投影'],
- ['N+1','north','training 讲台'],
+ ['N+1','north','training 讲台/classReturn 学员席反看/classSide 西侧封门/secondRow 第二排/aisleSeat 中央过道/repairedBack 胶带补缝/aislePad 练习夹板/chairTrack 座椅滑痕/looseFoot 地毯压痕/backSpring 折弯钢条/leftDesk 文书夹/returnShift 交换机房方向'],
  ['N+1','south','south 南侧平台/end 客房记录/doorF F 梯出口/publicF 望向南梯/openF 梯口/sillF 防滑门槛/nosingF 地垫包边/scuffF 拖痕/headF 门框上沿/roomF 布草交接簿/stationF 手动报警器/cableF 线管/armF 等候椅扶手/loadF 车上布草/tagF 房号牌/brakeF 脚轮制动/turnF 转向楼梯'],
  ['H+2','guest','guest501 501 门口/hallway 客房走廊/toF 回望南梯/supply501 门楣/opal 乳白灯罩/shade501 灯罩正面/silk501 灯罩侧面/lamp501 背盘与灯臂/brass501 锁具/latch501 锁舌/latch 门把手/glazing501 门上五金/ink501 号牌/runner 地毯接头/wallJoint 墙布收缝/dark506 506 门口'],
  ['H+2','party','party 宴会布置/velvet 侧席/plate 桌上器皿/placecard 席卡/chairBack 椅背/podium 主席台/carving 讲台收口'],

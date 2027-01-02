@@ -491,26 +491,86 @@ void main(){
     ${hardFinish}
   }else if(m==LAMP_ID){
     if(trim.y>.88&&(trim.x>.39||office>.5&&abs(trim.x-.264)<.003)&&abs(n.y)>.51){
-      bool halfLit=office>.5&&trim.x<.39;
-      vec2 t=st-.5;
-      float tube=halfLit?t.x*.5:abs(t.x)-.233;
-      float core=exp(-tube*tube*124.);
-      float cap=smoothstep(.438,.505,abs(t.y));
-      float rib=stripe(st.x*(halfLit?62.:124.),.11,fwidth(footprint.x)*(halfLit?62.:124.));
       if(office>.5){
-        float speck=smoothstep(.74,.942,texture2D(tNoise,q*.677).b);
-        float dust=.044*wide+.067*fibre-.226*speck;
-        float spotted=smoothstep(.295,.485,abs(t.y))*(.41+.52*wide+.37*fibre);
-        vec3 tubeEnd=vec3(1.)-vec3(.39,.428,.536)*spotted;
-        if(emission<.01){
-          color*=tubeEnd*(.643+.239*core-.132*cap+dust);
-          // A continuous prismatic panel shares a reflector with the
-          // neighbouring tube. Light falls off into the unpowered half.
-          if(halfLit)glow=color*outputPower*(.083+.752*exp(-3.66*(1.-st.x)))*(1.-.52*cap);
+        // A 528 mm diffuser is always one sheet, including the four
+        // split fittings. Only its right tube is live in that case.
+        bool single=trim.x<.39;
+        vec2 uv=st;
+        vec2 panOffset=(footprint-.5)*trim.xy;
+        vec3 lamp=color;
+        if(single){
+          uv.x=.5*(uv.x+step(.01,emission));
+          panOffset.x+=.264*(step(.01,emission)-.5);
+          // Both faces refer to the one emitter on the surviving side.
+          int fixture=int(lamps.x);
+          lamp=texelFetch(tSources,ivec2(fixture,1),0).rgb;
+          emission=4.3*2.*texelFetch(tSources,ivec2(fixture,0),0).w;
         }
-        else color*=tubeEnd*(1.+dust);
+        vec2 face=(uv-.5)*vec2(.528,1.126);
+        vec2 edge=vec2(.264,.563)-abs(face);
+        float border=min(edge.x,edge.y);
+        float pixel=dot(fwidth(footprint)*trim.xy,vec2(1.));
+        float seat=smoothstep(.001,.009+.31*min(.022,pixel),border);
+        float frame=smoothstep(.012,.047,border);
+        // The diamond pitch stays on the cover while the two tube
+        // images shift behind it. Area-filter the ridges before minifying.
+        vec2 diamond=vec2(face.x+face.y,face.y-face.x)/.0136;
+        float cellSize=pixel/.0136;
+        float crossA=stripe(diamond.x,.071,cellSize);
+        float crossB=stripe(diamond.y,.071,cellSize);
+        float ridge=1.-(1.-crossA)*(1.-crossB);
+        vec2 tooth=fract(diamond)-.5;
+        float facets=1.-smoothstep(.15,.61,cellSize);
+        vec2 flank=smoothstep(vec2(-.052),vec2(.052),tooth)*2.-1.;
+        float side=smoothstep(-.071,.071,abs(tooth.x)-abs(tooth.y));
+        vec2 slopeUV=facets*mix(flank.y*vec2(-1.,1.),vec2(flank.x),side);
+        // Let each of the four facets redirect the tube image, with
+        // the unresolved cone averaging away over the pixel footprint.
+        float x=face.x-.014*V.x+.0107*slopeUV.x;
+        float axis=(single?x:abs(x))-.118;
+        float core=exp(-axis*axis*399.);
+        float scatter=exp(-axis*axis*63.);
+        // Use the same angular profile as the prism distribution in
+        // bake/v7/transport.cpp. Its cosine-weighted mean is one.
+        float mu=V.y*V.y;
+        float prism=.14+2.58*mu*mu;
+        // The narrow image of each tube is visible through the facets at
+        // grazing angles. Broader scattered light follows the fixture lobe.
+        float clearTube=.596*core*(.84+.16*prism);
+        float tube=clearTube+((single?.028:.063)+.205*scatter)*prism;
+        vec3 grain=texture2D(tNoise,q*vec2(.719,1.138)).rgb;
+        float fleck=smoothstep(.684,.882,grain.b+.052*grain.g);
+        // Specks inside the cover accumulate at its clips and end caps.
+        vec2 skew=mat2(.394,-.277,.151,.304)*q;
+        float pocket=smoothstep(.758,.938,texture2D(tNoise,skew).a+.109*(grain.r-.5));
+        float end=smoothstep(.012,.148,edge.y+.012*wide);
+        vec2 pan=floor((p.xz-panOffset)*10.+.5);
+        float age=hash(pan+sign(face)*2.11);
+        float deposit=core*(1.-end)*(.26+.74*age);
+        float dirt=(.218+.234*(1.-frame))*fleck+(.108+.188*(1.-frame)+.059*(1.-end))*pocket;
+        float soil=.068*wide-.83*dirt-.206*ridge+.053-.089*dot(slopeUV,V.xz);
+        vec3 paint=vec3(.977,1.,1.062)-vec3(.079,.134,.232)*(1.-end)-vec3(.294,.344,.396)*deposit;
+        float mask=(.37+.63*end)*(.59+.41*frame);
+        vec3 lens=paint*max(.22,1.+soil)*mask;
+        glow=lamp*outputPower*emission*tube*seat*lens;
+        if(quality<.5){
+          // RGBA8 clips both tubes and the valley between them to 1.
+          // Roll off only this lens's emission before that hard limit.
+          vec3 shoulder=max(vec3(0.),glow-.198);
+          glow-=shoulder*shoulder/(.818+shoulder);
+        }
+        color=mix(vec3(.142,.126,.101),lens*(single?vec3(.64,.536,.393):color)*(.587+.212*core),seat);
+        slope+=(grain.rg-.5)*.041+.037*slopeUV;
+        gloss=.274;rough=.533;
+        emission=0.;
+      }else{
+        vec2 t=st-.5;
+        float tube=abs(t.x)-.233;
+        float core=exp(-tube*tube*124.);
+        float cap=smoothstep(.438,.505,abs(t.y));
+        float rib=stripe(st.x*124.,.11,fwidth(footprint.x)*124.);
+        color*=max(.043,(.139+core*.95)*(1.-.71*cap)*(1.-.17*rib));
       }
-      if(emission>.01||office<.5)color*=max(.043,(.139+core*.95)*(1.-.71*cap)*(1.-.17*rib));
     }
     glow+=color*emission*outputPower;
     if(office>.5&&stain>.0&&circuit>=1&&circuit<=6)glow=mix(glow,glow*vec3(1.64,.05,.025),stain);

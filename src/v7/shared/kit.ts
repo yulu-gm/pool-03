@@ -39,6 +39,9 @@ export type Source = {
   sunPower?:number // normal irradiance in air. Default 3.15. Limit 6.35 on a fixed-sun map.
   // Fixed tank in floor coordinates, independent of the aperture's own frame.
   throughWater?:{l:number;r:number;t:number;b:number;level:number;bottom:number}
+  distribution?:'pleated'|'prism'
+  // Radii and height of the sewn cone, then centre offset and radii of the frosted bulb.
+  pleatSection?:readonly [hem:number,crown:number,height:number,offset:number,radial:number,axial:number]
   circuit?:number; normal?:XYZ; id?:string; sun?:XYZ // optional direction from receiver towards sunlight, limited by this aperture
 }
 export type Motion = {

@@ -325,7 +325,33 @@ function vestibule(b:Kit,x:number){
   }
 }
 
+// The old reinforced-concrete frame runs across the new suspended
+// ceiling. Stop the plaster at the wrapped piers, carry the cut mineral
+// boards on a metal perimeter angle and leave a shallow expansion joint
+// under the escutcheon. All heights include the folded hems.
+export function dropBeams(b:Kit){
+  function crossing(x:number,start:number,end:number,desk:boolean){
+    const z=(start+end)/2,L=end-start,cap=3.118
+    const bottom=desk?2.718:2.688, width=desk?.416:.45
+    const paint={...ink('paint',desk?0xc6bda2:0xc4beaa,.85),density:18,bevel:.004}
+    b.box(x,(bottom+cap)/2,z,width,cap-bottom,L,paint)
+    b.block(x,(bottom+cap)/2,z,width,cap-bottom,L,'ceiling:beam')
+    const a=start===-3.5?.024:desk?.027:0,h=end===5.9?.024:desk?.027:0
+    const run=L-h-a,q=z+(a-h)/2
+    b.box(x,cap+.005,q,width-.012,.01,run,reveal)
+    b.box(x,cap+.018,q,width+.034,.016,run,putty)
+  }
+  for(const side of sides){
+    const x=-12.3+side*4.78
+    crossing(x,-3.5,-1.635,true)
+    crossing(x,-1.165,3.565,true)
+    crossing(x,4.035,5.9,true)
+    crossing(7.5+side*26/6,-3.5,5.9,false)
+  }
+}
+
 export function office(b:Kit){
+  dropBeams(b)
   for(const i of sides)for(const j of sides)column(b,-12.3+i*4.78,1.2+j*2.6)
   bays(b)
   vestibule(b,-24.9); vestibule(b,25.8)

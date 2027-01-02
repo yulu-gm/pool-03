@@ -89,8 +89,8 @@ function limbs(g:Tailor,s:number){
     [.63,.055,.052],[.679,.059,.058],[.717,.047,.052],[.748,.049,.047],
     [.777,.054,.052],[.806,.048,.048],[.831,.038,.041]]
   const upper:Ring[]=[
-    [-.12,.062,.046],[-.047,.086,.093],[.05,.093,.097],[.187,.101,.111],
-    [.277,.101,.111],[.365,.093,.106],[.51,.09,.095],[.61,.084,.096],
+    [-.048,.068,.075],[.02,.088,.093],[.082,.092,.099],[.144,.095,.102],
+    [.192,.096,.105],[.241,.097,.107],[.299,.098,.107],[.366,.096,.106],[.428,.092,.101],[.51,.09,.095],[.61,.084,.096],
     [.658,.087,.093],[.74,.083,.091],[.814,.076,.088],[.9,.078,.081],
     [.953,.075,.079],[1,.076,.083],[1.034,.08,.084],[1.074,.076,.081],[1.12,.073,.078]]
   const lower:Ring[]=[
@@ -114,7 +114,7 @@ function limbs(g:Tailor,s:number){
       if(!arm&&sin(t)*s<-.8)c.multiplyScalar(.74)
       const gather=1-.107*(1-fan)*fold
       return gather*(1-.71*inside)
-    },true,joint?i=>max(0,(i-(bands.length-7))/6):undefined)
+    },joint?'start':'end',joint?i=>max(0,(i-(bands.length-7))/6):undefined)
   }
   tube(coats,arm,true,true)
   tube(arms,arm+1,true,false)
@@ -162,7 +162,7 @@ function shoe(g:Tailor,s:number,bone:number){
   }
   // The floor receives an additional narrow contact only in a vertical
   // mirror. It lifts and fades with the same ankle as the tread.
-  g.put(new T.PlaneGeometry(.272,.498),0x0c0a08,sole,[0,-.081,-.053],[-pi/2,0,0])
+  g.put(new T.PlaneGeometry(.428,.592),0x0c0a08,sole,[0,-.083,-.057],[-pi/2,0,0])
 }
 
 
@@ -186,20 +186,27 @@ export function wardrobe(g:Tailor){
     p.set((r*ripple+tape)*forms(sin(t),fitted),y+rippleY,(d*ripple+tape)*forms(cos(t),fitted)+(z||0))
     return occ
   }
-  loops(rings.length,low?18:29,cotton,jacket,(i,t,p,c)=>{
+  loops(rings.length,low?20:32,cotton,jacket,(i,t,p,c)=>{
     if(i<4||i>=17)c.setHex(facing)
     if(i>20)c.setHex(cord)
     return clothPoint(i,t,p)
   })
   oval([0,1.222,0],[.093,.271,.087],0x2e302b,webbing)
-  loops(20,6,trim,webbing,(i,t,p)=>clothPoint(i,pi-.043*sin(t),p,.003+.002*cos(t)))
+  // Put a vertex on the centre front of every row. At the old odd
+  // segment count the straight zip would disappear into adjacent folds.
+  loops(20,6,trim,webbing,(i,t,p)=>{
+    const occ=clothPoint(i,pi,p)
+    p.x=-.009*sin(t)
+    p.z-=.0025+.003*cos(t)
+    return occ
+  })
   box([0,.793,-.159],[.015,.057,.014],bronze,brass,.003)
   box([.002,.758,-.167],[.011,.056,.006],0x86775a,metal,0,[.15,0,.19])
   // Shoulder strap travels over the actual shape of the chest. The rigid
   // buckle sits on the outer face and the strap disappears into the pouch.
   loops(19,8,0x322f28,webbing,(i,t,p)=>{
     const a=-1.33+2.33*((rings[i][0]+.126)/1.295)
-    return clothPoint(i,pi-a-.111*forms(sin(t),.53),p,.014+.005*forms(cos(t),.52))
+    return clothPoint(i,pi-a+.111*forms(sin(t),.53),p,.014+.005*forms(cos(t),.52))
   })
   if(!low){
     // The keeper is skewed in local space to stay square after the torso
@@ -210,13 +217,29 @@ export function wardrobe(g:Tailor){
     sweep(rim,[0,0,-1],bronze,brass,6)
     sweep([[-.017,.659,-.169,.002],[.014,.595,-.17,.002]],[0,0,-1],bronze,brass,6)
     box([-.106,.603,-.135],[.101,.068,.016],facing,cloth,.005,[.02,.36,.1])
-    box([-.099,.574,-.149],[.012,.021,.009],bronze,metal,.003)
+    box([-.099,.574,-.149],[.012,.021,.009],bronze,metal)
   }
   box([-.206,.028,-.039],[.145,.347,.227],0x454337,cloth,.019)
   box([-.219,.036,-.152],[.126,.289,.057],0x3a3931,webbing,.011)
   box([-.217,.189,-.072],[.154,.073,.215],hide,leather,.013,[-.064,0,.081])
   box([-.221,.098,-.185],[.123,.151,.021],hide,leather,.009)
+  // Folded gusset, edge cord and press-stud keeper on the tape pouch.
   box([-.226,.025,-.196],[.033,.07,.013],bronze,brass)
+  box([-.226,.025,-.204],[.017,.056,.006],trim,leather)
+  oval([-.226,.015,-.207],[.0058,.014,.0028],0xbaa27b,brass,[0,0,0],7)
+  for(const s of sides){
+    const x=-.217+s*.055
+    sweep([[x,.197,-.158,.002],[x,.163,-.19,.002],[x,.134,-.196,.002],
+      [x,.072,-.196,.002],[x,.032,-.194,.002]],[-s,0,0],0x79543b,leather,5)
+    oval([x,.054,-.196],[.003,.007,.002],bronze,brass,[0,0,0],6)
+    box([-.279,.012,-.045+s*.048],[.007,.293,.005],trim,webbing)
+  }
+  if(!low){
+    sweep([[-.281,.149,-.132,.002],[-.283,-.108,-.132,.002],[-.283,-.133,-.121,.002],
+      [-.283,-.133,.039,.002],[-.283,-.111,.056,.002],[-.283,.141,.056,.002]],
+      [-1,0,0],0x77573f,leather,6)
+    box([-.282,.098,-.046],[.007,.108,.111],0x4d382a,leather)
+  }
   for(const s of sides)limbs(g,s)
   portrait(g)
 }

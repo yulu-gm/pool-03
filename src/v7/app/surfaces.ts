@@ -158,7 +158,7 @@ void main(){
   vec3 scattering=mix(vec3(.025,.164,.166),vec3(.0018,.0092,.0142),night);
   if(pool&&night<.5&&floorPoint.x>=${waters.sun.l-.01}){
     coefficient=vec3(${extinction03});
-    scattering=vec3(.012,.144,.191);
+    scattering=vec3(.007,.21,.395);
   }
   if(under<.5){
     vec3 absorb=exp(-coefficient*min(35.,behind));

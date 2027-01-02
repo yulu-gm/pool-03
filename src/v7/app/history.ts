@@ -7,7 +7,7 @@ export const wallFinish=/* glsl */`
     float strip=floor(repeatUV.x);
     float bias=hash(vec2(strip,wall));
     float press=stripe(repeatUV.x,.00254,deriv.x/paperRoll.x)*(1.-smoothstep(.008,.064,deriv.x));
-    vec3 ink=textureGrad(tPaper,repeatUV+vec2(.0,.004*bias),dFdx(q)/paperRoll.xy,dFdy(q)/paperRoll.xy).rgb;
+    vec3 ink=textureGrad(tPaper,repeatUV+vec2(.0,.004*bias)+office*vec2(.0026,-.0018)*wide,dFdx(q)/paperRoll.xy,dFdy(q)/paperRoll.xy).rgb;
     float weave=ink.r;
     if(quality>.5){
       // The cylinder raises the leaves about 0.3 mm. At a butt joint
@@ -56,7 +56,10 @@ export const wallFinish=/* glsl */`
       float gum=exp(-edge*58.)*smoothstep(-.22,.29,wide+scuff);
       float hit=exp(-abs(.268-p.y+.044*wide)*32.);
       float roll=passage*smoothstep(.051,.251,scuff)*hit*(.37+.6*residue);
-      color*=vec3(.982,.998,.965)*(1.+.476*(weave-1.)+.138*wide-.182*gum-.46*roll-.63*rub-.071*toe);
+      float strike=smoothstep(.13,.85,.49+grain(q*.721)+.67*wide);
+      float joint=exp(-abs(3.127-p.y)*25.);
+      color*=vec3(.957,1.034,1.077)*(1.+(.391+.481*strike)*(weave-1.)+.172*wide-.206*gum-.46*roll-.63*rub-.071*toe-.322*joint);
+      color*=1.+.173*grain(q*vec2(.748,.384))+.093*fibre;
     }
     rough+=.09*wide-.18*damp-.05*rub;microBump=.063;
 `
@@ -76,15 +79,21 @@ export const officePile=/* glsl */`
         float swath=mix(passes.x,passes.y,run);
         float brush=smoothstep(-.29,.31,swath+.208*fibre)*2.-1.;
         float mm=max(deriv.x,deriv.y);
-        float tuft=texture2D(tCarpet,mat2(1.265,-.793,1.048,1.397)*at).r;
+        // Keep the two colour picks in the woven broadloom. The red
+        // and blue threads separate at the worn mustard tracer yarn.
+        vec3 yarn=texture2D(tCarpet,at*.842).rgb/vec3(.20814,.18325,.14469);
+        vec4 tuft=texture2D(tNoise,at*vec2(1.65,2.19));
+        float matting=grain(at*vec2(.71,4.03));
         float seed=grain(at*vec2(.066,.043));
         float foot=1.-smoothstep(.009,.086,mm);
         float wearLine=clamp(trail*1.21+.326*wide+.13*seed,.0,1.);
         float dirt=smoothstep(.07,.97,.15+wearLine+.058*seed+fibre*.21);
         float change=mix(V.z,V.x,run)+.199*V.x;
         float rake=brush*change*(.037+.126*wearLine+.132*seed)*(1.-smoothstep(.036,.184,mm));
-        color*=vec3(.925,.934,.89)*(1.+(nap-.474)*.477+.34*wide+.153*seed+.258*fibre);
-        color*=1.+foot*((tuft-.22)*.79+.223*fibre)+rake;
+        color*=vec3(.958,.985,.901)*(1.+(nap-.184)*.403+.247*wide+.136*seed+.244*fibre);
+        color*=max(vec3(.159),.346+.654*yarn);
+        color*=1.+foot*((tuft.r-.5)*.314+.219*fibre+.177*matting)+rake;
+        slope+=foot*(tuft.gb-.5)*.236;
         color*=1.-vec3(.212,.214,.168)*dirt;
         // Two stock widths have been cut out and re-seamed at the cashier
         // and at the far end of the corridor. 4 mm blackened hot tape.
@@ -101,27 +110,76 @@ export const officePile=/* glsl */`
       }
 `
 export const ceilingFinish=/* glsl */`
-    float grainy=paperNoise(q*2.39);
-    float pinholes=texture2D(tNoise,q*.6).g;
-    vec2 grid=(st-.5)*trim.xy/vec2(.6096,1.2192)+.5;
-    if(office>.5&&abs(trim.x-26.4)<.04)grid.x+=.5;
-    vec2 cell=floor(grid);
-    float id=hash(cell+floor(p.y*27.)+.733*floor(trim.xy));
-    float fresh=smoothstep(.871,.943,id);
-    vec2 within=fract(grid)-.5;
-    float joint=max(abs(within.x),abs(within.y));
-    float rim=1.-smoothstep(.0,.072,.5-joint);
-    float age=(id-.53)*.116+fresh*.080;
-    vec2 drip=within-vec2(.54*sign(id-.044),.63*(hash(cell.yx+.02)-.5));
-    float rr=length(drip*vec2(.74,1.09))+.051*wide+.013*fibre;
-    float leak=(1.-smoothstep(.171,.226,rr))*(1.-smoothstep(.046,.063,id));
-    float mark=leak*(.51+.34*smoothstep(.131,.181,rr)+.39*wide);
-    float grit=smoothstep(.765,.93,pinholes);
-    color*=(.927+age+.42*(grainy-.65)+.19*wide+.205*fibre-.34*grit-.081*rim);
-    color*=1.-vec3(.276,.366,.493)*mark;
+    vec2 stock=vec2(.6096,1.2192);
+    vec2 offset=(st-.5)*trim.xy;
+    vec2 grid=offset/stock+.5;
+    bool hall=office>.5&&abs(trim.x-26.4)<.04;
+    if(hall)grid.x+=.5;
+    vec2 cell=floor(grid),within=fract(grid)-.5;
+    if(office>.5&&n.y<-.5){
+      // Per-room tee grid, centred on the actual 24 by 48 inch stock.
+      // Identify each cut by its room and grid address, never the pixel.
+      // Use two pixel-centre interpolants for the room centre. Mixing
+      // a centroid UV with P can change the batch at an MSAA silhouette.
+      vec2 origin=p.xz-(footprint-.5)*trim.xy;
+      vec2 room=floor(origin*10.+.5);
+      float batch=hash(room+cell),lot=hash(room.yx-cell+8.7);
+      float newTile=smoothstep(.908,.984,batch);
+      vec2 margin=(.5-abs(within))*stock;
+      vec2 aa=max(deriv*.58,vec2(.0006));
+      vec2 lip=(1.-smoothstep(vec2(.010)-aa,vec2(.018)+aa,margin))*min(vec2(1.),.018/aa);
+      float edge=min(margin.x,margin.y);
+      float contact=max(lip.x,lip.y);
+      // Mineral fissures and shallow pinholes. The darker islands in the
+      // binder are coarser. Keep the lookups continuous across tile cuts.
+      vec3 pit=texture2D(tNoise,q*vec2(.632,1.135)).rgb;
+      vec3 island=texture2D(tNoise,q*vec2(.147,.263)).rgb;
+      vec2 board=q*.354+vec2(lot,batch);
+      float binder=textureGrad(tWall,board,dFdx(q)*.354,dFdy(q)*.354).g;
+      float pulp=clamp((.638-binder)*4.1,-.22,.83);
+      float flake=smoothstep(.593,.754,.49*island.r+.36*island.b+.15*pit.g+.21*pulp);
+      float pore=smoothstep(.69,.886,.64*pit.r+.31*pit.b+.082*island.r+.092*fibre);
+      float bow=smoothstep(.72,1.,lot)*batch+.13;
+      float grit=flake*(.088+.187*lot)+.521*pore;
+      // Concentrate deposits at the 3 supply registers in the hall and
+      // the 4-way registers at the other occupied work stations.
+      vec2 vent=offset-vec2(1.2192,-1.5242);
+      if(hall)vent=vec2(mod(offset.x+3.3528,8.5344)-4.2672,offset.y+1.5242);
+      if(abs(trim.x-15.)<.01)vent=offset-vec2(3.048,2.1334);
+      if(origin.y< -4.)vent=vec2(5.);
+      vec2 skirt=abs(vent)-.29;
+      float trail=length(max(skirt,vec2(0.)));
+      float stainArc=trail+.034*island.r+.077*wide+.056*pulp;
+      float ring=exp(-abs(.139-stainArc)*58.);
+      float sweat=smoothstep(.28,.52,wide+island.g*.391)*(.29*ring+.174*(1.-smoothstep(.081,.143,stainArc)));
+      float soot=exp(-trail*5.2)*(.301+.47*wide+.18*island.g)+sweat;
+      float age=(lot-.5)*.113+.111*newTile;
+      float dust=exp(-edge*33.)*(.093+.149*batch+.25*wide);
+      float film=dust+soot+(.41-.29*newTile)*pulp;
+      color*=vec3(.906,1.009,1.092+.131*newTile+.046*batch);
+      color*=max(.32,.987+age+.20*wide+.17*fibre-grit-.434*contact);
+      color*=max(vec3(.36),1.-vec3(.89,.998,1.178)*film);
+      slope+=within*bow*.147+(pit.gb-.5)*.14;
+      microBump=.084;
+    }else{
+      float grainy=paperNoise(q*2.39);
+      float pinholes=texture2D(tNoise,q*.6).g;
+      float id=hash(cell+floor(p.y*27.)+.733*floor(trim.xy));
+      float fresh=smoothstep(.871,.943,id);
+      float joint=max(abs(within.x),abs(within.y));
+      float rim=1.-smoothstep(.0,.072,.5-joint);
+      float age=(id-.53)*.116+fresh*.080;
+      vec2 drip=within-vec2(.54*sign(id-.044),.63*(hash(cell.yx+.02)-.5));
+      float rr=length(drip*vec2(.74,1.09))+.051*wide+.013*fibre;
+      float leak=(1.-smoothstep(.171,.226,rr))*(1.-smoothstep(.046,.063,id));
+      float mark=leak*(.51+.34*smoothstep(.131,.181,rr)+.39*wide);
+      float grit=smoothstep(.765,.93,pinholes);
+      color*=(.927+age+.42*(grainy-.65)+.19*wide+.205*fibre-.34*grit-.081*rim);
+      color*=1.-vec3(.276,.366,.493)*mark;
+      microBump=.102;
+    }
     vec2 cove=(1.-smoothstep(vec2(.0),vec2(.042),.5-abs(within)))*sign(within);
     cutSlope=-cove*.031*quality;
-    microBump=.102;
 `
 export const timberFinish=/* glsl */`
     vec2 grainUV=trim.w>0.?st*trim.xy:q;

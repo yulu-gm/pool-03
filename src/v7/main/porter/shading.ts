@@ -114,7 +114,7 @@ void main(){
   float speck=grain(uv*440.);
   // Across-comb phase follows the physical strands. Resolve the sparser
   // clumps first, then fade the fine splits as they leave the pixel grid.
-  float phase=coat.x*8.+.17*sin(q.y*26.)+.058*wick;
+  float phase=(coat.x-2.)*11.+.119*sin(q.y*26.)+.037*wick;
   float fibreFootprint=fwidth(phase);
   vec3 axis=normalize(thread);
   float twillFade=1.-smoothstep(.00072,.00195,fabricPx);
@@ -141,26 +141,33 @@ void main(){
     // The keratin sits flush with a darkened cuticle around the edge.
     float mm=clamp((coat.x-.62)*(130./.38),0.,130.);
     float back=clamp((coat.z-.91)/.34,-1.,1.);
-    float bed=abs((mm-13.8+1.24*(pad-.5))*.090);
-    float arc=(1.-back)*3.72;
-    float nailEdge=arc*arc+bed*bed*bed;
-    float nail=1.-smoothstep(.74,1.23,nailEdge);
-    float fold=abs(min(abs(mm-44.),abs(mm-91.))+.65*(pad-.5));
-    float wrinkle=1.-smoothstep(.16,1.23,min(fold,abs(fold-3.47)));
+    float bed=abs((mm-13.8+.95*(pad-.5))*.1);
+    float arc=(1.-back)*(3.84+.81*smoothstep(11.,24.,mm));
+    float nailEdge=arc*arc+bed*bed*(mm<13.8?bed*bed:1.);
+    float nail=1.-smoothstep(.73,1.32,nailEdge);
+    float fold=abs(min(abs(mm-44.+2.37*back),abs(mm-91.+3.78*back))+.89*(pad-.5));
+    float wrinkle=1.-smoothstep(.16,1.23,min(fold,abs(fold-3.54-.87*back)));
     float knuckle=1.-smoothstep(3.4,9.,fold);
-    pigment*=1.-fade*.27*wrinkle+.09*knuckle;
-    pigment*=1.-.32*fade*(1.-smoothstep(.08,.35,abs(nailEdge-1.21)));
-    vec3 ivory=vec3(.038,.033,.026)*(1.-.23*smoothstep(11.,21.,mm)+.27*(1.-smoothstep(5.,7.,mm)));
+    // Paired creases fade out on the sides of the joint. Let some colour
+    // from the pad show through the plate, except at its worn free edge.
+    pigment*=1.-fade*mix(.25,.094,.5+.5*back)*wrinkle*abs(back)+.089*knuckle;
+    float cuticle=(1.-smoothstep(.04,.5,abs(nailEdge-1.25)))*fade;
+    pigment*=1.-cuticle*(.053+.157*smoothstep(7.,21.,mm));
+    float tip=1.-smoothstep(5.6,7.2,mm+1.15*(pad-.5));
     float stria=grain(vec2(q.z*816.+2.*back,q.y*63.)+.24*pad);
-    float moon=1.-smoothstep(.024,.18,abs(1.-back)+.018*abs(mm-20.));
-    ivory*=.91+.22*wick*fade+.14*moon+.18*(stria-.5)*fade;
+    float moon=1.-smoothstep(.024,.19,abs(1.-back)+.022*abs(mm-20.));
+    vec3 ivory=mix(pigment,vec3(.049,.041,.031),.365+.34*tip+.18*moon);
+    ivory*=.95+.1*wick*fade+.16*(stria-.5)*fade;
     pigment=mix(pigment,ivory,nail);
-    film=.043+.044*nail;gloss=.26+.29*nail;
+    film=.043+.041*nail;gloss=.26+.31*nail;
   }else if(locks){
-    float fibre=sin(6.283*phase);
-    silk=1.+fibre*.49*(1.-smoothstep(.25,.84,fibreFootprint));
+    // Swollen bundles separate into thinner, glossy filaments. Vary the
+    // spacing transverse to the grain while the fine thread is resolved.
+    float split=grain(vec2(phase*1.93+.48*wash,q.y*5.7));
+    float fibre=sin(6.283*(phase+.24*split));
+    silk=1.+(fibre*.35+1.04*(split-.5))*(1.-smoothstep(.24,.7,fibreFootprint));
     pigment=vec3(.0063,.0056,.0047)*silk;
-    film=.089;gloss=.42;
+    film=.078;gloss=.42;
   }else if(kind==3){
     float welt=smoothstep(.029,.033,q.y)*(1.-smoothstep(.036,.039,q.y));
     float vamp=smoothstep(.037,.052,q.y);
@@ -205,6 +212,13 @@ void main(){
     float fibre=.52*sin(6.283*twist)+.48*sin(6.283*q.y*336.);
     float yarn=twillFade*fade*fibre;
     pigment*=1.+.16*yarn;
+    // A folded allowance on the outer panel, topstitched 4 mm in.
+    float route=(coat.x-.2)/1.5;
+    float arm=smoothstep(.968,.992,q.y)*(1.-smoothstep(2.05,2.108,q.y))*fade;
+    float line=1.-smoothstep(.0003,.0025,abs(route));
+    float threadEdge=1.-smoothstep(.00014,.0013,abs(route-.004));
+    float dash=.74+.26*sin(6.283*(q.y*229.+.031*wick));
+    pigment*=1.+arm*(.67*dash*threadEdge-.47*line);
     float shoulder=smoothstep(.174,.231,abs(q.x))*smoothstep(1.96,2.126,q.y);
     film*=(.79+.26*wash+.18*yarn)*(1.-.39*shoulder);
   }

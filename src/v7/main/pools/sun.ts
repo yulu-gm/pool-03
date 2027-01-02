@@ -32,16 +32,16 @@ function weep(b:Kit,x:number,h:number,key:number){
 function south(b:Kit){
   // One bay is solid for the ring. All sky rays pass the actual glazing.
   const x0=17.77,x1=34.15,w=x1-x0,n=3,m=.38,span=(w-(n-1)*m)/n
-  const sill=1.05,head=4.02
+  const panes=3,sill=1.05,head=4.02
   for(const [l,r] of [[14.52,x0],[x1,37.4]])solid(b,(r+l)/2,2.15,17.28,r-l,4.3,.3,tile,'sun-return')
   solid(b,25.96,sill/2,17.28,w,sill,.3,tile,'sun-sill')
   solid(b,25.96,(4.3+head)/2,17.28,w,4.3-head,.3,tile,'sun-head')
   for(let i=0;i<n;i++){
     const u=x0+i*(span+m)
     if(i)solid(b,u-m/2,(head+sill)/2,17.28,m,head-sill,.3,tile,'sun-pier')
-    windowBay(b,u+span/2,(head+sill)/2,17.28,span,head-sill,pi,4,'03 / '+i,5.34,true,waters.sun)
+    windowBay(b,u+span/2,(head+sill)/2,17.28,span,head-sill,pi,panes,'03 / '+i,4.19,true,waters.sun)
   }
-  const drain=span/8+(span/4-.064)*.342
+  const drain=(span/panes-.064)*.342
   weep(b,x0+span/2-drain,.291,0)
   weep(b,25.96+drain,.535,1)
   lifering(b,35.44,1.44,17.129,pi)

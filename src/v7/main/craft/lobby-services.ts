@@ -63,16 +63,11 @@ function sprinkler(b:Kit,x:number,z:number){
   b.cyl(x,3.078,z,.006,.003,arm,7)
 }
 
-// Pick up the omitted cross-runners and latches on the exact office
+// Fit the latches and the duct covers on the exact office
 // grid without changing the area, ballast or position of any lamp.
 export function lobbyCeiling(b:Kit,west:boolean){
   const bay=.6096,axis=west?-24.9:0,z=west?1.2:10.8,span=west?6:5
   b.group(axis,0,z,0,k=>{
-    const h=4.8-.17,w=west?6:5.7
-    for(let i=-11;i<=10;i++){
-      const x=(i+.5)*bay
-      if(i%2&&Math.abs(x)<w-.222)k.box(x,3.14685,0,.022,.0063,h*2-.014,duct)
-    }
     for(const t of [-span,0,span])for(const row of [-2,0,2]){
       if(t&&row===0)continue
       for(const s of side){

@@ -197,7 +197,9 @@ export function pattern(){
   // A single neck and head. The front rows turn under the jaw while
   // the back rises into the occiput. Keep the chin on the head bone and
   // taper the paired tendons into the chest below the collar.
-  const head:Bind=y=>[1,2,Math.max(smooth((y-2.246)/.18),smooth((-p.z-.137)/.124))]
+  // Carry the turn along the sternomastoid and then under the jaw.
+  // A height-only blend reverses along the underside of the chin.
+  const head:Bind=y=>[1,2,smooth(((y-2.211)+.75*Math.max(0,-p.z-.112))/.233)]
   const throat=surface.length
   const nape=[
     [2.166,.036],[2.215,.027],[2.25,.009],[2.285,-.009],
@@ -207,10 +209,10 @@ export function pattern(){
   ]
   const skull:Ring[]=[
     [-.012,2.167,-.051,.109,.087],[-.011,2.216,-.062,.092,.09],
-    [-.01,2.245,-.075,.081,.089],[-.009,2.263,-.091,.077,.103],
-    [-.008,2.255,-.109,.076,.109],[-.007,2.246,-.121,.076,.124],
-    [-.006,2.256,-.139,.076,.139],[-.004,2.277,-.145,.076,.145],
-    [0,2.306,-.148,.079,.148],[.008,2.355,-.158,.084,.148],
+    [-.01,2.247,-.074,.079,.088],[-.009,2.286,-.088,.073,.091],
+    [-.008,2.302,-.111,.07,.101],[-.007,2.296,-.124,.067,.113],
+    [-.006,2.296,-.141,.069,.13],[-.004,2.308,-.151,.075,.141],
+    [0,2.328,-.154,.083,.145],[.008,2.354,-.159,.091,.146],
     [.009,2.386,-.164,.09,.141],[.008,2.419,-.167,.096,.136],
     [.007,2.447,-.165,.102,.133],[.004,2.473,-.164,.108,.129],
     [.002,2.498,-.158,.109,.133],[.001,2.518,-.155,.109,.138],
@@ -226,28 +228,69 @@ export function pattern(){
       v.y+=(rear-v.y)*(1-front)
       v.z+=smooth((1+f)*.5)*(back-skull[i][2]-skull[i][4])
       v.x+=.011*jaw*front
-      const across=exp(-sq((v.y-2.327)/.074))
-      const muscle=exp(-sq((f-.13-4.9*(v.y-2.335))/.28))
-      const cord=across*(.005*muscle-.002*exp(-sq((f-.55)/.16)))
-      v.x+=cord*cos(a);v.z+=cord*f
+      // Jaw angle behind the chin, then a hollow on either side of the
+      // neck cord descending from that angle to the front of the collar.
+      const angle=exp(-sq((i-8.45)/1.31)-sq((f+.34)/.55))
+      const line=f+.365-3.68*(v.y-2.30)
+      const muscle=.0085*exp(-sq(line/.201))-.0055*exp(-sq((line+.37)/.245))
+      const cord=muscle*exp(-sq((i-4.43)/3.2))
+      v.x+=(cord+.0077*angle)*cos(a)
+      v.y+=.007*angle
+      v.z+=cord*f-.0091*exp(-sq((i-2.82)/.94)-sq(cos(a)/.211))*front
     }
     const x=v.x,y=v.y,k=Math.max(0,-sin(a))
     const sockets=exp(-sq((abs(x)-.05)/.039)-sq((y-2.489-.106*x)/.031))
     const ridge=exp(-sq((x-.008)/.020)-sq((y-2.44)/.069))
     const cheek=exp(-sq((abs(x)-.079)/.036)-sq((y-2.442)/.039))
-    v.z+=k*k*(.026*sockets-.017*ridge-.014*cheek)
+    const hollow=exp(-sq((abs(x)-.061)/.038)-sq((y-2.384-.097*x)/.034))
+    v.z+=k*k*(.026*sockets-.017*ridge-.014*cheek+.011*hollow)
     v.z+=(.0026*sin(5*a+3.5*y)+.0019*cos(11*a+y*9))*(1-smooth((y-2.653)/.054))
     v.y+=.04*x
+    // Keep the scalp under its cover. The asymmetry of the cranium and
+    // the swept-back hairline previously let the forehead puncture the
+    // wet layer, cutting flat-ended gaps across the front highlights.
+    const crown=.062*smooth((y-2.479)/.057)
+    v.x-=crown*(v.x+.012)
+    v.z-=crown*(v.z+.122)
   })
-  for(let i=throat;i<surface.length;i+=3)surface[i+1]=.57+.43*smooth((xyz[i+1]-2.254)/.145)
+  // A short contact falloff follows the standing collar, not a horizontal
+  // band on the skin. The chin projects past the cloth and shades its root.
+  for(let i=throat;i<surface.length;i+=3){
+    const x=xyz[i]+.016,y=xyz[i+1],z=xyz[i+2]+.084
+    const a=Math.atan2(z*.119,x*.103)
+    const rise=y-(2.29+.038*sin(a)+.013*sin(2*a+.8))
+    const opening=smooth((rise+.016)/.069)
+    const collar=1-.54*(1-opening)*(1-smooth((Math.hypot(x,z)-.13)/.059))
+    const jaw=.73+.27*smooth((y-2.276)/.105)
+    const brow=1-.68*smooth((y-2.414-.008*cos(4*a))/.085)
+    surface[i+1]=collar*jaw*brow
+  }
   // Wet hair follows the scalp until the brow. Vary the parting and the
   // lengths at the temples. Ends hang under gravity as the head tilts.
-  sweep([[-.001,2.508,-.151,.113,.136],[-.007,2.545,-.143,.117,.154],
+  const cap:Ring[]=[[-.001,2.496,-.152,.116,.147],[-.007,2.542,-.143,.12,.159],
     [-.007,2.584,-.133,.124,.161],[-.008,2.605,-.128,.128,.164],
     [-.011,2.633,-.123,.126,.155],[-.013,2.655,-.123,.118,.145],
     [-.014,2.685,-.114,.094,.116],[-.02,2.704,-.106,.062,.077],
-    [-.018,2.719,-.104,.022,.034],[-.018,2.72,-.104,.007,.009]],
-    rigid(2),hair,36,(v,a)=>{v.y+=.004*sin(5*a)+.002*sin(13*a)},0,0)
+    [-.018,2.719,-.104,.022,.034],[-.018,2.72,-.104,.007,.009]]
+  const hairStart=surface.length
+  sweep(cap,rigid(2),hair,36,(v,a,j)=>{
+    const span=1-smooth((j-4)/5)
+    const corrugation=(.0011*sin(a*8+j*.7)+.0017*cos(a*13+j*.26))*span*smooth(j/2)
+    v.x+=cos(a)*corrugation;v.z+=sin(a)*corrugation
+    v.y+=span*(.003*sin(5*a)+.0018*sin(13*a))+.013*cos(4*a+j)*Math.max(0,1-j*.63)
+  })
+  // The shorter, plastered-down layer runs across the crown underneath
+  // the locks. Follow its dome while the lengthwise fibres fan downwards.
+  for(let j=0;j<cap.length;j++){
+    const lo=cap[Math.max(0,j-1)],hi=cap[Math.min(cap.length-1,j+1)]
+    const pitch=1/(hi[1]-lo[1])
+    for(let k=0;k<36;k++){
+      const m=hairStart+3*(36*j+k),a=k*PI/18
+      surface[m]+=(k%2?1:-1)*(.24-.012*j)+.034*sin(6*a+.7*j)
+      surface[m+1]=(hi[3]-lo[3])*pitch*cos(a)+.33*sin(a)
+      surface[m+2]=(hi[4]-lo[4])*pitch*sin(a)-.26*cos(a)
+    }
+  }
   // At the back, end the wet bob above the standing collar. Long pieces
   // are combed forward past the jaw before they fall. This keeps the free
   // ends out of the collar and shirt on the crouch and the last two steps.
@@ -261,14 +304,14 @@ export function pattern(){
     const drop=short?2.478-.107*random()-.104*(i%3===1?1:0):1.98+.307*random()+.077*f
     const tip=back?2.413+.054*random():wisp&&f<-.92?2.261+random()*.246:drop
     const sway=.024*random()-.012
-    const radius=wisp?.00052+.00081*random():short?.0027+.0048*random():.0035+.008*random()
+    const radius=wisp?.00041+.00078*random():short?.0025+.0037*random():.0028+.0066*random()
     const phase=random()*2*PI,pull=(random()-.5)*.142
     const comb=(y:number)=>{
       const c=smooth((y-2.52)/.183)
       return a+.065+(.08+.128*c)*sin(a*6+y*6.8)+sway+.044*sin(y*16+phase)+c*(pull-.23)
     }
     const rings:Ring[]=[]
-    const rows=back?3:wisp?7:8
+    const rows=back?3:wisp?6:short?6:9
     for(let row=0;row<rows;row++){
       const u=row/rows,y=tip+(2.54-tip)*u
       const k=comb(y)+smooth((2.55-y)/.217)*(.055+pull*.65)
@@ -281,45 +324,95 @@ export function pattern(){
         z+=jaw*(Math.min(z-.019,jawLine)-z)
         z-=.013*smooth((-f-.49)/.38)
       }
-      const r=radius*(.08+.95*smooth(u*1.84))
+      const r=radius*(.052+.934*smooth(u*(1.84+.32*sin(phase)))+.062*u*sin(31*y+phase))
       rings.push([x,y,z,r,r])
     }
-    for(const [y,w,d,zz,r] of [[2.54,.124,.16,-.145,1.03],[2.582,.131,.167,-.136,1],
-      [2.617,.133,.164,-.129,.96],[2.655,.119,.147,-.12,.83],
-      [2.686,.096,.118,-.114,.54],[2.705,.059,.075,-.106,.34],[2.712,.021,.023,-.104,.15]]){
-      const k=comb(y),scatter=1-smooth((y-2.54)/.146)
+    // Follow the measured underlayer up to the crown. The finer pieces
+    // escape at the temples, the heavier locks flatten into a wet part.
+    for(const n of [1,2,4,5,6,7,8]){
+      const [x,y,z,w,d]=cap[n]
+      const k=comb(y),scatter=1-smooth((y-2.54)/.125)
       const fringe=!back?smooth((-f-.49)/.38):0
-      rings.push([-.009+w*cos(k)+scatter*.0071*sin(y*11+phase),y,
-        zz+d*sin(k)+scatter*(sway*sin(14*y)-fringe*.012),radius*r,radius*r])
-      if(wisp&&y>=2.582&&i%5!==0){
-        // A loose filament dives back into the scalp at its root.
+      const drift=.0024+.0016*sin(11*a+12*y+phase)+.0015*sin(8*a-26*y)
+      const swell=(1+.095*sin(37*y+phase))*(1-.72*smooth((n-4)/4))
+      const dx=scatter*.0064*sin(y*11+phase)
+      const dz=scatter*(sway*sin(14*y)-fringe*.011)
+      const end=wisp&&n>=2&&i%5!==0||back&&n>=7||n===8
+      const level=end?y-.007:y+.00071*sin(phase+n*.67)
+      const r=radius*swell
+      rings.push([x+(w+drift)*cos(k)+dx,level,z+(d+drift)*sin(k)+dz,r,r])
+      if(end){
         const root=rings.at(-1)!
-        root[0]=-.007+.77*(root[0]+.007)
-        root[2]=-.133+.72*(root[2]+.133)
+        const taper=n===2?.77:.61
+        root[0]=x+taper*(root[0]-x)
+        root[2]=z+taper*(root[2]-z)
         break
       }
     }
-    const segments=wisp?3:back?4:5
-    const offset=surface.length
-    sweep(rings,tress,hair,segments,(v,t,j)=>{
-      const [x,y,z,r]=rings[j],k=comb(y)
-      const along=r*sin(t)*(1.31+.23*sin(a*8+y*19))
-      const across=r*cos(t)*(wisp?.81:.486)
-      v.x=x+across*cos(k)-along*sin(k)
-      v.z=z+across*sin(k)+along*cos(k)
-    })
-    // The cross-lock coordinate and two slopes fit the existing finish
-    // attribute. Interpolate the tangents from either side of a ring;
-    // per-triangle screen derivatives would leave bands across the crown.
-    for(let j=0;j<rings.length;j++){
-      const lo=rings[Math.max(0,j-1)],hi=rings[Math.min(j+1,rings.length-1)]
-      const pitch=1/(hi[1]-lo[1])
-      for(let k=0;k<segments;k++){
-        const m=offset+3*(j*segments+k)
-        surface[m]+=.35*sin(2*PI*k/segments)
-        surface[m+1]=(hi[0]-lo[0])*pitch
-        surface[m+2]=(hi[2]-lo[2])*pitch
+    // Sway can send the medial pieces under the forehead just before the
+    // part. Comb them against the covering instead of through it.
+    if(!back)for(let j=0;j<rings.length-1;j++){
+      const ring=rings[j],[x,y,z]=ring
+      if(y<2.43||y>2.585)continue
+      const u=Math.max(0,Math.min(1,(y-2.496)/.046))
+      const cx=-.001-u*.006,cz=-.152+u*.009
+      const length=Math.hypot((x-cx)/(.118+.005*u),(z-cz)/(.151+.011*u))
+      const lift=Math.max(0,1/length-1)*smooth((y-2.43)/.061)
+      ring[0]+=(x-cx)*lift;ring[2]+=(z-cz)*lift
+    }
+    function lock(rings:Ring[],segments:number,width:number){
+      const offset=surface.length
+      sweep(rings,tress,hair,segments,(v,t,j)=>{
+        const [x,y,z,r]=rings[j],k=comb(y)
+        const along=r*sin(t)*(1.29+.32*sin(a*8+y*19+phase))
+        const across=r*cos(t)*(segments===3?.81:.457)
+        v.x=x+across*cos(k)-along*sin(k)
+        v.z=z+across*sin(k)+along*cos(k)
+      })
+      // The cross-lock coordinate and two slopes fit the existing finish
+      // attribute. Interpolate the tangents from either side of a ring;
+      // per-triangle screen derivatives would leave bands across the crown.
+      for(let j=0;j<rings.length;j++){
+        const lo=rings[Math.max(0,j-1)],hi=rings[Math.min(j+1,rings.length-1)]
+        const pitch=1/(hi[1]-lo[1])
+        for(let k=0;k<segments;k++){
+          const m=offset+3*(j*segments+k)
+          surface[m]+=(.072+width*29)*sin(2*PI*k/segments)+.045*sin(a*31+phase)
+          surface[m+1]=(hi[0]-lo[0])*pitch
+          surface[m+2]=(hi[2]-lo[2])*pitch
+        }
       }
+    }
+    lock(rings,wisp||back&&i%2?3:back||short&&i%3===0?4:5,radius)
+    // A fine, detached tip follows the parent lock at the parting, then
+    // peels away towards the cheek. It retains its own root in the cap.
+    if(!wisp&&f<-.568&&i%3!==1){
+      const split:Ring[]=[]
+      const width=.00118+.00062*sin(phase)
+      for(const n of [rows-3,rows-2,rows-1,rows,rows+1,rows+2,rows+3,rows+4,rows+5]){
+        const [x,y,z]=rings[n],u=(n-rows+3)/8
+        const k=comb(y)
+        const drift=(.002+.0043*sin(2.3*u+phase))*(1-u)-.034*smooth((u-.9)/.10)
+        const lift=.008*sin(4*u+phase+.7)+.003*sin(29*a)
+        const r=width*(.05+.95*smooth(4.1*u))
+        const drop=.056*(1-u)**3*(.74+.54*sin(phase))
+        split.push([x+drift*cos(k)+lift*sin(k),y-drop,z+drift*sin(k)-lift*cos(k),r,r])
+      }
+      lock(split,3,width)
+    }
+    // The soaked side part curls across the temple. These two heavier
+    // strands break up the exposed hairline beneath the falling pieces.
+    if(i===62||i===63){
+      const side=i===62?-1:1
+      const pieces:Ring[]=[]
+      for(const [x,y,z,r] of [[.095,2.332,-.329,.00026],[.089,2.391,-.323,.0015],
+        [.089,2.446,-.304,.00296],[.095,2.49,-.28,.0034],[.096,2.536,-.261,.00375],
+        [.091,2.579,-.253,.0033],[.077,2.62,-.251,.0029],[.062,2.648,-.227,.00185],
+        [.036,2.677,-.19,.00036]]){
+        const wave=sin(26*y+phase)
+        pieces.push([x+side*.007+.003*wave,y+side*.03*smooth((2.52-y)/.18),z+.0045*wave,r,r])
+      }
+      lock(pieces,4,.00375)
     }
   }
   for(const s of [-1,1]){
@@ -331,9 +424,11 @@ export function pattern(){
     // A single 50:50 blend of the arm bones collapses the sleeve at full
     // flexion. Carry the tailor's elbow dart on the half-angle frame.
     const dart=s<0?leftDart:rightDart
-    const lower=blend(base+4,dart,elbow-.231,elbow-.004)
-    const upper=blend(dart,base+3,elbow+.004,elbow+.197)
-    const sleeve:Bind=y=>y<elbow?lower(y):upper(y)
+    const sleeve:Bind=y=>{
+      const t=Math.min(1,abs(y-elbow)/.218)
+      const w=t+t*(1-t)*(t**5-(1-t)**5)
+      return y<elbow?[base+4,dart,1-w]:[dart,base+3,w]
+    }
     const cap=blend(base+3,1,shoulder-.075,shoulder+.272)
     const arm:Bind=y=>y>1.84?cap(y):sleeve(y)
     const hand=blend(base+5,base+4,wrist-.056,wrist+.055)
@@ -389,11 +484,12 @@ export function pattern(){
       [ax,1.014,0,.062,.067],[ax,1.034,.001,.053,.056],
       [ax,1.061,.002,.056,.062],[ax,1.108,-.004,.053,.059],[ax,1.178,-.003,.058,.066],
       [ax,1.245,-.004,.063,.071],[ax,1.294,-.005,.067,.074],[ax,1.333,-.005,.069,.076],
-      [ax,1.367,-.004,.073,.077],[ax,1.383,-.004,.073,.079],
-      [ax,1.399,-.005,.073,.081],[ax,1.423,-.002,.074,.079],[ax,1.447,.002,.076,.082],
-      [ax,1.466,.007,.074,.079],[ax,1.486,.011,.075,.081],[ax,1.509,.009,.073,.08],
-      [ax,1.527,.006,.071,.077],[ax,1.546,-.001,.073,.08],[ax,1.567,-.002,.069,.076],
-      [ax,1.587,0,.068,.074],[ax,1.623,-.006,.065,.069],[ax,1.771,0,.067,.081],[ax,1.899,.002,.078,.084],
+      [ax,1.359,-.004,.071,.078],[ax,1.378,-.003,.072,.079],
+      [ax,1.397,-.002,.073,.08],[ax,1.416,0,.073,.08],[ax,1.44,.001,.074,.081],
+      [ax,1.464,.002,.075,.081],[ax,1.486,.003,.076,.082],[ax,1.509,.002,.075,.081],
+      [ax,1.531,.001,.073,.08],[ax,1.553,-.001,.071,.079],[ax,1.575,-.002,.069,.077],
+      [ax,1.598,-.003,.068,.075],[ax,1.629,-.004,.066,.073],
+      [ax,1.682,-.003,.065,.072],[ax,1.771,0,.067,.081],[ax,1.899,.002,.078,.084],
       [ax,2.014,0,.086,.097],[ax,2.08,-.008,.095,.111],
       [ax-.009*s,2.129,-.019,.098,.115],[ax-.025*s,2.168,-.021,.087,.108],
       [ax-.046*s,2.195,-.025,.069,.092],[ax-.069*s,2.211,-.031,.039,.052]
@@ -404,15 +500,22 @@ export function pattern(){
         v.y+=.0016*sin(2*a-.75)*smooth(j/3)
         return
       }
-      const fold=exp(-sq((v.y-elbow)/.148))
       const y=v.y,u=v.x,w=v.z
-      const amount=.17+.59*smooth((y-.97)/.08)*(1-smooth((y-2.04)/.144))*(1-.51*fold)
+      const fold=1-smooth((abs(y-elbow)-.124)/.108)
+      const amount=(.17+.59*smooth((y-.97)/.08)*(1-smooth((y-2.04)/.144)))*(1-.985*fold)
       ripple(v,a)
       v.x=u+(v.x-u)*amount;v.y=y+(v.y-y)*amount*(1-smooth((y-2.09)/.084));v.z=w+(v.z-w)*amount
-      v.y+=.0045*fold*sin(a*2+1.43)
-      const stitch=.0027*exp(-sq((s*cos(a)-1)/.054))*(1-.75*fold)
-      v.x+=cos(a)*stitch;v.z+=sin(a)*stitch
+      const stitch=.0026*exp(-sq((s*cos(a)*.866+.5*sin(a))/.174))*(1-.64*fold)
+      const pleat=.0019*sin(3*a+11*y)+.0036*sin(59*y+3.4*sin(a))*(.55+.45*cos(a*s-1.31))
+      const edge=stitch+fold*pleat
+      v.y+=.0018*fold*sin(a*2+1.43)
+      v.x+=cos(a)*edge;v.z+=sin(a)*edge
     })
+    // Signed distance to the two-piece sleeve seam. The fractional
+    // fabric channel keeps it attached while the elbow straightens.
+    for(let m=rim;m<surface.length;m+=3){
+      surface[m]=.2+1.5*((s*xyz[m]-.265)*.866+.5*xyz[m+2])
+    }
     for(let j=0;j<13;j++)for(let i=0;i<24;i++){
       const m=rim+3*(24*j+i)
       surface[m+1]=j===0?.21:j===1?.38:j===7||j===12?.65:.89
