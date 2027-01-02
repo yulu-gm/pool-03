@@ -44,6 +44,14 @@ int main(){
     V fill=sky();
     assert(fill.x>0&&fill.x<fill.y&&fill.y<fill.z);
     assert(fabsf(fill.z/fill.y-expf((.238f-.077f)*d))<.00005f);
+    l.circuit|=16384;lights[0]=l;
+    C clear=shine();V clearSky=sky();
+    assert(fabsf(clear.rgb.x-power*expf(-.632f*d))<.00003f);
+    assert(fabsf(clear.rgb.y-power*.92f*expf(-.184f*d))<.00003f);
+    assert(fabsf(clear.rgb.z-power*.755f*expf(-.113f*d))<.00003f);
+    assert(fabsf(clearSky.z/clearSky.y-expf((.184f-.113f)*d))<.00005f);
+    assert(clear.reserve==out.reserve);
+    l.circuit&=~16384;lights[0]=l;
     block(hit+a*2);
     assert(shine().reserve==0&&sky().sq()==0);
     block(p+b*.6f);

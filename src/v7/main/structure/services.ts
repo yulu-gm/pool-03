@@ -1,3 +1,4 @@
+import {apronPair} from './landing-pair'
 import { TorusGeometry } from 'three'
 import { fireGong, fireLeaf, rebate, pilotBox, pilotLens, pipeTags, brassTrim, returnHeader } from './gate'
 import type { Kit } from '../../shared/kit'
@@ -97,9 +98,7 @@ function pair(b:Kit,key:string,head:number){
 export function doors(b:Kit){
   // Same sources as the first flight luminaires. The reverse of a
   // closed leaf faces the landing, which has its own streamed atlas.
-  for(const [id,x,y,z,color,power] of [
-    ['C',31.93,2.752,1.24,0xffdeb6,.62],['D',31.67,2.666,-1.91,0xd8ecff,.44]
-  ] as const)b.light({x,y,z,w:.174,d:1.121,color,power,circuit:9,transfer:true,id:'landing:'+id})
+  for(const [id,x,y,z,color,power] of apronPair)b.light({x,y,z,w:.174,d:1.121,color,power,circuit:9,transfer:true,id:'landing:'+id})
   // Reflect a little of the landing floor and walls into the lower
   // kick plates. They are receivers/occluders in this bake only.
   const bounce={...putty,bakeOnly:true,density:4}

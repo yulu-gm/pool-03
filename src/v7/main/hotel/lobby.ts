@@ -12,7 +12,7 @@ const ceiling=small(ivory)
 
 // Work from the two finished faces of each threshold. The inner edge
 // stops on the existing casing, with the clear 2.08 m passage unchanged.
-function portal(k:Kit,title?:string){
+export function casing(k:Kit){
   for(const s of side){
     k.box(1.123*s,1.145,.071,.16,2.29,.019,walnut)
     k.box(1.182*s,1.145,.049,.098,2.29,.098,round(cherry,.005))
@@ -21,11 +21,14 @@ function portal(k:Kit,title?:string){
     for(const y of [.027,.318])screw(k,1.139*s,y,.107,.0056)
     k.box(1.177*s,2.369,.094,.133,.156,.029,dark)
     k.box(1.177*s,2.369,.114,.106,.109,.012,round(cherry,.003))
-    k.box(0,.0053,-.1+s*.053,2.059,.0017,.006,brass)
   }
   k.box(0,2.303,.088,2.223,.025,.019,round(walnut,.003))
   k.box(0,2.429,.097,2.227,.033,.035,round(cherry,.003))
   k.box(0,2.465,.049,2.524,.039,.098,dark)
+}
+function portal(k:Kit,title?:string){
+  casing(k)
+  for(const s of side)k.box(0,.0053,-.1+s*.053,2.059,.0017,.006,brass)
   if(title){
     k.box(0,2.647,.021,1.481,.255,.042,round(walnut,.004))
     k.print(0,2.647,.0424,1.422,.212,label(title,'','#253328','#dbbd82',321,52))

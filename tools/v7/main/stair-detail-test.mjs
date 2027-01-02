@@ -19,7 +19,8 @@ const outName=args.find(a=>a.startsWith('--out='))?.slice(6)??('stairs'+(win?'-w
 assert(/^[\w-]+$/.test(outName))
 const target=args.find(a=>a.startsWith('--target='))?.slice(9)
 const out='checks/v7/'+outName,file=target||(flags.has('--main-only')?'dist/main/POOL-03-V7.html':'dist/POOL-03-V7.html')
-const {build,measure,frame,links,rooms,floors,mainFloors,physics,charts,layout,pack,ShaderMaterial,Vector3,Box3}=await modules(`
+const {sunDir,build,measure,frame,links,rooms,floors,mainFloors,physics,charts,layout,pack,ShaderMaterial,Vector3,Box3}=await modules(`
+ export {sunDir} from './src/v7/main/pools/data'
  export {build} from './src/v7/main/flights'
  export {measure} from './src/v7/shared/survey'
  export {links,frame,rooms,floors,mainFloors} from './src/v7/shared/world'
@@ -47,6 +48,7 @@ function checkOutside(windows){
    const a=f.world(l,0,t),c=f.world(right,h,b)
    envelopes.push({key,lo:a.map((x,i)=>Math.min(x,c[i])-.30),hi:a.map((x,i)=>Math.max(x,c[i])+.30)})
  }
+ const clipped=new Set()
  let swept=0
  for(const l of windows){
    const p=frame('flights').world(l.x,l.y,l.z)
@@ -62,13 +64,23 @@ function checkOutside(windows){
          else if(slope< -1.e-9)stop=Math.min(stop,gap/slope)
          else if(gap>0)stop=-1
        }
-       assert(start>stop,l.id+' at '+p+' blocked by '+key+' at '+start.toFixed(3)+' m')
+       if(start<=stop&&l.sunBlock&&spread>0){
+         // The B clerestory looks across the perimeter of the wet file
+         // room. Only this exact registered exterior may cut the disc.
+         assert.equal(l.id,'daylight:B')
+         assert.equal(key,'wet')
+         const f=frame('flights')
+         const block=[...f.world(...l.sunBlock.slice(0,3)),...f.world(...l.sunBlock.slice(3))]
+         assert(block.every((v,i)=>Math.abs(v-[...lo,...hi][i])<1e-6))
+         clipped.add(l)
+       }else assert(start>stop,l.id+' at '+p+' blocked by '+key+' at '+start.toFixed(3)+' m')
        swept++
      }
    }
    check([-nx,0,-nz],0,2)
    if(l.sun)check(l.sun,.00465,Infinity)
  }
+ assert.equal(clipped.size,2)
  return swept
 }
 // The sloping soffits require an oriented section, not a world AABB.
@@ -165,7 +177,7 @@ function inspectStairs(data){
      assert(sy>0&&sx*nx+sz*nz<0,'sun from inside '+l.id)
      const wing=l.id==='daylight:D'?'north':'pool'
      const v=new Vector3(sx,sy,sz)
-     const axis=wing==='north'?[-.248,.344,-1]:[-.647,.246,1]
+     const axis=wing==='north'?[-.248,.344,-1]:[-sunDir[0],sunDir[1],sunDir[2]]
      assert(v.distanceTo(new Vector3(...axis).normalize())<1.e-6,'wrong world direction for '+wing)
      if(directions.has(wing))assert(v.distanceTo(directions.get(wing))<1.e-6,'inconsistent sunlight in '+wing)
      directions.set(wing,v)

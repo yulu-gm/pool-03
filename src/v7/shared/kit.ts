@@ -42,8 +42,11 @@ export type Source = {
   fixedSun?:boolean
   tintedSun?:boolean // Use this transfer source’s colour for both the direct and reflected beam.
   sunPower?:number // normal irradiance in air. Default 3.15. Limit 6.35 on a fixed-sun map.
-  // Fixed tank in floor coordinates, independent of the aperture's own frame.
-  throughWater?:{l:number;r:number;t:number;b:number;level:number;bottom:number}
+  // Exterior mass beyond an aperture, in floor coordinates. Only the
+  // directional disc is cut. XYZ of the lower and upper corners.
+  sunBlock?:[number,number,number,number,number,number]
+  // Fixed tank in floor coordinates, independent of the aperture frame.
+  throughWater?:{l:number;r:number;t:number;b:number;level:number;bottom:number;clear?:boolean}
   distribution?:'pleated'|'prism'|'strip'|'batwing'
   // Radii and height of the sewn cone, then centre offset and radii of the frosted bulb.
   pleatSection?:readonly [hem:number,crown:number,height:number,offset:number,radial:number,axial:number]

@@ -49,12 +49,19 @@ export function chartBuffer(s,atlas,{axes,emitterFrame,castsMesh}){
     put(l.x,l.y,l.z);emit(u.multiplyScalar(l.w*.5));emit(v.multiplyScalar(l.d*.5));emit(n)
     put(color.r,color.g,color.b);emit(new V(...(l.sun||[0,0,0])).normalize())
     const pleated=l.distribution==='pleated'
-    put(l.w*l.d,l.power);ints((l.circuit??0)|(l.tintedSun?2048:0)|(l.transfer?8192:0)|(l.distribution==='batwing'?4096:pleated?512:l.distribution==='prism'?256:l.distribution==='strip'?1024:0))
+    put(l.w*l.d,l.power);ints((l.circuit??0)|(l.sunBlock?32768:0)|(l.tintedSun?2048:0)|(l.transfer?8192:0)|(l.throughWater?.clear?16384:0)|(l.distribution==='batwing'?4096:pleated?512:l.distribution==='prism'?256:l.distribution==='strip'?1024:0))
     // Fixed wall lights share the last six floats with water apertures.
     if(pleated){
       const [r,t,h,y,b,a]=l.pleatSection
       assert(!l.circuit&&!l.sun&&!l.throughWater&&r>t&&t>b&&b>0&&a>b&&Math.abs(y)+a<h*.5)
       put(0,r,t,h,y,b,a)
+      continue
+    }
+    if(l.sunBlock){
+      const [x,y,z,r,h,b]=l.sunBlock
+      // Use the same payload as an aperture. Min Y before max Y
+      // keeps the underwater path inactive for a solid.
+      put(l.sunPower??3.15,x,r,z,b,y,h)
       continue
     }
     const tank=l.throughWater

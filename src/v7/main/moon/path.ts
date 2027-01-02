@@ -2,7 +2,7 @@ import {Color} from 'three'
 import {pendantFlux,pendantTint,opalOutput,portFlux,centreTrim,portTint} from './illumination'
 import {ray,moonTint,moonIntensity} from './night'
 import {moonBasin} from './apertures'
-import {extinction03} from '../pools/data'
+import {extinction00} from '../pools/data'
 
 // The drawn tube approaches one pixel at the far sill. A single
 // mirror sample then resolves the bright sky only once every few
@@ -55,7 +55,7 @@ export const moonFrame=/* glsl */`
 const vec3 toward00=vec3(${ray});
 const vec3 source00=vec3(-toward00.z,toward00.y,toward00.x);
 const vec3 silver00=vec3(${tint});
-const vec3 sigma00=vec3(${extinction03});
+const vec3 sigma00=vec3(${extinction00});
 const float datum00=${fixed(level)};
 `
 

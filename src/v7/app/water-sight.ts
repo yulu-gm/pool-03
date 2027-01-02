@@ -90,7 +90,9 @@ function landing(g:Game,eye:Vector3,location:typeof pool,h:number){
   const side=Math.sign(location.world(r.x,0,r.z)[along?2:0]-k)
   const away=(k-eye[axis])*side
   if(away<-.18||location===office&&eye.y<=y+h)return false
-  if(away<.018)return true
+  // The upper leg of A passes the X coordinate of its lower door.
+  // A near-zero axial gap only counts inside the opening itself.
+  if(away<.018)return Math.abs(along?eye.x-x:eye.z-z)<=spread
   if(!aperture(eye,x-(along?spread:0),z-(along?0:spread),x+(along?spread:0),z+(along?0:spread)))return false
   // A view across the preceding dogleg must also clear the inner
   // corner of the final straight. The nominal doorway encloses the

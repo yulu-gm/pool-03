@@ -1,6 +1,14 @@
 // Player-accessible detail shots. Feet use local Y, zoom is the camera control,
 // and trip counts ticks after pressing the car switch.
 export const details=[
+  {name:"china504",floor:"H+2",q:[-20.597,.925,5.695,-20.59,.114,5.047,0,{}],zoom:2.11},
+  {name:"approach",floor:"H+2",q:[-26.192,1.538,7.061,-9.166,0.841,7.497]},
+  {name:"cart501",floor:"H+2",q:[-21.355,1.579,6.626,-23.632,0.943,8.836]},
+  {name:"fork",floor:"H+2",q:[-22.348,1.58,6.081,-17.125,1.185,5.85]},
+  {name:"side188",floor:"H+2",q:[-16.478,1.588,7.392,-17.66,1.332,-1.376]},
+  {name:"door05",floor:"H+2",q:[-12.592,1.58,6.773,-7.118,1.253,8.631]},
+  {name:"pot504",floor:"H+2",q:[-21.75,1.575,5.912,-20.63,0.175,5.066]},
+  {name:"low504",floor:"H+2",q:[-21.172,0.925,5.706,-20.62,0.125,5.034]},
   {name:"northGutter",floor:"B−2",q:[10.8,1.58,-1.83,10.65,0.2,-3.67,0,{"power":1,"l0C":1}]},
   {name:"returnFlow",floor:"B−2",q:[13.71,1.58,2.61,13.24,0.181,4.113,0,{"power":1,"l0C":1}]},
   {name:"runCut",floor:"B−2",q:[22.318,1.59,1.964,18.713,0.08,0.627,0,{"power":1,"l0C":1}]},

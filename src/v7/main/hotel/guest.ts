@@ -1,11 +1,13 @@
 import {coastalPrint} from './prints'
 import {door} from './joinery'
 import type { Kit } from '../../shared/kit'
-import {damask,carpet} from './wallcovering'
+import {damask,carpet,linenBay} from './wallcovering'
+import {casing} from './lobby'
 import { side, pi, paint, skin, label, small, screw, round, api as a } from '../craft/shop'
 import { bronze, dark, walnut, cherry, brocade, sconce, tableLamp, pendant } from './lamps'
 import { cart } from './furnish'
 import { handTowel } from './textiles'
+import { tea } from './tea'
 const white=paint('fabric',0xe4dbca,.86)
 const blanket=paint('fabric',0xbeb197,.85)
 const linen=paint('plaster',0xe4dbbc,.83)
@@ -82,6 +84,30 @@ function header(k:Kit,text:string){
   k.print(0,2.739,.043,1.31,.203,label(text,'','#20352f','#e1dbb8',325,50))
   for(const s of side)screw(k,s*.66,2.739,.044,.006,bronze)
 }
+// Match the opposite lobby face. The dark chair rail turns around the
+// jamb. The thin protective cap stays outside the 2.08 m clear opening.
+function nightDesk(k:Kit){
+  header(k,'05   /   NIGHT DESK')
+  casing(k)
+  for(const [l,r] of [[-3.472,-1.231],[1.231,1.675]]){
+    k.group((l+r)*.5,0,0,0,q=>panel(q,r-l))
+  }
+  // A small shielded picture lamp above the night-desk sign. Its paired
+  // stays carry the shade clear of the upper lip of the walnut frame.
+  const metal=small(bronze)
+  for(const s of side){
+    k.box(s*.332,3.042,.009,.083,.116,.018,round(walnut,.005))
+    k.rod(s*.332,3.043,.018,s*.332,3.124,.216,.01,metal)
+    k.rod(s*.332,3.124,.216,s*.332,3.113,.276,.01,metal)
+    screw(k,s*.332,3.078,.018,.005)
+    screw(k,s*.332,3.009,.018,.005)
+  }
+  k.box(0,3.103,.279,.955,.033,.116,round(bronze,.009))
+  k.box(0,3.057,.328,.954,.066,.019,round(walnut,.004))
+  k.box(0,3.03,.338,.943,.007,.004,metal)
+  k.box(0,3.076,.266,.86,.026,.067,{mat:'lamp',color:0xffdfb3,emit:.38,shadow:false})
+  k.light({x:0,y:3.062,z:.266,w:.86,d:.065,power:.012,color:0xffdfb3,normal:[0,-.819,-.574]})
+}
 // Keep all eight doors closed as in V7H. Even the small cells have their
 // returns, a substantial party wall and a furnished bed alcove.
 function cell(b:Kit,x:number,z:number,w:number,d:number,s:number,end:boolean,n:number){
@@ -94,7 +120,9 @@ function cell(b:Kit,x:number,z:number,w:number,d:number,s:number,end:boolean,n:n
   returnWall(l+.065)
   if(end)returnWall(r-.065)
   b.box(x,1.37,z+s*(d/2-.065),w,H,.13,brocade)
-  b.block(x,1.37,z+s*(d/2-.065),w,H,.13,'suite-rear')
+  // 506 and 508 share the continuous back wall under the long rail
+  // facing 188. Use one collider for that run, as for the rail itself.
+  if(n!==506&&n!==508)b.block(x,1.37,z+s*(d/2-.065),w,H,.13,'suite-rear')
   b.box(x,2.787,z-s*.0325,w,.094,d+.065,linen)
   b.box(x,3.267,z-s*.0325,w,.866,d+.065,linen)
   b.group(x,0,front-s*.065,wall,k=>frieze(k,w,n))
@@ -109,7 +137,8 @@ function cell(b:Kit,x:number,z:number,w:number,d:number,s:number,end:boolean,n:n
   }
   b.group(X,0,front-s*.065,wall,k=>door(k,n,-s))
   coastalPrint(b,n,x+w*.296,front-s*.065,wall)
-  sconce(b,x-w*.24+1.1516,1.728,front-s*.065,wall,n===506?0:n===501?1.06:.91)
+  const bulb=[1.06,.69,.86,1.01,.284,0,.75,.52][n-501]
+  sconce(b,X+1.1516,1.728,front-s*.065,wall,bulb)
   const head=z+s*(d/2-.32),cx=x+.27
   b.box(cx,.574,head,2.11,1.148,.115,walnut)
   b.box(cx,.219,head-1.13*s,1.83,.438,2.11,dark)
@@ -132,25 +161,40 @@ export function guest(b:Kit){
   // V7H holds two secondary passages. The low rail on the back of the
   // short north row runs parallel to the daylight cut into the atrium.
   b.group(3.636+3.662*.5,0,-5.437,pi,k=>panel(k,7.324))
+  b.block(3.636+3.662*.5,1.37,-5.372,7.324,2.74,.13,'suite-rear')
   b.group(-1.805,0,-5.31,pi/2,k=>panel(k,6.84))
   b.group(1.805,0,-3.612,-pi/2,k=>panel(k,3.52))
   b.group(7.298+1.831,0,-3.612,pi/2,k=>panel(k,3.52))
+  // Turn the cornice around both exposed suite corners. Stop each low
+  // panel at the vertical guard rather than cutting across the return.
+  for(const s of side){
+    const d=s<0?6.97:3.65,front=s<0?-1.76:-1.722
+    b.group(1.805*s,0,front-(d+.065)/2,-s*pi/2,k=>frieze(k,d+.065,0))
+    b.group(1.805*s,0,front,-s*pi/2,k=>{
+      k.box(-s*.052,.421,.032,.155,.842,.064,round(dark,.004))
+      k.box(-s*.048,.443,.067,.107,.52,.009,cherry)
+      k.box(-s*.061,.806,.071,.138,.008,.008,small(bronze))
+    })
+  }
   sconce(b,-1.805,1.728,-5.883,pi/2,.79)
   sconce(b,1.805,1.728,-3.28,-pi/2,.84)
   sprinklers(b)
-  b.group(-9.30,0,0,pi/2,k=>header(k,'F   /   SOUTH STAIR'))
-  b.group(9.35,0,1.75,-pi/2,k=>header(k,'05   /   NIGHT DESK'))
+  b.group(-9.30,0,0,pi/2,k=>{
+    header(k,'F   /   SOUTH STAIR')
+    for(const [l,r] of [[-3.425,-1.2],[1.2,1.76]])k.group((l+r)/2,0,0,0,q=>panel(q,r-l))
+  })
+  b.group(9.35,0,1.75,-pi/2,nightDesk)
   carpet(b)
-  cart(b,-6.47,2.78,.04,true)
-  b.group(-6.47,0,2.78,.04,handTowel)
-  // Seven rose centres span the main row. Two cooler replacements
-  // flank the linen cart and the opening to the court. The stair-side
-  // diffuser kept its original, wider distribution.
-  for(const [x,p,c] of [[-6.45,.269,0xffedd9],[-4.005,.158,0xffdbab],[-1.56,.116,0xffe5c5],
-      [.85,.281,0xe2efff],[3.26,.139,0xffdcac],[5.435,.187,0xffedca],[7.61,.114,0xffd3a5]])
-    pendant(b,x,.79,3.7,.52,p,c,x>-6,true)
-  pendant(b,0,-5.747,3.7,.52,.299,0xfff1d4,true)
-  pendant(b,5.628,-7.211,3.7,.52,.067,0xffdec5,true)
+  const {x,z,yaw}=linenBay
+  cart(b,x,z,yaw,true)
+  b.group(x,0,z,yaw,handTowel)
+  // The dead bowl before the turn still catches bounce. As at the
+  // stair, a broad replacement diffuser washes the cross passage walls.
+  for(const [x,p,c] of [[-6.45,.269,0xffedd9],[-4.005,.137,0xffdbab],[-1.56,0,0xffe5c5],
+      [.85,.229,0xd3e6ff],[3.26,.103,0xffdcac],[5.435,.116,0xffedca],[7.61,.093,0xffd3a5]])
+    pendant(b,x,.79,3.7,.52,p,c,x>-6&&x!==.85,true)
+  pendant(b,0,-5.747,3.7,.52,.286,0xd3e8ff,false)
+  pendant(b,5.628,-7.211,3.7,.52,.137,0xd1e4ff,true)
   // The raised strip beside the entrance leads back into the corridor.
   b.group(0,0,-8.927,0,k=>{
     k.box(0,2.68,0,1.504,.244,.054,walnut)
@@ -160,4 +204,7 @@ export function guest(b:Kit){
     k.box(0,2.669,0,1.295,.253,.074,walnut)
     k.print(0,2.669,.038,1.23,.222,label('188    COURT','','#25342d','#efcb88',363,72))
   })
+  // 504 opens inward. Leave both the jamb and the approach to its lock
+  // clear, with the tray under the low, warm pool of the reading lamp.
+  b.group(-3.46,0,-1.267,.161,tea)
 }

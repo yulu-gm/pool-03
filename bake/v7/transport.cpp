@@ -81,6 +81,23 @@ struct Light{
   bool remote()const{return (circuit&2048)!=0;}
   float angularRadius()const{return remote()?.00602f:.00465f;}
   V spectrum()const{return remote()?c:V{1.f,.92f,.755f};}
+  // Intersect the finite-disc ray beyond the outside face of the
+  // opening. Other layers need not be resident in the transport solve.
+  bool outsideBlocked(V entry,V d)const{
+    if(!(circuit&32768))return false;
+    const V lo={left,level,top},hi={right,bed,bottom};
+    float t0=.0f,t1=1.e9f;
+    for(int j=0;j<3;j++){
+      if(fabsf(d[j])<1.e-7f){
+        if(entry[j]<lo[j]||entry[j]>hi[j])return false;
+      }else{
+        float a=(lo[j]-entry[j])/d[j],b=(hi[j]-entry[j])/d[j];
+        t0=max(t0,min(a,b));t1=min(t1,max(a,b));
+        if(t0>t1)return false;
+      }
+    }
+    return true;
+  }
   bool covers(V q)const{
     // The distant disc is parallel across all receivers. Its reference
     // plane is a travel bound and never truncates the apparent diameter
@@ -343,7 +360,12 @@ float directionalScale(){
 // blue-green hue. Opaque treads, jambs and rails can obstruct either leg.
 constexpr float eta=.7502f;
 V transmit(V d){return {eta*d.x,sqrtf(max(0.f,1-eta*eta*(1-d.y*d.y))),eta*d.z};}
-V poolFilter(float r){return {expf(-1.18f*r),expf(-.238f*r),expf(-.077f*r)};}
+// A water aperture may specify the shallower filtered pool. Keep its
+// diffuse sky and solar beam on the same spectrum as the return ray.
+V poolFilter(float r,const Light& l){
+  if(l.circuit&16384)return {expf(-.632f*r),expf(-.184f*r),expf(-.113f*r)};
+  return {expf(-1.18f*r),expf(-.238f*r),expf(-.077f*r)};
+}
 inline float sqr(float f){return f*f;}
 float pass(float a,float w){
   return 1-.5f*(sqr((a-eta*w)/(a+eta*w))+sqr((eta*a-w)/(eta*a+w)));
@@ -372,7 +394,7 @@ V skyThroughWater(V p,V n,V target,const Light& l,int id){
   const float a=dir.y,w=ray.y;
   const float spread=(airLen+eta*wetLen)*(airLen/a+eta*wetLen*a/(w*w));
   const float flux=pass(a,w)*face*back/(w*spread+l.area*.177f);
-  return poolFilter(wetLen)*flux;
+  return poolFilter(wetLen,l)*flux;
 }
 #ifdef FIXED_SUN
 // Integrate the reflection of the low sun over a narrow distribution of
@@ -533,7 +555,7 @@ C direct(V p,const Patch& f,const vector<int>& candidates,int id,int seed,Princi
           if(wet&&!l.within(entry))continue;
           const float t=(entry-l.p).dot(l.n)/max(.0001f,-dir.dot(l.n));
           const V prj=entry+dir*t-l.p;
-          if(t<=0||!l.covers(prj))continue;
+          if(t<=0||!l.covers(prj)||l.outsideBlocked(entry+dir*t,dir))continue;
           if(trace<true>(entry,dir,t-.009f,id).id>=0)continue;
           if(!wet||trace<true>(o,under,path,id).id<0)unblocked++;
         }
@@ -541,7 +563,7 @@ C direct(V p,const Patch& f,const vector<int>& candidates,int id,int seed,Princi
         V spectrum=l.spectrum();
         if(wet){
           beam*=pass(l.sun.y,axis.y)*l.sun.y/axis.y;
-          spectrum=spectrum*poolFilter((l.level-p.y)/axis.y);
+          spectrum=spectrum*poolFilter((l.level-p.y)/axis.y,l);
         }
         out.rgb=out.rgb+spectrum*beam;
 #ifdef FIXED_SUN

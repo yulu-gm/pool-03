@@ -240,8 +240,10 @@ export function front(b:Kit){
   cart(b,7,4.99,.231,baggage(0))
   cart(b,5.21,5.21,-.051,baggage(1))
   for(const [x,z,m] of [[-.04,-5.168,.137],[.054,-.05,.363],[.05,4.204,.111],[5.11,-2.44,.123],
-    [3.008,-2.44,.214],[7.29,-2.44,.084],[-5.395,.019,.165],[6.315,1.27,.061]]){
-    pendant(b,x,z,3.7,.604,m,z===-2.44?0xfff0d1:0xffe7c8,true)
+    [3.008,-2.44,.214],[7.29,-2.44,.084],[-5.395,.019,.124],[6.315,1.27,.061]]){
+    // A diffusing bowl at the guest entrance spreads light across the
+    // lounge instead of a second bright band across the polished slab.
+    pendant(b,x,z,3.7,.604,m,z===-2.44?0xfff0d1:0xffe7c8,x!==-5.395)
   }
   b.group(0,0,-7.25,0,k=>{
     k.box(0,2.63,.025,1.632,.257,.049,walnut)

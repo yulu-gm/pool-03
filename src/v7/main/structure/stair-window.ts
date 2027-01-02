@@ -1,3 +1,5 @@
+import {sunDir} from '../pools/data'
+import {rooms} from '../../shared/world'
 import {BufferGeometry,Float32BufferAttribute} from 'three'
 import {graphic,fill,line,circle} from '../../../print'
 import type {Kit,Surface,XYZ} from '../../shared/kit'
@@ -9,9 +11,16 @@ import {wirePitch,wireScale} from './stair-optics'
 // side of the building faces south-west. D sits above the north wing.
 // These are the local, inward-looking frames of the four exposed walls.
 type LightWell={x:number;y:number;w:number;h:number;n:number;flux:number;sun?:XYZ;hood?:boolean;screen?:boolean}
-const south:XYZ=[.647,.246,-1],west:XYZ=[-1,.246,-.647]
+const [u,h,v]=sunDir
+const south:XYZ=[u,h,-v],west:XYZ=[-v,h,-u]
 const north:XYZ=[-.248,.344,-1]
 const westStair:LightWell[]=[{x:3.86,y:1.782,w:2.087,h:1.302,n:3,flux:1.26,sun:south}]
+// The records wing is loaded independently. Cap direct rays at its
+// roof, leaving the full wire glass and diffuse sky in the light well.
+const wing=rooms.wet
+const recordsBlock:[number,number,number,number,number,number]=[
+  wing.l-.30,-.30,wing.t-.30,wing.right+.30,wing.h+.30,wing.b+.30
+]
 const clerestory:LightWell[]=[2.73,4.116,5.502].map(x=>({
   x,y:1.824,w:1.164,h:1.571,n:2,flux:.765,sun:west
 }))
@@ -211,7 +220,7 @@ function windowBay(b:Kit,id:string,p:LightWell){
   // Switch-independent light is integrated by the transport solver,
   // including the angular solar disk, frames, louvers and rail shadows.
   b.light({x:0,y:0,z:-.168,w:2*a,d:2*v,normal:[0,0,1],color:0xd3e8ff,
-    power:flux,circuit:8,sun,id:'daylight:'+id})
+    power:flux,circuit:8,sun,sunBlock:id==='B'?recordsBlock:undefined,id:'daylight:'+id})
 }
 
 export function inwardWall(b:Kit,id:string,side:number,x0:number,x1:number,depth:number,bottom:number,top:number,mat:Surface,tower=false){

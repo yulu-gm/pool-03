@@ -92,8 +92,9 @@ const cottonInside:Surface={mat:'fabric',color:0xffd291,emit:2.12,rough:.84,shad
 const rolled=side.map(s=>new T.TorusGeometry(centre(hem*(s>0?taper:1)),hoop,6,folds))
 function canopy(b:Kit,power:number,wall=false){
   const lamp=power>0
-  b.mesh(shade,0,0,0,lamp?cottonOuter:{...cottonOuter,emit:0,mark:muslin})
-  b.mesh(lining,0,0,0,lamp?cottonInside:{...cottonInside,emit:0})
+  const dim=wall&&power<.7?power/.7:1
+  b.mesh(shade,0,0,0,lamp?{...cottonOuter,emit:1.48*dim}:{...cottonOuter,emit:0,mark:muslin})
+  b.mesh(lining,0,0,0,{...cottonInside,emit:lamp?2.12*dim:0})
   // A single rolled binding captures both edges. Its inner radius is
   // the exact aperture used for rays, and every segment seats a pleat.
   for(const [i,s] of side.entries())b.mesh(rolled[i],0,s*height*.5,0,small(bronze),up)
@@ -110,7 +111,7 @@ function canopy(b:Kit,power:number,wall=false){
   b.cyl(0,.117,0,.006,.011,small(gold),10)
   b.cyl(0,-.079,0,.023,.06,wire,18)
   b.cyl(0,-.049,0,.018,.021,{...a.iron,density:0},16)
-  b.mesh(glass,0,bulbOffset,0,{mat:'led',color:0xffdc9e,emit:lamp?4.8:0})
+  b.mesh(glass,0,bulbOffset,0,{mat:'led',color:0xffdc9e,emit:lamp?4.8*dim:0})
   if(!lamp)return
   if(wall){
     for(const sign of side){
@@ -211,13 +212,14 @@ export function pendant(b:Kit,x:number,z:number,H:number,stem:number,power:numbe
       const t=i*2*pi/3,dx=Math.cos(t),dz=Math.sin(t)
       b.rod(x+.057*dx,y-.022,z+.057*dz,x+.184*dx,y-.079,z+.184*dz,.0041,small(bronze),7)
     }
-    b.light({x,y:y-.018,z,w:.259,d:.259,color:tint,power:.074*power,normal:[0,1,0]})
+    if(power)b.light({x,y:y-.018,z,w:.259,d:.259,color:tint,power:.074*power,normal:[0,1,0]})
   }else{
     turned(b,[x,y,z],[[.228,-.141],[.235,-.132],[.231,-.111],[.206,-.087],[.108,-.067],
       [.087,-.032],[.071,-.024],[.061,.011],[.047,.017],[.027,.029],[.018,.031]],bronze,28)
   }
   ring(b,[x,y-.111,z],.228,.0044,gold,up,34)
-  b.mesh(bowl,x,y,z,{mat:'lamp',color:tint,emit:power?(crown?.235+power*1.45:prismatic?power*2.52:.293+.57*power):0,shadow:false})
+  b.mesh(bowl,x,y,z,power?{mat:'lamp',color:tint,emit:crown?.235+power*1.45:prismatic?power*2.52:.293+.57*power,shadow:false}:
+    {mat:'enamel',color:0xe3dcc7,rough:.36,density:8})
   ring(b,[x,y-.139,z],.224,.0065,bronze,up,36)
   ring(b,[x,y-.203,z],.138,.0024,small(gold),up,36)
   b.cyl(x,y-.229,z,.045,.012,bronze,20)

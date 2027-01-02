@@ -1,3 +1,4 @@
+import {sunDir} from '../pools/data'
 // One 4 ft glass roll spans 96 openings of the 1/2 inch welded grid.
 // Use this as the scale of surface variation and limit the shader to
 // the marked, vertical panes cut from this stock.
@@ -15,7 +16,7 @@ export const stairOptics=/* glsl */`
         // of the area-light transport (flights are in L0 coordinates).
         bool poolSide=n.z<-.9||n.x>.9;
         bool tower=n.z>.9&&p.z< -2.;
-        sunward=poolSide?vec3(-.647,.246,1.):tower?vec3(-.248,.344,-1.):n;
+        sunward=poolSide?vec3(-${sunDir[0]},${sunDir[1]},${sunDir[2].toFixed(4)}):tower?vec3(-.248,.344,-1.):n;
         // Diffuse transmission through the textured plate broadens the
         // horizon. The lowest rays pick up a warmer, dimmer ground return.
         float horizon=smoothstep(-.42,.24,-V.y+.044*haze);

@@ -32,6 +32,8 @@ const extra={
   landingA:['L0',-39.1,-3.87,-7.17,-37.38,-3.93,-7.19,-5.45],
   turnA:['L0',-43.97,-3.87,-7.17,-44.275,-3.7,-4.81,-5.45],
   awayA:['L0',-29.4,1.58,1.2,-30.9,1.4,1.2],
+  foldA:[floor,37.337,7.03,15.601,31.2,5.957,15.60,5.45],
+  sideB:['L0',-13.937,.401,-33.215,-11.75,.02,-33.211,-1.3775],
   turnB:[floor,21.2,7.03,-16.58,18.85,6.92,-18.96,5.45],
   landingB:[floor,21.28,7.03,-2.18,21.29,6.65,-.13,5.45],
   stair01:['L0',-10.4,-1.175,-33.22,-4.4,-3.86,-21.96,-2.755],
@@ -57,7 +59,7 @@ for(const name of ['poolFeed','archiveB']){
 }
 const expected={
   awayA:[],turnA:[],poolFeed:[sun],poolFeedReturn:[sun],landingA:[sun],sunlight:[sun],
-  stackB:[wet],archiveB:[wet],archiveBReturn:[wet],landingB:[wet],turnB:[],stair01:[full],
+  foldA:[],sideB:[shallow],stackB:[wet],archiveB:[wet],archiveBReturn:[wet],landingB:[wet],turnB:[],stair01:[full],
   deck02:[full],deck2d:[pumped],high02:[full],lane02:[pumped],drained:[pumped],
   back03:[sun,full],back3d:[sun,pumped],opening:[sun],lockSide:[sun],lockLow:[sun],gauge04:[],tap:[],
   lane08:[deep,shallow],arch08:[deep,shallow],threshold08:[deep,shallow],turn08:[deep],back08:[shallow]
@@ -189,7 +191,7 @@ try{
     assert.equal(+!!r.second,+(r.count===2))
     assert(r.max<=1||r.samples>1&&r.changed<=.0001*r.n&&r.max<=48&&r.mass<=.00035*r.n,
       'culling difference '+name+' '+JSON.stringify(r))
-    if(['awayA','turnA','turnB'].includes(name))assert(r.active.includes('L0')&&r.active.includes(floor))
+    if(['awayA','turnA','foldA','turnB'].includes(name))assert(r.active.includes('L0')&&r.active.includes(floor))
     if(r.patch?.far){
       const p=r.patch.far
       assert(p.q95>p.q05*3.2&&p.q95>.38&&p.ripple>.044,name+' flat return')

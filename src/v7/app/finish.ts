@@ -381,7 +381,7 @@ void main(){
   vec3 fixedFlux=energy;
   float aux=0.;
   float sunBeam=0.,film00=0.;
-  vec3 refracted00=vec3(0.);
+  vec3 transmitted=vec3(0.);
   vec3 entry=worldP;
   bool brightPool=basin==1.&&tankId==1.&&p.y<${waters.sun.level};
   bool moonPool=basin>1.5&&tankId==5.&&p.y<datum00;
@@ -406,7 +406,7 @@ void main(){
     float lost=eclipse(beam,entry);
     energy=max(energy*.04,energy-spectrum*lost);
     sunBeam=max(0.,abs(beam)-lost);
-    if(moonPool)refracted00=spectrum*sunBeam;
+    if(moonPool||brightPool)transmitted=spectrum*sunBeam;
     // The reflected ray is independent of the direct shadow above.
     // The lightmap stores its mean contribution plus all diffuse fill.
     // Modulate only that contribution over the matching Fourier field.
@@ -541,14 +541,16 @@ void main(){
       vec2 surface=brightPool||moonPool?entry.xz:worldP.xz+vec2(-.423,.698)*depth;
       float caustic=waveLens(surface*1.03,time*.917).z;
       float focus=.021+.979*smoothstep(.0,.715,depth);
-      float strength=brightPool?.132+.916*smoothstep(.034,.67,sunBeam):.156+.584*smoothstep(.048,.91,light.g);
+      float strength=.156+.584*smoothstep(.048,.91,light.g);
       strength*=focus*exp(-.103*depth);
       gloss*=mix(.17,.62,smoothstep(.06,.81,depth));
       float ripple=max(-.45,caustic)*(1.-smoothstep(.036,.18,deriv.x+deriv.y));
-      if(moonPool){
-        // Restrict strong focusing to the transmitted beam. A sealed
-        // flood below the water surface cannot cast overhead caustics.
-        light+=min(light,refracted00*activePower)*(.954*focus*ripple);
+      if(moonPool||brightPool){
+        // Redistribute only the transmitted solar beam. Its colour and
+        // occlusion were integrated on the way down to this very texel.
+        // Sky and bounced light cannot draw the missing part of a jamb.
+        float gain=moonPool?.954:.737;
+        light+=min(light,transmitted*activePower)*(gain*focus*ripple);
       }else light*=1.+strength*ripple;
     }
   }else if(m==CONCRETE_ID||m==PLASTER_ID||m==GROUT_ID||m==RUST_ID){

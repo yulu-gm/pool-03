@@ -39,7 +39,7 @@ vec3 column03(vec3 base,vec3 T,float distance,vec2 here,vec3 world,vec2 window){
   vec3 through=exp(-sigma03*distance);
   vec3 diffuse=(1.-through)/sigma03;
   vec3 fill=vec3(.0035,.034,.045)+vec3(.036,.195,.258)*window.y;
-  vec3 scatter=vec3(.025,.128,.117)*beam+fill*diffuse;
+  vec3 scatter=vec3(.019,.089,.087)*beam+fill*diffuse;
   return base*through+scatter;
 }
 `

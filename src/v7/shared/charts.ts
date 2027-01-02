@@ -177,17 +177,25 @@ function* plan(s:Survey):Generator<void,Charts>{
       if(!(l.fixedSun&&l.sun&&l.transfer&&l.sunPower!==undefined&&l.power===0))throw Error('A tinted beam needs a pure directional transfer source')
       hash(34878)
     }
+    if(l.sunBlock){
+      const box=l.sunBlock
+      if(!l.sun||l.throughWater||l.distribution==='pleated'||l.tintedSun||box.length!==6||
+          !box.every(Number.isFinite)||[0,1,2].some(i=>box[i+3]<=box[i]))throw Error('Invalid solar obstruction')
+      hash(32768)
+      for(const value of box)hash(value)
+    }
     if(l.sunPower!==undefined){
       if(!l.fixedSun||!l.sun||!(l.sunPower>=0&&l.sunPower<=6.35))throw Error('Sun strength outside fixed-light encoding')
       hash(84327);hash(l.sunPower)
     }
     if(l.throughWater){
       const {l:x,r,t,b,level,bottom}=l.throughWater
-      if(!pool||pool.l!==x||pool.r!==r||pool.t!==t||pool.b!==b||pool.level!==level||
+      if(!pool||pool.l!==x||pool.r!==r||pool.t!==t||pool.b!==b||pool.level!==level||pool.bottom!==bottom||!!pool.clear!==!!l.throughWater.clear||
           !receiver?.sun||!l.sun||Math.hypot(l.sun[0]-receiver.sun[0],l.sun[1]-receiver.sun[1],l.sun[2]-receiver.sun[2])>.0001)
         throw Error('One fixed water plane and direction per solar map')
       if(!(l.fixedSun&&l.sun&&l.sun[1]>.001&&r>x&&b>t&&level>bottom&&l.y>level))throw Error('Invalid air-to-water aperture')
       for(const v of [29402,x,r,t,b,level,bottom])hash(v)
+      if(l.throughWater.clear)hash(16384)
     }
   }
   return {rect,suns,returnRows,reflect,width:sheetWidth,height:Math.max(1,bottom),checksum:(sum>>>0).toString(16),count}

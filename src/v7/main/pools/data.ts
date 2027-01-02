@@ -2,7 +2,7 @@ import type { XYZ } from '../../shared/kit'
 
 // 03 opening directions in the local (reflected-X) floor. The three
 // extinction coefficients are also used by the offline water transport.
-export const sunDir:XYZ=[.647,.246,1]
+export const sunDir:XYZ=[.708,.207,1]
 // In the horizontal rooflights, linear prisms run along the X bars.
 // Apply Snell at the plane face and the angled lower face. Preserve the
 // X tangent and reduce delivered power when a grazing sun is turned down.
@@ -14,7 +14,10 @@ const c=Math.cos(angle),s=Math.sin(angle),proj=c*inside+s*z
 const bend=Math.sqrt(1-index*index+proj*proj)-proj
 export const prismRay:XYZ=[x,inside+c*bend,z+s*bend]
 export const skylightPower=6.13*.834*h/prismRay[1]
-export const extinction03:XYZ=[1.18,.238,.077]
+// Separate the shallow, filtered hall from the tidal basin. Both are
+// Beer absorption plus out-scattering per metre in linear RGB.
+export const extinction03:XYZ=[.632,.184,.113]
+export const extinction00:XYZ=[1.18,.238,.077]
 // Feet, handles and still-water levels use P−1 local metres. Shared by the
 // renderer, survey and interaction controller. The 25 m tank is already dry.
 export const poolActions:Record<'tape'|'valve'|'tracks'|'gauge'|'waterdoor',XYZ>={
@@ -51,7 +54,7 @@ export function lockerTravel(current:number,target:number,x:number,z:number,dt:n
 }
 
 export const waters={
-  sun:{l:17.22,r:34.70,t:-.52,b:14.92,level:-.105,bottom:-1.555},
+  sun:{l:17.22,r:34.70,t:-.52,b:14.92,level:-.105,bottom:-1.555,clear:true},
   well:{l:-5.72,r:11.93,t:-3.86,b:3.86,level:-.082,bottom:-2.105},
   columns:{l:-37.19,r:-5.93,t:-17.065,b:-5.975,level:.062,bottom:0},
   abyss:{l:-33.9,r:-7.9,t:-53.38,b:-20.78,level:-.19,bottom:-24.19},

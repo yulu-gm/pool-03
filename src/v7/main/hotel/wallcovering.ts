@@ -94,15 +94,47 @@ function rosette(g:Brush,x:number,y:number,size:number,thread='#d29965'){
   circle(g,thread,0,0,1.06)
   g.restore()
 }
-// A woven border returns around both ends. The fading lies along the
-// travel line and follows the cart, not a texture repeated every metre.
-const nap=graphic('H:guest-runner',1934,209,(g,w,h)=>{
+// One ten-foot run sewn down the middle. Leave over 40 mm clear of the
+// nearest point of the linen cart, including its yaw and lower bumper.
+export const run={length:18.25,width:3.048,z:.816}
+export const linenBay={x:-6.47,z:2.78,yaw:.04}
+const edge=run.z+run.width/2
+
+// A 484 mm axle leaves a pair of broken 41 mm strokes. Project the same
+// path on both sides of the welt, starting at the two parked tyres.
+// The upper face and the floor print both reverse U on the mirrored floor.
+function tracks(g:Brush,w:number,h:number,x:number,z:number,width:number,depth:number){
+  const {x:X,z:Z,yaw}=linenBay,r=rng(355)
+  g.save()
+  g.scale(w/width,h/depth)
+  g.translate(x+width/2,-z+depth/2)
+  const u=X+.491*Math.cos(yaw),v=Z-.491*Math.sin(yaw)
+  const at=(t:number,d:number)=>{
+    const x=u+t*5.32,z=v-.213*t-1.419*t*t*(3-2*t)
+    const a=Math.atan2(.213+8.514*t*(1-t),5.32)
+    return [-(x+d*Math.sin(a)),z+d*Math.cos(a)]
+  }
+  for(const s of side)for(let i=0;i<150;i++){
+    const t=i/150
+    const pressure=(1-t*t)*(.65+.15*Math.cos(49*t)+.16*r())
+    for(let j=-2;j<=2;j++){
+      const d=s*.242+j*.009
+      const [x,y]=at(t,d),[a,b]=at(t+.0073,d)
+      g.globalAlpha=pressure*(.08+.43*r())
+      line(g,j===2?'#bc946b':'#1b1923',.005+.009*r(),x,y,a,b)
+    }
+  }
+  g.restore()
+}
+const turn=graphic('501-wheel-turn',461,113,(g,w,h)=>tracks(g,w,h,-4.1,edge+.45,3.8,.9))
+
+const nap=graphic('H:guest-runner',1934,323,(g,w,h)=>{
   const r=rng(307)
-  fill(g,'#49263a',0,0,w,h)
+  fill(g,'#442137',0,0,w,h)
   // Jacquard diamonds in two interlocked colours. A secondary stem ties
   // four petals to each corner without a regular grid of bright dots.
-  for(let j=-1;j<=5;j++)for(let i=-1;i<57;i++){
-    const x=i*35+17.5*(j%2),y=j*29+48
+  for(let j=-5;j<=5;j++)for(let i=-1;i<57;i++){
+    const x=i*35+17.5*(j%2),y=h*.5+j*29
     const old=.89+.11*Math.cos(x*.032)
     g.save();g.translate(x,y)
     g.globalAlpha=old*(.82+r()*.18)
@@ -159,9 +191,11 @@ const nap=graphic('H:guest-runner',1934,209,(g,w,h)=>{
     const x=w/2+(i-8)*(w-84)/17
     stem(x,h*.5,1,.0)
     for(const s of side){
-      const y=h*.5+38*s
+      const y=h*.5+42*s
       stem(x+27,y,.53,.3927)
       stem(x-27,y,.53,.3927)
+      stem(x,h*.5+89*s,.785,.3927)
+      stem(x+54,h*.5+89*s,.393,0)
       g.save();g.translate(x,h*.5);g.scale(1,s)
       g.globalAlpha=.46
       for(const t of side){
@@ -201,6 +235,17 @@ const nap=graphic('H:guest-runner',1934,209,(g,w,h)=>{
   for(let y=0;y<h;y++){
     g.globalAlpha=r()*.184;fill(g,'#d8b7a2',0,y,w,.664)
   }
+  // The two cut widths meet at a rolled seam. Pile leans away from
+  // the join and obscures it in the less travelled stretches.
+  for(let x=26;x<w-25;x+=3){
+    const y=h*.5+.18*Math.sin(.041*x)+.1*r()
+    g.globalAlpha=.155+.254*r()+.082*Math.sin(x*.016)
+    line(g,'#160e1a',1.06,x,y,x+3,y)
+    g.globalAlpha*=.63
+    line(g,'#b2866b',.71,x,y+.92,x+3,y+.92)
+  }
+  g.globalAlpha=1
+  tracks(g,w,h,0,run.z,run.length,run.width)
   // A few loose tufts and spliced edge yarn. The broad traffic marks
   // follow guest-cell thresholds in the occupancy texture.
   for(let i=0;i<128;i++){
@@ -212,12 +257,14 @@ const nap=graphic('H:guest-runner',1934,209,(g,w,h)=>{
   stain(g,w,h,.146)
 })
 export function carpet(b:Kit){
-  b.box(0,.007,.816,18.25,.014,1.975,{mat:'carpet',color:0xf5eeee,rough:.941,mark:nap,density:12})
+  const {length,width,z}=run
+  b.box(0,.007,z,length,.014,width,{mat:'carpet',color:0xd7dbdd,rough:.971,mark:nap,density:5,contact:12})
+  b.print(-4.1,.0015,edge+.45,3.8,.9,turn,[-pi/2,0,0],{mat:'trace',color:0xffffff,rough:.846})
   for(const s of side){
-    b.rod(-9.125,.009,.816+s*.986,9.125,.009,.816+s*.986,.0065,paint('fabric',0x694031),7)
+    b.rod(-length*.5,.009,z+s*(width/2-.0015),length*.5,.009,z+s*(width/2-.0015),.0065,paint('fabric',0x694031),7)
     // Pinned edging strips at the two changes of flooring.
-    const x=s*9.137
-    b.box(x,.008,.816,.024,.016,1.987,paint('brass',0x956f49,.425))
-    for(let k=-3;k<=3;k++)b.cyl(x,.0163,.816+k*.291,.0047,.001,small(a.iron),8)
+    const x=s*(length/2+.012)
+    b.box(x,.008,z,.024,.016,width+.012,paint('brass',0x956f49,.425))
+    for(let k=-5;k<=5;k++)b.cyl(x,.0163,z+k*.291,.0047,.001,small(a.iron),8)
   }
 }

@@ -28,6 +28,7 @@ for(const l of wet){
   assert(l.id.startsWith('03 / '))
   assert.equal(l.throughWater,src.waters.sun)
   const o=16+88*atlas.count+s.lights.indexOf(l)*112
+  assert.equal(bytes.readInt32LE(o+80)&16384,16384)
   const {l:x,r,t,b,level,bottom}=src.waters.sun
   for(const [i,v] of [6.13,x,r,t,b,level,bottom].entries())
     assert.equal(bytes.readFloatLE(o+84+4*i),Math.fround(v))

@@ -1,4 +1,5 @@
 import type { Kit } from '../../shared/kit'
+import {apronPair} from './landing-pair'
 import {bendWear} from './stair-use'
 import {footLight} from './stair-light'
 import {inwardWall} from './stair-window'
@@ -216,8 +217,8 @@ export function shaft(b:Kit){
 }
 
 export function cabinLights(b:Kit){
-  strip(b,'C',31.93,2.753,1.24,4.042,[.62,undefined,0,true])
-  strip(b,'D',31.67,2.667,-1.91,7.122,[.44,undefined,0,true])
+  for(const [id,x,y,z,color,power,anchor] of apronPair)
+    strip(b,id,x,y+.001,z,anchor,[power,color,0,true])
   strip(b,'D',37.602,5.197,-.447,7.122,[.179,0xd9ebe1,1])
   strip(b,'C',34.95,2.562,4.55,2.783,[.536,0xffdea3])
   strip(b,'C',36,.013,10.93,2.783,[.687,0xffe5ba])
