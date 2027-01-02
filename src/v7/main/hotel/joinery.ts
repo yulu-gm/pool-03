@@ -7,9 +7,9 @@ import {bronze,gold,walnut,dark,cherry} from './lamps'
 // escutcheon on one continuous piece of timber, clear of the hinge rebate.
 export const leaf={width:.96,bottom:.016,top:2.148,field:.694,face:.027,
   knob:.414,lockWidth:.081,lockHigh:.233,spindle:1.003,plug:.922,lockMid:.973}
-const varnish={...paint('wood',0x7d5143,.36),density:23}
-const rail={...paint('wood',0x724c40,.42),density:16}
-const figured={...paint('wood',0x6f4539,.404),density:12}
+const varnish={...paint('wood',0x694c41,.344),density:23}
+const rail={...paint('wood',0x654c43,.402),density:16}
+const figured={...paint('wood',0x5f4239,.355),density:12}
 const rebate=paint('wood',0x4c3028,.53)
 const aged=paint('brass',0x996938,.362)
 const turnedGold=paint('brass',0xe2ba7b,.204)

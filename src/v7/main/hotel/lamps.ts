@@ -116,10 +116,10 @@ function canopy(b:Kit,power:number,wall=false){
     for(const sign of side){
       const width=2*clearance(hem*(sign>0?taper:1))
       b.light({...photometry,x:0,y:sign*height*.5,z:0,w:width,d:width,normal:[0,sign,0],
-        power:power*.127,color:0xffd8a3})
+        power:power*.094,color:0xffd8a3})
     }
     b.light({...photometry,id:'shade',x:0,y:0,z:0,w:.18,d:height,normal:[0,0,-1],
-      power:.0185*power,color:0xffd79c})
+      power:.026*power,color:0xffd79c})
     return
   }
   // Table lamps retain their broad two-sided exit approximation.
@@ -181,25 +181,43 @@ const bowl=(()=>{
   for(let j=0;j<a.count;j++){
     const x=a.getX(j),z=a.getZ(j),r=Math.hypot(x,z)/.2255,angle=Math.atan2(z,x)
     const lip=T.MathUtils.smoothstep(r,.804,1)
-    const filament=.751+.215*Math.exp(-((r-.38)**2)/.13)+.019*Math.cos(26*angle)*r
+    const filament=.644+.298*Math.exp(-((r-.38)**2)/.13)+.019*Math.cos(26*angle)*r
     const post=Math.max(0,Math.cos(3*angle))**24
-    const glow=filament*(1-.43*lip)*(1-.25*post*r*r)*(.76+.24*T.MathUtils.smoothstep(r,.18,.34))
+    const glow=filament*(1-.587*lip)*(1-.398*post*r*r)*(.76+.24*T.MathUtils.smoothstep(r,.18,.34))
     c.push(glow,glow*(.986-.095*lip),glow*(.967-.155*lip))
   }
   g.setAttribute('color',new T.Float32BufferAttribute(c,3))
   return g
 })()
-export function pendant(b:Kit,x:number,z:number,H:number,stem:number,power:number,tint=warm,prismatic=false){
+export function pendant(b:Kit,x:number,z:number,H:number,stem:number,power:number,tint=warm,prismatic=false,crown=false){
   const y=H-stem
   turned(b,[x,H,z],[[.025,-.076],[.042,-.060],[.052,-.036],[.099,-.025],[.121,-.019],[.121,0]],bronze,20)
   b.cyl(x,H-.006,z,.124,.011,gold,24)
   b.cyl(x,y+(stem-.029)*.5,z,.013,stem-.103,gold,13)
   b.cyl(x,y+.047,z,.019,.067,bronze,12)
   b.cyl(x,y+.059,z,.023,.013,gold,14)
-  turned(b,[x,y,z],[[.228,-.141],[.235,-.132],[.231,-.111],[.206,-.087],[.108,-.067],
-    [.087,-.032],[.071,-.024],[.061,.011],[.047,.017],[.027,.029],[.018,.031]],bronze,28)
+  // The spun gallery is open on top. Its perforated ring grips an
+  // opaline crown. The same tube supplies the bowl and the ceiling return.
+  if(crown){
+    turned(b,[x,y,z],[[.228,-.141],[.235,-.132],[.231,-.111],[.206,-.087],[.182,-.079],[.176,-.076]],bronze,32)
+    turned(b,[x,y,z],[[.177,-.077],[.164,-.063],[.10,-.042],[.057,-.028]],
+      {mat:'lamp',color:tint,emit:power*1.39,shadow:false},32)
+    turned(b,[x,y,z],[[.065,-.028],[.067,-.023],[.062,-.013],[.041,.011],[.018,.029]],bronze,22)
+    ring(b,[x,y-.078,z],.178,.0041,small(gold),up,30)
+    const plaster={mat:'plaster',color:0xd7d2c4,rough:.79,density:5} as const
+    turned(b,[x,H,z],[[.119,-.019],[.207,-.019],[.221,-.014],[.228,-.011],[.242,-.014],
+      [.256,-.021],[.265,-.017],[.274,-.003],[.279,0]],plaster,32)
+    for(let i=0;i<3;i++){
+      const t=i*2*pi/3,dx=Math.cos(t),dz=Math.sin(t)
+      b.rod(x+.057*dx,y-.022,z+.057*dz,x+.184*dx,y-.079,z+.184*dz,.0041,small(bronze),7)
+    }
+    b.light({x,y:y-.018,z,w:.259,d:.259,color:tint,power:.074*power,normal:[0,1,0]})
+  }else{
+    turned(b,[x,y,z],[[.228,-.141],[.235,-.132],[.231,-.111],[.206,-.087],[.108,-.067],
+      [.087,-.032],[.071,-.024],[.061,.011],[.047,.017],[.027,.029],[.018,.031]],bronze,28)
+  }
   ring(b,[x,y-.111,z],.228,.0044,gold,up,34)
-  b.mesh(bowl,x,y,z,{mat:'lamp',color:tint,emit:power?(prismatic?power*2.52:.44+.58*power):0,shadow:false})
+  b.mesh(bowl,x,y,z,{mat:'lamp',color:tint,emit:power?(crown?.235+power*1.45:prismatic?power*2.52:.293+.57*power):0,shadow:false})
   ring(b,[x,y-.139,z],.224,.0065,bronze,up,36)
   ring(b,[x,y-.203,z],.138,.0024,small(gold),up,36)
   b.cyl(x,y-.229,z,.045,.012,bronze,20)

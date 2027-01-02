@@ -2,8 +2,10 @@ import * as T from 'three'
 import type { Kit } from '../../shared/kit'
 import { graphic, fill, line } from '../../../print'
 import { api as a, paint, pi, side, rng, ring } from '../craft/shop'
+import { foliage } from './leaf-light'
 import { kentia } from './kentia'
-import { runoff } from './court-detail'
+import { topDressing } from './court-earth'
+import { trough } from './court-trough'
 
 const veins=(grass:boolean)=>graphic('188-leaf-veins-'+grass,94,224,(g,w,h)=>{
   const random=rng(631)
@@ -37,12 +39,12 @@ const veins=(grass:boolean)=>graphic('188-leaf-veins-'+grass,94,224,(g,w,h)=>{
   for(let i=0;i<131;i++)fill(g,'rgba(97,66,20,.23)',w*random(),h*random(),2*random(),1.2)
 })
 const ribs=veins(false),blades=veins(true)
-const leaves=[0x4f7346,0x62834c,0x475f3f,0x687749,0x5c7e59,0x41654b]
-const mulch=graphic('188-coir',456,132,(g,w,h)=>{
+const leaves=[0x446336,0x73924e,0x4a6035,0x707842,0x577343,0x41654b]
+const mulch=graphic('188-coir',628,181,(g,w,h)=>{
   const random=rng(218)
   fill(g,'#857262',0,0,w,h)
   const colors=['#5d5650','#cbc2ac','#a79c86','#706d61','#b6a18a','#544945','#ded9ca']
-  for(let i=0;i<8400;i++){
+  for(let i=0;i<14060;i++){
     const x=random()*w,y=random()*h,d=.5+random()**3*5.1,t=.5+random()*1.9
     const a=random()*pi
     const u=x+Math.cos(a)*d,v=y+Math.sin(a)*d
@@ -56,83 +58,83 @@ const mulch=graphic('188-coir',456,132,(g,w,h)=>{
   edge.addColorStop(1,'rgba(49,39,27,.5)')
   g.fillStyle=edge;g.fillRect(0,0,w,h)
 })
-const earth=paint('rust',0x856d57,.95)
+const earth=paint('rust',0x7e644e,.95)
 const stalk=paint('fabric',0x829259)
-const coping=paint('stone',0xb8b8a7,.63)
 
 // Each blade has a bare petiole, tapering base and tip, a ridged midrib and
 // an independent twist. Build the underside too so the canopy survives both
 // ascending and descending views from the 07 gallery.
-function crown(b:Kit,random:()=>number,size:number,grass:boolean){
+function crown(b:Kit,random:()=>number,size:number,grass:boolean,turn?:Record<number,number>){
   const count=grass?12:10
   const yaw=random()*2*pi
   for(let i=0;i<count;i++){
     const f=(i+random()*.61)/count
     const angle=yaw+i*2.39996
-    const rise=size*(.242+.375*f+.196*random())
-    const reach=size*(.203+.288*(1-f)+.147*random())
-    const fall=Math.min(rise-.061,size*(.035+.166*random()+.205*(1-f)**2))
-    const width=size*(grass?.043+.06*random():.096+.106*random())
-    const twist=1.31*(random()-.5),bend=.183*(random()-.5)
+    const rise=size*(.242+.421*f+.21*random())
+    // Shorten rear growth against the sash and leave the camera outside
+    // the leaf tips at crouch height as well as standing height.
+    const reach=size*(.203+.288*(1-f)+.147*random())*(1-.133*Math.max(0,-Math.cos(angle))**4)
+    const fall=Math.min(rise-.069,size*(.051+.221*random()+.218*(1-f)**2))
+    const width=size*(grass?.046+.052*random():.126+.147*random())
+    const twist=1.78*(random()-.5),bend=.212*(random()-.5)
     const tone=i===0&&random()>.45?0xab874e:leaves[Math.floor(random()*leaves.length)]
     const top={...paint('vinyl',tone,.6),mark:grass?blades:ribs}
     const g=new T.PlaneGeometry(1,1,grass?2:4,grass?8:10)
     const {position:p,uv}=g.attributes
+    const color=new Float32Array(3*p.count)
+    const fracture=Math.sin(7.18*angle+i)
+    const bruise=fracture>.67&&f<.43
     for(let j=0;j<p.count;j++){
-      const u=1-2*uv.getX(j),t=uv.getY(j),r=Math.min(1,Math.max(0,(t-.18)/.82))
-      const envelope=Math.max(t<.245?.005:.0008,width*.5*Math.sin(pi*r)**(grass?.739:.81))
-      const X=u*envelope, tilt=twist*(.3+t*.7)
-      const Z=reach*t+.024*Math.abs(u)*Math.sin(pi*r)+.007*u*Math.sin(23*t+angle)*Math.sin(pi*r)
-      const Y=rise*t*(1.83-.83*t)-fall*t*t*t+Math.abs(u)*envelope*(.48-.78*t)+u*.009*Math.sin(16*t+angle)*Math.sin(pi*r)
+      const u=1-2*uv.getX(j),t=1-(1-uv.getY(j))**1.17,r=Math.min(1,Math.max(0,(t-.18)/.82))
+      uv.setY(j,t)
+      const blade=Math.sin(pi*r),side=Math.abs(u)
+      const taper=grass?Math.sin(pi*t)**.62:blade**.797
+      const envelope=Math.max(t<.245?.0048:.00054,width*.5*taper*(1.28-.56*r))
+      const notch=bruise&&u>.95&&Math.abs(t-.7)<.01
+      const X=u*envelope*(notch?.74:1+.109*u*Math.cos(16*t+angle))
+      const tilt=twist*(.3+t*.7)+.221*fracture*Math.sin(pi*t)
+      const Z=reach*t+side*.021*blade+.019*u*Math.sin(13*t+angle)*blade
+      const fold=side*envelope*(.63-.84*t)-.007*(u===0?1:0)*blade
+      const Y=rise*t*(1.83-.83*t)-fall*t*t*t+fold+u*.017*Math.sin(15*t+angle)*blade
       p.setXYZ(j,X*Math.cos(tilt)+bend*t*t,Y+X*Math.sin(tilt),Z)
+      // Chlorosis starts in the exposed outer margin and apical tear.
+      const dry=notch?.69:Math.max(0,fracture)*side*(.09+.35*t*t)
+      const young=.81+.16*f-.15*side+.062*u*Math.sin(angle+13*t)
+      color[3*j]=young+dry*.43
+      color[3*j+1]=young*(1-dry*.52)
+      color[3*j+2]=young*(1-dry*.91)
     }
-    g.computeVertexNormals()
-    b.mesh(g,0,0,0,top,angle)
-    const under=g.clone(),ix=under.index!.array
-    for(let j=0;j<ix.length;j+=3)[ix[j],ix[j+2]]=[ix[j+2],ix[j]]
-    under.computeVertexNormals()
-    // The original triangle set already blocks light in either direction.
-    b.mesh(under,0,0,0,{...top,rough:.78,shadow:false},angle)
-    if(!grass)b.group(0,0,0,angle,k=>{
+    g.setAttribute('color',new T.Float32BufferAttribute(color,3))
+    // Redirect only the petioles that would grow through the Kentias.
+    // The insertion angle is independent of the blade's natural curl.
+    const azimuth=angle+(turn?.[i]??0)
+    foliage(b,g,top,azimuth)
+    if(!grass)b.group(0,0,0,azimuth,k=>{
       k.rod(0,-.004,0,bend*.04,rise*.333-fall*.008,reach*.2,.004,stalk,6)
     })
   }
 }
 
 export function planter(b:Kit,x:number,z:number){
-  const random=rng(x<0?1898:124)
+  // Separate growth from the dressing so subsequent maintenance of the
+  // soil cannot change any existing leaf positions or shadow silhouettes.
+  const random=rng(x<0?2824701666:1844434100)
   b.group(x,0,z,0,k=>{
     k.block(0,.548,0,2.9,1.096,1.015,'court-planter')
-    k.box(0,.057,0,2.644,.114,.793,a.rim)
-    k.box(0,.364,0,2.802,.573,.92,coping)
-    // Broad cap with a real planting pocket and a recessed irrigation liner.
-    k.box(0,.646,0,2.851,.019,.949,a.stone)
-    for(const s of side){
-      k.box(0,.71,.444*s,2.884,.121,.112,coping)
-      k.box(1.379*s,.71,0,.126,.121,.776,coping)
-      k.box(0,.716,.382*s,2.632,.062,.012,a.rim)
-      k.box(1.309*s,.716,0,.011,.062,.752,a.rim)
-      for(const y of [.128,.614])k.box(0,y,.461*s,2.778,.006,.004,a.stone)
-      k.cyl(1.223*s,.187,.463,.026,.014,a.iron,14,[pi/2,0,0])
-      k.cyl(1.223*s,.187,.471,.018,.004,a.ink,11,[pi/2,0,0])
-      runoff(k,1.223*s,.167,.461,.126,.089)
-    }
-    k.box(0,.686,0,2.615,.071,.754,{...earth,mark:mulch,contact:23},x<0?pi:0)
-    // A scattering of real bark chips and clay granules breaks the rim
-    // silhouette. The fine coir reuses one print across both troughs.
-    for(let i=0;i<72;i++){
-      const u=2.566*(random()-.5),v=.716*(random()-.5),r=.006+random()*.009
-      if(i%4===0)k.ball(u,.723,v,r,earth,5)
-      else if(i%4!==1)k.box(u,.722,v,2.17*r,.009,1.06*r,i%3===0?a.trim:a.walnut,[v,v*13,u*.16])
-    }
     const q=x<0?-1:1
+    trough(k,q)
+    k.box(0,.686,0,2.606,.071,.752,{...earth,mark:mulch,contact:23},x<0?pi:0)
+    topDressing(k,q)
     for(const u of [-.87,.057,.811]){
       const X=u*q+.094*(random()-.5)
       const size=(u>.1?.72:.911)+.352*random()
-      k.group(X,.712,-.116+.064*random(),0,c=>crown(c,random,size,false))
+      const turn=q<0&&u===.057?{2:-.32}:undefined
+      k.group(X,.712,-.116+.064*random(),0,c=>crown(c,random,size,false,turn))
     }
-    for(const u of [-1.04,-.455,.356,.993])
-      k.group(u*q,.718,.151,0,c=>crown(c,random,.56+.138*random(),true))
+    for(const u of [-1.04,-.455,.356,.993]){
+      const turn=q<0&&u===.356?{2:-.347,10:.155}:undefined
+      k.group(u*q,.718,.151,0,c=>crown(c,random,.56+.138*random(),true,turn))
+    }
     // Only the sun-facing bed kept a tall specimen after the roof repairs.
     if(x<0)kentia(k)
     // A capped standpipe occupies the bare corner at the service end.

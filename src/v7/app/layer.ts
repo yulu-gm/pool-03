@@ -21,12 +21,15 @@ export async function layer(def:ZoneDef,stock:Record<string,T.Texture>,low:boole
   await yieldFrame()
   const atlas=await chartsLive(survey,yieldFrame)
   const probes=low?undefined:def.probes
-  const incidence=probes?.length&&def.directional?await incidenceLive(survey,yieldFrame):undefined
+  // In the compatibility profile decode only the distant walls for the
+  // fixed panes. Keep general local probes and normal responses off.
+  const capture=probes??(low&&def.probes?.length&&survey.parts.some(p=>p.mat.reflectionBox)?def.probes:undefined)
+  const incidence=capture?.length&&def.directional?await incidenceLive(survey,yieldFrame):undefined
   const textures:T.Texture[]=[]
   try{
     // Decode all three in parallel. A late bitmap has to be closed even
     // if one of the other decoders already found a corrupt asset.
-    const maps=await Promise.allSettled([irradiance(def.bake,atlas),circuitMap(def.bake,atlas),reflectionField(def.bake,probes,incidence)])
+    const maps=await Promise.allSettled([irradiance(def.bake,atlas),circuitMap(def.bake,atlas),reflectionField(def.bake,capture,incidence,low)])
     for(const r of maps)if(r.status==='fulfilled'&&r.value)textures.push(r.value)
     for(const r of maps)if(r.status==='rejected')throw r.reason
     const [light,circuit,gloss]=maps.map(r=>r.status==='fulfilled'?r.value:null)
@@ -43,7 +46,13 @@ export async function layer(def:ZoneDef,stock:Record<string,T.Texture>,low:boole
       u.paperRoll.value.set(finish.width,finish.height,finish.contrast)
     }
     if(gloss)u.tGloss.value=gloss
-    if(gloss&&incidence?.floorRows)u.slabRow.value=gloss.image.height-incidence.rows-incidence.floorRows
+    if(gloss&&incidence?.shell){
+      const box=incidence.shell
+      u.boxMin.value.set(box[0],box[1],box[2])
+      u.boxMax.value.set(box[3],box[4],box[5])
+      u.boxRow.value=low?0:Math.ceil(probes!.length/8)*48
+    }
+    if(gloss&&!low&&incidence?.floorRows)u.slabRow.value=gloss.image.height-incidence.rows-incidence.floorRows
     u.returnBand.value=atlas.returnRows/atlas.height
     // Inverse of directionalScale() in the offline solver.
     const beams=survey.lights.filter(l=>l.sun)
@@ -65,7 +74,7 @@ export async function layer(def:ZoneDef,stock:Record<string,T.Texture>,low:boole
     }
     const mats=[solid,glass,water?waterShader(def.id,u):solid]
     const grouped=multi&&(def.id==='P−1'||def.id==='H+2')?staticMaterial(solid):undefined
-    const bundle=await pack(def.id,survey,atlas,art.cells,mats,probes,grouped,yieldFrame,incidence?.rect)
+    const bundle=await pack(def.id,survey,atlas,art.cells,mats,probes,grouped,yieldFrame,low?undefined:incidence?.rect)
     signal?.throwIfAborted()
     if(grouped)mats.push(grouped)
     const equipment=def.install?.(bundle.root,u.time,low)??[]

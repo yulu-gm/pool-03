@@ -129,6 +129,16 @@ export async function useMarks(f:Floor,s:Survey,low:boolean) {
     path([-6.38,-1.067,-2.17,-1.372,.81,-.9,1.729,.47,1.779,2.31],2.04,.55)
     path([1.792,.859,2.369,-1.69,4.981,-4.173,8.49,-6.55,11.24,-7.35],1.73,.47)
     path([-24.41,6.3,-21,6.23,-13.87,6.43,-9.6,6.17,-2.23,6.66,2.31,6.38,7.04,6.74],1.86,.52)
+    // Local +x on the hotel plan points west in the assembled world.
+    // Worn fans end at the same off-centre jambs as the guest millwork.
+    const doors=(x:number,width:number,s:number)=>{
+      const X=rooms.guest.x+x-.24*width,Z=rooms.guest.z+(s>0?3.38:-1.71)
+      path([X,Z,X-.17,Z-.44*s,X+.27,7.12],.792,.562)
+      spot(X-.062,Z-.39*s,.804,.398,.437,'#00ff00')
+    }
+    for(let i=0;i<4;i++)doors((i-1.5)*4.59,4.59,1)
+    for(let i=0;i<2;i++)for(const start of [-7.298,3.636])doors(start+3.662*i,3.662,-1)
+    path([-23.62,9.05,-23.94,8.18,-23.76,7.24],.757,.423)
     path([5.84,6.34,2.43,7.72,.41,9.62,.1,14.73],1.97,.57)
     path([.12,10.46,.12,14.99],.91,.33,'#0000ff')
     spot(18.91,8.25,2.68,1.5,.78)

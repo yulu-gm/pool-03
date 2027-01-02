@@ -91,7 +91,7 @@ for(const name of targets.length?targets:names){
     // luminous rectangle physically installed in its opening.
     writeFileSync(base+'.probe.dat',chartBuffer({...s,lights:s.lights.filter(l=>!l.transfer)},atlas,m))
     const raw=base+'.probe.rgba'
-    execFileSync(cmd,[base+'.probe.dat',base+'.rgba',raw,...probe.positions.flatMap(p=>p.slice(0,3).map(String))],{stdio:'inherit'})
+    execFileSync(cmd,[base+'.probe.dat',base+'.rgba',raw,...probe.positions.flatMap(p=>p.slice(0,3).map(String)),...(oblique?.shell?['--shell',...oblique.shell.map(String)]:[])],{stdio:'inherit'})
     if(oblique){
       if(oblique.floorRows){
         const program='bake/v7/footprint.cpp',cmd=bin.replace('transport','footprint')

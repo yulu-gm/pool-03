@@ -1,6 +1,8 @@
 import {directShadow,reflectedShadow} from './direct-shadow'
 import * as T from 'three'
 import {polished,fenestration,lensCover,poolGlass} from '../main/pools/light-finish'
+import {chipFloor,glazedPlinth,frostGlass} from '../main/hotel/mosaic'
+import {roomShell} from './room-shell'
 import {wallLamp} from '../../lampProfile'
 import {exchangeAisle} from '../main/north/aisle'
 import {slabFinish} from '../main/plant/slab-finish'
@@ -9,7 +11,7 @@ import {returnLight} from '../main/pools/return-light'
 import {waveOptics} from './ripple'
 import {moonFrame,lunarCoverage,lunarHemisphere,lunarGlaze,lunarFilm} from '../main/moon/path'
 import {ray as moonRay} from '../main/moon/night'
-import {wallFinish,officePile,ceilingFinish,timberFinish,hardFinish} from './history'
+import {innWool,wallFinish,officePile,ceilingFinish,timberFinish,hardFinish} from './history'
 import {finishes} from '../shared/kit'
 import {apparentDepth} from '../main/pools/optics'
 import {waters,sunDir,prismRay,flutes,extinction03} from '../main/pools/data'
@@ -117,7 +119,7 @@ uniform vec3 localEye;
 uniform vec4 cameraFoot;
 uniform float cartZ;
 uniform float coast;
-uniform bool plant;
+uniform bool plant,hotel;
 uniform float slabRow,clay,time,branch[10],failure,stain,office,northWing,backup,copier,quality,gate08,underwater;
 uniform vec3 torchDir,actor;
 uniform float torch,actorWeight;
@@ -135,7 +137,8 @@ varying vec4 kind,profile;
 uniform vec2 pixelAngle;
 varying vec3 P,N,worldP;
 centroid varying vec2 recordUV;
-uniform float incidentResponse;
+uniform float incidentResponse,boxRow;
+uniform vec3 boxMin,boxMax;
 uniform vec3 paperRoll;
 flat in vec4 lamps;
 flat in float tankId;
@@ -271,6 +274,7 @@ vec3 glint(int id,vec3 p,vec3 n,vec3 eye,float rough,float gloss,bool slab){
   }
   return tint.rgb*live*gloss*f*(luma*card+.16*min(1.6,fringe));
 }
+${roomShell}
 // Each capture has three independently prefiltered lobes with seam gutters.
 // Estimate the travel distance with a single medium-cone sample. Limit the
 // depth correction near occluders to avoid a bent horizon at a probe's rim.
@@ -461,6 +465,7 @@ void main(){
       color*=1.+napSheen*(.24+.176*trail)+.094*grain(q*vec2(.084,.007))*(1.-trail);
       rough=mix(.875,.39,max(stain,puddle*.72))-.119*trail;gloss=.19+stain+puddle*.51;
       ${officePile}
+      ${innWool}
     }
     microBump=.105;
   }else if(m==CEILING_ID){
@@ -468,18 +473,7 @@ void main(){
   }else if(m==WOOD_ID||m==LAMINATE_ID){
     ${timberFinish}
   }else if(stone){
-    // Ground marble chips in historic cast terrazzo, separated by thin
-    // brass divider strips. Wax remains in the protected perimeter.
-    vec2 slab=q/1.2192;
-    float bars=max(stripe(slab.x,.00126,deriv.x),stripe(slab.y,.00126,deriv.y));
-    float cloud=texture2D(tTile,.276*q).r-.465;
-    float chip=grain(q*.435);
-    float aggregate=.59*chip+.4*grain(q*.929)+.23*grain(q*.127);
-    color*=clamp(1.+.437*wide+.703*cloud+.06*(hash(floor(slab))-.5)+aggregate*.627,.23,1.8);
-    color=mix(color,vec3(.36,.253,.128),bars*.74);
-    float wax=clamp(.314+wide*.527-cloud*.62-.137*compaction,.13,.52);
-    rough=wax+bars*.17-.12*abs(aggregate);
-    gloss=.38;microBump=.009;
+    ${chipFloor}
   }else if(m==TILE_ID||m==POOLTILE_ID||m==MARBLE_ID||m==STONE_ID){
     float pitch=m==POOLTILE_ID?.1016:(m==MARBLE_ID?.6096:.3048);
     vec2 t=q/pitch;
@@ -515,6 +509,7 @@ void main(){
     microBump=.048;gloss=1.38;
     ${lunarGlaze}
     ${exchangeAisle}
+    ${glazedPlinth}
     float level=waterline(p);
     if(m==POOLTILE_ID&&abs(n.y)<.18){
       float line=abs(p.y-max(-.102,level)+.017*wide);
@@ -733,6 +728,7 @@ void main(){
     if(m==TRACE_ID){opacity=.76*texel.a;gloss=rough>.82?0.:1.45;}
     else if(!(plant&&m==ENAMEL_ID))rough=.706;
   }
+  ${frostGlass}
   // Rounded edge response from the real face dimensions. Only alter the
   // normal inside a narrow band, not the printed graphic's UV derivatives.
   if(trim.w>.0&&!printed&&abs(det)>1.e-13){
@@ -744,6 +740,13 @@ void main(){
                             :texture2D(tNoise,q*.555+.17)).gb-.5;
   vec3 an=abs(N);
   vec3 relief=an.y>max(an.x,an.z)?vec3(slope.x,0.,slope.y):(an.x>an.z?vec3(0.,slope.y,slope.x):vec3(slope,0.));
+  if(m==GLASS_ID&&kind.w>1.5){
+    // A rolled sheet bends over centimetres. Independent microfacet
+    // scratches affect the sheen, never the whole reflected facade.
+    microBump=.00124;
+    vec2 lens=vec2(.019,.006);
+    slope+=.0047*(textureGrad(tNoise,q*lens,sx*lens,sy*lens).gb-.5);
+  }
   vec2 detail=microBump*variation+cutSlope;
   n=normalize(n+right*detail.x+up*detail.y+relief);
   float NoV=max(.0,dot(n,V));
@@ -809,14 +812,20 @@ void main(){
     float blur=.003+rough*rough*(.059+1.28*reach);
     float shape=1.-smoothstep(-blur,blur,miss);
     float coverage=smoothstep(.026,.129,reach)*smoothstep(-.018,.031,dot(n,toward));
-    float patina=sat(.28+wide*.94-.18*fibre+.62*(rough-.23));
-    vec3 tint=mix(vec3(.63,.422,.225),vec3(.184,.142,.096),patina);
+    // Oil on the stamped steps remains darker than the exposed brass.
+    // Differentiate successive lines of turning on the arm and the nut
+    // in world millimetres. Do not modulate the surrounding plaster.
+    float salt=grainAt(q*vec2(.324,.512),sx*vec2(.324,.512),sy*vec2(.324,.512));
+    float cut=grainAt(q*vec2(.051,2.74),sx*vec2(.051,2.74),sy*vec2(.051,2.74));
+    float patina=sat(.439+wide*.92+.391*salt-.259*fibre+1.13*(rough-.28));
+    float buff=(1.-.64*patina)*(.933+.23*cut+.22*fibre);
+    vec3 tint=mix(vec3(.892,.717,.399),vec3(.139,.109,.072),patina);
     float dim=activePower*min(1.,source.w*118.)/(1.+98.*blur*blur);
     vec3 glossLobe=tint*(dim*shape*coverage)*vec3(.586,.376,.188);
     // The metal reflects the lamp, it does not radiate like the cloth.
-    directSpec=glossLobe+.63*directSpec;
-    shine*=.71;
-    objectColor*=.28+.16*patina;
+    directSpec=(glossLobe+.624*directSpec)*buff;
+    shine*=.717*buff;
+    objectColor*=(.232+.14*buff)*(1.-.49*patina);
   }
   ${returnLight}
   if(actorWeight>0.&&n.y>.1){
@@ -874,8 +883,10 @@ void main(){
     float dist=min(min(edges.x,edges.y),min(edges.z,edges.w));
     float guard=(quality>.5?.0045:.009);
     vec2 wav=vec2(grime(q*.421),grime(q*.521+4.321));
-    vec2 jitter=wav*vec2(.0067,.013)+.0019*variation;
-    float spread=(.0024+.0165*rough*rough)*mix(1.,1.53,1.-NoV);
+    float polishFilm=smoothstep(.117,.41,rough);
+    float ripple=.35+.65*polishFilm;
+    vec2 jitter=(wav*vec2(.0048,.0112)+.00143*variation)*ripple;
+    float spread=(.00134+.0175*rough*rough)*mix(.91,1.23,1.-NoV);
     float margin=sat((dist-guard)/(length(jitter)+spread*2.));
     uv+=jitter*margin;spread*=margin;
     vec2 u=vec2(.946,.324)*spread,v=vec2(-u.y,u.x);
@@ -888,7 +899,7 @@ void main(){
       reflected+=texture2D(tFlow,uv+u-v).rgb+texture2D(tFlow,uv-u+v).rgb;
     }
     reflected/=quality>.5?11.:7.;
-    float F=.059+.513*pow(1.-NoV,3.72);
+    float F=(.067+.437*pow(1.-NoV,3.61))*(1.24-.397*polishFilm);
     result=mix(result,reflected,polish*smoothstep(guard,guard+.004,dist)*F*clamp(1.22-rough,.34,1.));
   }
   if(m==MIRROR_ID&&realMirror>.5){
@@ -918,6 +929,14 @@ void main(){
     vec3 dust=light*(color*.26+vec3(.105,.139,.147)*band)*haze;
     vec3 reflected=shine*min(2.12,pane/(.039+.69*rim))
       +directSpec*min(2.36,pane/(.035+.208*rim));
+    if(kind.w>1.5&&boxRow>=0.&&clay<.5){
+      // Trace both interfaces in one pass. A small portion of the field
+      // comes from nearer furniture, which stays in the octahedral map.
+      vec3 shell=farPanel(p,R,rough*.814)*activePower;
+      float streaking=.14+.86*smoothstep(-.22,.32,wide+.178*fibre);
+      dust+=light*vec3(.41,.445,.414)*haze*(.372+streaking);
+      reflected=mix(reflected,shell*vec3(.952,.989,.977)*pane,quality>.5?.913:.969);
+    }
     result=(dust+reflected*(1.-.61*haze))/opacity;
     if(office>.5&&realMirror>.0&&abs(p.z+.443)<.009&&abs(n.z)>.8&&p.y>1.1){
       vec4 proj=mirrorPV*vec4((worldP-cameraPosition)*vec3(1.,1.,-1.),0.);
@@ -948,7 +967,8 @@ export function finishesFor(zone:Zone,stock:Record<string,T.Texture>,map:T.Textu
     pixelAngle:value(new T.Vector2()),solar:value(0),sunStep:value(.025),returnBand:value(0),sunPV:value(new T.Matrix4()),courtPV:value(new T.Matrix4()),courtEdges:value(new T.Matrix4()),tGloss:value(stock.tNoise),tMirror:value(stock.tNoise),mirrorPV:value(new T.Matrix4()),realMirror:value(0),polish:value(0),apparent:value(1),basin:value(zone==='P−1'?1:zone==='00'?2:0),drain:value(0),
     tSite:value(stock.tNoise),site:value(new T.Vector4()),tFlow:value(stock.tNoise),tBanks:value(stock.tNoise),tLight:value(map),tPrint:value(prints),tSources:value(table),localFromWorld:value(new T.Matrix4()),
     cartZ:value(0),cameraFoot:value(new T.Vector4(0,0,0,0)),localEye:value(new T.Vector3()),branch:value(new Float32Array(10).fill(1)),copier:value(0),underwater:value(0),
-    plant:value(zone==='B−2'),slabRow:value(0),paperRoll:value(new T.Vector3(.53,zone==='L0'?.746:.664,.63)),incidentResponse:value(low?0:1),gate08:value(0),coast:value(+(zone==='00')),clay:value(0),failure:value(0),time:value(0),stain:value(0),office:value(zone==='L0'?1:0),northWing:value(zone==='N+1'?1:0),backup:value(0),quality:value(low?0:1),
+    boxRow:value(-1),boxMin:value(new T.Vector3()),boxMax:value(new T.Vector3()),
+    hotel:value(zone==='H+2'),plant:value(zone==='B−2'),slabRow:value(0),paperRoll:value(new T.Vector3(.53,zone==='L0'?.746:.664,.63)),incidentResponse:value(low?0:1),gate08:value(0),coast:value(+(zone==='00')),clay:value(0),failure:value(0),time:value(0),stain:value(0),office:value(zone==='L0'?1:0),northWing:value(zone==='N+1'?1:0),backup:value(0),quality:value(low?0:1),
     ...shadowUniforms(),actor:value(new T.Vector3()),actorWeight:value(0),torchDir:value(new T.Vector3()),torch:value(0),
   }
   for(const [k,v] of Object.entries(stock))u[k]=value(v)

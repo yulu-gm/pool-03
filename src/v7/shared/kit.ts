@@ -20,7 +20,9 @@ export type Surface = {
   partition?: boolean // fixed room divider. Protect buried ends of adjoining light charts
   bakeOnly?: boolean // static stand-in occluder for another module's landing
   density?: number // lightmap texels/metre, 0 to sample local probes
+  reflectionBox?:readonly [number,number,number,number,number,number] // lower XYZ, upper XYZ of the static glazed hall
   reflectFloor?:boolean // sealed slab on the y=0 local datum. Opt into aperture visibility fields.
+  scatter?:boolean // scattered light in a frosted globe or gathered voile
   reflectShade?: boolean // brass bracket lit by a Source with id "shade" at the physical cone centre
   contact?: number // texels per metre on the upper face of an instrument table
   bevel?: number // optional in metres, for selected close-up boxes

@@ -1,6 +1,6 @@
 import type {Kit,Surface} from '../../shared/kit'
 import {graphic,fill,circle,line,stain} from '../../../print'
-import {side,paint,small,rng,api as a} from '../craft/shop'
+import {pi,side,paint,small,rng,api as a} from '../craft/shop'
 
 type Brush=CanvasRenderingContext2D
 // The same two engraved half-leaves on a staggered roller repeat. Use a
@@ -14,33 +14,76 @@ function roller(){
   g.lineCap='round';g.lineJoin='round'
   const relief=new Path2D('M 0 -49 C 4 -29 19 -36 17 -23 C 15 -15 8 -16 9 -23 C 10 -26 13 -25 13 -24 Q 10 -30 6 -23 Q 3 -14 16 -8 C 4 -9 4 0 0 2 M 4 7 C 13 8 11 -4 29 -8 Q 20 -4 22 2 C 29 -3 36 1 40 -14 C 43 -4 39 3 35 7 Q 43 4 48 -2 Q 43 16 25 13 C 15 11 13 16 14 21 C 19 10 25 24 36 16 C 32 27 21 19 19 30 Q 19 26 20 25 C 11 35 7 28 4 30 Q 4 23 12 21 Q 2 20 4 7')
   const vein=new Path2D('M 4 39 C 15 31 44 36 52 10 Q 62 -12 46 -24 C 28 -38 28 -12 36 -15 C 40 -17 40 -20 35 -20 M 3 12 C 22 -1 27 15 37 0 M 22 7 Q 22 10 19 11 M 22 28 Q 33 29 43 18 M 8 -37 Q 16 -38 22 -26 M 14 -42 Q 23 -37 29 -26')
-  for(let j=0;j<=2;j++)for(let i=-1;i<3;i++){
-    g.save();g.translate(i*128+64*(j%2),j*102)
-    for(const s of side){
-      g.save();g.scale(s,1)
-      g.lineWidth=2.4
-      g.strokeStyle='#e4e3dc';g.stroke(vein)
-      g.fillStyle='#e5e3dc';g.fill(relief)
-      g.strokeStyle='#fffdf6';g.lineWidth=1.15
-      g.stroke(relief)
-      for(let a=0;a<7;a++){
-        const t=-1.3+.37*a
-        circle(g,'#e7e4df',17+12*Math.cos(t),-17+13*Math.sin(t),1.5-.47*Math.abs(t))
+  // One 530 mm roll. Two full-height meanders separate narrow gilded
+  // pickets. Alternate the small infill at half-pitch, keeping the border
+  // register at both edges and on every successive revolution.
+  for(let i=0;i<2;i++){
+    const cx=64+128*i
+    for(const side of [-1,1]){
+      const x=cx+side*55
+      fill(g,'#cac6b2',x-7,0,14,204)
+      fill(g,'#ddd4bf',x-5.9,0,11.8,204)
+      fill(g,'#fffaf0',x-4.2,0,8.4,204)
+      fill(g,'#f4ecda',x-3.2,0,6.4,204)
+      fill(g,'#f1e8cd',x-side*15-.6,0,1.2,204)
+      fill(g,'#d5cfae',x-side*15-.1,0,.42,204)
+      for(let j=0;j<=6;j++){
+        const y=j*34
+        g.save();g.translate(x,y)
+        const stitch=new Path2D('M0 -9 Q.5 -4 3.9 0 Q.5 4 0 9 Q-.5 4 -3.9 0 Q-.5 -4 0 -9')
+        g.fillStyle='#b39c88';g.fill(stitch)
+        circle(g,'#f6f1de',0,0,1.43)
+        circle(g,'#ded2b9',0,17,1.52)
+        line(g,'#e6dcbf',.69,0,9,0,14)
+        line(g,'#e6dcbf',.69,0,-9,0,-14)
+        g.restore()
       }
-      g.restore()
     }
-    for(const [y,r] of [[-17,2.1],[8,2.8],[17,1.8],[27,1.25],[36,2.25],[43,3.19],[49,1.73]])
-      circle(g,'#e1e0db',0,y,r)
-    g.restore()
+    for(let j=0;j<3;j++){
+      g.save();g.translate(cx,j*102)
+      const principal=((i+j)&1)===0
+      g.scale(principal?.61:.314,principal?.84:.387)
+      g.globalAlpha=principal?.96:.83
+      for(const s of side){
+        g.save();g.scale(s,1)
+        g.lineWidth=2.4
+        g.strokeStyle='#d7ceb8';g.stroke(vein)
+        g.fillStyle='#ddd4bc';g.fill(relief)
+        g.strokeStyle='#fffdf6';g.lineWidth=1.15
+        g.stroke(relief)
+        for(let a=0;a<7;a++){
+          const t=-1.3+.37*a
+          circle(g,'#d2c8bc',17+12*Math.cos(t),-17+13*Math.sin(t),1.5-.47*Math.abs(t))
+        }
+        g.restore()
+      }
+      for(const [y,r] of [[-17,2.1],[8,2.8],[17,1.8],[27,1.25],[36,2.25],[43,3.19],[49,1.73]])
+        circle(g,'#e1e0db',0,y,r)
+      g.restore()
+      const smallY=j*102+(principal?60:42)
+      if(smallY<204)for(const x of [-11,0,11]){
+        const base=x===0?3.1:1.8
+        circle(g,'#e8dfcf',cx+x,smallY,base)
+        circle(g,'#fdf9f3',cx+x,smallY-.37,base*.52)
+      }
+    }
   }
+  // Linen-backed stock. The pattern and warp share the filtered
+  // height atlas. Broader wear and paste streaks use wall metres.
+  const pick=rng(65011)
+  for(let x=0;x<512;x++){
+    g.globalAlpha=.006+.058*pick()
+    fill(g,pick()<.46?'#685746':'#fbf7ed',x*.5,0,.52,204)
+  }
+  g.globalAlpha=1
   return plate
 }
 // A continuous 530 mm drop, with two staggered flourishes per width.
 // Door jambs and headers are separate solids under a single paper run.
 export const damask:Surface={...paint('wallpaper',0xb7b3aa,.76),density:24}
-export const wallpaper={roll:roller,width:.53,height:.422,contrast:1.48}
+export const wallpaper={roll:roller,width:.53,height:.422,contrast:1.46}
 
-function rosette(g:Brush,x:number,y:number,size:number){
+function rosette(g:Brush,x:number,y:number,size:number,thread='#d29965'){
   g.save();g.translate(x,y);g.scale(size,size)
   for(let j=0;j<8;j++){
     g.rotate(Math.PI*.25)
@@ -48,25 +91,98 @@ function rosette(g:Brush,x:number,y:number,size:number){
     g.quadraticCurveTo(2,4,0,5);g.quadraticCurveTo(-2,4,.5,1.5)
     g.fill()
   }
-  circle(g,'#d29965',0,0,1.06)
+  circle(g,thread,0,0,1.06)
   g.restore()
 }
 // A woven border returns around both ends. The fading lies along the
 // travel line and follows the cart, not a texture repeated every metre.
 const nap=graphic('H:guest-runner',1934,209,(g,w,h)=>{
   const r=rng(307)
-  fill(g,'#6e3936',0,0,w,h)
-  for(let j=-1;j<5;j++)for(let i=-1;i<58;i++){
+  fill(g,'#49263a',0,0,w,h)
+  // Jacquard diamonds in two interlocked colours. A secondary stem ties
+  // four petals to each corner without a regular grid of bright dots.
+  for(let j=-1;j<=5;j++)for(let i=-1;i<57;i++){
     const x=i*35+17.5*(j%2),y=j*29+48
-    g.fillStyle='#c3936728'
-    rosette(g,x,y,1.15)
-    line(g,'#c6937620',1.03,x-16.9,y,x,y-27,x+16.9,y,x,y+27,x-16.9,y)
+    const old=.89+.11*Math.cos(x*.032)
+    g.save();g.translate(x,y)
+    g.globalAlpha=old*(.82+r()*.18)
+    g.fillStyle='#ac906137'
+    rosette(g,0,0,1.42,'#b88765a4')
+    for(const s of side){
+      g.save();g.scale(s,s)
+      line(g,'#b77b7938',1.17,-17.5,0,0,-29,17.5,0)
+      line(g,'#42212770',1.35,-15.6,0,-.12,-26,15.6,0)
+      line(g,'#ce825252',1.22,-6.1,-9,0,-17,6.1,-9)
+      line(g,'#4e292c85',1.17,-4.2,-8,0,-13,4.2,-8)
+      g.fillStyle='#cda17938'
+      for(const k of side){
+        g.save();g.scale(k,1)
+        g.beginPath();g.moveTo(9.2,.1)
+        g.bezierCurveTo(11.4,-6,6,-8,9.3,-10.1)
+        g.quadraticCurveTo(13,-9.4,9.2,.1);g.fill()
+        circle(g,'#d6a67936',3.4,-15.4,1.16)
+        g.restore()
+      }
+      g.restore()
+    }
+    g.restore()
   }
+  // A centre repeat and two staggered half borders are woven
+  // continuously with the red field. At a repair the pile reverses,
+  // but the warp and the two selvages still line up.
+  const stem=(x:number,y:number,s:number,phase:number)=>{
+    g.save()
+    g.translate(x,y);g.scale(s,s);g.rotate(phase)
+    g.globalAlpha=.76+.12*r()
+    for(let i=0;i<8;i++){
+      g.rotate(pi*.25)
+      g.fillStyle='#41202c'
+      g.beginPath();g.moveTo(0,4)
+      g.quadraticCurveTo(-6.3,9,-2.6,14.6)
+      g.lineTo(0,22);g.lineTo(2.6,14.6)
+      g.quadraticCurveTo(6.3,9,0,4);g.fill()
+      line(g,'#b48a65',1.05,0,19,-3,12,0,6,3,12,0,19)
+      line(g,'#567372',2.6,0,14.7,0,10.8,0,8.4)
+      line(g,'#ce976e',.93,0,12.1,0,10.4)
+      circle(g,'#d6a765',0,20,1.1)
+      line(g,'#3b4849',1.42,2.2,17,5.3,22.5,10.6,24.4)
+      line(g,'#91625b',1.07,3.2,17,6.2,21.6,10.6,23.3)
+      circle(g,'#917050',6.36,15.21,1.36)
+    }
+    circle(g,'#b99972',0,0,8)
+    circle(g,'#263439',0,0,6.8)
+    g.fillStyle='#c28e5b'
+    rosette(g,0,0,1.11,'#62323a')
+    g.restore()
+  }
+  for(let i=0;i<17;i++){
+    const x=w/2+(i-8)*(w-84)/17
+    stem(x,h*.5,1,.0)
+    for(const s of side){
+      const y=h*.5+38*s
+      stem(x+27,y,.53,.3927)
+      stem(x-27,y,.53,.3927)
+      g.save();g.translate(x,h*.5);g.scale(1,s)
+      g.globalAlpha=.46
+      for(const t of side){
+        g.save();g.scale(t,1)
+        g.beginPath()
+        g.moveTo(0,44);g.bezierCurveTo(9,44,10,33,19,34)
+        g.bezierCurveTo(28,35,29,24,44,21);g.bezierCurveTo(54,18,52,25,47,24)
+        g.lineWidth=1.87;g.strokeStyle='#283336';g.stroke()
+        g.translate(0,-1.86);g.lineWidth=.883;g.strokeStyle='#a78062';g.stroke()
+        g.restore()
+      }
+      circle(g,'#a28058',0,45,1.47)
+      g.restore()
+    }
+  }
+  g.globalAlpha=1
   function rim(length:number){
-    for(const [s,d,c] of [[0,5,'#3a2823'],[5,1.5,'#b18a61'],[6.5,2,'#50322e'],
-      [8.5,12,'#3e4440'],[20.5,1.5,'#d1a773'],[22,3,'#6c4134'],[25,1,'#ac825a']] as const)fill(g,c,0,s,length,d)
+    for(const [s,d,c] of [[0,5,'#3a2823'],[5,1.5,'#987456'],[6.5,2,'#50322e'],
+      [8.5,12,'#13283a'],[20.5,1.5,'#aa8961'],[22,3,'#6c4134'],[25,1,'#ac825a']] as const)fill(g,c,0,s,length,d)
     for(let i=0;i<length;i+=27){
-      g.fillStyle='#c79d6b';rosette(g,i+6,14.5,1.013)
+      g.fillStyle='#b0946d';rosette(g,i+6,14.5,1.013)
       line(g,'#aa7355',1.1,i+11,14.5,i+15,11,i+20,18,i+23,11,i+27,14.5)
       for(const a of [15,23])circle(g,'#d8b281',i+a,14.5,1.46)
     }
@@ -78,15 +194,22 @@ const nap=graphic('H:guest-runner',1934,209,(g,w,h)=>{
   }
   for(let x=0;x<w;x+=1){
     const drift=h*.5+13*Math.sin(x*.011)+Math.cos(x*.009)*7
-    g.globalAlpha=.06+r()*.18
+    g.globalAlpha=.039+r()*.103
     fill(g,'#ae7458',x,drift-17*r(),1,26*r())
     g.globalAlpha=.062+r()*.068;fill(g,'#352020',x,0,1,r()*h)
   }
   for(let y=0;y<h;y++){
     g.globalAlpha=r()*.184;fill(g,'#d8b7a2',0,y,w,.664)
   }
+  // A few loose tufts and spliced edge yarn. The broad traffic marks
+  // follow guest-cell thresholds in the occupancy texture.
+  for(let i=0;i<128;i++){
+    const x=r()*w,y=r()<.5?r()*3.9:h-r()*3.9
+    g.globalAlpha=.35*r()
+    line(g,'#e7bf96',.947,x,y,x+1.66*r(),y+.913)
+  }
   g.globalAlpha=1
-  stain(g,w,h,.097)
+  stain(g,w,h,.146)
 })
 export function carpet(b:Kit){
   b.box(0,.007,.816,18.25,.014,1.975,{mat:'carpet',color:0xf5eeee,rough:.941,mark:nap,density:12})

@@ -6,7 +6,7 @@ import {betweenFrames,complete} from './work'
 // diffuse irradiance. It is used by flat panels stationary in their light frame.
 // 18 spare bits across three lamp indices give a 512² address space.
 // Slots count from the bottom of the specular field so lobe UVs stay valid.
-export type Incidence={rect:Int32Array;rows:number;checksum:string;faces:number;points:number;floorRows?:number}
+export type Incidence={rect:Int32Array;rows:number;checksum:string;faces:number;points:number;floorRows?:number;shell?:import('./kit').Surface['reflectionBox']}
 export function incidence(s:Survey){return complete(plan(s))}
 export function incidenceLive(s:Survey,yieldFrame:()=>Promise<void>){return betweenFrames(plan(s),yieldFrame)}
 const reject=new Set(['glass','lamp','led','water','mirror','sky','hole','trace'])
@@ -14,12 +14,20 @@ function* plan(s:Survey):Generator<void,Incidence>{
   const rect=new Int32Array(s.parts.length*24)
   const heights=new Int32Array(513)
   const sizes=[0,0,0,0]
+  let shell:Incidence['shell']
   let ground=false,sum=0x587c0185,points=0,faces=0
   function hash(i:number){sum=Math.imul(sum^i,16777619)}
   for(let i=0;i<s.parts.length;i++){
     if(i%512===511)yield
     const p=s.parts[i],m=p.mat
     if(m.reflectFloor)ground=true
+    const q=m.reflectionBox
+    if(q){
+      if(m.mat!=='glass'||p.moving!==-1||q.length!==6||q.some((v,a)=>!Number.isFinite(v)||
+        a<3&&(q[a+3]-v<=4||p.matrix.elements[12+a]<v||p.matrix.elements[12+a]>q[a+3])||
+        shell&&shell[a]!==v))throw Error('Invalid static reflection box')
+      shell=q
+    }
     if(p.kind!=='box'||m.emit||m.mark||m.bakeOnly||reject.has(m.mat))continue
     // The ceiling lights and the car skin translate together. Exclude
     // doors and plungers that slide independently of this rest frame.
@@ -56,6 +64,7 @@ function* plan(s:Survey):Generator<void,Incidence>{
   const rows=y+row
   if(rows>512)throw Error('Directional field overflow '+rows)
   const result:Incidence={rect,rows,faces,points,checksum:(sum>>>0).toString(16)}
+  if(shell)result.shell=shell
   if(ground){
     // A single low receiver plane for sealed garage slabs. Byte addresses
     // match lightTable, so even a dormant source must keep its slot.

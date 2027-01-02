@@ -429,6 +429,9 @@ async function init(){
         return state()
       },
       async wait(){for(const name of g.areas.wanted)await g.areas.load(name);return state()},
+      facade:(enabled:boolean)=>{
+        for(const {u} of g.areas.active.values())u.boxRow.value=(enabled?1:-1)*Math.abs(u.boxRow.value+1)-1
+      },
       floorSpec:(enabled:boolean)=>{for(const {u} of g.areas.active.values())u.slabRow.value=Math.abs(u.slabRow.value)*(enabled?1:-1)},
       // Read back the exact texture bound by the water pass. A control
       // frame switches only this material to the generic shallow pool.

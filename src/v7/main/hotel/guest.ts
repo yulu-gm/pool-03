@@ -1,3 +1,4 @@
+import {coastalPrint} from './prints'
 import {door} from './joinery'
 import type { Kit } from '../../shared/kit'
 import {damask,carpet} from './wallcovering'
@@ -36,6 +37,13 @@ function frieze(k:Kit,w:number,n:number){
   k.box(0,2.794,.038,w,.019,.076,round(cherry,.005))
   k.box(0,2.674,.018,w,.054,.036,walnut)
   k.box(0,2.658,.037,w,.009,.006,bronze)
+  // Mitred wood crest at the real slab, interrupted at the two
+  // branch corridors. The lower cornice still caps the 2.74 m suites.
+  const stain={...dark,density:5}
+  k.box(0,3.638,.019,w,.124,.038,stain)
+  k.box(0,3.651,.053,w,.042,.03,round(stain,.0045))
+  k.box(0,3.686,.061,w,.028,.072,round({...cherry,density:5},.0045))
+  k.box(0,3.601,.042,w,.012,.008,small(bronze))
   if(![501,504,505,508].includes(n))return
   k.group(.85,3.153,0,0,q=>{
     q.box(0,0,.011,.968,.191,.022,round(returnPaint,.003))
@@ -57,7 +65,7 @@ function sprinklers(k:Kit){
     for(const s of side)k.rod(x+s*.018,3.66,z,x+s*.006,3.611,z,.0046,a.brass,7)
     k.cyl(x,3.607,z,.022,.007,a.brass,14)
   }
-  for(const x of [-4.01,5.432]){
+  for(const x of [-3.174,4.773]){
     k.cyl(x,3.692,.792,.089,.016,returnPaint,22)
     k.cyl(x,3.678,.792,.072,.018,recess,20)
     k.cyl(x,3.661,.792,.069,.022,a.key,22)
@@ -100,6 +108,7 @@ function cell(b:Kit,x:number,z:number,w:number,d:number,s:number,end:boolean,n:n
     b.group((lo+hi)/2,0,front-s*.065,wall,k=>panel(k,hi-lo))
   }
   b.group(X,0,front-s*.065,wall,k=>door(k,n,-s))
+  coastalPrint(b,n,x+w*.296,front-s*.065,wall)
   sconce(b,x-w*.24+1.1516,1.728,front-s*.065,wall,n===506?0:n===501?1.06:.91)
   const head=z+s*(d/2-.32),cx=x+.27
   b.box(cx,.574,head,2.11,1.148,.115,walnut)
@@ -134,10 +143,14 @@ export function guest(b:Kit){
   carpet(b)
   cart(b,-6.47,2.78,.04,true)
   b.group(-6.47,0,2.78,.04,handTowel)
-  for(const [x,z,p]of [[-6.45,.79,.38],[-1.56,.79,.091],[3.26,.79,.407],[7.61,.79,.129],[0,-5.747,.299],[5.628,-7.211,.067]]){
-    if(x < -6)pendant(b,x,z,3.7,.52,p)
-    else pendant(b,x,z,3.7,.52,p,p>.20?0xfff1d4:0xffdec5,true)
-  }
+  // Seven rose centres span the main row. Two cooler replacements
+  // flank the linen cart and the opening to the court. The stair-side
+  // diffuser kept its original, wider distribution.
+  for(const [x,p,c] of [[-6.45,.269,0xffedd9],[-4.005,.158,0xffdbab],[-1.56,.116,0xffe5c5],
+      [.85,.281,0xe2efff],[3.26,.139,0xffdcac],[5.435,.187,0xffedca],[7.61,.114,0xffd3a5]])
+    pendant(b,x,.79,3.7,.52,p,c,x>-6,true)
+  pendant(b,0,-5.747,3.7,.52,.299,0xfff1d4,true)
+  pendant(b,5.628,-7.211,3.7,.52,.067,0xffdec5,true)
   // The raised strip beside the entrance leads back into the corridor.
   b.group(0,0,-8.927,0,k=>{
     k.box(0,2.68,0,1.504,.244,.054,walnut)

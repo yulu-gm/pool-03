@@ -1,6 +1,22 @@
 // Surface wear is evaluated in metres. Mixed panel colours use the same
 // coordinate system as the ceiling grid; marks in the floor field are fixed
 // to the building rather than the camera or a moving door.
+export const innWool=/* glsl */`
+      if(hotel){
+        // Axminster pile. The yarn is resolved only at close range and
+        // reflects more light when brushed away from the traveller.
+        vec2 bundle=vec2(.0054,.0041);
+        vec2 rib=cos(q*(6.283185/bundle)+.19*wide);
+        rib*=1.-smoothstep(bundle*.17,bundle*.48,deriv);
+        float wear=clamp(1.61*trail+.163*fibre+.201*wide,.0,1.);
+        float sweep=grain(q*vec2(.031,.118));
+        float lean=tanh(5.*sin(p.x*2.427+wide*.44+sweep*.61));
+        float sheared=lean*V.x*pow(max(.0,1.-abs(dot(n,V))),1.61);
+        color*=1.+.156*wide+.33*fibre+.166*sweep+.136*(rib.x+.75*rib.y)+.135*sheared;
+        color=mix(color,color*vec3(1.019,1.146,1.232)*(.758+.54*wide),.331*wear);
+        gloss+=.25*wear;rough-=.096*wear;
+      }
+`
 export const wallFinish=/* glsl */`
     float wall=floor(dot(p.xz,n.xz)*7.+.5);
     vec2 repeatUV=q/paperRoll.xy;
@@ -60,6 +76,16 @@ export const wallFinish=/* glsl */`
       float joint=exp(-abs(3.127-p.y)*25.);
       color*=vec3(.957,1.034,1.077)*(1.+(.391+.481*strike)*(weave-1.)+.172*wide-.206*gum-.46*roll-.63*rub-.071*toe-.322*joint);
       color*=1.+.173*grain(q*vec2(.748,.384))+.093*fibre;
+    }
+    if(hotel){
+      // The ribbed ground absorbs paste differently along the warp.
+      // Keep this phase independent of the engraved plate repeat.
+      vec2 pick=vec2(.962,.056);
+      float warp=grainAt(q*pick,sx*pick,sy*pick);
+      float seam=exp(-abs(fract(repeatUV.x+.5)-.5)*39.);
+      float soak=smoothstep(-.33,.24,warp+.32*wide-.36*tide);
+      color*=vec3(.954,.968,.993)*(1.+.068*fibre+.071*warp+.127*wide-.053*soak-.087*seam);
+      rough+=.032*warp;
     }
     rough+=.09*wide-.18*damp-.05*rub;microBump=.063;
 `

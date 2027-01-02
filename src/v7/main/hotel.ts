@@ -29,9 +29,9 @@ export const build=staged(function*(b:Kit){
       {axis:'z',line:11.2,start:1.172,end:6.57,sill:2.19,head:3.569}
     ],
     floors:{court:paint('terrazzo',0x849590,.27),front:floor('marble',0xc3b79d),linen:floor('carpet',0x968670),
-      bridge:floor('stone',0x999987),guest:floor('carpet',0x674e40),party:floor('carpet',0x815b4b)},
+      bridge:floor('stone',0x999987),guest:floor('carpet',0x524545),party:floor('carpet',0x815b4b)},
     walls:{guest:brocade,party:brocade,court:plaster,front:brocade,bridge:ivory,linen:ivory},
-    ceilings:{party:plaster,guest:ivory,front:plaster,bridge:plaster,linen:'ceiling'}
+    ceilings:{party:plaster,guest:paint('plaster',0xb6b8bc),front:plaster,bridge:plaster,linen:'ceiling'}
   })
   const parts={guest,party,court,front,bridge,linen}
   for(const id of Object.keys(parts) as (keyof typeof parts)[]){

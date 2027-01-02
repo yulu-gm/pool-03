@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { Mark } from '../../print'
 import {layout} from '../shared/print-layout'
 import type { Survey } from '../shared/survey'
-import {probeLayout,type Probe} from '../shared/probes'
+import {probeLayout,shellRows,type Probe} from '../shared/probes'
 import type { Charts } from '../shared/charts'
 
 export const nextFrame=()=>new Promise<void>(done=>requestAnimationFrame(()=>done()))
@@ -39,12 +39,17 @@ export async function circuitMap(name:string|undefined,atlas:Charts){
   circuitTextures.add(map)
   return map
 }
-export async function reflectionField(name:string|undefined,probes:Probe[]|undefined,incident?:import('../shared/incidence').Incidence){
+export async function reflectionField(name:string|undefined,probes:Probe[]|undefined,incident?:import('../shared/incidence').Incidence,boxOnly=false){
   const p=probeLayout(probes,incident)
   if(!name||!p)return null
   const base='v7/'+(name.includes('/')?name:'main/'+name)
-  const img=await bitmap(embedded(base+'.probe.webp'))
+  let img=await bitmap(embedded(base+'.probe.webp'))
   if(img.width!==p.width||img.height!==p.height){img.close();throw Error(name+' 反射场尺寸错误。')}
+  if(boxOnly&&incident?.shell){
+    const row=Math.ceil(probes!.length/8)*48,all=img
+    try{img=await createImageBitmap(all,0,row,p.width,shellRows,{premultiplyAlpha:'none',colorSpaceConversion:'none'})}
+    finally{all.close()}
+  }
   const map=new T.Texture(img)
   map.flipY=false;map.magFilter=map.minFilter=T.LinearFilter;map.generateMipmaps=false
   map.needsUpdate=true

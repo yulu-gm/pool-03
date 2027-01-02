@@ -3,7 +3,9 @@ import type { Kit, Surface } from '../../shared/kit'
 import { graphic, fill, line } from '../../../print'
 import { api as a, paint, pi, side, screw, small } from '../craft/shop'
 
-const glazing=paint('glass',0x91b6bf,.16)
+// The column faces begin just in front of the projecting panes. Keep
+// the bounds beyond all four rows and above the skylight aperture.
+const glazing:Surface={...paint('glass',0x91b6bf,.16),reflectionBox:[-7.5,0,-15.23,11.0,14.54,.5]}
 const lead=paint('rubber',0x343b39)
 const sill=paint('stone',0xb6a889,.64)
 const facing={...paint('stone',0xb4aa91,.71),density:7}
@@ -139,7 +141,7 @@ function room(k:Kit,v:number,warm:boolean,low:boolean,random:()=>number){
       color:covered?0xffc186:amber?0xffdf9d:0xd4edfd,circuit}:tex
     const tie=drawn?random()*(lit?.032:.077):random()*.37
     const mark=woven[!lit&&color>.524&&base>.3?1:0]
-    for(const s of side)panel(k,s,base+random()*(drawn?.041:reading?.084:.241),tie,{...mat,mark},low)
+    for(const s of side)panel(k,s,base+random()*(drawn?.041:reading?.084:.241),tie,{...mat,mark,scatter:true},low)
     k.box(0,.853,.109,1.902,.061,.061,frame)
     if(!drawn&&(wash||v>.877)){
       const size=reading?.881:.743

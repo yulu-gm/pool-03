@@ -1,5 +1,6 @@
 // Floor-local centres must be in air. Their radius limits influence so that
 // reflections at a second desk can never borrow the first desk's room.
+export const shellRows=168*2+84+42
 export type Probe=[x:number,y:number,z:number,radius:number]
 export function probeLayout(entries:Probe[]|undefined,incidence?:import('./incidence').Incidence){
   if(!entries?.length)return
@@ -10,5 +11,6 @@ export function probeLayout(entries:Probe[]|undefined,incidence?:import('./incid
   const {rows,checksum,points,faces}=incidence
   const slopes={...common,revision:2,height:common.height+rows,gradients:{rows,checksum,points,faces}}
   const floorRows=incidence.floorRows
-  return floorRows?{...slopes,revision:3,height:slopes.height+floorRows,floorRows}:slopes
+  const plates=floorRows?{...slopes,revision:3,height:slopes.height+floorRows,floorRows}:slopes
+  return incidence.shell?{...plates,revision:4,height:plates.height+shellRows,shell:incidence.shell}:plates
 }

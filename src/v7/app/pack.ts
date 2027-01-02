@@ -159,7 +159,7 @@ function combine(parts:Part[],a:Charts,art:Map<string,number[]>,flip:boolean,lig
     const emittance=Math.min(255,Math.round(emit*16)),circuit=(mat.circuit??0)+(cab?16:0)+32*(optics?.tank??0)
     // Bit zero selects printed UVs. Other bits select the saw cut so
     // identically sized board faces do not repeat across an entire wall.
-    const flags=(mat.mark?1:0)+((mat.mat==='wood'||mat.mat==='laminate')?2*((p.chart*73+31)&127):mat.reflectShade?2:0)
+    const flags=(mat.mark?1:0)+((mat.mat==='wood'||mat.mat==='laminate')?2*((p.chart*73+31)&127):(mat.reflectShade||mat.reflectionBox||mat.scatter)?2:0)
     const isBox=p.kind==='box'
     const scale=Math.min(65535,Math.round((mat.scale??1)*1024))
     // A punched slab is one horizontal receiver despite its irregular

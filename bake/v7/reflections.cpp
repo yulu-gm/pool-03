@@ -56,7 +56,63 @@ Sample cone(V p,V d,const vector<int>& candidates,int n,float alpha,float phase)
   return {flux/weights,dist/weights};
 }
 }
+// Project the far side of a large glazed enclosure onto six walls. A
+// single spherical capture cannot keep a reflected mullion in register
+// when the eye crosses two adjacent panes. Map detail in surface metres
+// and filter in linear radiance *before* packing the three footprints.
+void captureShell(vector<unsigned char>& out,V lo,V hi){
+  constexpr int side=168,rows=side*2+side/2+side/4;
+  const size_t start=out.size();
+  out.resize(start+512*rows*4,255);
+  vector<int> ids;
+  for(int i=0;i<int(lights.size());++i){
+    const V p=lights[i].p;
+    if(p.x>lo.x&&p.y>=lo.y&&p.z>lo.z&&p.x<hi.x&&p.y<hi.y&&p.z<hi.z)ids.push_back(i);
+  }
+  vector<V> base(side*side*6);
+  parallel(side*6,[&](int row){
+    const int face=row/side,axis=face%3,y=row%side;
+    const int u=(axis+1)%3,v=(axis+2)%3;
+    V ray{};ray[axis]=face>=3?1:-1;
+    // The floor and roof are taken inside the edge trim. The wall
+    // origins lie inside the sill and outside the freestanding furniture.
+    const float inset=axis==1?(face<3?.068f:2.75f):.81f;
+    for(int x=0;x<side;++x){
+      V sum{};
+      for(int j=0;j<4;++j)for(int i=0;i<4;++i){
+        V p=face<3?lo:hi;
+        p[u]=lo[u]+(x+(i+.5f)*.25f)*(hi[u]-lo[u])/side;
+        p[v]=lo[v]+(y+(j+.5f)*.25f)*(hi[v]-lo[v])/side;
+        auto s=sampleRoom(p-ray*inset,ray,ids);
+        // A doorway may see a second room. Truncate the path before
+        // sampling the far wall of a different wing of the building.
+        if(s.distance<inset+5.f)sum=sum+s.rgb;
+      }
+      base[row*side+x]=sum*(1.f/16);
+    }
+  });
+  for(int scale:{1,2,4}){
+    const int w=side/scale,top=scale==1?0:side*2+(scale==4?side/2:0);
+    parallel(6*w,[&](int row){
+      const int face=row/w,y=row%w;
+      const int sy=top+y+(scale==1?(face/3)*side:0),sx=(scale==1?face%3:face)*w;
+      for(int x=0;x<w;++x){
+        V value{};float wt=0;
+        for(int j=1-scale;j<scale*2-1;++j)for(int i=1-scale;i<scale*2-1;++i){
+          int xx=clamp(x*scale+i,0,side-1),yy=clamp(y*scale+j,0,side-1);
+          float f=(i-.5f*(scale-1))/scale,g=(j-.5f*(scale-1))/scale;
+          float weight=expf(-1.23f*(f*f+g*g));
+          value=value+base[(face*side+yy)*side+xx]*weight;wt+=weight;
+        }
+        for(int c=0;c<3;c++)out[start+4*(sy*512+sx+x)+c]=clamp(int(127.5f*sqrtf(max(0.f,value[c]/wt))+.5f),0,255);
+      }
+    });
+  }
+  printf("6 orthographic faces, 168/84/42, %zu local sources\n",ids.size());
+}
 int main(int argc,char** argv){
+  const bool shell=argc>=14&&string(argv[argc-7])=="--shell";
+  if(shell)argc-=7;
   const int count=(argc-4)/3;
   if(count<1||count>63||(argc-4)%3)return 2;
   FILE* f=fopen(argv[1],"rb");if(!f)return 3;
@@ -116,6 +172,14 @@ int main(int argc,char** argv){
       out[k+3]=clamp(int(255*sqrtf(s.distance/24)+.5f),1,255);
     }
   });
+  if(shell){
+    V lo{},hi{};
+    for(int i=0;i<3;++i){
+      lo[i]=float(atof(argv[argc+1+i]));hi[i]=float(atof(argv[argc+4+i]));
+      if(!(lo[i]+4<hi[i]))return 10;
+    }
+    captureShell(out,lo,hi);
+  }
   FILE* dst=fopen(argv[3],"wb");if(!dst)return 7;
   if(fwrite(out.data(),1,out.size(),dst)!=out.size())return 8;
   fclose(dst);
