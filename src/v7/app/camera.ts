@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {preparePrograms} from './programs'
 import {autoControl,columnFrag} from '../../camcorder'
 import {decodeDV} from '../../dv'
 import {dropout} from '../../transport'
@@ -141,7 +142,7 @@ export function optics(renderer:T.WebGLRenderer,low:boolean,grain:T.Texture){
       if(gl.isContextLost()||generation!==active)return
       quad.material=mat
       renderer.setRenderTarget(target)
-      const ready=renderer.compileAsync(quad,ortho)
+      const ready=preparePrograms(renderer,quad,ortho)
       renderer.setRenderTarget(null)
       await ready
       await nextFrame()

@@ -72,11 +72,12 @@ function upper(b:Kit,id:MainRoom){
     })
   }
   if(id==='pbx'){
-    // Only the aisle remains on the full circuit. Two rear bays have
-    // maintenance strips, leaving the paper console as the warm focal point.
-    for(const x of [-6,0,6])light(b,x*module,0,x===0?.094:x<0?.267:.41,x===-6?0xf8e4bc:0xe0ebdf)
+    // Two lamps feed the aisle at the cable trays. The glass over frame
+    // 04 was replaced with the service batten. Keep a lower level near
+    // the centre and grade it into the equipment passage.
+    for(const x of [-6,0,6])light(b,x*module,0,x===0?.072:x<0?.273:.433,x===-6?0xf8e4bc:0xe0ebdf)
     for(const x of [-6,0,6])for(const z of [-6,6]){
-      light(b,x*module,z*module,x===0?.23:x*z<0?.105:0,0xc5dbdb)
+      light(b,x*module,z*module,x===0?(z>0?.161:.204):x*z<0?.117:0,0xc5dbdb)
     }
     vent(b,0,2.5*module)
     vent(b,0,-2.5*module)
@@ -85,7 +86,7 @@ function upper(b:Kit,id:MainRoom){
     // picked up by the two trimmed crossbars at the edges of the lens.
     for(let i=-3;i<=3;i++)b.group((i*6+.5)*module,0,0,pi/2,q=>{
       for(const s of side)q.box(s*module*.5,H-.005,0,.021,.01,2*module,tee)
-      light(q,0,0,[.189,.632,.172,.493,0,.61,.221][i+3],i%2?0xffe4b8:0xdaece1)
+      light(q,0,0,[.155,.334,.124,.387,0,.483,.182][i+3],i%2?0xffe4b8:0xdaece1)
       lens(q,0,0)
     })
     // Spare bank S-04 is the only accessible one. The electrician needs

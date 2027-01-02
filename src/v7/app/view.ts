@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {preparePrograms} from './programs'
 import type {Layer} from './layer'
 import type {Game} from './game'
 import {porterShadow} from '../main/porter/shadow'
@@ -309,10 +310,11 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
     }
   }
   function warm(m:T.ShaderMaterial){
-    const key=[!!m.userData.staticBatch,m.vertexShader,m.fragmentShader,m.side,+m.transparent,+m.toneMapped,+m.premultipliedAlpha,JSON.stringify(m.defines)].join('|')
+    const key=[!!m.userData.staticBatch,m.vertexShader,m.fragmentShader,m.side,+m.transparent,+m.toneMapped,+m.premultipliedAlpha,m.blending,+m.alphaToCoverage,JSON.stringify(m.defines)].join('|')
     let p=warmed.get(key)
     if(!p){
       const mat=new T.ShaderMaterial({vertexShader:m.vertexShader,fragmentShader:m.fragmentShader,
+        blending:m.blending,alphaToCoverage:m.alphaToCoverage,
         transparent:m.transparent,side:m.side,toneMapped:m.toneMapped,premultipliedAlpha:m.premultipliedAlpha,defines:{...m.defines}})
       renderer.setRenderTarget(camera.base)
       const grouped=m.userData.staticBatch?new T.BatchedMesh(1,4,6,mat):null
@@ -321,7 +323,7 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
       try{
         // The yield belongs to the first submission. A subsequent floor
         // reusing this variant does not need another empty refresh.
-        ready=renderer.compileAsync(grouped??new T.Mesh(proxy,mat),cam)
+        ready=preparePrograms(renderer,grouped??new T.Mesh(proxy,mat),cam)
           .finally(()=>grouped?.dispose()).then(nextFrame)
       }finally{renderer.setRenderTarget(null)}
       p={mat,ready}
@@ -333,7 +335,7 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
     const current=()=>live(id)
     const active=()=>current()&&mounted.has(l)&&!l.signal?.aborted
     // Submit the floor shaders early and give the driver the texture
-    // transfers to finish them. In the absence of KHR, compileAsync alone
+    // transfers to finish them. Without KHR, submission alone
     // cannot tell when a first uniform query will stop blocking the CPU.
     async function compile(){
       const materials=new Set<T.ShaderMaterial>()
@@ -382,7 +384,7 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
     for(const o of [figure.root,air.obj]){
       if(!live(id))return
       renderer.setRenderTarget(camera.base)
-      const job=renderer.compileAsync(o,cam)
+      const job=preparePrograms(renderer,o,cam)
       renderer.setRenderTarget(null);await job;await nextFrame()
       if(o===figure.root&&live(id)){
         // ANGLE may still block on the first uniform query after async

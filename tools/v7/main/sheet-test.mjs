@@ -32,8 +32,22 @@ function fixed(marks,scale){
     if(x+w>2048){y+=a;x=a=0}
     a=Math.max(a,h);x+=w
   }
-  assert(y+a<=4096)
   return {w:2048,h:y+a}
+}
+function verifySheet(next,marks,id){
+  const {w,h,cells,scale}=next
+  assert(w<=2048&&h<=4096&&w>0&&h>0,id+' invalid sheet '+w+' x '+h)
+  assert.equal(cells.size,marks.length)
+  const placed=[]
+  for(const mark of marks){
+    const [x,y,a,b]=cells.get(mark.key)
+    assert.equal(a,Math.max(1,Math.round(mark.w*scale)))
+    assert.equal(b,Math.max(1,Math.round(mark.h*scale)))
+    assert(x>=4&&y>=4&&x+a+4<=w&&y+b+4<=h,id+' clipped '+mark.key)
+    for(const [u,v,r,s] of placed)
+      assert(x>=r+8||y>=s+8||u>=x+a+8||v>=y+b+8,id+' overlapped '+mark.key)
+    placed.push([x,y,x+a,y+b])
+  }
 }
 function bytes({w,h},levels=1+Math.floor(Math.log2(Math.max(w,h)))){
   let size=0
@@ -92,7 +106,13 @@ async function visit(file,low,prior){
   for(const [id,marks] of Object.entries(art)){
     const old=fixed(marks,low?.79:1),next=layout(marks,low)
     assert.equal(next.scale,low?.79:1)
+    verifySheet(next,marks,id)
     const requested=prior?old:next
+    // Bound the actual GPU request on *both* builds. The original row
+    // algorithm is a counterfactual if the new art overflows its sheet.
+    // In that case compare to the cap, never to imaginary savings above it.
+    assert(requested.w<=2048&&requested.h<=4096,id+' exceeds allocation cap')
+    const budget=bytes({w:old.w,h:Math.min(old.h,4096)})
     const same=t=>t.w===requested.w&&t.h===requested.h&&!t.free
     const found=recorded.flatMap(s=>s.active.includes(id)?s.taps.filter(same):[])
     assert(found.length,id+' missing '+requested.w+'x'+requested.h+' in '+JSON.stringify(recorded.at(-1).taps))
@@ -102,7 +122,7 @@ async function visit(file,low,prior){
       assert.equal(s.taps.filter(same).length,+active,id+' stale or duplicate allocation')
     }
     const {w,h,levels}=found[0],used=bytes({w,h},levels)
-    rows[id]={marks:marks.length,w,h,levels,used,old:bytes(old),saving:bytes(old)-used}
+    rows[id]={marks:marks.length,w,h,levels,used,shelfHeight:old.h,old:budget,saving:budget-used}
     assert(rows[id].saving>=0)
   }
   assert.deepEqual(errorsFound,[])
@@ -116,7 +136,7 @@ try{
     const current=await visit('dist/POOL-03-V7.html',low,false)
     for(const [id,t] of Object.entries(current.rows)){
       if(ref)assert.equal(t.old,ref.rows[id].used)
-      console.log(label,id,t.w+'×'+t.h,t.levels+' levels',(t.saving/1048576).toFixed(3)+' MiB saved')
+      console.log(label,id,t.w+'×'+t.h,t.levels+' levels',(t.saving/1048576).toFixed(3)+(t.shelfHeight>4096?' MiB below cap, old rows require '+t.shelfHeight+' px':' MiB saved'))
     }
     writeFileSync(dir+'/'+label+'.json',JSON.stringify({ref,current},null,2))
   }

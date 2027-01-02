@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {preparePrograms} from './programs'
 import {screenVert} from '../../post'
 import {value as val} from './finish'
 // Reconstruct a normal from the closer neighbours of the camera depth.
@@ -107,11 +108,12 @@ export function contacts(renderer:T.WebGLRenderer,src:T.WebGLRenderTarget,low:bo
   }
   return {draw,
     async warm(){
+      const epoch=renderer.properties
       for(const m of ao?[A,B]:[B]){
-        if(renderer.getContext().isContextLost())return
+        if(renderer.properties!==epoch||renderer.getContext().isContextLost())return
         quad.material=m
         renderer.setRenderTarget(src)
-        const job=renderer.compileAsync(quad,lens)
+        const job=preparePrograms(renderer,quad,lens)
         renderer.setRenderTarget(null)
         await job
       }

@@ -3,6 +3,7 @@
 // either before or after the figure on a light ray cancels the subtraction.
 // The alpha of each pair stores coverage, including at coarse mip levels.
 import * as T from 'three'
+import {preparePrograms} from '../../app/programs'
 import type {Layer} from '../../app/layer'
 import type {Game} from '../../app/game'
 import {jointVisible,jointMatrix,type Part} from '../../shared/survey'
@@ -224,7 +225,7 @@ export function porterShadow(renderer:T.WebGLRenderer,figure:ReturnType<typeof p
     walls=obstacles(l,wallPaint);scene.add(walls.mesh)
     renderer.initRenderTarget(target)
     renderer.setRenderTarget(target)
-    const job=renderer.compileAsync(scene,views[0])
+    const job=preparePrograms(renderer,scene,views[0])
     renderer.setRenderTarget(null)
     await job
     if(!enabled||owner!==l||!live())return
@@ -294,7 +295,10 @@ export function porterShadow(renderer:T.WebGLRenderer,figure:ReturnType<typeof p
     if(owner)owner.u.tFlow.value=noise
     owner=undefined;walls?.dispose();walls=undefined
     uniforms.castOn.value=0;uniforms.tFlow.value=noise
-    target.dispose();bodyPaint.dispose();wallPaint.dispose()
+    target.dispose()
+    // The same two small programs are needed on every return to L0.
+    // Keep no maps or wall geometry when the floor has been unloaded.
+    if(!l){bodyPaint.dispose();wallPaint.dispose()}
     passes=0
   }
   return {warm,cast,detach,get enabled(){return enabled},set(on:boolean){enabled=on},

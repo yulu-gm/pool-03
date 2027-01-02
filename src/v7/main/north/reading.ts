@@ -5,7 +5,7 @@ import { graphite, mint, pale } from './ceiling'
 
 // Pitch in the local YZ plane. The lens, backing, folded lips and the
 // source use the same frame. Leave a 2 mm air gap in front of the source.
-function strip(k:Kit,id:string,w:number,flux:number,color:number,pitch:number,circuit=0){
+function strip(k:Kit,id:string,w:number,flux:number,color:number,pitch:number,circuit=0,distribution?:'strip'){
   const c=Math.cos(pitch),s=Math.sin(pitch),turn:Rotation=[pitch,0,0]
   const d=.071
   function box(x:number,y:number,z:number,width:number,h:number,depth:number,surface:Surface){
@@ -19,7 +19,7 @@ function strip(k:Kit,id:string,w:number,flux:number,color:number,pitch:number,ci
     box(0,.013,t*(d/2+.006),w+.002,.024,.009,pale)
     box(t*(w/2-.026),.043,d/2+.013,.035,.016,.005,a.steel)
   }
-  k.light({x:0,y:0,z:0,w,d,id:'task:'+id,power:flux,color,circuit,normal:[0,-c,-s]})
+  k.light({x:0,y:0,z:0,w,d,id:'task:'+id,power:flux,color,circuit,normal:[0,-c,-s],distribution})
 }
 
 // Clamp to the steel cap of the first overnight sorting desk. Take the
@@ -85,14 +85,14 @@ function exam(k:Kit){
 
 // Concealed cable through one of the two brackets. A steeper pitch on
 // the board keeps the tubes out of the trainees' normal sight line.
-function wash(k:Kit,id:string,width:number,reach:number,flux:number,color:number,angle:number,circuit=0){
+function wash(k:Kit,id:string,width:number,reach:number,flux:number,color:number,angle:number,circuit=0,distribution?:'strip'){
   for(const t of side){
     const x=t*width*.354
     k.box(x,.065,.014,.079,.119,.028,mint)
     screw(k,x,.031,.028,.004)
     k.box(x,.055,reach/2,.031,.025,reach,graphite)
   }
-  k.group(0,0,reach,0,b=>strip(b,id,width,flux,color,angle,circuit))
+  k.group(0,0,reach,0,b=>strip(b,id,width,flux,color,angle,circuit,distribution))
 }
 
 export function taskLights(b:Kit){
@@ -110,7 +110,9 @@ export function taskLights(b:Kit){
       wash(q,'board',1.718,.641,s<0?.069:.174,s<0?0xf7edca:0xe5eddd,.525))
     // Service strips take their feed from the adjacent battery plant.
     // They cantilever from opposite ends of the live rack above the tags.
+    // The longer replacement batten over 04 has a transverse reflector.
+    // Aim it at the trunking below, clear of the catches on the upper shelf.
     b.group(pbx.x+s*2.25,2.347,pbx.z+s*(2.62-.4915),s>0?pi:0,q=>
-      wash(q,'rack',.631,.271,s<0?.043:.051,s<0?0xffdeb1:0xd3e7dc,.302,9))
+      wash(q,'rack',.631,s<0?.312:.457,s<0?.052:.058,s<0?0xffdeb1:0xd3e7dc,s<0?.157:.197,9,s>0?'strip':undefined))
   }
 }

@@ -6,6 +6,7 @@ import {controls,neutral,type Intent} from './input'
 import {game,fresh} from './game'
 import {graphics,type View} from './camera'
 import {viewSystem} from './view'
+import {watchPrograms} from './programs'
 import {stock,nextFrame} from './resources'
 import {layer} from './layer'
 import {primeAudio} from './audio'
@@ -53,10 +54,29 @@ async function init(){
   const low=args.has('low')||small||win&&((navigator as any).deviceMemory??8)<6
   const renderer=graphics(canvas,low)
   const gl=renderer.getContext()
-  let lost=false,epoch=0,timer=0
+  let lost=false,epoch=0,timer=0,waiting=false
+  const cancelPrograms=watchPrograms(renderer,resume=>{
+    const loading=!$('slate').hidden
+    if(ready&&!paused)pause()
+    waiting=true
+    show('slate',false);show('fault',true)
+    write($('fault').querySelector('p')!,'显卡已超过 45 秒没有报告编译进度。可在当前页面分帧载入，保留调查进度。')
+    note('again','以兼容模式继续')
+    const again=$('again')
+    again.onclick=()=>{
+      if(!waiting)return
+      waiting=false;again.onclick=null
+      show('fault',false);show('slate',loading)
+      if(ready&&!lost){slate();hud()}
+      resume()
+    }
+    again.focus({preventScroll:true})
+  })
   let invalidate:(()=>void)|undefined,reload:(()=>Promise<void>)|undefined,onRestored:(()=>void)|undefined
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault();lost=true;epoch++
+    cancelPrograms()
+    if(waiting){waiting=false;$('again').onclick=null;show('fault',false)}
     clearTimeout(timer)
     timer=window.setTimeout(()=>{
       if(!lost)return
@@ -208,7 +228,7 @@ async function init(){
     needFrame=true
   }
   function resumePlay(lock=true){
-    if(!ready||lost||g.loading)return
+    if(!ready||lost||waiting||g.loading)return
     paused=false;finish=false;hidden=false;cameFromGame=false
     input.set(true);g.sound.start();if(lock&&!touch.matches)input.lock()
     if(!playing&&!saved&&!qa)g.say(firstNote+(touch.matches?'　左杆移动，滑动转头。':'　WASD 行走，J 查记录。'),7.4)
@@ -217,7 +237,7 @@ async function init(){
     if(document.activeElement instanceof HTMLElement)document.activeElement.blur()
   }
   function command(key:string){
-    if(!ready||lost)return
+    if(!ready||lost||waiting)return
     if(['Escape','KeyP','Enter','Tab','KeyJ'].includes(key)){
       if(!paused){pause(key==='Tab'||key==='KeyJ'?'record':'');return}
       if(page){back();return}
@@ -333,7 +353,7 @@ async function init(){
   }
   function loop(time:number){
     requestAnimationFrame(loop)
-    if(!ready||lost||gl.isContextLost()||document.hidden){previous=0;return}
+    if(!ready||lost||waiting||gl.isContextLost()||document.hidden){previous=0;return}
     try{frameTick(time)}
     catch(e){
       // A driver may interrupt a draw before dispatching contextlost.

@@ -35,13 +35,14 @@ export async function layer(def:ZoneDef,stock:Record<string,T.Texture>,low:boole
     const [light,circuit,gloss]=maps.map(r=>r.status==='fulfilled'?r.value:null)
     if(!light)throw Error('Missing irradiance '+def.id)
     signal?.throwIfAborted()
+    // The roll reads its ink back for height derivatives. Finish it before
+    // recording the large print sheet, so it never drains that command list.
+    const finish=def.wallpaper,roll=finish&&paperTexture(finish.roll(),low)
+    if(roll){textures.push(roll);await yieldFrame()}
     const art=await imprints(survey,low,yieldFrame),table=lightTable(survey,probes)
     textures.push(table,art.texture)
     const {u,solid,glass}=finishesFor(def.id,stock,light,art.texture,table,low)
-    const finish=def.wallpaper
-    if(finish){
-      const roll=paperTexture(finish.roll(),low)
-      textures.push(roll)
+    if(finish&&roll){
       u.tPaper.value=roll
       u.paperRoll.value.set(finish.width,finish.height,finish.contrast)
     }

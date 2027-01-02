@@ -303,13 +303,17 @@ export async function pack(zone:Zone,s:Survey,a:Charts,art:Map<string,number[]>,
     geometry.push(g)
     const mesh=new T.Mesh(g,materials[mode])
     mesh.name=zone+':'+key
-    mesh.renderOrder=mode===2?1:mode===1?2:0
+    // Submit the south landing's fixed furnishings before the hidden
+    // flights. On 4x MSAA the stair edges behind the glazing bead can
+    // change its wood-grain derivatives. Keep sills and doors in order.
+    const landing=zone==='N+1'&&i===-1&&list[cluster(parts[0].matrix.elements)-1]?.id==='south'
+    mesh.renderOrder=mode===2?1:mode===1?2:landing?-1:0
     if(mode===2)mesh.layers.set(2)
     if(s.joints[i]?.reflectionOnly)mesh.layers.set(3)
     ;(joints[i]??root).add(mesh)
     if(i>=0)moving.push({root:joints[i],mesh})
     else if(i===-1){
-      const trim=mode===0&&(zone==='H+2'||zone==='P−1')
+      const trim=mode===0&&(zone==='H+2'||zone==='P−1'||zone==='N+1')
       if(!trim||!indexWindow(mesh,meshes))
         meshes.push({box:g.boundingBox!,rest:g.userData.rest,show:v=>{mesh.visible=v}})
     }

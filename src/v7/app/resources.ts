@@ -191,8 +191,9 @@ function bleed(ctx:CanvasRenderingContext2D,cells:Map<string,number[]>){
   }
   ctx.restore();edges.width=edges.height=0
 }
+type LiveMark=Mark & {stages?:(...args:Parameters<Mark['draw']>)=>Generator<void,void>}
 export async function imprints(s:Survey,low=false,yieldFrame=nextFrame){
-  const codes=new Map<string,Mark>()
+  const codes=new Map<string,LiveMark>()
   for(const {mat} of s.parts)if(mat.mark)codes.set(mat.mark.key,mat.mark)
   const marks=[...codes.values()]
   const {cells,w,h}=layout(marks,low)
@@ -200,15 +201,32 @@ export async function imprints(s:Survey,low=false,yieldFrame=nextFrame){
   const sheet=document.createElement('canvas')
   sheet.width=w;sheet.height=h
   const ctx=sheet.getContext('2d')!
-  for(const m of marks){
-    // Keep full scale on desk forms without drawing every page in the same
-    // animation frame as the lightmap and geometry uploads.
-    if(performance.now()-started>7){await yieldFrame();started=performance.now()}
-    const [l,t,a,b]=cells.get(m.key)!
-    ctx.save();ctx.translate(l,t);ctx.scale(a/m.w,b/m.h)
-    ctx.beginPath();ctx.rect(0,0,m.w,m.h);ctx.clip();m.draw(ctx,m.w,m.h);ctx.restore()
+  try{
+    for(const m of marks){
+      // Keep full scale on desk forms without drawing every page in the same
+      // animation frame as the lightmap and geometry uploads.
+      if(performance.now()-started>7){await yieldFrame();started=performance.now()}
+      const [l,t,a,b]=cells.get(m.key)!
+      ctx.save();ctx.translate(l,t);ctx.scale(a/m.w,b/m.h)
+      ctx.beginPath();ctx.rect(0,0,m.w,m.h);ctx.clip()
+      if(m.stages){
+        for(const _ of m.stages(ctx,m.w,m.h)){
+          // An unattached canvas can defer the entire command list until
+          // bleed(). Request one pixel to commit this batch before yielding.
+          const tile=await createImageBitmap(sheet,l,t,1,1)
+          tile.close()
+          await yieldFrame()
+          started=performance.now()
+        }
+      }else m.draw(ctx,m.w,m.h)
+      ctx.restore()
+    }
+    bleed(ctx,cells)
+  }catch(e){
+    // A U-turn at F can cancel a print partway through the roll.
+    sheet.width=sheet.height=0
+    throw e
   }
-  bleed(ctx,cells)
   for(const [key,[l,t,a,b]] of cells){
     cells.set(key,[(l+.6)/w,1-(t+b-.6)/h,(a-1.2)/w,(b-1.2)/h])
   }

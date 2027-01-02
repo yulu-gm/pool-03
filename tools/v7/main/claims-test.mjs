@@ -135,7 +135,9 @@ function hardware(){
       }
       if(p.mat.mark?.key.startsWith('N-kraft-')){
         boxes++
-        const j=Math.round((y-.3935)/.493)
+        // Derive the shelf index from the base of each carton. Short
+        // incident jackets and full-height folders share the same rail.
+        const j=Math.floor((y-dy-shelf(0)-tray/2)/.493+.5)
         const base=shelf(j)+tray/2
         assert(near(y-dy,base)&&j>=0&&j<4)
         const col=Math.round((z-firstPost)/pitch-.5),centre=firstPost+(col+.5)*pitch

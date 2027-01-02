@@ -1,5 +1,6 @@
 import type {Kit,Surface} from '../../shared/kit'
 import {graphic,fill,circle,line,stain} from '../../../print'
+import {complete} from '../../shared/work'
 import {pi,side,paint,small,rng,api as a} from '../craft/shop'
 
 type Brush=CanvasRenderingContext2D
@@ -128,7 +129,10 @@ function tracks(g:Brush,w:number,h:number,x:number,z:number,width:number,depth:n
 }
 const turn=graphic('501-wheel-turn',461,113,(g,w,h)=>tracks(g,w,h,-4.1,edge+.45,3.8,.9))
 
-const nap=graphic('H:guest-runner',1934,323,(g,w,h)=>{
+// Keep one seed and one brush for the whole carpet. The loader can pause
+// after each group of rows, the first stems and the border. Synchronous
+// callers drain the same drawing operations in the same order.
+function* weave(g:Brush,w:number,h:number){
   const r=rng(307)
   fill(g,'#442137',0,0,w,h)
   // Jacquard diamonds in two interlocked colours. A secondary stem ties
@@ -158,6 +162,7 @@ const nap=graphic('H:guest-runner',1934,323,(g,w,h)=>{
       g.restore()
     }
     g.restore()
+    if(i===56&&(j===-2||j===2))yield
   }
   // A centre repeat and two staggered half borders are woven
   // continuously with the red field. At a repair the pile reverses,
@@ -210,6 +215,7 @@ const nap=graphic('H:guest-runner',1934,323,(g,w,h)=>{
       circle(g,'#a28058',0,45,1.47)
       g.restore()
     }
+    if(i===6)yield
   }
   g.globalAlpha=1
   function rim(length:number){
@@ -226,6 +232,7 @@ const nap=graphic('H:guest-runner',1934,323,(g,w,h)=>{
     g.beginPath();g.moveTo(0,0);g.lineTo(h/2,h/2);g.lineTo(0,h);g.closePath();g.clip()
     g.translate(0,h);g.rotate(-Math.PI*.5);rim(h);g.restore()
   }
+  yield
   for(let x=0;x<w;x+=1){
     const drift=h*.5+13*Math.sin(x*.011)+Math.cos(x*.009)*7
     g.globalAlpha=.039+r()*.103
@@ -255,7 +262,8 @@ const nap=graphic('H:guest-runner',1934,323,(g,w,h)=>{
   }
   g.globalAlpha=1
   stain(g,w,h,.146)
-})
+}
+const nap={...graphic('H:guest-runner',1934,323,(g,w,h)=>complete(weave(g,w,h))),stages:weave}
 export function carpet(b:Kit){
   const {length,width,z}=run
   b.box(0,.007,z,length,.014,width,{mat:'carpet',color:0xd7dbdd,rough:.971,mark:nap,density:5,contact:12})

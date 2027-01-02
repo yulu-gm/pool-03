@@ -1,6 +1,13 @@
 // Player-accessible detail shots. Feet use local Y, zoom is the camera control,
 // and trip counts ticks after pressing the car switch.
 export const details=[
+  {name:"drapeRing",floor:"N+1",q:[1.924,1.693,-9.601,2.779,2.027,-9.874]},
+  {name:"drapeHem",floor:"N+1",q:[-0.001,0.928,-8.641,-0.602,0.403,-9.27]},
+  {name:"drapePleats",floor:"N+1",q:[0.211,1.537,-10.151,-0.602,1.532,-9.442]},
+  {name:"caseFiles",floor:"N+1",q:[-11.326,1.567,-8.073,-9.751,1.232,-8.825]},
+  {name:"caseOut",floor:"N+1",q:[-10.396,1.542,-8.796,-9.8,1.419,-8.747]},
+  {name:"rackSide",floor:"N+1",q:[-12.843,1.58,6.937,-9.2,0.726,9.971]},
+  {name:"rackFloor",floor:"N+1",q:[-10.098,1.59,8.492,-13.08,1.003,5.996]},
   {name:"china504",floor:"H+2",q:[-20.597,.925,5.695,-20.59,.114,5.047,0,{}],zoom:2.11},
   {name:"approach",floor:"H+2",q:[-26.192,1.538,7.061,-9.166,0.841,7.497]},
   {name:"cart501",floor:"H+2",q:[-21.355,1.579,6.626,-23.632,0.943,8.836]},
