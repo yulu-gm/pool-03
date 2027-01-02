@@ -3,6 +3,7 @@ import type {Kit} from '../../shared/kit'
 import {graphic} from '../../../print'
 import {api,paint,pi,rng,round,screw,side,small} from '../craft/shop'
 import {iron,lens,pin,seam,wet} from './fittings'
+import {portFlux,portTint} from './illumination'
 import {moonBasin} from './apertures'
 
 const rubber=small(paint('rubber',0x2c3835))
@@ -55,14 +56,39 @@ function bezel(){
   return g
 }
 
-export function port(b:Kit,x:number,z:number,s:number){
+// Two narrow fluorescent tubes behind a ribbed safety cover. The short
+// cathode shields leave the ends cool and dim. Bake the transmission on
+// a single shared print so the ridges filter away at the opposite bank.
+const flutes=graphic('00:flood-lens',220,50,(g,w,h)=>{
+  const r=rng(821)
+  const sheet=g.createImageData(w,h)
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const end=Math.min(1,(x+1)/23,(w-x)/23),v=(y+.5)/h
+    const lamp=Math.exp(-42*(Math.abs(v-.5)-.212)**2)
+    const gill=.918+.082*Math.cos(2*pi*y*.219)
+    const tube=(.579+.416*lamp)*gill*(.393+.607*end)
+    const wear=(1-end)*.183+r()*.044+.115*r()**9
+    const i=4*(x+y*w)
+    sheet.data[i]=255*tube*(1-wear*.86)
+    sheet.data[i+1]=255*tube*(1-wear*.63)
+    sheet.data[i+2]=255*tube*(1-wear)
+    sheet.data[i+3]=255
+  }
+  // putImageData bypasses the atlas transform. Draw the resulting
+  // plate at the assigned coordinates, including the low-grade scale.
+  const glass=document.createElement('canvas')
+  glass.width=w;glass.height=h
+  glass.getContext('2d')!.putImageData(sheet,0,0)
+  g.drawImage(glass,0,0)
+})
+export function port(b:Kit,x:number,z:number,s:number,flux=portFlux){
   const y=-.384
   // A drawn shell against the tile, a gasket beneath the separate glass
   // and two folded shoes which actually carry all nine protection bars.
   b.group(x,y,z,-s*pi/2,k=>{
     k.mesh(bezel(),0,0,0,iron)
     k.mesh(new T.BoxGeometry(.57,.139,.016,10),0,0,.078,rubber)
-    k.mesh(new T.BoxGeometry(.552,.126,.011,10),0,0,.088,lens(0x70d8ef,1.713))
+    k.mesh(new T.BoxGeometry(.552,.126,.011,10),0,0,.088,{...lens(portTint,flux*29.2),mark:flutes})
     k.mesh(new T.BoxGeometry(.562,.134,.009,10),0,0,.0981,small(api.glass))
     for(const t of side){
       k.mesh(new T.BoxGeometry(.592,.017,.031,10),0,t*.077,.1005,pin)

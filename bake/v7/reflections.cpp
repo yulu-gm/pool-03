@@ -110,9 +110,62 @@ void captureShell(vector<unsigned char>& out,V lo,V hi){
   }
   printf("6 orthographic faces, 168/84/42, %zu local sources\n",ids.size());
 }
+// Mean incident radiance in an air cell. Visible surface radiance comes
+// from the same transport solution as the walls. Integrate each emitter
+// separately so that a 38 mm strip is not missed by the sky samples.
+C airLight(V p){
+  constexpr int samples=64;
+  C ambient{};
+  for(int i=0;i<samples;i++){
+    const float y=2*(i+.5f)/samples-1,r=sqrtf(1-y*y),angle=i*2.39996323f;
+    const auto h=trace<false>(p,{r*cosf(angle),y,r*sinf(angle)},40,-1);
+    if(h.id>=0)ambient=ambient+lookup(field,h);
+  }
+  ambient=ambient*(1.f/samples);
+  for(const Light& l:lights){
+    const V diff=l.p-p;
+    const float back=-diff.dot(l.n),d2=diff.sq();
+    if(back<.005f||d2>256||l.power<=0)continue;
+    const int n=d2<6?9:4;
+    float sum=0;
+    for(int k=0;k<n;k++){
+      const V ray=diff+l.u*(2*((k+.5f)/n)-1)+l.v*(2*fract(.2113f+k*.618034f)-1);
+      const float q=ray.sq(),d=sqrtf(q);
+      if(trace<true>(p,ray/d,d-.012f,-1).id>=0)continue;
+      sum+=back*l.falloff(back*back/q,ray,q)/(d*max(.054f,q+l.area*.177f));
+    }
+    // Power in the transport kernel is normalized to a diffuse wall.
+    // Isotropic scattering divides the subtended flux by 4 pi.
+    const float local=min(2.8f,sum*1.425f*l.power/n);
+#ifndef FIXED_SUN
+    if(l.bank()==7)ambient.reserve+=local;
+    else
+#endif
+    ambient.rgb=ambient.rgb+l.c*local;
+  }
+  return ambient;
+}
+void airGrid(vector<unsigned char>& out,V lo,V hi,int rows){
+  const size_t base=out.size();
+  out.resize(base+size_t(512)*rows*4);
+  parallel(rows*4,[&](int line){
+    const int slice=line%4,row=line/4;
+    for(int column=0;column<128;column++){
+      const V p=lo+(hi-lo)*V{(column+.5f)/128,(slice+.5f)*.25f,(row+.5f)/rows};
+      const C s=airLight(p);
+      const size_t k=base+4*(row*512+slice*128+column);
+      for(int c=0;c<3;c++)out[k+c]=clamp(int(sqrtf(max(0.f,s.rgb[c]))*127.5f+.5f),0,255);
+      out[k+3]=clamp(int(sqrtf(max(0.f,s.reserve))*180.f+.5f),0,254)+1;
+    }
+  });
+  printf("%d air samples, %d rows\n",512*rows,rows);
+}
 int main(int argc,char** argv){
   const bool shell=argc>=14&&string(argv[argc-7])=="--shell";
+  const int shellArgs=argc-7;
   if(shell)argc-=7;
+  const bool air=argc>=15&&string(argv[argc-8])=="--air";
+  if(air)argc-=8;
   const int count=(argc-4)/3;
   if(count<1||count>63||(argc-4)%3)return 2;
   FILE* f=fopen(argv[1],"rb");if(!f)return 3;
@@ -175,10 +228,20 @@ int main(int argc,char** argv){
   if(shell){
     V lo{},hi{};
     for(int i=0;i<3;++i){
-      lo[i]=float(atof(argv[argc+1+i]));hi[i]=float(atof(argv[argc+4+i]));
+      lo[i]=float(atof(argv[shellArgs+1+i]));hi[i]=float(atof(argv[shellArgs+4+i]));
       if(!(lo[i]+4<hi[i]))return 10;
     }
     captureShell(out,lo,hi);
+  }
+  if(air){
+    V lo{},hi{};
+    for(int i=0;i<3;++i){
+      lo[i]=float(atof(argv[argc+1+i]));hi[i]=float(atof(argv[argc+4+i]));
+      if(!(lo[i]<hi[i]))return 11;
+    }
+    const int rows=atoi(argv[argc+7]);
+    if(rows<4||rows>256)return 12;
+    airGrid(out,lo,hi,rows);
   }
   FILE* dst=fopen(argv[3],"wb");if(!dst)return 7;
   if(fwrite(out.data(),1,out.size(),dst)!=out.size())return 8;

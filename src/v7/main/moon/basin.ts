@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {portGain,portTint} from './illumination'
 import {stairRails} from './wading'
 import {strainers} from './strainer'
 import {channel,corner,depositsAt,porcelain,port} from './coping'
@@ -60,9 +61,10 @@ function apron(b:Kit){
       const v=cz+6.14*k
       b.box(x+s*.474,.0017,v,.2,.0034,.648,porcelain)
       b.print(x+s*.474,.004,v,.642,.194,level,[-pi/2,0,s*pi/2])
-      port(b,x,v,s)
-      b.light({x:x-s*.132,y:-.384,z:v,w:.552,d:.126,color:0x68c9e4,
-        power:k?.134:.104,normal:[-s,-.591,0],distribution:'prism',circuit:9})
+      const flux=portGain(k===0)
+      port(b,x,v,s,flux)
+      b.light({x:x-s*.132,y:-.384,z:v,w:.552,d:.126,color:portTint,
+        power:flux,normal:[-s,-.591,0],distribution:'prism',circuit:9})
     }
     for(const v of [-9.05,.433])channel(b,x+s*.693,v)
   }
@@ -103,6 +105,9 @@ export function basin(b:Kit){
   lantern(b,-1.101,2.957,pi/2,.082)
   lantern(b,-1.101,-7.97,pi/2,.077)
   lantern(b,5.427,6.633,pi,.106)
-  lantern(b,9.414,-15.111,0,.183)
+  // Place the existing northern cage above the dry side of the return.
+  // It picks up the first wet step and the sloping handrail. The 449 mm
+  // enclosure is entirely above standing height and outside the tread.
+  lantern(b,4.137,-15.111,0,.146,2.287)
   bloom(b,3.891,3.576,-15.106,0,1.284,1.884,2)
 }

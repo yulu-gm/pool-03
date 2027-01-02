@@ -39,8 +39,8 @@ export async function circuitMap(name:string|undefined,atlas:Charts){
   circuitTextures.add(map)
   return map
 }
-export async function reflectionField(name:string|undefined,probes:Probe[]|undefined,incident?:import('../shared/incidence').Incidence,boxOnly=false,practical=false){
-  const p=probeLayout(probes,incident,practical)
+export async function reflectionField(name:string|undefined,probes:Probe[]|undefined,incident?:import('../shared/incidence').Incidence,boxOnly=false,practical=false,air?:import('../shared/probes').Air){
+  const p=probeLayout(probes,incident,practical,air)
   if(!name||!p)return null
   const base='v7/'+(name.includes('/')?name:'main/'+name)
   let img=await bitmap(embedded(base+'.probe.webp'))

@@ -247,10 +247,11 @@ export function carPark(b:Kit){
     // Separate relamping dates by parking row. The rear row receives
     // spill from the loading door. Preserve a dark interval between C3
     // and the permanently lit return to the emergency breaker.
-    const light=[[.97,.561,.247,.741],[.286,1.08,.543,.239],[.692,.185,1.013],[.878,.968,.108,.507]][i]
+    const light=[[.616,.382,.216,.687],[.172,1.019,.414,.167],[.401,.118,.721],[.934,.887,.191,.465]][i]
     for(const [j,z] of lamps.entries()){
       const sideGlass=i<2?j===1:i===2?j===2:j<2
-      strip(b,off,z,false,light[j],i%2?0xaddfea:0xffcb8f,2.848,3.4,{diffuse:i===0||i===3||z<0,sideGlass})
+      const color=i===2&&j===2?0xe3ebd4:i===0&&j===1?0xcbdad6:i%2?0xaddfea:0xffcb8f
+      strip(b,off,z,false,light[j],color,2.848,3.4,{diffuse:i===0||i===3||z<0,sideGlass})
     }
   }
   // Expansion joints in the concrete have rubber inserts, separated from
@@ -302,7 +303,7 @@ export function loading(b:Kit){
     // The first pair of loading bays was relamped with wide opals.
     // Preserve the low-contrast approach to J beyond the third rib.
     const color=[0xbce2e8,0xffddb0,0xffdda9,0xd3eadc][i]
-    strip(b,lamp,11.2,true,[1.079,.238,1.052,.338][i],color,2.848,3.4,{diffuse:i<2})
+    strip(b,lamp,11.2,true,[.978,.175,.718,.342][i],color,2.848,3.4,{diffuse:i<2})
   }
   strip(b,entryLamp,11.2,true,.44,0xffdf9e)
   strip(b,endLamp,11.2,true,.636,0xe2efee)
@@ -314,7 +315,10 @@ export function loading(b:Kit){
     b.box(12.899,1.373,z-s*.008,25.477,.286,.016,apron)
     for(let j=0;j<4;j++){
       const x=2.929+j*6.077
-      bulkhead(b,x,2.36,z,s<0?0:pi,.17)
+      // An older pair on the exhaust side has cloudy lenses.
+      // The wash fades before the third pier, then returns at J.
+      const watts=(s<0?[.148,.091,.084,.171]:[.191,.151,.224,.123])[j]
+      bulkhead(b,x,2.36,z,s<0?0:pi,watts,4.2*watts/.17)
       b.box(x,2.917,z-s*.017,.035,.966,.038,a.iron)
     }
     rampDuct(b,z,-s)

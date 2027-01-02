@@ -34,6 +34,7 @@ export type ZoneDef = {
   prepare?:()=>Promise<void>; clear?:()=>void
   wallpaper?:{roll:()=>HTMLCanvasElement;width:number;height:number;contrast:number}
   wear?:(s:Survey,low:boolean)=>Promise<{image:HTMLCanvasElement;left:number;top:number;width:number;height:number}>
+  air?:import('./probes').Air
   directional?:boolean
   practical?:boolean // two locally occludable lamps on each directional receiver
   probes?:import('./probes').Probe[]

@@ -443,7 +443,7 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
       const br:Float32Array=u.branch.value
       br.set(l.state.circuits)
       if(id==='P−1')u.gate08.value=g.motion.waterdoor??0
-      if(id==='B−2'){br[0]=.031+.969*power;br[7]=1-.74*power}
+      if(id==='B−2'){br[0]=power;br[7]=1-.74*power}
       if(id==='L0')u.actorWeight.value=0
       if(id==='L0'&&f){
         for(let i=0;i<6;i++)br[i+1]=(f.power?1:.112)*f.lamps[i]

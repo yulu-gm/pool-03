@@ -1,6 +1,12 @@
 // Player-accessible detail shots. Feet use local Y, zoom is the camera control,
 // and trip counts ticks after pressing the car switch.
 export const details=[
+  {name:"northGutter",floor:"B−2",q:[10.8,1.58,-1.83,10.65,0.2,-3.67,0,{"power":1,"l0C":1}]},
+  {name:"returnFlow",floor:"B−2",q:[13.71,1.58,2.61,13.24,0.181,4.113,0,{"power":1,"l0C":1}]},
+  {name:"runCut",floor:"B−2",q:[22.318,1.59,1.964,18.713,0.08,0.627,0,{"power":1,"l0C":1}]},
+  {name:"lane08",floor:"P−1",q:[-21.514,1.58,-5.3,-21.56,0.81,-6.96,0,{"drain":1}]},
+  {name:"lockSide",floor:"P−1",q:[12.98,1.58,14.26,14.8,0.51,11.535]},
+  {name:"lockLow",floor:"P−1",q:[12.52,0.929,14.9,14.8,-0.141,11.535]},
   {name:"landingA",floor:"L0",connector:"A",q:[-39.1,-3.87,-7.17,-37.38,-3.93,-7.19,-5.45]},
   {name:"landingB",floor:"P−1",connector:"B",q:[21.28,7.03,-2.18,21.29,6.65,-.13,5.45]},
   {name:"deck02",floor:"P−1",q:[4.387,1.58,-7.36,4.21,-0.221,-3.118]},

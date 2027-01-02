@@ -29,6 +29,7 @@ const fast=process.argv.includes('--dev')
 providers((id,p)=>tasks.push(p().then(def=>{
   if(id!==def.id)throw Error('Provider key mismatch '+id)
   for(const name of zoneAudio(id,def))extra.add(name)
+  if(def.air&&(!def.directional||!def.probes?.length))throw Error('Scattering requires a directional field')
   if(!def.bake&&def.probes?.length)throw Error('Probes need a bake provider')
   if(!def.bake)return
   const name=def.bake
@@ -36,7 +37,7 @@ providers((id,p)=>tasks.push(p().then(def=>{
   if(paths.has(path))throw Error('Repeated bake key '+path)
   paths.add(path)
   const scene=measure(def.build)
-  verifyLight(lightManifest(name.split('/').pop(),scene,charts(scene),probeLayout(def.probes,def.directional?incidence(scene):undefined,def.practical)),'assets/v7/'+path,fast?0:22)
+  verifyLight(lightManifest(name.split('/').pop(),scene,charts(scene),probeLayout(def.probes,def.directional?incidence(scene):undefined,def.practical,def.air)),'assets/v7/'+path,fast?0:22)
   zones.push(name)
 })),()=>{})
 await Promise.all(tasks)

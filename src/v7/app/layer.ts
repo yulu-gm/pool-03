@@ -29,7 +29,7 @@ export async function layer(def:ZoneDef,stock:Record<string,T.Texture>,low:boole
   try{
     // Decode all three in parallel. A late bitmap has to be closed even
     // if one of the other decoders already found a corrupt asset.
-    const maps=await Promise.allSettled([irradiance(def.bake,atlas),circuitMap(def.bake,atlas),reflectionField(def.bake,capture,incidence,low,def.practical)])
+    const maps=await Promise.allSettled([irradiance(def.bake,atlas),circuitMap(def.bake,atlas),reflectionField(def.bake,capture,incidence,low,def.practical,capture?def.air:undefined)])
     for(const r of maps)if(r.status==='fulfilled'&&r.value)textures.push(r.value)
     for(const r of maps)if(r.status==='rejected')throw r.reason
     const [light,circuit,gloss]=maps.map(r=>r.status==='fulfilled'?r.value:null)
@@ -51,6 +51,13 @@ export async function layer(def:ZoneDef,stock:Record<string,T.Texture>,low:boole
       u.boxMin.value.set(box[0],box[1],box[2])
       u.boxMax.value.set(box[3],box[4],box[5])
       u.boxRow.value=low?0:Math.ceil(probes!.length/8)*48
+    }
+    if(gloss&&!low&&def.air&&incidence){
+      const {lo,hi,rows,density}=def.air
+      const row=gloss.image.height-incidence.rows*(def.practical?2:1)-(incidence.floorRows||0)-rows
+      u.airLo.value.set(...lo,row)
+      u.airSpan.value.set(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2],rows)
+      u.extinction.value=density
     }
     if(gloss&&!low&&incidence?.floorRows)u.slabRow.value=gloss.image.height-incidence.rows*(def.practical?2:1)-incidence.floorRows
     u.returnBand.value=atlas.returnRows/atlas.height

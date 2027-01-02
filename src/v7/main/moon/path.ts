@@ -1,4 +1,5 @@
 import {Color} from 'three'
+import {pendantFlux,pendantTint,opalOutput,portFlux,centreTrim,portTint} from './illumination'
 import {ray,moonTint,moonIntensity} from './night'
 import {moonBasin} from './apertures'
 import {extinction03} from '../pools/data'
@@ -29,13 +30,24 @@ export const lunarHemisphere=/* glsl */`
     float f0=.039+steel*.649;
     float gloss00=f0+(1.-f0)*rim*.24;
     float band00=.45+.52*smoothstep(-.52,.32,R.y);
-    vec3 hemi=light*(gloss00*band00);
+    // A low disc is a small part of the reflected hemisphere. Its
+    // irradiance belongs on the facing side of the tube only. Keeping
+    // it in the diffuse fallback turns a subpixel rail into a white bar.
+    vec3 sky00=light;
+    if(steel>.5&&sunBeam>.0){
+      float cosine=max(.0,dot(R,toward00));
+      float glint00=pow(cosine,10.+86.*(1.-rough));
+      sky00-=min(light,silver00*sunBeam)*(.78-.73*glint00);
+    }
+    vec3 hemi=sky00*(gloss00*band00);
     shine=mix(shine,hemi,smoothstep(.132,.56,spread00));
   }
 `
 
 const {l,r,t,b,level}=moonBasin
 const fixed=(q:number)=>q.toFixed(7)
+const opalColour=new Color(pendantTint).toArray().map(fixed).join(',')
+const portScatter=new Color(portTint).multiplyScalar(portFlux).toArray().map(fixed).join(',')
 const tint=new Color(moonTint).toArray().map(fixed).join(',')
 // The arch and the printed sky are in room coordinates. The lens,
 // reflected light and operator shadow live in the assembled world.
@@ -72,6 +84,17 @@ export const lunarGlaze=/* glsl */`
       rough=mix(rough,max(.105,.53*rough),wet);
       microBump*=1.-.76*wet;
       gloss*=1.+.54*wet;
+      // Wet soles track the pool through the Waiting Room door.
+      // The marble outside the heavily walked strip dries first.
+      if(p.x< -1.3&&p.x> -8.6&&p.z> -1.4&&p.z<4.9){
+        float run=-p.x-1.3;
+        float width=abs(p.z-1.2375+.17*run)-.16*wide;
+        float trail=(1.-smoothstep(.47,1.39,width))*(1.-smoothstep(.16,6.2,run));
+        wet=trail*smoothstep(.0,.268,.127+1.02*wide+.46*salt+.091*fibre)*(1.-.86*joint);
+        color*=1.-vec3(.248,.172,.121)*wet;
+        rough=mix(rough,max(.105,.59*rough),wet);
+        microBump*=1.-.76*wet;
+      }
       film00=wet;
     }
 `
@@ -93,7 +116,8 @@ export const lunarFilm=/* glsl */`
     float image=area/cone*exp(-miss/cone);
     float f=.023+.83*pow(1.-NoV,5.);
     float valid=smoothstep(.085,.27,R.y)*smoothstep(.004,.068,light.r);
-    vec3 dome=vec3(1.,.845,.624)*(2.21*film00*f*image*valid*branch[9]);
+    float opal=z< -6.8?${fixed(opalOutput(pendantFlux[0]))}:${fixed(opalOutput(pendantFlux[1]))};
+    vec3 dome=vec3(${opalColour})*(.84*opal*film00*f*image*valid*branch[9]);
     directSpec=max(directSpec,dome);
   }
   if(film00>.001&&sunBeam>.0&&clay<.5){
@@ -153,7 +177,7 @@ vec3 transmit00(vec3 bed,vec3 ray,float path,vec2 here,vec3 world,vec2 win){
   vec3 d=lamp-mid;
   float amount=flood00(d+transit*.223,side)+flood00(d-transit*.223,side);
   vec3 haze=vec3(.0017,.0049,.0053)+vec3(.009,.047,.061)*win.y;
-  vec3 lampLight=vec3(.00049,.0047,.0066)*amount*(.78+.22*abs(station));
+  vec3 lampLight=vec3(${portScatter})*(.056*amount*mix(${fixed(centreTrim)},1.,abs(station)));
   vec3 pass=exp(-sigma00*path);
   return bed*pass+lunar+(1.-pass)/sigma00*(haze+lampLight);
 }

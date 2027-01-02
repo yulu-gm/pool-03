@@ -130,7 +130,7 @@ try{
   if(low)assert(Object.values(result).every(v=>v.added===0))
   else{
     assert(result.line.added>.015)
-    assert(result.reserve.added<result.line.added*.08)
+    assert.equal(result.reserve.added,0,'Dead centre tubes must contribute no reflected light')
     for(let i=0;i<4;i++){
       const film=result['wet'+i],dry=result['dry'+i]
       assert(film.added>.09&&dry.added>.002&&film.added>3*dry.added,'Missing damp/dry contrast '+i)

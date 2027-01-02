@@ -1,4 +1,4 @@
-import type {Probe} from '../shared/probes'
+import type {Probe,Air} from '../shared/probes'
 import {links} from '../shared/world'
 const [carX,carY,carZ]=links.H.path[1]
 
@@ -7,6 +7,9 @@ const [carX,carY,carZ]=links.H.path[1]
 // corner into the stacks or through the back of the wall behind a lamp.
 export function directional(bake:string){return ['office','flights','lift','north','hotel','pools','plant','moon','bridge'].includes(bake)}
 export function practical(bake:string){return directional(bake)}
+export const air:Record<string,Air>={
+  plant:{lo:[-25.8,0,-16.45],hi:[25.8,3.4,16.45],rows:84,density:.00235}
+}
 export const coatings:Record<string,Probe[]>={
   // The mouths of the flights are in L0 coordinates. The three levels
   // of C and D overlap in plan. Keep each field on its side of the slab.

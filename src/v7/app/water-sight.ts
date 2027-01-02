@@ -126,26 +126,39 @@ function poolWindow(g:Game,eye:Vector3,key:Tank,h:number){
   const source=g.tag==='A'?links.A.b.room:g.tag==='B'?links.B.a.room:g.room
   if(source===key)return true
   const doors=rooms[key].doors
-  const d=doors.find(d=>!d.tag&&d.o===source)
+  let d=doors.find(d=>!d.tag&&d.o===source)
   if(!d){
-    // A diagonal room corner can be within reach while every possible
-    // opening into it is beyond the same 21 m capture distance. This
-    // matters when looking from 02 across 01 towards the flooded hall.
+    // A room corner can be within range while all its openings are
+    // beyond it. If only one door is near enough, cut to that door
+    // too. Two successive arches frame 08 from the 25 m passage.
     const x=pool.ox-eye.x,z=eye.z-pool.oz
-    return doors.some(d=>{
-      if(d.tag)return false
-      const along=d.s==='N'||d.s==='S',half=.5*d.width
-      const dx=Math.max(0,Math.abs(x-d.x)-(along?half:0))
-      const dz=Math.max(0,Math.abs(z-d.z)-(along?0:half))
-      return dx*dx+dz*dz<=waterRange*waterRange
-    })
+    for(const v of doors){
+      if(v.tag)continue
+      const along=v.s==='N'||v.s==='S',half=.5*v.width
+      const dx=Math.max(0,Math.abs(x-v.x)-(along?half:0))
+      const dz=Math.max(0,Math.abs(z-v.z)-(along?0:half))
+      if(dx*dx+dz*dz>waterRange*waterRange)continue
+      if(d)return true
+      d=v
+    }
+    if(!d)return false
   }
-  // Work from the receiving room. Keep 40 mm outside each finished
-  // reveal to cover the portal arch, the raised saddle and camera sway.
-  const along=d.s==='N'||d.s==='S',span=.5*d.width-.12
+  // The tiled arches have two 160 mm piers and at least 461 mm of
+  // depth. Leave 5 mm at the reveals. From a side aisle a single cut at
+  // the wall centre can place every sample behind a pier. Trim against
+  // both faces, stopping at the actual bank in the flooded corridor.
+  const along=d.s==='N'||d.s==='S',span=.5*d.width-.155
   const [x,,z]=pool.world(d.x,0,d.z)
-  if(Math.abs(along?eye.z-z:eye.x-x)<.14)return true
-  return aperture(eye,x-(along?span:0),z-(along?0:span),x+(along?span:0),z+(along?0:span))
+  const gap=along?eye.z-z:eye.x-x
+  if(Math.abs(gap)<.14)return true
+  const bank=along?Math.max(w.t-d.z,d.z-w.b,0):Math.max(w.l-d.x,d.x-w.r,0)
+  const depth=Math.min(.226,bank,Math.abs(gap)-.012)
+  const u=along?span:0,v=along?0:span
+  const dx=along?0:depth,dz=along?depth:0
+  // The drain water begins on the door axis. Keep its original single
+  // opening and let the moving blade decide visibility.
+  return (!depth||aperture(eye,x+dx-u,z+dz-v,x+dx+u,z+dz+v))&&
+    aperture(eye,x-dx-u,z-dz-v,x-dx+u,z-dz+v)
 }
 // A water tap is guarded against all four projected edges. A rectangle
 // around those edges can still submit the entire 08 statue to the 62 mm

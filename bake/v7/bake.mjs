@@ -41,13 +41,15 @@ for(const name of targets.length?targets:names){
   import {shell} from './src/v7/main/structure/shell'
   import {suspended} from './src/v7/main/structure/ceiling'
   export const build=b=>{shell(b,'L0');suspended(b)}
-  `:`export {coatings,directional,practical} from './src/v7/main/coatings';export {build} from './src/v7/main/${name}'`
+  `:`export {coatings,directional,practical,air} from './src/v7/main/coatings';export {build} from './src/v7/main/${name}'`
   const m=await modules(kit+chunk),s=m.measure(mall?other.get(name).build:m.build),atlas=m.charts(s)
   const {width,height,count,checksum}=atlas
   const oblique=!early&&(mall?other.get(name).directional:m.directional(name))?m.incidence(s):undefined
   const practical=!early&&(mall?other.get(name).practical:m.practical(name))
   if(practical&&(!oblique||s.lights.length>255))throw Error('Local lamp fields require directional receivers and at most 255 lights')
-  const probe=early?undefined:m.probeLayout(mall?other.get(name).probes:m.coatings[name],oblique,practical)
+  const air=early?undefined:mall?other.get(name).air:m.air[name]
+  if(air&&!oblique)throw Error('Scattering requires a directional field')
+  const probe=early?undefined:m.probeLayout(mall?other.get(name).probes:m.coatings[name],oblique,practical,air)
   if(oblique&&!probe)throw Error('Directional charts require a probe texture')
   const manifest=lightManifest(name,s,atlas,probe)
   if(captureOnly&&!probe)continue
@@ -94,7 +96,7 @@ for(const name of targets.length?targets:names){
     // luminous rectangle physically installed in its opening.
     writeFileSync(base+'.probe.dat',chartBuffer({...s,lights:s.lights.filter(l=>!l.transfer)},atlas,m))
     const raw=base+'.probe.rgba'
-    execFileSync(cmd,[base+'.probe.dat',base+'.rgba',raw,...probe.positions.flatMap(p=>p.slice(0,3).map(String)),...(oblique?.shell?['--shell',...oblique.shell.map(String)]:[])],{stdio:'inherit'})
+    execFileSync(cmd,[base+'.probe.dat',base+'.rgba',raw,...probe.positions.flatMap(p=>p.slice(0,3).map(String)),...(air?['--air',...air.lo.map(String),...air.hi.map(String),String(air.rows)]:[]),...(oblique?.shell?['--shell',...oblique.shell.map(String)]:[])],{stdio:'inherit'})
     if(oblique){
       if(oblique.floorRows){
         const program='bake/v7/footprint.cpp',cmd=bin.replace('transport','footprint')

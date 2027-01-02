@@ -5,8 +5,9 @@ import {moonBasin} from './apertures'
 import {wet} from './fittings'
 
 const {bottom,level}=moonBasin
-const grip:Surface={...paint('steel',0xb1b8b5,.224),density:18}
-const satin:Surface={...paint('steel',0xb1b8b5,.224),axialStep:.236}
+const brushed=paint('steel',0x94a39f,.288)
+const grip:Surface={...brushed,density:18}
+const satin:Surface={...brushed,axialStep:.236}
 const upright:Surface={...satin,axialStep:.168}
 const draw:Surface={...paint('steel',0x98a6a3,.296),axialStep:.263}
 const bead=small(paint('steel',0xb5af9e,.355))

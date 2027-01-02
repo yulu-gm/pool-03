@@ -1,3 +1,4 @@
+import {pits} from './sump-floor'
 import {Vector3} from 'three'
 import type {Survey} from '../../shared/survey'
 
@@ -86,12 +87,59 @@ export function slabHistory(s:Survey,g:CanvasRenderingContext2D,spot:Deposit,pat
   for(const z of [-2.632,3.54])for(const c of [-1,1])
     spot((z<0?12.75:13.248)+.243*c,z,.173,.344,.331,wear,c*.32)
   for(let i=0;i<3;i++)spot(13.657+.111*i,3.352-.369*i,.062,.225,.5-i*.119,wet,.31)
-  spot(20.48,.86,3.57,1.71,.532,wet)
-  spot(18.714,.453,2.049,1.204,.603,wet,.322)
-  spot(17.448,1.625,.811,.783,.583,wet,.226)
-  spot(14.236,1.718,1.405,1.563,.615,wet,-.343)
-  spot(13.511,.581,2.322,.632,.537,wet,.406)
-  spot(8.384,-.695,2.542,1.216,.463,wet,.081)
+  // The cold north flange at x = 9.063 is the corroded gasket on the
+  // bottom return. Its runoff follows the fall along the curb before
+  // turning across the socket towards the first trapped drain.
+  const [north,south]=pits.pipe
+  const northRun=[9.063,-4.206,9.15,-3.931,9.511,-3.675,10.419,-3.474,
+    10.839,-3.515,11.598,-3.391,north[0],north[1]]
+  path(northRun,.42,.303,wet)
+  path(northRun,.086,.337,wet)
+  spot(9.075,-4.08,.304,.41,.559,wet,-.466)
+  spot(10.425,-3.502,.637,.243,.387,wet,.079)
+  spot(12.401,-3.37,.559,.431,.378,wet,.27)
+  // Condensation falls from the two saddles above the south rack,
+  // pooling on the low side of the saw cut. The traffic path interrupts
+  // the shallow edges. The deepest film stays under the pipework.
+  const saddle=1.445+3.199*6,rail=.35+1.465-.193
+  const fall=[saddle,rail,20.158,1.368,19.557,.919,18.798,.718,18.29,.616,
+    17.827,.676,17.331,.921,16.677,1.070,16.219,1.482]
+  path(fall,.642,.194,wet)
+  path(fall.slice(0,6),.119,.226,wet)
+  path(fall.slice(10),.12,.19,wet)
+  spot(saddle,rail,.551,.397,.56,wet,-.163)
+  spot(20.179,1.409,.572,.214,.281,wet,.367)
+  spot(19.412,.872,.761,.365,.258,wet,-.496)
+  spot(18.713,.627,1.243,.684,.608,wet,.037)
+  spot(18.296,.848,.244,.23,.32,wet,-.296)
+  spot(17.6,.945,.438,.166,.285,wet,.454)
+  spot(17.121,.916,.593,.469,.362,wet,-.293)
+  for(let i=0;i<28;i++){
+    const j=2*(i%7),angle=rand()*6.283
+    const r=.168+.424*rand()
+    spot(fall[j]+Math.cos(angle)*r,fall[j+1]+Math.sin(angle)*r,
+      .023+.096*rand(),.016+.084*rand(),.163+.385*rand(),wet,angle)
+  }
+  // A lower rack support sheds into the same pit as the V-35 bleed.
+  const tail=[16.238,1.468,15.918,1.571,15.11,1.698,14.914,1.894,
+    14.385,2.103,14.189,2.739,13.574,3.192,13.421,3.768,south[0],south[1]]
+  path(tail,.533,.272,wet)
+  path(tail.slice(4,10),.102,.292,wet)
+  path(tail.slice(12),.146,.261,wet)
+  spot(1.445+3.199*4,rail,.512,.461,.59,wet,-.266)
+  spot(14.478,2.149,.751,.559,.351,wet,-.501)
+  spot(13.971,3.008,.423,.307,.335,wet,-.879)
+  spot(13.346,3.769,.395,.423,.364,wet,.125)
+  for(let i=0;i<24;i++){
+    const j=(i%7)*2
+    spot(tail[j]+rand()*.699-.364,tail[j+1]+rand()*.66-.33,
+      .033+.082*rand(),.04+.106*rand(),.15+rand()*.37,wet,rand()*.5-.95)
+  }
+  // Narrow damp along the central joint, without a continuous puddle.
+  spot(16.59,.412,1.618,.229,.515,wet,.032)
+  spot(16.815,.362,.728,.063,.451,wet,.035)
+  spot(13.947,.602,1.537,.416,.25,wet,-.168)
+  spot(8.384,-.695,2.092,.876,.368,wet,.081)
 
   // VCT loses its soft wax in front of the panel, along the archive
   // path and in a ring under the five twin castors of the operator seat.

@@ -1,3 +1,4 @@
+import {suspendedLight} from './scattering'
 import {localShadows,practicalUniforms} from './practical-shadow'
 import {directShadow,reflectedShadow} from './direct-shadow'
 import * as T from 'three'
@@ -184,6 +185,7 @@ float waterline(vec3 p){
 ${directShadow}
 ${reflectedShadow}
 ${localShadows}
+${suspendedLight}
 float switchAt(vec3 p){
   if(office<.5)return branch[0];
   float off=branch[0];
@@ -971,6 +973,7 @@ void main(){
     float travel=clamp((distanceToEye-12.)*.00248,0.,.187);
     result=mix(result,vec3(.017,.028,.042),travel);
   }
+  if(kind.z<15.5&&underwater==.0)result=airPath(result,p,toEye,distanceToEye);
   gl_FragColor=vec4(max(result,vec3(0.)),opacity);
 }`
 export const value=<T>(v:T)=>({value:v})
@@ -979,6 +982,7 @@ export function finishesFor(zone:Zone,stock:Record<string,T.Texture>,map:T.Textu
     pixelAngle:value(new T.Vector2()),solar:value(0),sunStep:value(.025),returnBand:value(0),sunPV:value(new T.Matrix4()),courtPV:value(new T.Matrix4()),courtEdges:value(new T.Matrix4()),tGloss:value(stock.tNoise),tMirror:value(stock.tNoise),mirrorPV:value(new T.Matrix4()),realMirror:value(0),polish:value(0),apparent:value(1),basin:value(zone==='P−1'?1:zone==='00'?2:0),drain:value(0),
     tSite:value(stock.tNoise),site:value(new T.Vector4()),tFlow:value(stock.tNoise),tBanks:value(stock.tNoise),tLight:value(map),tPrint:value(prints),tSources:value(table),localFromWorld:value(new T.Matrix4()),
     cartZ:value(0),cameraFoot:value(new T.Vector4(0,0,0,0)),localEye:value(new T.Vector3()),branch:value(new Float32Array(10).fill(1)),copier:value(0),underwater:value(0),
+    airLo:value(new T.Vector4()),airSpan:value(new T.Vector4()),extinction:value(0),
     boxRow:value(-1),boxMin:value(new T.Vector3()),boxMax:value(new T.Vector3()),
     hotel:value(zone==='H+2'),plant:value(zone==='B−2'),slabRow:value(0),paperRoll:value(new T.Vector3(.53,zone==='L0'?.746:.664,.63)),incidentResponse:value(low?0:1),gate08:value(0),coast:value(+(zone==='00')),clay:value(0),failure:value(0),time:value(0),stain:value(0),office:value(zone==='L0'?1:0),northWing:value(zone==='N+1'?1:0),backup:value(0),quality:value(low?0:1),
     ...practicalUniforms(stock.tNoise),...shadowUniforms(),actor:value(new T.Vector3()),actorWeight:value(0),torchDir:value(new T.Vector3()),torch:value(0),

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {pendant} from './pendant'
+import {pendantFlux} from './illumination'
 import {moonRay,moonTint,moonIntensity} from './night'
 import {arcadeRadius as radius,arcadeDepth as gauge,seaward,sill,moonBasin} from './apertures'
 import type { Kit } from '../../shared/kit'
@@ -98,8 +99,17 @@ function wall(b:Kit,x:number,z:number,yaw:number,len:number,count:number){
       // These five portals transmit finite sky irradiance including
       // refraction. Only the remote disc below supplies a direct beam.
       const sky=count>4?{sun:[...moonRay] as [number,number,number],fixedSun:true,sunPower:0,throughWater:moonBasin}:undefined
-      b.light({x:centre.x,y:centre.y,z:centre.z,w:3.349,d:2.596,normal:inner.toArray(),...sky,
-        circuit:8,color:i%3===2?0xa5c9ee:0x91b3dc,power:count>4?.161:.346})
+      const w=3.349,d=2.596
+      // A sun aperture is captured at 3.65 times its linear tint. Load
+      // the angular mean of the night sky, not a daylight card merely
+      // turned down in the diffuse pass. For these five windows the same
+      // radiance L enters the bake as 5.7*power*tint/(width*height).
+      // The central opening includes the scattering halo of the disc.
+      const haze=[.065,.084,.103,.078,.059][i]
+      const tint=new T.Color(i===2?0xafcae6:0x91b3dc)
+      const color=sky?tint.multiplyScalar(haze/(3.65*tint.g)).getHex():0x91b3dc
+      b.light({x:centre.x,y:centre.y,z:centre.z,w,d,normal:inner.toArray(),...sky,
+        circuit:8,color,power:sky?w*d*3.65/5.7:.346})
     }
     for(let i=0;i<=count;i++){
       const w=(i===0||i===count)?post*.5:post
@@ -137,7 +147,7 @@ export function elevations(b:Kit){
   for(let i=0;i<4;i++){
     const z=-4.2625+(i-1.5)*8.64*.59
     b.box(7.2,3.461,z,16.346,.278,.526,limestone)
-    if(i%2===0)pendant(b,13.108,z,i===0?.208:.257)
+    if(i%2===0)pendant(b,13.108,z,pendantFlux[i/2])
     for(const s of side){
       const x=7.2+s*7.03
       b.box(x,1.668,z,.79,3.336,.76,white)

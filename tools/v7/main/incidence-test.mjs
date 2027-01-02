@@ -33,7 +33,7 @@ async function packing(){
    const s=measure(d.build),atlas=charts(s)
    const r=incidence(s)
    assert.deepEqual(r,await incidenceLive(s,skip))
-   const field=probeLayout(d.probes,r,d.practical)
+   const field=probeLayout(d.probes,r,d.practical,d.air)
    const meta=JSON.parse(readFileSync('assets/v7/main/'+d.bake+'.json','utf8'))
    assert.deepEqual(field,meta.probe)
    assert.equal(atlas.checksum,meta.checksum)

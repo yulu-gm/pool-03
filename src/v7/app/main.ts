@@ -429,6 +429,9 @@ async function init(){
         return state()
       },
       async wait(){for(const name of g.areas.wanted)await g.areas.load(name);return state()},
+      air:(enabled:boolean)=>{
+        for(const l of g.areas.active.values())l.u.extinction.value=Math.abs(l.u.extinction.value)*(enabled?1:-1)
+      },
       facade:(enabled:boolean)=>{
         for(const {u} of g.areas.active.values())u.boxRow.value=(enabled?1:-1)*Math.abs(u.boxRow.value+1)-1
       },

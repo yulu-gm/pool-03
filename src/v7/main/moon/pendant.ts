@@ -1,3 +1,4 @@
+import {opalOutput,pendantTint} from './illumination'
 import type {Kit} from '../../shared/kit'
 import {paint,side,turned,ring,small} from '../craft/shop'
 import {opal,black,gilded,pin} from './fittings'
@@ -19,12 +20,19 @@ export function pendant(b:Kit,x:number,z:number,power:number){
       [.105,-.315],[.109,-.302],[.086,-.287],[.042,-.28],[.03,-.256],[.013,-.256]
     ],can,18)
     ring(k,[0,-.313,0],.107,.005,section,undefined,18)
-    const color=0xffedcf
+    // Spun return covers the crown of the upper piece. Only a narrow
+    // skirt of opal remains open to throw light back along the beam.
+    turned(k,[0,0,0],[
+      [.201,-.366],[.204,-.362],[.201,-.356],[.183,-.342],[.143,-.321],
+      [.106,-.308],[.104,-.313],[.139,-.326],[.18,-.347],[.199,-.36],[.201,-.366]
+    ],can,24)
+    ring(k,[0,-.364,0],.202,.0036,section,undefined,24)
+    const color=pendantTint
     opal(k,[0,0,0],[
       [.018,-.544,.189],[.064,-.537,.551],[.131,-.517,.879],[.201,-.48,.85],
-      [.223,-.436,.515],[.225,-.409,.16],[.213,-.384,.37],[.179,-.35,.262],
-      [.102,-.312,.131]
-    ],color,2.64)
+      [.223,-.436,.313],[.225,-.409,.062],[.213,-.384,.107],[.179,-.35,.061],
+      [.102,-.312,.033]
+    ],color,opalOutput(power))
     k.cyl(0,-.412,0,.231,.014,can,24)
     ring(k,[0,-.406,0],.229,.003,section,undefined,24)
     k.cyl(0,-.544,0,.024,.008,section,14)
@@ -35,10 +43,10 @@ export function pendant(b:Kit,x:number,z:number,power:number){
       k.cyl(s*.231,-.432,0,.006,.014,pin,6)
     }
     const bowl={x:0,circuit:9,color}
-    k.light({...bowl,id:'moon:deck',z:0,y:-.551,w:.34,d:.34,power,distribution:'prism'})
+    k.light({...bowl,id:'moon:deck',z:0,y:-.551,w:.333,d:.288,normal:[-.217,-1,0],power,distribution:'prism'})
     // Upper hemisphere against the masonry. The beam shadows the middle
     // of the spill. Both metering sectors belong to this same fitting.
-    for(const s of side)k.light({...bowl,id:'moon:uplight',z:.154*s,y:-.338,w:.223,d:.097,
-      normal:[0,.62,s],power:power*.328,transfer:true})
+    for(const s of side)k.light({...bowl,id:'moon:uplight',z:.213*s,y:-.378,w:.181,d:.038,
+      normal:[0,.321,s],power:power*.082,transfer:true})
   })
 }

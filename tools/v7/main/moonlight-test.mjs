@@ -2,6 +2,7 @@
 // live offline build with --play. Also exercises the SDR fallback with --low.
 import assert from 'node:assert/strict'
 import {launch,local,errors} from '../browser.mjs'
+import {groups} from '../cameras.mjs'
 import {modules} from '../import.mjs'
 import {installMeter} from './linear.mjs'
 
@@ -37,6 +38,8 @@ assert.equal(deck.length,2)
 for(const l of deck){
   const pair=source('uplight').filter(t=>t.x===l.x&&Math.abs(l.z-t.z)<.24)
   assert.equal(pair.length,2)
+  assert(l.normal[0]<0&&l.normal[1]<-.9)
+  assert(pair.reduce((n,t)=>n+t.power,0)<l.power*.25)
   assert(pair.every(t=>t.transfer&&t.normal[1]>0&&t.normal[2]*(t.z-l.z)>0))
 }
 
@@ -89,6 +92,21 @@ try{
     assert(lit.lo>dark.hi*1.5,name+' lost the arch projection')
     assert(lit.rgb[2]>lit.rgb[0],name+' lost silver light')
   }
+  // Compare real scene radiance ahead of the CCD. Both the ceramic
+  // pier and the foreground pool used to exceed the open sky. The
+  // grilles and the 68 mm rail sampled daylight in their night probes.
+  const station=(q,boxes)=>read(q.slice(0,3),q.slice(3,6),boxes)
+  const hall=groups['00']
+  const {pier,port,water,sky:opening}=await station(hall.moon,{
+    pier:[782,365,813,478],port:[48,631,185,677],
+    water:[219,690,578,815],sky:[663,375,749,420]
+  })
+  const {rail,west}=await station(hall.across,{rail:[6,620,500,665],west:[328,445,382,473]})
+  const {grille}=await station(hall.steps,{grille:[56,405,184,435]})
+  console.log('00 entrance',pier.mid,port.mid,water.mid,opening.mid,rail.q95,west.mid,grille.q95)
+  assert(pier.mid>.009&&pier.hi<opening.mid&&port.mid<opening.mid)
+  assert(port.mid>water.mid*2&&water.mid>.002)
+  assert(rail.q95<west.mid*.75&&grille.q95<opening.hi)
   // Aim exactly across the cylinder / zenith join, off the lunar halo.
   const eye=[14.612,1.603,-4.15]
   const sky=await read(eye,[eye[0]+radius,eye[1]+top,eye[2]],

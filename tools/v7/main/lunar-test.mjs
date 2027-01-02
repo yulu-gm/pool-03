@@ -32,7 +32,7 @@ for(const l of lights){
   assert.deepEqual(l.throughWater,src.moonBasin)
   assert.deepEqual(l.sun,src.moonRay)
   const off=16+88*atlas.count+s.lights.indexOf(l)*112
-  assert.equal(bytes.readInt32LE(off+80),l.circuit+(l.tintedSun?2048:0))
+  assert.equal(bytes.readInt32LE(off+80),l.circuit+(l.tintedSun?2048:0)+(l.transfer?8192:0))
   assert.equal(bytes.readFloatLE(off+84),Math.fround(l.sunPower))
 }
 const deck=s.lights.filter(l=>l.id==='moon:deck')

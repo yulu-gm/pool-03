@@ -40,6 +40,9 @@ const extra={
   deck02:[floor,4.387,1.58,-7.36,4.21,-.221,-3.118],
   deck2d:[floor,4.387,1.58,-7.36,4.21,-.221,-3.118,0,{drain:1}],
   high02:[floor,4.4,4.275,-15.5,4.4,-.056,.045,2.695],
+  lane08:[floor,-21.514,1.58,-5.30,-21.56,.81,-6.96,0,{drain:1}],
+  lockSide:[floor,12.98,1.58,14.26,14.8,.51,11.535],
+  lockLow:[floor,12.52,.929,14.9,14.8,-.141,11.535],
   lane02:[floor,-8.236,-.525,.216,-4.49,-.96,.105,-2.105,{drain:1}],
   back03:[floor,18.182,1.58,-.934,12.517,.498,2.874],
   back3d:[floor,18.182,1.58,-.934,12.517,.498,2.874,0,{drain:1}],
@@ -56,8 +59,8 @@ const expected={
   awayA:[],turnA:[],poolFeed:[sun],poolFeedReturn:[sun],landingA:[sun],sunlight:[sun],
   stackB:[wet],archiveB:[wet],archiveBReturn:[wet],landingB:[wet],turnB:[],stair01:[full],
   deck02:[full],deck2d:[pumped],high02:[full],lane02:[pumped],drained:[pumped],
-  back03:[sun,full],back3d:[sun,pumped],opening:[sun],gauge04:[],tap:[],
-  arch08:[deep,shallow],threshold08:[deep,shallow],turn08:[deep],back08:[shallow]
+  back03:[sun,full],back3d:[sun,pumped],opening:[sun],lockSide:[sun],lockLow:[sun],gauge04:[],tap:[],
+  lane08:[deep,shallow],arch08:[deep,shallow],threshold08:[deep,shallow],turn08:[deep],back08:[shallow]
 }
 const fields={
   poolFeed:{far:[514,460,639,492]},

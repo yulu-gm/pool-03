@@ -6,7 +6,9 @@ import {pi,rng} from '../craft/shop'
 export const azimuth=-.3514,altitude=.0831
 export const moonRay=[Math.cos(azimuth)*Math.cos(altitude),Math.sin(altitude),Math.sin(azimuth)*Math.cos(altitude)]
 export const moonTint=0x819ebe
-export const moonIntensity=1.22
+// At 4.76 degrees altitude a thin veil of marine aerosol has a long
+// optical path. Apply its transmission once to all three beam paths.
+export const moonIntensity=1.22*Math.exp(-.068/Math.sin(altitude))
 export const ray=moonRay.map(n=>n.toFixed(7)).join(',')
 export const radius=106,top=62,foot=-9
 const coverage=(top-foot)/(2*pi*radius)
