@@ -2,7 +2,7 @@ import { graphic } from '../../../print'
 import type { Kit, Surface } from '../../shared/kit'
 import { dryBed } from './retired'
 import {wellPrints} from './trail'
-import { waters,prismRay,skylightPower } from './data'
+import { waters,prismRay,skylightPower,drawArch } from './data'
 import { arch, black, coping, dull, glass, guard, lining, notice, orange, overhead,
   paint, paintText, pi, sides, sky, slab, solid, stairs, steel, strip, surface, tile, trim, up, windowBay } from './construction'
 import { lifering } from './rescue'
@@ -64,7 +64,7 @@ function waterGate(b:Kit){
         k.box(s*1.568,1.332,side*.466,.23,.086,.011,orange)
       }
     }
-    arch(k,2.91,-.53,.28,4.3,.72,tile,'02-throat')
+    arch(k,2.91,drawArch.spring,drawArch.rise,4.3,.72,tile,'02-throat')
     // Lintel datum and the exposed tops of five safety stripes are still
     // visible when the passage is submerged.
     for(const side of sides){

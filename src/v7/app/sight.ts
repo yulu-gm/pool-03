@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {floors,frame,rooms,links,mainFloors,type Floor,type MainRoom,type Zone} from '../shared/world'
+import {submergedPortal} from '../main/pools/data'
 import type {Layer} from './layer'
 import type {Game} from './game'
 
@@ -180,6 +181,7 @@ export function sight(l:Layer,frustum:T.Frustum,reflected:boolean|MainRoom=false
     else cones.push({bit,l:-Math.sin(left),t:Math.cos(left),r:Math.sin(right),b:-Math.cos(right)})
     for(const p of edges[i]){
       if((seen&(1<<p.to))||!reflected&&(!frustum.intersectsBox(p.box)||limit&&!limit.intersectsBox(p.box)))continue
+      if(reflected==='sun'&&submergedPortal(eye.y,list[i].id,list[p.to].id))continue
       const x=p.x-eye.x,z=p.z-eye.z
       // At a threshold the lens itself can swing through the door slab.
       if(Math.abs(x)<p.dx+.24&&Math.abs(z)<p.dz+.24){

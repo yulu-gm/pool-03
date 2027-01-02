@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {collarScale} from './landings'
 import { graphic } from '../../../print'
 import { screw, small, turned } from '../craft/shop'
 import { inlay } from './inlay'
@@ -107,15 +108,24 @@ export function pipe(b:Kit,points:XYZ[],radius:number,mat:Surface=steel,bend=.08
 }
 export function socket(b:Kit,x:number,y:number,z:number,r=.023){
   b.cyl(x,y+.004,z,r*2.34,.008,black,12)
-  b.cyl(x,y+.014,z,r*2.21,.016,{...steel,density:22},12)
-  b.cyl(x,y+.03,z,r*1.42,.026,dull,10)
+  b.cyl(x,y+.014,z,r*2.21,.016,{...steel,density:22},16)
+  b.cyl(x,y+.03,z,r*1.42,.026,dull,12)
+  // Dry-side take-up collar and two opposed countersunk retainers.
+  // The spun stair ends and ladder feet use concealed sockets instead.
+  b.cyl(x,y+.043,z,r*1.124,.0035,small(black),12)
+  for(const s of sides){
+    const u=x+s*r*1.805
+    b.cyl(u,y+.02249,z,.00562,.0013,small(dull),8)
+    b.box(u,y+.02321,z,.0085,.00029,.0014,small(black),s*.87+z)
+  }
 }
 // Smooth spun collars at either end keep the exposed foot and screw
 // heads clear of bare heels. Other balusters use the cast socket above.
 function stairEnd(b:Kit,x:number,y:number,z:number){
-  b.cyl(x,y+.004,z,.05382,.008,black,14)
+  collarScale(b,x,y,z)
+  b.cyl(x,y+.004,z,.05382,.008,black,16)
   turned(b,[x,y,z],[[.051,.006],[.051,.012],[.045,.021],[.032,.031],[.029,.037],[.024,.037]],
-    {...steel,rough:.268,density:34},14)
+    {...steel,rough:.268,density:34},18)
   b.cyl(x,y+.037,z,.025,.004,small(black),14)
 }
 
@@ -126,13 +136,13 @@ export function guard(b:Kit,x:number,y:number,z:number,u:number,t:number,{seat=0
     f.block(0,h/2,0,l+.045,h,.062,'balustrade')
     for(let i=joined?1:0;i<=n;i++){
       const x=l*(i/n-.5)
-      f.cyl(x,(h+.004)/2,0,.022,h-.028,steel,10)
+      f.cyl(x,(h+.004)/2,0,.022,h-.028,steel,14)
       socket(f,x,seat,0)
     }
     for(const y of [h,.49*h]){
       const r=y===h?.024:.016
-      f.rod(-l/2,y,0,l/2,y,0,r,steel,9)
-      for(const s of sides)if(s>0||!joined)f.ball(s*l/2,y,0,r,dull,7)
+      f.rod(-l/2,y,0,l/2,y,0,r,steel,13)
+      for(const s of sides)if(s>0||!joined)f.ball(s*l/2,y,0,r,dull,9)
     }
   })
 }
@@ -143,7 +153,7 @@ export function ladder(b:Kit,x:number,z:number,yaw:number,n:number,back:number,s
   b.group(x,0,z,yaw,f=>{
     for(const side of sides){
       const x=side*ladderSpan*.5
-      pipe(f,[[x,seat,-back],[x,.784,-back],[x,.862,.217],[x,-.282*n-.108,.217],[x,-.282*n-.108,.048]],.023,{...steel,density:9},.177,13,0)
+      pipe(f,[[x,seat,-back],[x,.784,-back],[x,.862,.217],[x,-.282*n-.108,.217],[x,-.282*n-.108,.048]],.023,{...steel,density:9},.177,16,0)
       f.cyl(x,seat+.002,-back,.055,.004,black,18)
       turned(f,[x,seat,-back],[[.053,.004],[.053,.008],[.049,.011],[.032,.024],[.029,.029],[.024,.029]],
         {...steel,rough:.276,density:38},18)
@@ -187,14 +197,14 @@ export function stairs(b:Kit,x:number,z:number,yaw:number,low:number,high:number
         const [x,y]=anchor(Math.round(j/n*(count-1)))
         if(!j||j===n)stairEnd(k,x,y,z)
         else socket(k,x,y,z)
-        if(j)k.cyl(x,y+.46,z,.022,.909,steel,10)
+        if(j)k.cyl(x,y+.46,z,.022,.909,steel,14)
       }
       const x0=pitch*.5,x1=run-pitch*.5
       // Rise directly from the first collar, then return to the last
       // post. Both elbows are continuous at hand and sleeve height.
       pipe(k,[[x0,low+rise+.033,z],[x0,low+rise+.918,z],[x1,high+.918,z],[x1+.216,high+.918,z],
-        [x1+.216,high+.48,z],[x1,high+.48,z]],.024,{...steel,rough:.176,density:6},.086,12,4)
-      k.rod(x0,low+rise+.48,z,x1,high+.48,z,.016,steel,9)
+        [x1+.216,high+.48,z],[x1,high+.48,z]],.024,{...steel,rough:.176,density:6},.086,14,4)
+      k.rod(x0,low+rise+.48,z,x1,high+.48,z,.016,steel,12)
       k.block(run/2+.045,(high+low+.933)/2,z,run+.084,high-low+.933,.047,'stair-rail')
     }
   })

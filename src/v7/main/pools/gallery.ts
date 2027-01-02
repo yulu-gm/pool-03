@@ -1,3 +1,4 @@
+import {treadCover} from './landings'
 import { retiredBoard } from './retired'
 import { bearings, highLight, waste } from './deck-services'
 import { cove, jets, louvre, pier } from './rinse'
@@ -51,11 +52,11 @@ export function colonnade(b:Kit){
     const x=z<-10?-20:-21.56
     b.box(x,kerb/2,z,2.08,kerb,.238,trim)
     b.walk(x,kerb,z,2.08,.238,'column-saddle')
-    for(let j=-3;j<=3;j++)b.box(x,kerb+.001,z+j*.028,2.06,.003,.011,dull)
+    treadCover(b,x,kerb,z,z< -10?0:pi)
   }
   b.box(-5.88,kerb/2,-11.52,.24,kerb,2.08,trim)
   b.walk(-5.88,kerb,-11.52,.24,2.08,'column-saddle')
-  for(let j=-3;j<=3;j++)b.box(-5.88+j*.028,kerb+.001,-11.52,.012,.003,2.06,dull)
+  treadCover(b,-5.88,kerb,-11.52,-pi/2)
   notice(b,-18.023,1.752,-17.178,.81,.312,0,'08','DIVING HALL')
   notice(b,-5.821,1.682,-13.462,.77,.312,-pi/2,'01','HIGH BOARD')
   notice(b,-23.54,1.683,-5.862,.90,.29,pi,'25 m','TRAINING POOL')

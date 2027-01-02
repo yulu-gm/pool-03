@@ -1,5 +1,6 @@
 import {directShadow,reflectedShadow} from './direct-shadow'
 import * as T from 'three'
+import {poolGlaze} from '../main/pools/glaze'
 import {polished,fenestration,lensCover,poolGlass} from '../main/pools/light-finish'
 import {chipFloor,glazedPlinth,frostGlass} from '../main/hotel/mosaic'
 import {roomShell} from './room-shell'
@@ -9,6 +10,7 @@ import {hallLacquer} from '../main/structure/lacquer'
 import {slabFinish} from '../main/plant/slab-finish'
 import {pipeFinish} from '../main/plant/metal-film'
 import {returnLight} from '../main/pools/return-light'
+import {stairOptics} from '../main/structure/stair-optics'
 import {waveOptics} from './ripple'
 import {moonFrame,lunarCoverage,lunarHemisphere,lunarGlaze,lunarFilm} from '../main/moon/path'
 import {ray as moonRay} from '../main/moon/night'
@@ -509,6 +511,7 @@ void main(){
     color=mix(color,grout*(.88+.25*wide-.246*basisWet),joint*(m==MARBLE_ID?.4:.71));
     rough+=.115*(cloud-.54)+joint*.31-.093*wear;
     microBump=.048;gloss=1.38;
+    ${poolGlaze}
     ${lunarGlaze}
     ${exchangeAisle}
     ${glazedPlinth}
@@ -690,6 +693,7 @@ void main(){
       }
       if(northWing>.5)sunward=vec3(-.248,.344,-1.);
       else if(!roof&&basin<.5)sunward=abs(n.x)>.9?vec3(1.,.473,-.281):vec3(-.21,.486,-1.);
+      ${stairOptics}
       float sun=pow(sat(dot(-V,normalize(sunward))),11.)*step(.01,-dot(n,sunward));
       vec3 sky=mix(vec3(1.013,1.002,.945),vec3(.571,.752,1.04),up);
       ${poolGlass}

@@ -74,6 +74,15 @@ export const sunLadders=[
   poolLadder(28.86,waters.sun.b,0,-1,.912,.846)
 ]
 export const drawdown=1.914
+export const drawArch={spring:-.53,rise:.28}
+
+// An upward-facing reflection clips the scene below the water plane.
+// The entire 02 → 25 m passage, even with the blade fully raised, is
+// below the 03 plane. A submerged camera flips the clip and must retain
+// the ordinary portal graph. Never infer visibility from the lock state.
+export function submergedPortal(virtualY:number,from:string,to:string){
+  return from==='well'&&to==='lane'&&virtualY<waters.sun.level&&drawArch.spring+drawArch.rise<waters.sun.level-.026
+}
 export type Tank=keyof typeof waters
 const basins=Object.keys(waters) as Tank[]
 export function waterAt(x:number,z:number,drain=0){

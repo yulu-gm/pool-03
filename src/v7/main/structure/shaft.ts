@@ -3,7 +3,7 @@ import {bendWear} from './stair-use'
 import {footLight} from './stair-light'
 import {inwardWall} from './stair-window'
 import {closure,luminaire} from './stair-finishes'
-import {bracket,serviceDrop,serviceRun} from './stair-services'
+import {bracket,serviceDrop,serviceRun,sealLanding} from './stair-services'
 import { ink, trim, sides, nickel, reveal } from './finish'
 
 const wall=ink('paint',0xaaa69a,.71)
@@ -129,8 +129,8 @@ export function shaft(b:Kit){
   function xWall(x:number,z0:number,z1:number,low:number,high:number){
     b.box(x,(low+high)/2,(z0+z1)/2,.112,high-low,z1-z0,wall)
   }
-  function zWall(z:number,x0:number,x1:number,low:number,high:number){
-    b.box((x0+x1)/2,(low+high)/2,z,x1-x0,high-low,.112,wall)
+  function zWall(z:number,x0:number,x1:number,low:number,high:number,finish=wall){
+    b.box((x0+x1)/2,(low+high)/2,z,x1-x0,high-low,.112,finish)
   }
   function flat(x0:number,x1:number,z0:number,z1:number,y:number,top=false){
     b.box((x0+x1)/2,y,(z0+z1)/2,x1-x0,.148,z1-z0,top?soffit:rough)
@@ -153,7 +153,10 @@ export function shaft(b:Kit){
   flat(34.09,37.91,3.14,11.79,2.857,true)
   zWall(3.084,34.09,36.19,low,-8.879)
   zWall(3.084,33.978,38.022,-8.731,-.487)
-  zWall(3.084,35.81,37.91,-.339,2.931)
+  // The sunlit face opposite the high windows has the grey washable
+  // finish used on the service side, including the lower return.
+  const lining={...ink('paint',0x908d80,.741),density:19}
+  zWall(3.084,35.81,37.91,-.339,2.931,lining)
   // Lower corridor between the pipe room threshold and the shaft.
   xWall(37.966,.49,3.14,low,-8.879)
   zWall(.434,33.94,38.022,low,-8.879)
@@ -168,10 +171,16 @@ export function shaft(b:Kit){
   // The far cheek receives the oblique shadow of the upper sash.
   // Extra resolution is confined to this face of the return.
   b.box(38.516,3.3965,.19,.112,7.667,5.9,{...wall,density:24})
-  // The shaft mouth is 1.72 m wide. Close just the sides and lintel.
-  zWall(3.196,30.9,34.09,-.437,7.23)
-  zWall(3.196,37.91,38.572,-.437,7.23)
-  zWall(3.196,34.09,37.91,2.931,7.23)
+  // The shaft mouth remains 1.72 m wide and 2.931 m high. The lining
+  // above is set back a wall thickness from the lower return. Carry
+  // both leaves over the opening on one 224 by 252 mm lintel with
+  // 112 mm bearing either side, not a line of contact at z = 3.14.
+  zWall(3.196,30.9,34.09,-.437,2.931,lining)
+  zWall(3.196,37.91,38.572,-.437,2.931,lining)
+  b.box(36,3.057,3.14,4.044,.252,.224,{...ink('concrete',0x888477,.756),density:20})
+  zWall(3.196,30.9,33.978,2.931,3.183,lining)
+  zWall(3.196,38.022,38.572,2.931,3.183,lining)
+  zWall(3.196,30.9,38.572,3.183,7.23,lining)
   xWall(30.956,-2.76,3.14,-.339,-.258)
   xWall(30.956,-2.76,3.14,3.15,4.041)
   xWall(30.956,-2.76,.09,4.041,7.122)
@@ -194,6 +203,7 @@ export function shaft(b:Kit){
   // Small landing seats carry the exposed edges of the returns. At
   // -8.7375 the bottom angle is still above the roof of the J passage.
   for(const [z,t] of [[10.93,-2.9125],[4,-5.825],[10.93,-8.7375]]){
+    if(t>-8)sealLanding(b,t-.258,z)
     for(const side of sides){
       const top=t-.258
       b.box(36,top-.034,z+side*.783,3.82,.068,.124,rough)

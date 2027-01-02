@@ -5,9 +5,10 @@ import {graphic,fill,line,type} from '../../../print'
 import {out,ring,rng,screw,small,turned} from '../craft/shop'
 import {black,brass,dull,ink,lining,paint,pi,sides,steel,tile,trim,up} from './construction'
 import {waters} from './data'
+import {outletLiner} from './landings'
 import {weep} from './weep'
 
-const soft:Surface={mat:'grout',color:0xffffff,density:5,shadow:false}
+const soft:Surface={mat:'trace',color:0xffffff,density:5,rough:.94,shadow:false}
 const pewter:Surface={...dull,color:0xa1aba3,rough:.41,density:8}
 const patina:Surface={...brass,color:0x9d8962,rough:.419,density:14}
 const steelEdge=small({...steel,rough:.31})
@@ -28,14 +29,14 @@ const scale=Array.from({length:7},(_,k)=>graphic('pool:rinse scale '+k,307,41,(g
   for(let j=0;j<w;j++){
     const y=.717*h+1.39*Math.sin(j*.044+k)+1.3*rand()
     const u=(j-w/2)/w,edge=1-4*u*u
-    const deposit=edge*(.49+.32*Math.sin(.09*j+2.37*k)+.23*Math.sin(.031*j)-.36*rand())
+    const deposit=edge*(.617+.42*Math.sin(.09*j+2.37*k)+.29*Math.sin(.031*j)-.26*rand())
     for(let n=0;n<3;n++){
       if(rand()>deposit)continue
       const high=rand()>.41,u=rand()*1.6+.5
-      fill(g,high?'#6d8779':'#69684f',j,y+(high?-1:1)*rand()**2*9,u,.65+1.42*rand())
+      fill(g,high?'#c4bfa2':'#928763',j,y+(high?-1:1)*rand()**2*9,u,.65+1.42*rand())
     }
-    if(rand()<deposit*.33)fill(g,'#667a6d',j,y-3,1.1+2*rand(),1.12)
-    if(rand()<deposit*.286)fill(g,'#838d74',j,y-1.5-rand()**3*19,.7+2.4*rand(),1.68)
+    if(rand()<deposit*.33)fill(g,'#b3b69c',j,y-3,1.1+2*rand(),1.12)
+    if(rand()<deposit*.286)fill(g,'#959779',j,y-1.5-rand()**3*19,.7+2.4*rand(),1.68)
   }
 }))
 
@@ -61,7 +62,7 @@ export function cove(b:Kit){
     for(let k=0;k<8;k++){
       const u=-35.95+k*4.045
       if(Math.abs(u+(n?20:21.56))<2||k%3===(n?1:0))continue
-      b.print(u,.12,n?z1+.0018:z2-.0018,1.645,.107,scale[(k+(n?3:5))%7],n?0:pi,soft)
+      b.print(u,.134,n?z1+.0018:z2-.0018,1.645,.107,scale[(k+(n?3:5))%7],n?0:pi,soft)
     }
   }
 }
@@ -102,7 +103,7 @@ export function pier(b:Kit,i:number,sign:number){
       const n=i*4+j*3+(sign<0?5:1)
       if(n%7>2||j===2&&i%3===1)continue
       const theta=j*pi/2
-      f.print(Math.sin(theta)*.461,.12,Math.cos(theta)*.461,.574+.09*(n%4),.107,scale[(n+i*5)%7],theta,soft)
+      f.print(Math.sin(theta)*.461,.134,Math.cos(theta)*.461,.574+.09*(n%4),.107,scale[(n+i*5)%7],theta,soft)
     }
     if(i===3||i===7)f.group(0,1.079,-sign*.44,sign>0?pi:0,k=>{
       socket(k)
@@ -128,6 +129,7 @@ const outlet=graphic('pool:rinse outlet',209,134,(g,w,h)=>{
 function plate(b:Kit,x:number,z:number){
   // The removable covers follow the optical mesh down to the pool floor.
   // The dark tray sits below the slots rather than overprinting the water.
+  outletLiner(b,x,z)
   b.box(x,.002,z,.481,.004,.332,pewter)
   b.box(x,.0045,z,.412,.001,.267,seal)
   b.print(x,.006,z,.407,.265,outlet,up,{mat:'steel',color:0xf6f8ed,density:11,rough:.544})

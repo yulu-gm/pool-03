@@ -3,12 +3,15 @@
 // node tools/v7/main/stair-detail-test.mjs --play --images switchbackC lampA
 // --camera-list writes all positions, --one saves clean images only.
 // Optional --profile and --recovery work on the local release HTML.
+// --optics reads the clean framebuffer and turns 180 degrees on each
+// flight in DV mode without cutting or resetting the exposure history.
 // --win simulates the Win32 render path on the machine running Chrome.
 import assert from 'node:assert/strict'
 import {writeFileSync,mkdirSync,statSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {launch,local,errors} from '../browser.mjs'
 import {modules} from '../import.mjs'
+import {checkHardware,optics} from './stair-optics.mjs'
 import {installMeter} from './linear.mjs'
 const args=process.argv.slice(2),flags=new Set(args),low=flags.has('--low'),win=flags.has('--win')
 const selected=args.filter(a=>!a.startsWith('--'))
@@ -211,7 +214,8 @@ function inspectStairs(data){
  }
  const inserts=parts.filter(({p})=>p.mat.mark?.key.startsWith('flight:nose:'))
  assert.equal(inserts.length,190)
- return {lamps:lights.length,markers:markers.length,windows:windows.length,exposureChecks,pendants:rods.length,feet:bases.length,welds:joints,stops,nosings:inserts.length}
+ const fittings=checkHardware({parts,bounds,pos,cuts,markers,stock})
+ return {...fittings,lamps:lights.length,markers:markers.length,windows:windows.length,exposureChecks,pendants:rods.length,feet:bases.length,welds:joints,stops,nosings:inserts.length}
 }
 output.structure=inspectStairs(stairs)
 console.log(output.structure)
@@ -267,6 +271,18 @@ const views={
 // Cross-light through real exterior openings. Both frames land on
 // the same flight. The texture atlas and exposure mode are unchanged.
 Object.assign(views,{
+ tieA:['A',-74.789,0,1.526,.929,-74.283,.993,2.045],
+ tieF:['F',-12.044,8.85,9.282,1.58,-12.511,9.882,9.817],
+ castD:['C',-9.71,0,1.237,1.58,-7.915,2.556,1.081],
+ holdC:['C',-8.136,-7.97,8.646,1.58,-8.859,-6.301,4.727],
+ shieldC:['C',-6.331,-10.64,6.937,1.58,-5.138,-8.917,6.714],
+ castC:['C',-8.291,-7.32,7.64,1.58,-7.436,-4.188,9.193],
+ sillA:['A',-77.87,0,1.481,1.58,-77.465,1.298,2.227],
+ lockB:['B',-64.942,0,-28.128,1.58,-65.561,2.239,-28.44],
+ gripC:['C',-7.845,-2.91,10.981,.929,-8.772,-1.963,11.662],
+ grillD:['D',-20.652,4.3,.69,1.58,-20.184,6.48,-.072],
+ workC:['C',-5.76,-10.966,6.188,1.58,-5.083,-8.884,6.735],
+ sillF:['F',-5.289,6.575,7.192,1.58,-4.277,7.773,6.782],
  litesA:['A',-79.8,0,1.02,1.58,-77.65,1.79,2.06],
  spillA:['A',-75.7,0,1.65,1.58,-77.14,1.18,.34],
  grazingB:['B',-64.00,0,-26.65,1.58,-65.45,1.62,-24.2],
@@ -328,7 +344,7 @@ geom.root.traverse(o=>{
 geom.dispose()
 output.shape={bytes,tris,parts:stairs.parts.length,marks:marks.size,print:[w,h,scale],atlas:[a.width,a.height,a.checksum],lights:stairs.lights.length,solids:stairs.solids.length,walks:stairs.walks.length,contract}
 console.log(output.shape)
-if(!['--images','--play','--profile','--recovery'].some(k=>flags.has(k)))process.exit()
+if(!['--images','--play','--profile','--recovery','--optics'].some(k=>flags.has(k)))process.exit()
 mkdirSync(out,{recursive:true})
 output.html=statSync(file).size
 // Traverse each direction using input axes only after spawning inside
@@ -443,6 +459,23 @@ try{
    console.log(output.game.map(p=>p.gate??(p.from+' → '+p.to+' '+p.steps+' steps, '+p.peak.toFixed(3)+' m')))
  }
  await page.evaluate(installMeter)
+ if(flags.has('--optics')){
+   output.optics=await page.evaluate(optics,cameras)
+   console.log('Stair optics',JSON.stringify(output.optics))
+   if(!historical){
+     for(const [name,{p99,nearWhite,transmission}] of Object.entries(output.optics.display)){
+       assert(p99>47&&p99<246&&nearWhite<.006,'Clipped or dark display at '+name)
+       if(transmission){
+         const [centre,edge]=transmission
+         assert(edge>.045&&centre>edge*1.12,'Window reveal lost its falloff at '+name)
+       }
+     }
+     for(const [name,{range,jump}] of Object.entries(output.optics.sweeps)){
+       assert(jump<.17,'DV exposure jumped at '+name)
+       if(name==='sillA'||name==='jambF')assert(range>.18,'DV meter stuck at '+name)
+     }
+   }
+ }
  if(flags.has('--images'))for(const [name,{floor,q,tag}] of Object.entries(cameras)){
    if(selected.length&&!selected.includes(name))continue
    const s=await page.evaluate(async({floor,q,patches})=>{

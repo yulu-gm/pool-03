@@ -1,7 +1,9 @@
-import {PlaneGeometry} from 'three'
+import {BufferGeometry,Float32BufferAttribute} from 'three'
 import {graphic,fill,line,circle} from '../../../print'
 import type {Kit,Surface,XYZ} from '../../shared/kit'
 import {trim,ink,pi,sides,bronze,nickel,reveal} from './finish'
+import {catchBow,condensationTray,hinge,sillFastener} from './stair-sash'
+import {wirePitch,wireScale} from './stair-optics'
 
 // World axes in this module are those of L0. Outside A and B the pool
 // side of the building faces south-west. D sits above the north wing.
@@ -26,41 +28,96 @@ const sash={...ink('enamel',0x777963,.48),density:7}
 const seal=trim('rubber',0x302f28,.72)
 const mortar=ink('concrete',0x96927e,.71)
 const zinc=trim('steel',0x959688,.55)
+const bead=trim('enamel',0x757561,.651)
 const lockbar=trim('brass',0x978468,.49)
 const glass:Surface={mat:'glass',color:0xc4d8cf,rough:.21,shadow:false}
 // Silver wire embedded at 12.7 mm pitch. Keep it in the luminous pane
 // so it is filtered by the UV atlas at a distance, not a sheet of rods.
-const pitch=.0127, resolution=3/pitch
+const resolution=3/wirePitch
 const woven=graphic('stairs:wired',759,333,(g,w,h)=>{
   let s=4381627
   const rand=()=>(s=Math.imul(s,1664525)+1013904223>>>0)/4294967296
-  fill(g,'#fffef7',0,0,w,h)
-  for(let i=0;i<w;i+=3)line(g,'#493a233b',.58,i,0,i+.45,h)
-  for(let i=0;i<h;i+=3)line(g,'#423a293b',.58,0,i,w,i-.6)
+  fill(g,'#fffffb',0,0,w,h)
+  // Rolled glass, wire shadows and the light-catching side of the steel.
+  for(let i=0;i<9600;i++){
+    const x=w*rand(),y=h*rand(),r=.26+rand()*1.25
+    circle(g,'#776b5c21',x,y,r)
+    circle(g,'#fffefb64',x-.37,y-.53,r*.78)
+  }
+  for(let i=0;i<w;i+=3){
+    line(g,'#3c39395d',.67,i,0,i+.37,h)
+    line(g,'#fffbf250',.48,i+.61,0,i+.98,h)
+  }
+  for(let i=0;i<h;i+=3)line(g,'#4743375c',.67,0,i,w,i-.41)
   for(let i=0;i<w*h*.0061;i++){
     const u=rand()*w,v=rand()*h
     circle(g,'#61502125',u,v,.92*rand()+.11)
     if(i<30)line(g,'#a99b8520',.39+rand(),u,0,u+1.5,rand()**1.63*h)
   }
-  for(let i=0;i<w*.12;i++){
-    const x=w*rand(),y=h-3
-    const fog=g.createLinearGradient(0,h,0,h*(.45+.39*rand()))
-    fog.addColorStop(0,'#86663d35');fog.addColorStop(1,'#86663d00')
-    g.fillStyle=fog;g.fillRect(x,y-h*.55,rand()*7+1,h*.55)
-    circle(g,'#51462e6a',x,y-.047*rand()*h,rand()*1.3)
+  // Condensation leaves a thin mineral boundary and deposits by the
+  // lower setting blocks. The hopper above the meeting rail stays dry.
+  for(let i=0;i<w*.108;i++){
+    const x=w*rand(),a=5+rand()**1.8*h*.519
+    const fog=g.createLinearGradient(0,h,0,h-a)
+    fog.addColorStop(0,'#67563150');fog.addColorStop(.28,'#967a4934')
+    fog.addColorStop(1,'#86663d00')
+    g.fillStyle=fog;g.fillRect(x,h-a,rand()*7+1,a)
+    g.beginPath()
+    g.moveTo(x,h-2)
+    g.bezierCurveTo(x+1,h-.33*a,x-rand()*2,h-.62*a,x+rand(),h-a)
+    g.lineWidth=.29+rand()*.73
+    g.strokeStyle='#68552d28';g.stroke()
+    circle(g,'#51462e75',x,h-.072*rand()*h,rand()*1.53)
+  }
+  for(let j=0;j<368;j++){
+    const x=w*rand(),y=h-2-rand()**2*h*.126
+    circle(g,rand()<.74?'#6c5e405d':'#fffbf2bb',x,y,rand()**2*1.21+.17)
   }
 })
 // Cut each lite from a different part of one sheet. Offsetting the UVs
 // in whole wire steps maintains the pitch and avoids repeated drip paths
 // across the adjacent sashes. Hopper lites use the dry top of the sheet.
 function cut(width:number,height:number,bay:number,transom:boolean){
-  const g=new PlaneGeometry(width,height),uv=g.attributes.uv
   const W=woven.w-1.2,H=woven.h-1.2
   const left=3*(bay*47%Math.floor((W-width*resolution)/3))
   const bottom=transom?H-height*resolution:0
-  for(let k=0;k<uv.count;k++){
-    uv.setXY(k,(left+uv.getX(k)*width*resolution)/W,(bottom+uv.getY(k)*height*resolution)/H)
+  // The 19 mm air space darkens the gasket, especially along the lower
+  // rebate. The asymmetric scatter is baked into the aperture vertices;
+  // no extra transparent sheet, render target or shadow caster.
+  const u=[0,.024,.079,.5*width,width-.079,width-.024,width]
+  const v=[0,.026,.086,height*.42,height*.73,height-.038,height]
+  const positions:number[]=[],uv:number[]=[],colour:number[]=[],index:number[]=[]
+  function node(i:number,j:number){
+    const x=u[i],y=v[j]
+    positions.push(x-width*.5,y-height*.5,0)
+    uv.push((left+x*resolution)/W,(bottom+y*resolution)/H)
+    const dx=Math.min(x,width-x),dy=Math.min(y,height-y)
+    const recess=(1-.52*Math.exp(-dx/.029))*(1-.47*Math.exp(-dy/.032))
+    const lower=(transom?.13:.45)*Math.exp(-y/.134)
+    const shade=.952+.036*Math.sin(.41*bay+x*17+y*11)
+    const light=shade*recess*(1-lower)
+    const stain=(1-recess)*.166+lower*.6
+    colour.push(light,light*(1-.38*stain),light*(1-.91*stain))
+    return positions.length/3-1
   }
+  // Keep the four measured corners first in TL, TR, BL, BR order.
+  const W1=u.length-1,H1=v.length-1
+  const corners=[node(0,H1),node(W1,H1),node(0,0),node(W1,0)]
+  const grid:number[][]=[]
+  for(let j=0;j<=H1;j++){
+    grid[j]=[]
+    for(let i=0;i<=W1;i++){
+      grid[j][i]=(!i||i===W1)&&(!j||j===H1)?corners[(j?0:2)+(i?1:0)]:node(i,j)
+      if(i&&j)index.push(grid[j-1][i-1],grid[j-1][i],grid[j][i-1],grid[j][i-1],grid[j-1][i],grid[j][i])
+    }
+  }
+  const g=new BufferGeometry()
+  g.setAttribute('position',new Float32BufferAttribute(positions,3))
+  g.setAttribute('uv',new Float32BufferAttribute(uv,2))
+  g.setAttribute('color',new Float32BufferAttribute(colour,3))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  g.name='stair-wire'
   return g
 }
 const weep=graphic('stairs:weep',78,127,(g,w,h)=>{
@@ -97,6 +154,7 @@ function windowBay(b:Kit,id:string,p:LightWell){
   b.box(0,-T-.015,.021,w+.049,.031,.006,zinc)
   // Drainage paths end below the meeting rail stays.
   for(const s of sides){
+    sillFastener(b,s*(L-.051),-T-.015,s)
     b.box(s*(L-.114),-T-.016,.0245,.066,.006,.001,reveal)
     if(!hood&&(s<0||n===2)){
       const h=s<0?.483:.298
@@ -114,21 +172,24 @@ function windowBay(b:Kit,id:string,p:LightWell){
   const rows=hood?[[-v,v]]:[[-v,head-.024],[head+.024,v]]
   for(let i=0;i<n;i++){
     const span=step-.052,x=(i+.5)*step-a-.026
+    condensationTray(b,x,-v,span)
     if(!hood){
       b.box(x,head,-.111,span,.048,.139,sash)
       b.box(x,head,-.038,span,.019,.007,zinc)
     }
     for(const [lo,hi] of rows){
       const y=(lo+hi)/2,height=hi-lo
-      const tint=0xe6f2ff,output=(sun?3.14:2.09)*(i%3===1?.904:1)
+      const tint=id==='F'?0xe1edf7:0xe6f2ff
+      const sky=id==='A'?2.52:id==='B'?2.32:id==='F'?1.87:hood?(sun?1.72:1.57):1.77
+      const output=sky*(i%3===1?.924:1)*(lo>0?.93:1)
       const lite=cut(span+.001,height+.001,Math.round(p.x*14)+i,lo>0||!!hood)
-      b.mesh(lite,x,y,-.172,{mat:'sky',color:tint,circuit:8,emit:output,mark:woven,shadow:false})
+      b.mesh(lite,x,y,-.172,{mat:'sky',color:tint,circuit:8,emit:output,scale:wireScale,mark:woven,shadow:false})
       b.box(x,y,-.153,span-.0006,height-.0006,.008,glass)
       for(const side of sides){
         b.box(x+side*(span/2-.008),y,-.144,.016,height,.01,seal)
         b.box(x,side>0?hi-.008:lo+.008,-.144,span-.032,.016,.01,seal)
         b.box(x+side*(span/2-.006),y,-.126,.012,height,.026,zinc)
-        b.box(x,side>0?hi-.006:lo+.006,-.126,span-.024,.012,.026,zinc)
+        b.box(x,side>0?hi-.006:lo+.006,-.126,span-.024,.012,.026,side<0?bead:zinc)
       }
     }
     if(hood){
@@ -137,16 +198,11 @@ function windowBay(b:Kit,id:string,p:LightWell){
     }else{
       // Spring catch above the hopper, and two pairs of pin hinges on
       // the meeting rail. No handles on the fixed lower pane.
-      for(const s of sides){
-        const u=x+span*.298*s
-        b.box(u,head+.013,-.035,.058,.082,.014,reveal)
-        b.rod(u-.041,head+.022,-.024,u+.041,head+.022,-.024,.008,nickel,7)
-        b.rod(u,head-.012,-.028,u,head-.012,-.024,.005,zinc,6)
-        b.rod(u,head+.042,-.028,u,head+.042,-.024,.005,zinc,6)
-      }
+      for(const s of sides)hinge(b,x+span*.298*s,head)
       b.box(x,head+.047,-.089,span,.029,.087,sash)
       b.box(x,v-.014,-.097,.071,.061,.106,reveal)
       b.box(x,v-.011,-.033,.039,.024,.022,zinc)
+      catchBow(b,x,v)
       b.rod(x,v-.014,-.026,x,v-.076,-.011,.007,bronze,7)
       b.rod(x-.017,v-.076,-.011,x+.017,v-.076,-.011,.008,lockbar,7)
     }

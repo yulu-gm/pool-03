@@ -1,3 +1,5 @@
+import {poolFilm} from './glaze'
+import {railFilm,railOptics} from './rail-finish'
 import {washFilm,washOptics} from './lock-finish'
 
 // Room-side finishes for the pool wing. Distances and wear widths in metres.
@@ -41,6 +43,7 @@ export const poolGlass=/* glsl */`
 // the actual glazing. At a grazing angle a point highlight would alias.
 export const fenestration=/* glsl */`
 ${washOptics}
+${railOptics}
 vec3 southWindow(vec3 p,vec3 R,float rough,float NoV){
   if(R.z<.001)return vec3(0.);
   float w=(17.358-p.z)/R.z;
@@ -59,17 +62,6 @@ vec3 southWindow(vec3 p,vec3 R,float rough,float NoV){
 `
 export const polished=/* glsl */`
   ${washFilm}
-  if(basin==1.&&p.x>=17.13&&p.x<34.996&&p.z>=-1.58&&p.z<=15.94&&p.y>-.1&&p.y<1.47&&m==STEEL_ID&&clay<.5){
-    // Drawn and polished stainless. Its reflected pool is darker below
-    // the horizon. Weak probes remain useful on the cylindrical back.
-    float rubbed=1.-smoothstep(.282,.405,rough);
-    float submerged=1.-smoothstep(-.055,.016,p.y);
-    float aperture=smoothstep(.006,.079,light.g)*(1.-submerged);
-    vec3 bright=southWindow(p,R,rough,NoV);
-    vec3 shade=mix(vec3(.27,.41,.48),vec3(.73,.806,.84),smoothstep(-.099,.133,R.y));
-    shine*=mix(vec3(1.),shade,rubbed);
-    shine+=bright*aperture*rubbed;
-    directSpec*=1.-.44*rubbed;
-    objectColor*=1.-.754*rubbed;
-  }
+  ${railFilm}
+  ${poolFilm}
 `

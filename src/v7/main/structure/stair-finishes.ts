@@ -81,6 +81,31 @@ export function nosing(b:Kit,tag:Stair,edge:number,y:number,s:number,half:number
   }
 }
 
+// Faint shutter marks across the cast underside. The plywood sheets
+// stop at the cheek rebates. Embedded tie ends and small pockets sit
+// beside the cold line, rather than running over the sloping skirting.
+const forms=[0,1].map(i=>graphic('stairs:shutter:'+i,367,58,(g,w,h)=>{
+  const rand=seed(8952+i*27)
+  let a=0,b=h*.48
+  for(let j=0;j<36;j++){
+    const x=(j+1)*w/36,y=h*.488+.77*rand()
+    line(g,'#40342b57',.53+rand()*.85,a,b,x,y)
+    line(g,'#f0e5d23c',.89,a,b+1.25,x,y+1.25)
+    a=x;b=y
+  }
+  for(let j=0;j<200;j++){
+    const x=rand()*w,y=b+(rand()-.5)*(j<90?5:h)
+    circle(g,j%3?'#5b49274f':'#e8e2cf3e',x,y,rand()**2*1.33+.2)
+    if(j<22)line(g,'#715b3f29',rand()+.45,x,b,x+.38,b+rand()**2*24)
+  }
+  for(const x of [w*.178,w*.79]){
+    const y=b+8+3*rand()
+    circle(g,'#45382571',x,y,3.22)
+    circle(g,'#c1b4978d',x+.31,y+.58,2.47)
+    circle(g,'#47372d9b',x-.31,y+.38,1.14)
+  }
+}))
+
 // Exposed strings and sloping waist over the lower landings. The ends
 // sit in the landing slabs. Only C and D have a visible underside.
 export function strings(b:Kit,tag:Stair,length:number,rise:number,s:number){
@@ -93,7 +118,15 @@ export function strings(b:Kit,tag:Stair,length:number,rise:number,s:number){
   }
   const common=tag==='C'||tag==='D'
   if(common){
-    b.box(length/2,rise/2-.175,0,d,.242*c,2*s-.034,ink('concrete',0xaba290,.73),[0,0,r])
+    b.box(length/2,rise/2-.175,0,d,.242*c,2*s-.034,{...ink('concrete',0xaba290,.73),scale:1.625},[0,0,r])
+    // The bottom normal is (sin(r), -cos(r), 0). Work in the pitched
+    // frame so no strip buries one end or floats under the other.
+    const sin=Math.sin(r),below=.121*c+.0015
+    for(let j=1;j*1.22<d-.26;j++){
+      const t=j*1.22-d/2
+      b.print(length/2+t*c+below*sin,rise/2-.175+t*sin-below*c,0,2*s-.168,.242,
+        forms[j%2],[pi/2,r,Math.sign(r)*pi/2],grime)
+    }
     for(const sign of sides){
       b.box(length/2,rise/2-.162,sign*(s-.037),d+.021,.302*c,.088,ink('concrete',0x867f73,.65),[0,0,r])
     }
@@ -153,10 +186,10 @@ function lens(side:number){
   const p:number[]=[],c:number[]=[],uv:number[]=[],ix:number[]=[]
   // X across the fitting, Y above the bottom plane, transmitted light.
   const rim=[[-.087,.036,.021],[-.087,.018,.045],[-.079,.007,.102],
-    [-.057,.002,.243],[-.04,.001,.99],[-.019,0,.193],[0,0,.104],
-    [.019,0,.193],[.04,.001,.99],[.057,.002,.243],
+    [-.057,.002,.168],[-.04,.001,.938],[-.019,0,.126],[0,0,.06],
+    [.019,0,.126],[.04,.001,.938],[.057,.002,.168],
     [.079,.007,.102],[.087,.018,.045],[.087,.036,.021]]
-  const runs=[[-.5605,.047],[-.522,.472],[-.457,.97],[.459,.94],[.527,.392],[.5605,.059]]
+  const runs=[[-.5605,.047],[-.522,.302],[-.457,.96],[.459,.937],[.527,.283],[.5605,.059]]
   for(const [j,[z,t]] of runs.entries())for(const [i,[x,y,power]] of rim.entries()){
     p.push(x,y,z);uv.push(x/.174+.5,z/1.121+.5)
     const dead=side?Math.max(.036,Math.min(1,.183+side*x*22)):1
@@ -180,8 +213,9 @@ const prism=[lens(-1),lens(0),lens(1)]
 const covers=Array.from({length:2},(_,index)=>graphic('stairs:lens:'+index,76,482,(g,w,h)=>{
   const rand=seed(498742+index*71)
   fill(g,'#ffffff',0,0,w,h)
-  for(let y=2;y<h;y+=3.66)line(g,'#332c2020',.66,0,y,w,y)
-  for(let x=5;x<w;x+=4.05)line(g,'#62574117',.49,x,0,x,h)
+  for(let y=2;y<h;y+=3.66)line(g,'#332c205c',.79,0,y,w,y)
+  for(let x=5;x<w;x+=4.05)line(g,'#62574133',.61,x,0,x,h)
+  for(const x of [2,35,40,73])line(g,'#463c2468',1.19,x,0,x,h)
   for(const y of [0,h]){
     const fade=g.createLinearGradient(0,y,0,y?y-51:51)
     fade.addColorStop(0,'#432f1c66');fade.addColorStop(.46,'#6245271c');fade.addColorStop(1,'#62452700')
@@ -199,6 +233,30 @@ const covers=Array.from({length:2},(_,index)=>graphic('stairs:lens:'+index,76,48
 }))
 const coupling=spun([[.024,0,0,.55],[.023,.009,.38,.93],[.0089,.014,.96,.56]],8)
 const anchorPlate=spun([[.0087,-.031,-.8,.45],[.037,-.022,-.93,.83],[.039,0,-.12,.39]],9)
+// A bent spring clips the diffuser to the pan. Both open folds return
+// into solid parts. Keep the shared strip instead of two solid blocks at
+// each retainer. The four clips have no separate light charts.
+function spring(){
+  const shape=[[.102,.078],[.107,.071],[.107,.035],[.105,.026],
+    [.097,.022],[.089,.026],[.09,.033]]
+  const pos:number[]=[],shade:number[]=[],indices:number[]=[]
+  for(const [i,[x,y]] of shape.entries()){
+    for(const s of sides){
+      pos.push(x,y,s*.016)
+      const v=i===3||i===4?.984:i===1?.723:.539
+      shade.push(v,v*.982,v*.956)
+    }
+    const a=i*2
+    if(i)indices.push(a-2,a-1,a,a,a-1,a+1)
+  }
+  const clip=new T.BufferGeometry()
+  clip.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  clip.setAttribute('color',new T.Float32BufferAttribute(shade,3))
+  clip.setIndex(indices)
+  clip.computeVertexNormals()
+  return clip
+}
+const retainer=spring()
 const hood=ink('enamel',0xb6b39f,.53)
 const lock=trim('enamel',0x60604f,.58)
 export function luminaire(b:Kit,x:number,y:number,z:number,color:number,anchor:number,angle:number,emit:number,side:number){
@@ -209,7 +267,7 @@ export function luminaire(b:Kit,x:number,y:number,z:number,color:number,anchor:n
     b.box(x,y+.026,z+.574*d,.192,.036,.027,lock)
     b.box(x,y+.024,z+.586*d,.168,.031,.011,nickel)
     b.box(x+.095*d,y+.041,z,.013,.02,1.128,lock)
-    for(const t of sides)b.box(x+.101*d,y+.054,z+.386*t,.013,.051,.032,nickel)
+    for(const t of sides)b.mesh(retainer,x,y,z+.386*t,nickel,d>0?0:pi)
     // Electrical conduit doubles as the suspension pendant. Face rings
     // sit perpendicular to the actual soffit, with a level ferrule below.
     const center=z+.425*d

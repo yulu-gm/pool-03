@@ -104,6 +104,16 @@ export function serviceDrop(b:Kit,floor:number,top:number){
   })
 }
 
+// A compressed joint under the two suspended returns. Stop at each
+// crossbeam rather than drawing a bright open line between the slab
+// bevel and the tower wall. Leave the bottom deck over J untouched.
+export function sealLanding(b:Kit,y:number,z:number){
+  const bead={...trim('rubber',0x5d5649,.931),bevel:0}
+  for(const s of sides)b.box(36+s*1.9035,y-.0065,z,.013,.013,1.442,bead)
+  const back=z>8?1:-1
+  b.box(36,y-.0065,z+back*.8535,3.82,.013,.013,bead)
+}
+
 // Short cast-in brackets transfer the landing reactions into the tower
 // wall. The full-height shaft stays clear of the banister on the return.
 export function bracket(b:Kit,x:number,top:number,z:number,side:number){
@@ -111,6 +121,12 @@ export function bracket(b:Kit,x:number,top:number,z:number,side:number){
     k.box(.013,-.134,0,.026,.268,.238,housing)
     k.box(.138,-.011,0,.224,.022,.204,zinc)
     k.box(.117,-.112,0,.276,.023,.055,bronze,[0,0,pi/4])
-    for(const s of sides)k.rod(.026,-.201,s*.079,.039,-.201,s*.079,.011,nickel,6)
+    // A top pair of anchors restrains the overturning moment. Allow a
+    // clear socket width either side of the diagonal and a washer seat.
+    for(const s of sides)for(const h of [-.067,-.201]){
+      k.rod(.026,h,s*.079,.029,h,s*.079,.016,bronze,8)
+      k.rod(.029,h,s*.079,.041,h,s*.079,.011,nickel,6)
+    }
+    if(side<0)k.print(.00144,-.362,.081,.117,.229,stains,pi/2,residue)
   })
 }

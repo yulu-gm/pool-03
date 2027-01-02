@@ -3,9 +3,9 @@ import type {Kit,Surface} from '../../shared/kit'
 import {sides,pi,trim} from './finish'
 
 export type Stair='A'|'B'|'C'|'D'|'E'|'F'
-const tint={A:0x576d66,B:0x596864,C:0x895d37,D:0x4e6a61,E:0x7b6141,F:0x8c5946}
+const tint={A:0x536c63,B:0x526862,C:0x734932,D:0x405e58,E:0x73583b,F:0x785140}
 const postStock:Surface={mat:'enamel',color:0x717870,rough:.42,density:3.5}
-const painted=(tag:Stair):Surface=>({mat:'enamel',color:tint[tag],rough:.34,density:4})
+const painted=(tag:Stair):Surface=>({mat:'enamel',color:tint[tag],rough:tag==='F'?.28:.333,density:5})
 const brace={...postStock,color:0x686f66}
 // Two samples across a flange keep the central post from shadowing
 // the entire top chart, including both bolt heads.
@@ -61,6 +61,15 @@ export function spun(rings:Section[],count:number,bolts=false){
   return surface(pos,n,colors,ix)
 }
 
+// Return the last 43 mm of the wall saddle to the back of the grip.
+// The dished flange is flush with the lining. Both through bolts clamp
+// the flat part of the plate clear of the throat on the centreline.
+const tie=spun([[.048,0,.07,.34],[.048,.007,.22,.64],[.043,.009,.85,.89],
+  [.019,.011,.95,.56],[.014,.018,.42,.77],[.014,.043,.02,.41]],10,true)
+tie.name='stair-tie'
+const joint=spun([[.028,-.007,-.36,.41],[.0334,0,.073,.82],[.028,.007,.41,.46]],10)
+joint.name='stair-weld'
+
 // The paired M8 fixings seat against the dished flange. A smaller
 // internally threaded socket locates each post on the inner bend.
 function socket(radius:number){
@@ -97,9 +106,12 @@ function railing(b:Kit,x:number,y:number,z:number,u:number,v:number,r:number,m:S
       norm.push(-s*l,c*l,q)
       // Wipe polishing on the grip, dirt on its sheltered underside.
       const atCut=k===0||k===spans
-      const touch=r>.02&&!atCut?Math.max(0,Math.sin((x+length*f)*2.137+y+.834*z))*.137:0
-      const rub=.74+.207*l+touch*Math.max(l,0)
-      shade.push(rub,rub*(1-touch*.183),(.976-touch*.35)*rub)
+      const crown=Math.max(0,l)
+      const fingerprint=(x+length*f)*2.137+y+.834*z
+      const touch=r>.02&&!atCut?(.5+.5*Math.sin(fingerprint))*crown:0
+      const rub=.719+.209*l+touch*.066
+      const chip=(Math.sin(8*fingerprint+11*j)>.903?.17:.024)*touch
+      shade.push(rub+chip,rub*(1-touch*.05)+chip*.34,(.973-touch*.11)*rub)
     }
     if(k)connect(ix,(k-1)*sides,sides)
   }
@@ -122,8 +134,9 @@ function elbow(r:number,diameter:number,turn:number){
       const radius=r-turn*s*diameter
       pos.push(radius*u,l*diameter,-turn*radius*v)
       n.push(-turn*s*u,l,s*v)
-      const rub=.78+.21*l
-      colors.push(rub,rub,.976*rub)
+      const rub=.745+.207*l
+      const wear=Math.max(0,l)*u*v*(.22+.12*sin(17*j+k))
+      colors.push(rub+wear,rub+wear*.24,rub*(.976-.41*wear))
     }
     if(j)connect(ix,(j-1)*sides,sides)
   }
@@ -145,6 +158,10 @@ export function corners(b:Kit,tag:Stair,s:number,turn:number){
   const r=.068,outer=s-r-outside
   bendPair(b,tag,-s,turn*s,r,turn)
   bendPair(b,tag,outer,-turn*outer,outside,turn)
+  // The outside return is bent off site. Leave two narrow dressed welds
+  // where the landing runs meet its tangent ends.
+  b.mesh(joint,outer,1.026,-turn*(s-r),painted(tag),[0,0,-pi/2])
+  b.mesh(joint,s-r,1.026,-turn*outer,painted(tag),[pi/2,0,0])
   const inset=s-r*Math.SQRT1_2
   spindle(b,-inset,0,turn*inset,1.026,true)
 }
@@ -180,6 +197,14 @@ export function railRun(b:Kit,tag:Stair,depth:number,x0:number,x1:number,y0:numb
   }
   for(const d of sides)if((cut.finish??0)===d){
     const X=d===1?u:x,Y=d===1?high:low
+    // C opens to the shared C/D landing. The free-standing first post
+    // there has no side wall. The other 21 ends have a 68 mm offset.
+    if(tag!=='C'||d>0){
+      // On B's 123 mm starter the nearer wall finishes 13 mm past
+      // the tube cap. Keep the whole 96 mm plate before the corner.
+      const sign=Math.sign(depth),setback=Math.min(.076,L-.057)
+      b.mesh(tie,X-setback*d,Y+1.026,depth+sign*.068,galvanised,[-sign*pi/2,0,0])
+    }
     for(const [y,r] of [[.506,.016],[1.026,.031]]){
       b.rod(X-.003*d,Y+y,depth,X+.009*d,Y+y,depth,r+.0015,gasket,10)
     }
