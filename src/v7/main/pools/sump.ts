@@ -8,7 +8,7 @@ import { corrosion } from './wear'
 
 const cast:Surface={mat:'enamel',color:0x557b73,rough:.48,bevel:.006,density:10}
 const cover:Surface={...cast,color:0xabb6a0,rough:.39}
-const red:Surface={...cast,color:0xad391f,rough:.329,density:7}
+const red:Surface={...cast,color:0x9f341e,rough:.267,density:7}
 const iron=small({...dull,color:0x5c6359})
 const dark=small({...black,color:0x272d29})
 const oxide=small({mat:'rust',color:0x845034})
@@ -183,10 +183,22 @@ function riser(b:Kit,sign:number){
     b.cyl(u,.329,v,.012,.018,j%4===0?oxide:thin,6)
     b.cyl(u,.341,v,.006,.007,iron,6)
   }
-  b.cyl(x,.735,.295,.079,.065,dark,16)
+  // Flexible coupling. The rubber bellows bear against the two faces.
+  // Limit rods tie the flanges together without passing through the pipe.
+  b.cyl(x,.738,.295,.078,.077,dark,19)
+  for(const h of [.723,.747])b.cyl(x,h,.295,.081,.012,iron,20)
   for(const y of [.687,.792]){
-    b.cyl(x,y,.295,.086,.047,cast,16)
-    b.cyl(x,y+.013,.295,.087,.012,gunmetal,16)
+    b.cyl(x,y,.295,.101,.043,cast,22)
+    b.cyl(x,y+.013,.295,.102,.006,gunmetal,22)
+    b.cyl(x,y+(y>.7?.022:-.022),.295,.086,.009,iron,19)
+  }
+  for(let j=0;j<4;j++){
+    const a=(j+.5)*pi/2,u=x+.089*Math.cos(a),v=.295+.089*Math.sin(a)
+    b.cyl(u,.7395,v,.005,.192,iron,8)
+    for(const s of sides){
+      b.cyl(u,.7395+s*.0755,v,.0105,.004,thin,10)
+      b.cyl(u,.7395+s*.084,v,.009,.013,j===1&&s<0?oxide:gunmetal,6)
+    }
   }
   b.cyl(x,.457,.295,.068,.063,sign<0?red:cover,18)
   pipe(b,[[x,.793,.295],[x,.945,.295],[x,.945,-.149]],.067,dull,.119,18)
@@ -259,8 +271,15 @@ function bleeder(k:Kit){
     f.ball(-.305,.695,.307,.0094,{...glass,color:0xc6eded},10)
     f.ball(-.302,.699,.313,.0022,{mat:'paint',color:0xc4eee4,emit:.28,shadow:false},7)
   })
-  k.box(0,.266,.182,.734,.008,.379,steel)
-  for(let i=-11;i<=11;i++)k.box(i*.031,.272,.182,.014,.007,.328,black)
+  // The bleeder drips through a lift-out screen. Leave the black trap
+  // visible between the crossbars and keep the original impact height.
+  k.box(0,.264,.182,.734,.004,.379,dark)
+  for(const s of sides){
+    k.box(0,.269,.182+.178*s,.736,.012,.024,iron)
+    k.box(s*.357,.27,.182,.021,.01,.333,thin)
+    for(const t of sides)k.cyl(.357*s,.276,.182+.179*t,.007,.004,iron,6)
+  }
+  for(let i=-11;i<=11;i++)k.box(i*.03,.271,.182,.016,.008,.333,iron)
   k.print(-.272,.277,.277,.199,.188,
     graphic('pool:02 drips',131,127,(g,w,h)=>{
       const rnd=rng(311)
@@ -272,6 +291,24 @@ function bleeder(k:Kit){
     }),up,{mat:'trace',color:0xd0d7c5,rough:.18})
 }
 
+// Residue creeps a few millimetres out from the flange. Chips and
+// minerals collect at the stud line rather than over the full coping.
+function seal(b:Kit,s:number){
+  const salt=graphic('pool:04 foot '+s,191,193,(g,w,h)=>{
+    const rand=rng(511+s)
+    for(let i=0;i<1250;i++){
+      const a=rand()*pi*2,t=rand()
+      const r=82.7+2.4*Math.sin(6*a)+t*t*11*rand()
+      const x=w/2+r*Math.sin(a),y=h/2+r*Math.cos(a)
+      g.fillStyle=i%3===0?'#ccb993':i%11===2?'#8a502d':'#75664e'
+      g.globalAlpha=.66-t*.52
+      g.fillRect(x,y,1+rand()*2.6,1+rand()*2.1)
+    }
+    g.globalAlpha=1
+  })
+  b.print(.595*s,.2628,.295,.287,.29,salt,up,{mat:'trace',color:0xffffff,rough:.78})
+}
+
 export function valve(b:Kit){
   b.group(8.77,0,9.52,0,k=>{
     solid(k,0,.121,0,1.46,.242,1.4,tile,'04-valve-plinth')
@@ -281,7 +318,7 @@ export function valve(b:Kit){
     k.box(0,1.156,-.412,1.406,.012,.546,seam)
     k.box(0,.721,-.139,1.301,.782,.018,dull)
     k.box(0,.721,-.123,1.244,.734,.015,cover)
-    for(const s of sides)riser(k,s)
+    for(const s of sides){riser(k,s);seal(k,s)}
     service(k)
     head(k)
     // The ring does not change its silhouette as the shaft turns. A hidden

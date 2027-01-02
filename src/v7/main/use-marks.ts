@@ -141,6 +141,12 @@ export async function useMarks(f:Floor,s:Survey,low:boolean) {
     if(f==='P−1'){
       path([36.3,6.9,36.5,-1.38,35.35,-1.68,16.09,-1.82,15.41,5.91,14.92,11],1.43,.53,'#0000ff')
       spot(8.7,9.35,1.71,2.25,.96)
+      // Wet feet from the 03 arch split around the three seats. The rear
+      // aisles stay relatively dry. A narrow wash line feeds the gully.
+      path([14.54,11.53,9.96,11.9,6.5,12.27,3.26,12.89,-2.37,13.32],1.73,.67,'#0000ff')
+      path([8.39,11.97,5.38,10.34,-2.12,9.86],1.48,.43,'#0000ff')
+      spot(8.81,10.64,1.64,.63,.73)
+      spot(2.64,13.27,.94,.69,.46)
     }else path([-8.23,-9.71,-1.08,-9.37,.42,-4.4,.35,4.84,6.03,11.24,7.72,13.83],.94,.79,'#0000ff')
   }
   return {image,left,top,width,height}

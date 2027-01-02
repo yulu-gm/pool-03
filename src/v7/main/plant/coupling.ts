@@ -47,22 +47,48 @@ function casting(sign:number,seed:number,leak:boolean){
 // Two bearing faces, six planar flats and a machined chamfer. The stud
 // protrudes through the unpainted annulus in the nut.
 function nutShape(){
-  const p:number[]=[],uv:number[]=[]
-  const rim=[[.022,0],[.022,.0185],[.0182,.022],[.012,.022]]
+  const p:number[]=[],uv:number[]=[],rgb:number[]=[],ix:number[]=[]
+  const rim=[[.022,0,.41],[.022,.0185,.78],[.0182,.022,1],[.012,.022,.42]]
   const add=(i:number,j:number)=>{
-    const [r,x]=rim[j],t=pi*i/3
+    const [r,x,k]=rim[j],t=pi*i/3
+    rgb.push(k,k,k)
     p.push(x,r*Math.cos(t),r*Math.sin(t));uv.push(i/6,j/3)
   }
   for(let i=0;i<6;i++)for(let j=0;j<3;j++){
-    add(i,j);add(i+1,j);add(i,j+1)
-    add(i+1,j);add(i+1,j+1);add(i,j+1)
+    const k=p.length/3
+    add(i,j);add(i+1,j);add(i,j+1);add(i+1,j+1)
+    ix.push(k,k+1,k+2,k+1,k+3,k+2)
   }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(p,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  g.computeVertexNormals()
+  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+  g.setIndex(ix);g.computeVertexNormals()
   return g
 }
+// Each washer bears against the solid 260–317 mm face of the neck.
+// The rear disc used to be coplanar with it. Keep just the turned wall
+// and the exposed bearing face (+Y here), with separate edge normals.
+function washerShape(){
+  const p:number[]=[],n:number[]=[],uv:number[]=[],ix:number[]=[]
+  const segments=12
+  for(let i=0;i<segments;i++){
+    const t=2*pi*i/segments,x=Math.sin(t),z=Math.cos(t)
+    p.push(.026*x,-.002,.026*z,.026*x,.002,.026*z,.026*x,.002,.026*z)
+    n.push(x,0,z,x,0,z,0,1,0)
+    uv.push(i/segments,0,i/segments,1,.5+.5*x,.5+.5*z)
+    const a=3*i,b=3*((i+1)%segments)
+    ix.push(a,b,a+1,b,b+1,a+1,3*segments,a+2,b+2)
+  }
+  p.push(0,.002,0);n.push(0,1,0);uv.push(.5,.5)
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+  g.setAttribute('normal',new T.Float32BufferAttribute(n,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setIndex(ix)
+  return g
+}
+const washer=washerShape()
 const nut=nutShape(),black=small(api.rim),steel=small(api.iron)
 const dull=small(paint('steel',0x84765d,.59)),old=small(paint('rust',0x7f4930,.81))
 export function flange(b:Kit,x:number,y:number,z:number,body:Surface,leak:boolean){
@@ -74,7 +100,7 @@ export function flange(b:Kit,x:number,y:number,z:number,body:Surface,leak:boolea
     const dark=leak&&rand()>.28
     b.cyl(x,Y,Z,.0125,.217+rand()*.004,dark?dull:zinc,10,along)
     for(const s of side){
-      b.cyl(x+s*.078,Y,Z,.026,.004,dark?black:steel,12,along)
+      b.mesh(washer,x+s*.078,Y,Z,dark?black:steel,[0,0,-s*pi/2])
       b.mesh(nut,x+s*.080,Y,Z,dark?old:rand()>.33?steel:dull,[rand()*pi/3,s<0?pi:0,0])
     }
   }

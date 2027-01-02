@@ -67,25 +67,7 @@ export function bonnet(k:Kit,index:number){
   k.cyl(0,0,.573,.057,.047,gun,12,out)
   k.cyl(0,0,.604,.051,.044,brass,8,out)
   k.cyl(0,0,.617,.082,.006,dark,19,out)
-  k.cyl(0,0,.706,.071,.048,red,24,out)
-  ring(k,[0,0,.741],.062,.0057,red,0,22)
-  ring(k,[0,0,.755],.054,.0025,dark,0,22)
-  k.cyl(0,0,.778,.017,.01,iron,14,out)
-  k.box(0,0,.783,.024,.003,.0012,dark,[0,0,.377+index])
-  const rim=.1537
-  for(let j=0;j<8;j++){
-    const angle=j*pi/4
-    k.cyl(rim*Math.cos(angle),rim*Math.sin(angle),.343,.022,.004,iron,12,out)
-  }
-  // Short streaks are carried downward below the compression screws.
-  for(const c of [-1,1]){
-    for(let j=0;j<6;j++){
-      const x=.107*c+(r()-.5)*.019
-      const reach=.006+.022*r()**1.25
-      k.box(x,-.121-reach*.5,.34187,.0008+r()*.0028,reach,.00045,
-        j%2?wash:dark,[0,0,r()*.058])
-    }
-  }
+  ring(k,[0,0,.755],.0507,.0016,dark,0,22)
 }
 
 // Low point draw-off of V-35 above the trapped drain. Local +Z faces the

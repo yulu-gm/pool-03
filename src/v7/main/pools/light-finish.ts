@@ -1,3 +1,5 @@
+import {washFilm,washOptics} from './lock-finish'
+
 // Room-side finishes for the pool wing. Distances and wear widths in metres.
 export const lensCover=/* glsl */`
       // A sealed 197 × 1222 mm prismatic lens. The two fluorescent
@@ -38,6 +40,7 @@ export const poolGlass=/* glsl */`
 // arcade. Analytically integrate the width of a rough reflection over
 // the actual glazing. At a grazing angle a point highlight would alias.
 export const fenestration=/* glsl */`
+${washOptics}
 vec3 southWindow(vec3 p,vec3 R,float rough,float NoV){
   if(R.z<.001)return vec3(0.);
   float w=(17.358-p.z)/R.z;
@@ -55,6 +58,7 @@ vec3 southWindow(vec3 p,vec3 R,float rough,float NoV){
 }
 `
 export const polished=/* glsl */`
+  ${washFilm}
   if(basin==1.&&p.x>=17.13&&p.x<34.996&&p.z>=-1.58&&p.z<=15.94&&p.y>-.1&&p.y<1.47&&m==STEEL_ID&&clay<.5){
     // Drawn and polished stainless. Its reflected pool is darker below
     // the horizon. Weak probes remain useful on the cylindrical back.

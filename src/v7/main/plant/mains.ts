@@ -6,6 +6,7 @@ import { plate, bulkhead, strip, zinc, charcoal, slabDrain, dot, seep } from './
 import {insulation,station} from './systems'
 import {bonnet,needle,purge} from './instrument'
 import {flange} from './coupling'
+import {castValve} from './valve-casting'
 import {serviceLamp} from './service-lamp'
 import {pipeSides,pipeID,spindle,corrosion} from './valve'
 
@@ -22,8 +23,14 @@ const gauge=graphic('B1:psi',189,189,(g,w,h)=>{
       type(g,String(i*10),x,y,14,c,31,'bold serif')
     }
   }
+  type(g,'MERCER',n,n-22,10,'#514739',44,'bold serif')
   type(g,'P.S.I.',n,n+29,12,'#262621',54)
   type(g,'05   /   84',n,n+61,11,'#574a3e',74,'bold monospace')
+  // Traces left when the zero was reset, outside the calibrated scale.
+  for(let i=0;i<61;i++){
+    const t=pi*i/31
+    line(g,i%4?'#6f4c1a73':'#1e20174c',.71,n+88*Math.cos(t),n+88*Math.sin(t),n+89*Math.cos(t+.038),n+89*Math.sin(t+.038))
+  }
   const rim=g.createRadialGradient(n,n,68,n,n,94)
   rim.addColorStop(0,'#8f723400');rim.addColorStop(.87,'#5e482334');rim.addColorStop(1,'#301c13ac')
   g.fillStyle=rim;g.fillRect(0,0,w,h)
@@ -32,7 +39,8 @@ const gauge=graphic('B1:psi',189,189,(g,w,h)=>{
 })
 const steel=paint('steel',0xa6aaa1,.47)
 const cast=paint('enamel',0x525f5c,.56)
-const returnLine=paint('enamel',0x914332,.31)
+const fireMain=paint('enamel',0xa44932,.31)
+const returnMain=paint('enamel',0x647a72,.348)
 const lightBlue=paint('paint',0x596964,.42)
 const hardware=small(a.iron)
 const orange=small(paint('rubber',0xde5b1e,.48))
@@ -42,26 +50,22 @@ function valve(k:Kit,x:number,y:number,z:number,yaw:number,index:number){
   k.group(x,y,z,yaw,b=>{
     b.cyl(0,0,0,.281,.322,cast,22,along)
     b.cyl(0,0,.219,.163,.191,cast,19,out)
-    b.cyl(0,0,.327,.183,.029,a.iron,20,out)
-    for(let i=0;i<8;i++){
-      const t=i*pi/4
-      b.cyl(.154*Math.cos(t),.154*Math.sin(t),.354,.017,.026,old,6,out)
-    }
+    castValve(b,index)
     for(const s of side){
       b.box(s*.084,0,.473,.035,.054,.276,cast)
       b.box(s*.049,0,.601,.119,.058,.041,cast)
     }
-    b.cyl(0,0,.572,.026,.472,a.brass,12,out)
-    for(let i=0;i<9;i++)b.cyl(0,0,.369+i*.022,.03,.007,zinc,12,out)
-    b.cyl(0,0,.704,.068,.091,a.red,16,out)
-    b.cyl(0,0,.76,.035,.027,a.brass,6,out)
     spindle(b,index)
     bonnet(b,index)
     if(index===4)purge(b)
     for(let i=0;i<5;i++){
       const t=(i+.12)*pi*.4
       const centre=index===1||index===4
-      b.rod(0,0,.707,.323*Math.sin(t),.323*Math.cos(t),.684,.014,centre?a.red:small(a.red),centre?13:9)
+      // End the spoke just inside the boss and rim. One sample at
+      // either buried end would otherwise darken the entire length.
+      const u=Math.sin(t),v=Math.cos(t)
+      b.rod(.065*u,.065*v,.7024,.316*u,.316*v,.6845,.014,
+        {...a.red,axialStep:.066,rough:.342},centre?16:8)
     }
     // Keep the entire protruding handwheel out of the player capsule.
     b.block(0,0,.533,.696,.697,.561,'pipe:valve')
@@ -75,7 +79,6 @@ function valve(k:Kit,x:number,y:number,z:number,yaw:number,index:number){
     needle(b,index)
     b.cyl(-.762,.339,.494,.103,.004,small(a.glass),rim,out)
     b.block(-.762,.22,.373,.242,.465,.25,'pipe:gauge')
-    b.print(0,-.076,.343,.1,.031,label('OPEN  ↺','','#985438','#e3d5bb',104,37))
   })
 }
 
@@ -84,7 +87,7 @@ export function gallery(b:Kit){
     const z=.35+s*4.56,yaw=s<0?0:pi
     b.block(12.89,1.662,z,25.501,2.604,.713,'pipe:main')
     for(let line=0;line<3;line++){
-      const y=.77+.96*line,body=line===1?returnLine:line?steel:lightBlue
+      const y=.77+.96*line,body=line===1?fireMain:line?steel:returnMain
       // Each spool ends inside a bolted gasket. Let the four specular
       // sources and the baked room reflection follow the actual run,
       // instead of reflecting the middle luminaire at either end.
@@ -158,7 +161,12 @@ export function gallery(b:Kit){
         b.cyl(x+.105,3.107,rack-s*.105,.009,.579,zinc,8)
         b.box(x+.105,3.388,rack-s*.105,.098,.024,.053,cast)
         b.rod(x+.105,2.827,rack-s*.105,x+.105,2.827,rack+s*.041,.009,zinc,8)
-        bulkhead(b,x,y,rack+s*.0105,s<0?pi:0,i===6?.413:.336)
+        // A pressed return lip keeps direct tungsten off the soffit.
+        // The higher output pair service the two outer isolation valves.
+        const power=i===6?.759:.512
+        b.box(x,y+.0991,rack+s*.135,.407,.0024,.248,paint('enamel',0xbab4a2,.371))
+        b.box(x,y+.093,rack+s*.259,.408,.015,.0025,a.iron)
+        bulkhead(b,x,y,rack+s*.0105,s<0?pi:0,power,4.2*power/.413)
       }
     }
     // The splash board sits on the curb. Its back terminates on the

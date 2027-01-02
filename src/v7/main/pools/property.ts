@@ -124,10 +124,6 @@ export function shelf(b:Kit){
 
 export function innerLatch(b:Kit){
   b.group(0,0,-.021,pi,k=>{
-    for(const h of [.298,1.524])for(let i=0;i<3;i++){
-      k.box(0,h+i*.064,.001,.537,.033,.002,ink)
-      k.box(0,h+.018+i*.064,.003,.552,.004,.006,small(dull))
-    }
     k.box(.385,1.067,.016,.082,.245,.031,small(api.iron))
     for(const s of sides)screw(k,.385,1.066+s*.097,.032,.007,dull)
     k.cyl(.385,1.155,.038,.017,.021,small(brass),11,out)

@@ -2,29 +2,75 @@ import * as T from 'three'
 import { graphic, stain, type } from '../../../print'
 import type { Kit, Surface, XYZ } from '../../shared/kit'
 import { seating, innerLatch, shelf, transfer } from './property'
+import { lockerBack, wetDeck, wetWalls } from './wash04'
+import { changingLights } from './lights04'
 import { valve } from './sump'
 import { door17 } from './data'
 import { corrosion } from './wear'
-import { screw, small } from '../craft/shop'
-import { black, brass, dull, notice, overhead, paint, paintText, pi, pipe,
-  sides, solid, steel, strip, trim } from './construction'
+import { nicks, screw, small } from '../craft/shop'
+import { black, brass, dull, notice, paint, paintText, pi, pipe,
+  sides, solid, steel } from './construction'
 
-const casework:Surface={mat:'enamel',color:0xb9c1ae,rough:.42,density:6}
+const casework:Surface={mat:'enamel',color:0xb9c1ae,rough:.341,density:6,bevel:.002}
 const worn:Surface={...casework,color:0x728e87}
 const gasket:Surface={...black,color:0x393f3b}
 const brassRod:XYZ=[pi/2,0,0]
+const openings=[.299,.363,.427,1.524,1.588,1.652]
+
+// Only 17 has a visible back. Its pressed louvres cut all the way through
+// the swinging door. A single chart on either face keeps the light gradient
+// continuous across the two fields of slots.
+function openPanel(b:Kit,face:Surface){
+  const door=new T.Shape()
+  door.moveTo(-.49,.1495).lineTo(.49,.1495).lineTo(.49,1.9485).lineTo(-.49,1.9485).closePath()
+  for(const y of openings){
+    const slot=new T.Path()
+    slot.moveTo(-.271,y-.018).lineTo(-.271,y+.018).lineTo(.271,y+.018).lineTo(.271,y-.018).closePath()
+    door.holes.push(slot)
+  }
+  const skin=new T.ExtrudeGeometry(door,{depth:.038,bevelThickness:.002,bevelSize:.002,bevelSegments:2})
+  const colors:number[]=[],p=skin.attributes.position
+  for(let j=0;j<p.count;j++){
+    const inside=Math.abs(p.getX(j))<.276&&Math.abs(p.getZ(j)-.019)<.0191
+    const a=inside?.271:1
+    colors.push(a,a,a)
+  }
+  skin.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  b.mesh(skin,0,0,-.019,face)
+  nicks(b,-.347,.924,.021,.104,114)
+  corrosion(b,-.073,1.768,.0215,.042,.052,0,2)
+  corrosion(b,.078,1.768,.0215,.043,.079,0,4)
+  nicks(b,-.313,1.083,.021,.038,812)
+  nicks(b,.376,.149,.021,.158,127)
+}
+
+// Each hood overhangs the opening, with the folded cheeks under its lip.
+function vents(b:Kit,face:Surface,special:boolean){
+  const metal=small(face)
+  let fold:T.ExtrudeGeometry|undefined
+  if(special){
+    const cheek=new T.Shape()
+    cheek.moveTo(-.021,.017).lineTo(-.049,.001).lineTo(-.049,-.003).lineTo(-.021,-.004).closePath()
+    fold=new T.ExtrudeGeometry(cheek,{depth:.003,bevelEnabled:false})
+  }
+  for(const h of openings){
+    if(!special)b.box(0,h,.022,.538,.032,.002,gasket)
+    b.box(0,h+.01,.035,.558,.0028,.035,metal,[.54,0,0])
+    b.box(0,h-.001,.049,.555,.005,.003,metal)
+    if(fold){
+      for(const s of sides)b.mesh(fold,.275*s-.0015,h,0,metal,pi/2)
+      b.box(0,h+.02,-.023,.552,.006,.004,metal)
+    }
+  }
+}
 
 function panel(b:Kit,label:number){
   const special=label===17
-  const face=special?{...casework,color:0xaa6943}:label===9||label===19?worn:{...casework,color:label%3===0?0x9ead9f:0xadbbad}
-  b.box(0,1.049,0,.984,1.803,.042,face)
+  const face=special?{...casework,color:0xaa6943}:label===9||label===14?worn:{...casework,color:label%3===0?0x9ead9f:0xadbbad}
+  if(special)openPanel(b,face)
+  else b.box(0,1.049,0,.984,1.803,.042,face)
   b.block(0,1.049,0,door17.width,1.803,door17.depth,'locker-door-'+label)
-  // Pressed louver openings, rain lips and return fold on the inner face.
-  for(const y of [.299,1.524])for(let i=0;i<3;i++){
-    const h=y+i*.064
-    b.box(0,h,.023,.538,.031,.004,gasket)
-    b.box(0,h+.017,.031,.57,.024,.022,face,[-.47,0,0])
-  }
+  vents(b,face,special)
   for(const s of sides){
     b.box(.438*s,1.049,-.028,.046,1.766,.021,face)
     b.box(.474*s,1.049,.022,.012,1.78,.004,face)
@@ -34,7 +80,15 @@ function panel(b:Kit,label:number){
   pipe(b,[[-.372,.973,.025],[-.372,.973,.071],[-.372,1.115,.071],[-.372,1.115,.025]],.011,steel,.018,7)
   b.cyl(-.387,1.159,.041,.022,.025,brass,12,brassRod)
   b.box(-.387,1.158,.054,.005,.023,.002,black)
-  for(const h of [.946,1.165])b.rod(-.433,h,.032,-.433,h,.037,.0058,steel,6)
+  for(const h of [.946,1.165])for(const s of sides)screw(b,-.386+.052*s,h,.031,.0058)
+  if(special){
+    for(const y of [.355,1.121,1.722]){
+      b.box(.468,y,.022,.053,.084,.008,small(dull))
+      b.box(.488,y,.013,.016,.066,.019,small(dull))
+      for(const s of sides)screw(b,.456,y+s*.024,.026,.0047)
+      b.cyl(.495,y,0,.016,.069,small(steel),10)
+    }
+  }
   const number=graphic('pool:locker:'+label,93,60,(c,w,h)=>{
     c.fillStyle=special?'#f0d49d':'#dbd7ba';c.fillRect(0,0,w,h)
     c.fillStyle='#253434';c.font='bold 48px Arial';c.textAlign='center';c.fillText(String(label).padStart(2,'0'),w/2,47)
@@ -44,7 +98,11 @@ function panel(b:Kit,label:number){
   for(const q of sides)b.rod(.003+q*.079,1.824,.037,.003+q*.079,1.824,.039,.004,dull,6)
   if(special)innerLatch(b)
   if(label%4===0||special)corrosion(b,-.387,.932,.023,.087,.244-.004*label,0,label%5)
-  if(label===14||label===19){
+  if(label===8||label===14||special){
+    nicks(b,-.062,.2959,.0506,.126,label)
+    nicks(b,-.37,1.182,.032,.067,78+label)
+  }
+  if(label===14||label===11){
     b.mesh(new T.TorusGeometry(.037,.003,6,15),-.37,1.01,.074,brass)
     b.box(-.371,.931,.083,.059,.105,.012,{mat:'plastic',color:label===14?0xc79c50:0x4c7d7a},[.116,0,.174])
     b.cyl(-.373,.971,.088,.006,.015,brass,7,brassRod)
@@ -119,10 +177,11 @@ function locker(b:Kit,label:number){
     solid(b,0,1.052,-.012,1.08,1.856,.896,casework,'locker-case')
     b.box(0,1.049,.444,1.015,1.831,.016,gasket)
   }
+  lockerBack(b,label,casework)
   if([7,12,13,18].includes(label))endCap(b,label)
   for(const y of [.355,1.121,1.722]){
     b.cyl(.495,y,.479,.014,.117,steel,8)
-    b.box(.506,y,.451,.045,.089,.024,dull)
+    b.box(.506,y,.452,.045,.089,.034,dull)
   }
   // Number 17 alone was left ajar. The real hinge axis clears the adjacent
   // bank, the bench and the cassette through the whole sweep.
@@ -135,17 +194,7 @@ function locker(b:Kit,label:number){
 }
 
 function services(b:Kit){
-  // A short tile cove takes the wash water at the wall. Stop flush against
-  // both portal returns so no edge crosses the threshold of the arch.
-  const lip=small({...trim,color:0x4d7674,rough:.39})
-  for(const [x,z,w,yaw] of [[4.4,5.86,20.04,0],[4.4,17.13,20.04,pi],[-5.62,11.495,11.224,pi/2],
-    [14.42,8.101,4.432,-pi/2],[14.42,14.925,4.361,-pi/2]]){
-    b.group(x,0,z,yaw,k=>{
-      k.box(0,.069,.011,w,.138,.022,lip)
-      k.box(0,.141,.008,w,.012,.016,small(dull))
-      k.box(0,.018,.026,w,.036,.018,lip,[-.385,0,0])
-    })
-  }
+  wetWalls(b)
   // Conduit is surface-mounted on the concrete ribs. It enters the end of
   // each sealed fitting through a compression nut and branches from the
   // junctions above the high-level extract grilles.
@@ -182,18 +231,8 @@ export function changing(b:Kit){
   paintText(b,8.896,2.129,5.864,1.942,1.431,'04',0)
   notice(b,14.417,1.632,13.428,.865,.289,-pi/2,'03','SWIMMING POOL')
   notice(b,-5.617,1.61,11.561,1.572,.421,pi/2,'RETURN KEYS','BEFORE LEAVING')
-  for(let i=0;i<4;i++){
-    const x=-3.773+i*4.925
-    b.box(x,4.149,11.495,.296,.302,11.27,overhead)
-    for(const z of [7.08,11.52,15.96]){
-      const spare=i===2&&z>15,failed=i===0&&z>15||i===1&&z<8
-      strip(b,x,3.998,z,0,'04 wet fitting',failed?0:spare?.285:([.315,.846,.729,.204][i])*(z<8?.83:z>14?.96:1),spare?7:0)
-    }
-  }
-  for(const x of [2.53,8.78])strip(b,x,4.3,13.114,pi/2,'04 face light',x>5?.789:.155)
-  // A trapped grate catches the drips below the valve and clean-up hose.
-  b.box(8.794,.002,10.627,1.256,.004,.226,dull)
-  for(let j=-18;j<=18;j++)b.box(8.794+.032*j,.004,10.627,.014,.002,.184,black)
+  changingLights(b)
+  wetDeck(b)
   // Two high-level extract grilles draw air over the lockers.
   for(const x of [1.14,9.86]){
     b.box(x,3.504,17.101,1.382,.608,.058,paint)

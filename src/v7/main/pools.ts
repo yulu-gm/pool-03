@@ -17,11 +17,11 @@ export const build=staged(function*(b:Kit){
   const doors=['sunwell','sunlock','deckwell','lanecolumns','columnsdeck','columnsabyss']
   const heights={deck:5.45,abyss:11.35}
   shell(b,'P−1',{
-    skipFloors:['sun','well','lane','abyss'],omitWall:['welllane'],
+    skipFloors:['sun','well','lane','abyss','lock'],omitWall:['welllane'],
     omitExterior:['sun:S','lane:S','columns:W','deck:E','abyss:N'],
     customDoors:doors,heights,
     walls:{sun:tile,lock:tile,well:tile,lane:tile,columns:tile,deck:tile,abyss:{...tile,density:6,scale:2}},
-    floors:{lock:deck,columns:lining,deck},
+    floors:{columns:lining,deck},
     ceilings:{sun:overhead,lock:overhead,lane:overhead,columns:overhead,deck:overhead,abyss:{...overhead,density:5}}
   })
   const placed=new Set<string>()

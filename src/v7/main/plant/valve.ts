@@ -160,12 +160,24 @@ function handwheel(b:Kit,seed:number){
 }
 const brass=small(a.brass),iron=small(a.iron),tin=small(a.steel)
 const tag=(i:number)=>graphic('B1:valve ID'+i,121,85,(g,w,h)=>{
-  fill(g,'#bb9d62',0,0,w,h)
-  const ink='#493927'
-  type(g,i<3?'FIRE':'RETURN',w*.5,19,19,ink,w-9,'bold monospace')
-  line(g,ink,1.7,9,31,112,31)
-  type(g,'V-'+String(31+i),w*.5,53,34,ink,w-10,'bold monospace')
-  stain(g,w,h,.23)
+  const r=rng(163717+i*157)
+  fill(g,'#b8a064',0,0,w,h)
+  const ink='#372c1d',num='V-'+String(31+i)
+  type(g,i<3?'FIRE':'RETURN',w*.5,16,17,ink,w-8,'bold monospace')
+  line(g,ink,1.5,9,27,112,27)
+  // Individual punches on the same sheared blank. The revised serials
+  // match the inspection tags on the supply and return banks.
+  for(let j=0;j<4;j++){
+    const x=28+j*21+r(),y=46+r()*2
+    type(g,num[j],x,y+1.72,34,'#edd3a2',24,'bold monospace')
+    type(g,num[j],x,y,34,ink,24,'bold monospace')
+  }
+  type(g,(i<3?'FP-2':'RW-1')+'   /   B1',w*.5,74,11,ink,w-8,'bold monospace')
+  for(let j=0;j<66;j++){
+    const x=r()*w,y=r()*h
+    line(g,j%2?'#59361b43':'#f0c88e96',.39+r()*.91,x,y,x+1+r()**4*16,y-r())
+  }
+  stain(g,w,h,.212)
 })
 export function spindle(b:Kit,index:number){
   handwheel(b,582+index)
@@ -191,5 +203,6 @@ export function spindle(b:Kit,index:number){
     k.cyl(0,-.012,.007,.005,.002,brass,9,out)
     k.print(0,-.062,.005,.097,.069,tag(index))
   })
-  for(const z of [.629,.753])b.cyl(0,0,z,.055,.008,tin,14,out)
+  b.cyl(0,0,.629,.055,.008,tin,14,out)
+  b.cyl(0,0,.75325,.0505,.0075,small(a.nickel),24,out)
 }

@@ -1,6 +1,10 @@
 // Player-accessible detail shots. Feet use local Y, zoom is the camera control,
 // and trip counts ticks after pressing the car switch.
 export const details=[
+  {name:"full04",floor:"P−1",q:[12.43,1.58,15.42,4.215,1.38,10.392]},
+  {name:"exit04",floor:"P−1",q:[-0.22,1.58,13.235,14.498,1.34,11.523]},
+  {name:"glow04",floor:"P−1",q:[6.767,1.58,11.732,14.39,1.55,11.39]},
+  {name:"tray04",floor:"P−1",q:[8.054,0.934,10.623,8.471,0.548,9.814]},
   {name:"pbxHead",floor:"N+1",q:[-15.33,1.58,6.32,-14.18,2.79,4.81]},
   {name:"pbxStraight",floor:"N+1",q:[-13.65,1.58,6.18,-13.65,1.58,5.67]},
   {name:"pbxFoil",floor:"N+1",q:[-13.18,1.58,6.104,-13.75,1.6,5.67]},

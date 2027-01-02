@@ -57,10 +57,10 @@ export function strip(b:Kit,x:number,z:number,alongWall=false,watts=1,color=0xe4
 
 // A second branch supplies smaller caged tungsten bulkheads. These are
 // physically separate luminaires, including during a recording circuit fault.
-export function bulkhead(b:Kit,x:number,y:number,z:number,yaw:number,power=.33){
+export function bulkhead(b:Kit,x:number,y:number,z:number,yaw:number,power=.33,output=4.2){
   b.group(x,y,z,yaw,k=>{
     k.box(0,0,.029,.379,.196,.058,round(a.iron,.015))
-    k.box(0,0,.078,.31,.145,.054,lamp(7,0xffc67c,4.2))
+    k.box(0,0,.078,.31,.145,.054,lamp(7,0xffc67c,output))
     for(const s of side){
       k.box(0,s*.082,.092,.354,.015,.078,iron)
       k.box(s*.168,0,.092,.026,.16,.078,iron)

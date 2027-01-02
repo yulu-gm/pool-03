@@ -15,7 +15,7 @@ export const index=[
  ['L0','stair','rear 上行门厅/crossE 交叉走道/lobbyE 东侧前室/signE 后梯技术牌/foldedE 回到考勤板/pilotE 回线中断/relayE 纸带接通后/tapeE 粘封收据/noticeE 默瑟的转存单/filesE 后勤柜/drawerE 救生员档案/ductE 前室吊顶'],
  ['L0','west','west A 梯方向/entryA 隔断之间/lobbyA 泳池入口/bellA 西梯铃/mountA 铃座与固定件/rightA 下行牌/sillA 门槛/matA 吸水垫/ductA 回风口/fileA 文件柜/chairsA 靠墙等候椅'],
  ['P−1','sun','dawn03 靠窗回望/sunlight 日光带/pool 池畔/bounce03 墙面反照/lip03 池沿/waterline03 露出水面/northRail03 扶梯入口/tile03 墙砖/onDeck 拱下/westBeam 梁端/highGlass 高侧窗/lintel 窗楣/stripes0 深色回转砖/stripes2 水下拼缝/line5 泳道中线/d11 北侧滤网/d15 格栅边框/d24 南侧排水盘/d3turn A 梯下水处/d3high 梯后转角/d3bright 迎光的拱券/d3sun 掠水看厅/d3sun2 窗影下沿/d3slope 池北侧岸线/d3arc 台阶回看/d3glass 水下窗格影/railSun03 迎光扶梯/enter03 逆光看下水台阶/counter03 水面窗影/metal03 登池扶手'],
- ['P−1','lock','lock 更衣柜/box17 17 号柜/cassette 柜内录带/valve 泄水手轮/tap 回水管/gauge04 表盘/readout 泄水前/readoutAfter 泄水后/opening 通向日光厅'],
+ ['P−1','lock','lock 更衣柜/box17 17 号柜/cassette 柜内录带/valve 泄水手轮/tap 回水管/gauge04 表盘/readout 泄水前/readoutAfter 泄水后/opening 通向日光厅/full04 回望柜列/exit04 两排之间/glow04 通往 03 的拱门/tray04 泄水台阀组'],
  ['P−1','well','well 满水/lantern02 天井采光/drained 泄水后/arch02 拱下闸口/scale02 水位尺/nozzle02 喷口/highglass02 棱镜天窗'],
  ['P−1','lane','lane 干池底/south25 南侧走道/sealed25 闸门闭合/open25 闸门开启/through25 穿过闸口/coil25 收线盘/touch25 池端/weir25 回水口'],
  ['P−1','columns','columns 沿柱列/flooded01 涉水廊道/arch08 跳水厅入口/eyelet 柱上系环/pier08 湿区柱脚'],

@@ -4,6 +4,7 @@ import {polished,fenestration,lensCover,poolGlass} from '../main/pools/light-fin
 import {wallLamp} from '../../lampProfile'
 import {exchangeAisle} from '../main/north/aisle'
 import {slabFinish} from '../main/plant/slab-finish'
+import {pipeFinish} from '../main/plant/metal-film'
 import {returnLight} from '../main/pools/return-light'
 import {waveOptics} from './ripple'
 import {moonFrame,lunarCoverage,lunarHemisphere,lunarGlaze,lunarFilm} from '../main/moon/path'
@@ -437,6 +438,7 @@ void main(){
   float compaction=history.g*(.808+.43*wide);
   float puddle=smoothstep(.37,.76,history.b+.312*wide+.245*(paperNoise(.62*q)-.645)+.082*fibre);
   vec2 slope=vec2(0.),cutSlope=vec2(0.);
+  float pipeResponse=0.;
   bool paved=plant&&n.y>.963&&atFloor>.5&&(m==CONCRETE_ID||m==VINYL_ID||m==TRACE_ID);
   bool slab=paved&&abs(slabRow)>.0;
   if(paved&&m!=TRACE_ID){
@@ -556,18 +558,7 @@ void main(){
     microBump=m==PLASTER_ID?.04:.115;rough+=wide*.12;
   }else if(m==STEEL_ID||m==BRASS_ID||m==MIRROR_ID||m==ENAMEL_ID||m==PAINT_ID){
     ${hardFinish}
-    if(plant&&p.x>.109&&abs(n.x)<.07){
-      // A glossy alkyd topcoat on the exposed sections of the three
-      // pipe barrels. Protect the oxide on clamps, valves and saddles.
-      vec2 crossSection=vec2(p.y-.77-.96*clamp(round((p.y-.77)/.96),0.,2.),abs(p.z-.35)-4.56);
-      if(abs(length(crossSection)-.24)<.003){
-        float dirt=sat(.24+2.13*oxide+.467*wide+.582*max(.0,n.y));
-        rough=mix(m==STEEL_ID?.229:.143,.418,dirt);
-        gloss*=mix(m==STEEL_ID?1.33:3.28,.957,dirt);
-        color*=1.028+.16*wide-.166*dirt;
-        microBump=.014+.018*dirt;
-      }
-    }
+    ${pipeFinish}
   }else if(m==LAMP_ID){
     if(basin==1.&&abs(trim.x-.197)<.001&&abs(trim.y-1.222)<.001&&abs(n.y)>.9){
       ${lensCover}
@@ -782,7 +773,7 @@ void main(){
     }
     directSpec=glint(int(ids.x),p,n,V,rough,gloss,slab)+glint(int(ids.y),p,n,V,rough,gloss,slab);
     if(quality>.4)directSpec+=glint(int(ids.z),p,n,V,rough,gloss,slab)+glint(int(ids.w)&1023,p,n,V,rough,gloss,slab);
-    if(!slab)directSpec*=smoothstep(.004,.34,light.g);
+    if(!slab)directSpec*=smoothstep(.004,mix(.34,.096,pipeResponse),light.g);
     if(m==BRASS_ID)directSpec*=vec3(1.,.705,.406);
   }
   // Small Fresnel return and a rough environment hemisphere. No dynamic
