@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {graphic,fill,line,circle,stain} from '../../../print'
 import type {Kit} from '../../shared/kit'
+import {dirt} from './stair-use'
 import {spun,type Stair} from './stair-iron'
 import {trim,ink,nickel,pi,sides,reveal,plate} from './finish'
 
@@ -65,6 +66,7 @@ const rim={...nickel,bevel:.00134}
 const cover=trim('steel',0x827f73,.43)
 const width=.064
 export function nosing(b:Kit,tag:Stair,edge:number,y:number,s:number,half:number,i:number){
+  dirt(b,tag,edge,y,s,half,i)
   const span=2*half-.028
   // The front roll is flush with the walkable edge, with the abrasive
   // strip inset clear of the post fixings. The aluminium return sits
@@ -145,10 +147,9 @@ export function closure(b:Kit,half:number,room:string){
 // A pressed acrylic cover with rounded lower arrises. The ribs, dust
 // trapped along the gasket and the dark ends of the two lamps are inside
 // the illuminated section, ahead of the DV camera's bloom.
-// Lamp emission is evaluated before colour prints in the shared shader.
-// Interpolate the two illuminated tubes directly on the optical surface.
-// Both the UV atlas and its startup budget stay free for printed signs.
-function lens(){
+// Interpolate the two tubes on the optical surface. The same two atlas
+// entries modulate all 39 covers, including the single-tube fittings.
+function lens(side:number){
   const p:number[]=[],c:number[]=[],uv:number[]=[],ix:number[]=[]
   // X across the fitting, Y above the bottom plane, transmitted light.
   const rim=[[-.087,.036,.021],[-.087,.018,.045],[-.079,.007,.102],
@@ -158,7 +159,8 @@ function lens(){
   const runs=[[-.5605,.047],[-.522,.472],[-.457,.97],[.459,.94],[.527,.392],[.5605,.059]]
   for(const [j,[z,t]] of runs.entries())for(const [i,[x,y,power]] of rim.entries()){
     p.push(x,y,z);uv.push(x/.174+.5,z/1.121+.5)
-    const u=t*power
+    const dead=side?Math.max(.036,Math.min(1,.183+side*x*22)):1
+    const u=t*power*dead
     c.push(u,u*(.96+.04*t),u*(.83+.17*t))
     if(j&&i){
       const a=(j-1)*rim.length+i-1,b=a+rim.length
@@ -172,15 +174,37 @@ function lens(){
   g.setIndex(ix);g.computeVertexNormals()
   return g
 }
-const prism=lens()
+const prism=[lens(-1),lens(0),lens(1)]
+// Dirt and the stamped ribs modulate the light transmitted by the same
+// cover. One physical sheet, no second surface or transparent draw.
+const covers=Array.from({length:2},(_,index)=>graphic('stairs:lens:'+index,76,482,(g,w,h)=>{
+  const rand=seed(498742+index*71)
+  fill(g,'#ffffff',0,0,w,h)
+  for(let y=2;y<h;y+=3.66)line(g,'#332c2020',.66,0,y,w,y)
+  for(let x=5;x<w;x+=4.05)line(g,'#62574117',.49,x,0,x,h)
+  for(const y of [0,h]){
+    const fade=g.createLinearGradient(0,y,0,y?y-51:51)
+    fade.addColorStop(0,'#432f1c66');fade.addColorStop(.46,'#6245271c');fade.addColorStop(1,'#62452700')
+    g.fillStyle=fade;g.fillRect(0,y?y-51:0,w,51)
+  }
+  for(let i=0;i<483;i++){
+    const x=rand()*w,y=rand()**1.74*h
+    circle(g,i%4?'#4934142d':'#3e2b1772',x,i%2?y:h-y,.85*rand()+.22)
+  }
+  for(let i=0;i<7;i++){
+    const x=w*(.3+.34*rand()),y=h*rand()
+    line(g,'#3726135c',1.08,x,y,x+.67*rand(),y+1.92)
+    circle(g,'#37261348',x+.44,y+1.4,.92)
+  }
+}))
 const coupling=spun([[.024,0,0,.55],[.023,.009,.38,.93],[.0089,.014,.96,.56]],8)
 const anchorPlate=spun([[.0087,-.031,-.8,.45],[.037,-.022,-.93,.83],[.039,0,-.12,.39]],9)
 const hood=ink('enamel',0xb6b39f,.53)
 const lock=trim('enamel',0x60604f,.58)
-export function luminaire(b:Kit,x:number,y:number,z:number,color:number,anchor:number,angle:number){
+export function luminaire(b:Kit,x:number,y:number,z:number,color:number,anchor:number,angle:number,emit:number,side:number){
   const datum=y+.109
   b.box(x,y+.0725,z,.208,.073,1.19,hood)
-  b.mesh(prism,x,y,z,{mat:'lamp',color,emit:3.8,density:0,shadow:false,circuit:9})
+  b.mesh(prism[1+side],x,y,z,{mat:'lamp',color,emit,density:0,shadow:false,circuit:9,mark:covers[side?1:0]})
   for(const d of sides){
     b.box(x,y+.026,z+.574*d,.192,.036,.027,lock)
     b.box(x,y+.024,z+.586*d,.168,.031,.011,nickel)

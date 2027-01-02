@@ -65,9 +65,23 @@ function rail(b:Kit,posts:Set<string>,x:number,z:number,u:number,v:number,h=Y,en
   }
 }
 function landing(b:Kit,x:number,z:number,w:number,d:number){
-  b.box(x,Y-.121,z,w,.242,d,stone)
+  // The gallery is finished in 12-inch quarry tiles bedded into the
+  // concrete. Give the upper face enough irradiance samples to resolve
+  // a low sun passing the hopper bars, without enlarging the soffit.
+  b.box(x,Y-.121,z,w,.242,d,{...paint('tile',0xb4b19f,.52),contact:d>10?22:44})
   b.walk(x,Y,z,w,d,'bridge-landing')
   b.block(x,Y-.121,z,w,.232,d,'bridge-deck')
+}
+// A skim over the return wall stops at the edge of the inspection
+// window. Under the raking sun the hopper shadows span several metres.
+// Aim the dense (+Y) side at the light and leave the buried face coarse.
+function eastLining(b:Kit){
+  const head=6.39,sill=1.239,x=3.084
+  b.box(x,(head+sill)*.5,7.942,8.9,.016,head-sill,
+    {...paint('plaster',0xc3bfa9),contact:45,density:4},[-pi/2,0,0])
+  b.box(x,sill-.017,7.938,8.906,.034,.024,pale)
+  b.box(x,sill-.038,7.934,8.908,.008,.032,frame)
+  b.box(-1.369,(head+sill)*.5,7.939,.006,head-sill,.022,pale)
 }
 function sideLights(b:Kit){
   // The window head and sill sit above the lower gallery. The eastern
@@ -79,8 +93,8 @@ function sideLights(b:Kit){
     k.block(0,H/2,0,16.1,H,.30,'bridge-east')
     eastSash(k)
   })
-  b.light({x:7.787,y:4.501,z:0,w:15.5,d:2.79,normal:[-1,0,0],fixedSun:true,sun:[1,.473,-.281],
-    power:13.6,circuit:8,color:0xc6e3ff,id:'07 east glass'})
+  b.light({x:7.787,y:4.501,z:0,w:15.5,d:2.79,normal:[-1,0,0],fixedSun:true,sun:[1,.268,-.327],
+    power:7.29,circuit:8,color:0xc6e3ff,id:'07 east glass'})
 }
 // The fixed sash looks across the linen shelves into 05. The warm
 // inspection light and the rubbed brass facing distinguish this end of
@@ -185,13 +199,14 @@ export function bridge(b:Kit){
   }
   rail(b,posts,far,-6.045,far,6.045)
   surveyWindow(b)
+  eastLining(b)
   gallerySteel(b)
   for(let i=-2;i<=2;i++){
     const z=3.238*i
     b.box(-.032,6.43,z,15.211,.307,.191,pale)
     b.box(-.032,6.256,z,15.211,.052,.241,frame)
     b.box(-.032,6.513,z,15.211,.121,.264,frame)
-    for(const x of [-5.676,.079])if(i%2)pendant(b,x,z,6.23,.396,.382,0xffddab)
+    for(const x of [-5.676,.079])if(i%2)pendant(b,x,z,6.23,.396,x<0?.154:.066,0xffddab,true)
   }
   for(const s of side){
     b.box(0,6.481,7.879*s,15.21,.179,.16,frame)

@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>POOL–03 · 光照对照</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--ink:#eeeee8;--muted:#9da6a2;--active:#bedbba;--bg:#121514;--hair:#323733;--amber:#ebba72;--mono:'SFMono-Regular',Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft Yahei',sans-serif}
+button,select{color:inherit;background:none;font:inherit;border:none;cursor:pointer;border-radius:5px;padding:8px 14px}
+button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--active);outline-offset:2px}
+button:disabled{opacity:.38;cursor:default}
+button:enabled:hover,select:hover{background:#272e2a;color:white}
+button[aria-pressed=true]{background:#363d37;color:var(--ink);font-weight:600}
+button[aria-current=true]{background:#223029;color:var(--active)}
+button svg{width:20px;height:20px;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.7}
+button[hidden],[hidden]{display:none!important}
+a{color:var(--active);text-decoration:none}
+code,.mono{font:12px/1.45 var(--mono);font-variant-numeric:tabular-nums}
+body>.top{border-bottom:1px solid var(--hair);height:64px;padding:0 24px;display:flex;align-items:center;gap:22px}
+h1{margin:0;font:600 19px/1.4 var(--mono);letter-spacing:.075em}
+.word{border-left:1px solid var(--hair);padding-left:20px;letter-spacing:.14em;font-size:14px}
+.top small{margin-left:auto;color:var(--muted)}
+.layout{display:grid;grid-template-columns:238px minmax(0,1fr);height:calc(100dvh - 64px)}
+aside{border-right:1px solid var(--hair);overflow:auto;scrollbar-width:thin;padding:6px 12px 36px}
+aside h3{font-size:12px;font-weight:450;color:var(--muted);margin:24px 8px 8px}
+aside h3 code{display:inline-block;color:var(--amber);min-width:38px}
+aside button{width:100%;text-align:left;display:flex;align-items:center;gap:7px;padding:8px 9px;color:#d2d7d0;font-size:13px;line-height:1.5}
+aside button i{font:11px var(--mono);color:var(--muted);min-width:21px}
+aside button small{font-size:10px;font-family:var(--mono);margin-left:auto;color:var(--amber)}
+aside button[aria-current=true] i{color:var(--active)}
+aside .extra{padding:6px 9px 6px 37px;font-size:12px;color:var(--muted)}
+main{min-width:0;display:flex;flex-flow:column;padding:0 clamp(12px,2vw,36px);height:100%;overflow:auto}
+.toolbar,footer,.row{display:flex;align-items:center;gap:14px}
+.toolbar{min-height:74px;flex-wrap:wrap;justify-content:space-between;padding:12px 0}
+.tools{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.modes{border:1px solid var(--hair);padding:3px;display:inline-flex;gap:2px;border-radius:7px}
+.modes button{font-size:13px;padding:6px 13px;color:#d0d5cf}
+#nav button{padding:9px}
+#counter{color:#d0d5cf;white-space:nowrap}
+#level{color:var(--amber);font:13px var(--mono)}
+h2{margin:0;font-weight:550;font-size:18px}
+#caption{font-size:12px;color:var(--muted)}
+#mobile{display:none}
+.stage{background:#0b0d0c;min-height:290px;flex:1;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+#pair{position:relative;display:grid;isolation:isolate;max-width:100%;--at:50%;color:white;font-size:12px}
+#pair>div{grid-area:1/1;position:relative}
+#pair img{display:block;width:100%;height:100%;position:absolute;object-fit:contain;user-select:none;-webkit-user-drag:none;pointer-events:none}
+#pair.split .a{clip-path:inset(0 calc(100% - var(--at)) 0 0);z-index:1}
+#pair.twins{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#pair.twins>.b{grid-area:1/2}
+.badge{position:absolute;left:12px;bottom:12px;background:#121412db;line-height:1.3;border-radius:3px;padding:6px 9px;letter-spacing:.06em;white-space:nowrap}
+.a .badge{border-left:2px solid var(--amber)}
+.b .badge{border-right:2px solid var(--active);left:auto;right:12px}
+#rule{position:absolute;top:0;bottom:0;width:2px;background:#f6f6f0;z-index:3;left:var(--at);transform:translateX(-1px);box-shadow:0 0 3px #181e17}
+#rule::after{position:absolute;top:50%;content:"‹  ›";left:50%;transform:translate(-50%,-50%);width:36px;text-align:center;line-height:36px;letter-spacing:.03em;border-radius:50%;font-size:19px;background:#edece3;color:#1d211d;box-shadow:0 2px 6px #14171244}
+#range{position:absolute;inset:0;width:100%;height:100%;margin:0;appearance:none;background:none;cursor:ew-resize;z-index:4;touch-action:none}
+#range::-webkit-slider-thumb{appearance:none;width:1px;height:1px;opacity:0}
+#range::-moz-range-thumb{border:none;background:transparent;width:1px}
+#pair:not(.split) :is(#rule,#range),#pair.single .a{display:none}
+#loading{position:absolute;z-index:7;background:var(--bg);padding:14px 20px;border-radius:4px}
+footer{padding:15px 0;flex-wrap:wrap;justify-content:space-between;font-size:12px;color:var(--muted)}
+footer a{margin-left:11px}
+#meter{font-family:var(--mono);white-space:nowrap}
+details{color:var(--muted);font-size:13px;line-height:1.6;border-top:1px solid var(--hair);padding:12px 0 16px}
+details summary{cursor:pointer}
+details[open]{max-height:33vh;min-height:125px;overflow:auto}
+details p{margin:8px 0}
+details code{overflow-wrap:anywhere;color:var(--ink)}
+@media(max-width:1150px){.layout{grid-template-columns:206px minmax(0,1fr)}.toolbar{gap:8px}.row{gap:9px}.tools{gap:3px}.modes button{padding:5px 8px}}
+@media(max-width:970px){.layout{grid-template-columns:1fr}aside{display:none}#mobile{font-size:14px;display:block;max-width:100%;min-width:0;flex:1;border:1px solid var(--hair);padding:8px 6px;background:var(--bg);text-overflow:ellipsis}.top small{display:none}.toolbar .name{display:none}.toolbar{min-height:0}.top{justify-content:center}body>.top{height:45px;padding:0 10px;gap:14px}h1{font-size:16px}.layout{height:calc(100dvh - 45px)}.tools{width:100%;justify-content:center}.modes button{padding:5px 10px}.badge{font-size:11px;bottom:5px;left:5px;padding:4px 6px}.b .badge{right:5px}.stage{min-height:180px}}
+@media(max-width:640px){.modes{padding:2px;gap:1px}.modes button{font-size:12px;padding:6px 8px}.layout,main{height:auto}main{padding:0 10px}.stage{flex:auto;min-height:0;height:calc(75vw - 15px)}.stage:has(.twins){height:calc(150vw - 22px)}#pair.twins{grid-template-columns:1fr;grid-template-rows:repeat(2,minmax(0,1fr))}#pair.twins>.b{grid-area:2/1}.tools{gap:6px}.badge{bottom:6px}.toolbar{padding:10px 0}.toolbar #nav{gap:2px}#nav button{padding:7px}footer{padding:10px 2px;gap:6px}footer .source{margin-left:auto}details[open]{min-height:0;max-height:none}#rule::after{width:30px;line-height:30px}}
+@media(max-height:540px) and (orientation:landscape){body>.top,details,.toolbar .name{display:none}.layout{height:100dvh;grid-template-columns:1fr}aside{display:none}.toolbar{min-height:0;padding:6px 0}.tools{width:auto}.stage{min-height:185px}footer{padding:5px 0}.modes button{font-size:11px;padding:5px}#mobile{font-size:12px;padding:5px;display:block;max-width:230px;min-width:100px;flex:1}#nav button{padding:4px}}
+</style>
+</head>
+<body>
+<header class="top"><h1>POOL–03</h1><span class="word">光照对照</span><small>主楼　／　42 个空间　·　8 处连接　·　70 个机位</small></header>
+<div class="layout">
+<aside aria-label="按楼层选择机位"></aside>
+<main>
+<div class="toolbar">
+  <div class="row name"><span id="level"></span><h2></h2><span id="caption"></span></div>
+  <select id="mobile" aria-label="选择机位"></select>
+  <div id="nav" class="row">
+    <button id="prev" aria-label="上一机位" title="上一机位　←"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <span class="mono" id="counter"></span>
+    <button id="next" aria-label="下一机位" title="下一机位　→"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  </div>
+  <div class="tools">
+    <div class="modes" role="group" aria-label="相机">
+      <button data-mode="clean">无滤镜</button><button data-mode="dv">DV</button><button data-mode="clay">白模</button>
+    </div>
+    <div class="modes" role="group" aria-label="观看方式">
+      <button data-view="split">滑动</button><button data-view="both">并排</button><button data-view="single">新版</button><button data-view="legacy">V6.3</button>
+    </div>
+  </div>
+</div>
+<div class="stage">
+  <div id="pair" class="split">
+    <div class="b"><img id="now" alt=""><span class="badge">V7　当前</span></div>
+    <div class="a"><img id="before" alt=""><span class="badge">V7　调整前</span></div>
+    <span id="rule"></span>
+    <input id="range" aria-label="拖动分隔线，改变左右画面占比" type="range" min="0" max="100" value="50" step="0.5">
+  </div>
+  <div id="loading" role="status">读取原图…</div>
+</div>
+<footer>
+  <span id="hint"></span>
+  <span id="meter"></span>
+  <span class="source"><a id="rawA" target="_blank" rel="noopener">调整前原图 ↗</a><a id="rawB" target="_blank" rel="noopener">当前原图 ↗</a></span>
+</footer>
+<details><summary>取景与测光说明</summary>
+<p id="camera"></p>
+<p>用左右键切换机位，按 1、2、3 切换无滤镜、DV 和白模。在滑动模式按住空格看新版全画面，松开恢复。图像均为离线浏览器实机帧，点击原图可查阅 1152 × 864 像素细节。</p>
+<p>两版 V7 的世界坐标、镜头角度、游戏时刻及变焦一致。V6.3 采用不同的地图和层高，单独并排展示相近题材。旧版 DV 记录渲染画面，不含录制界面。</p>
+<p>大区反差取自相机曝光前的线性画面。将画面分成 12 × 9 格，计算各格亮度中位数，再取第 90 与第 10 百分位的亮度比，以档为单位。DV 和无滤镜显示同一组测光值。明暗跨度不能单独说明照明是否可信。</p>
+<p id="build"></p></details>
+</main></div>
+<script>
+'use strict'
+const book=/*GALLERY*/
+const list=book.takes,$=q=>document.querySelector(q),$$=q=>Array.from(document.querySelectorAll(q))
+const pair=$('#pair'),range=$('#range'),mobile=$('#mobile'),shelf=$('aside'),stage=$('.stage')
+const btn=[]
+let i=0,mode='clean',view='split',loadID=0,holding=false
+const groupNames=Object.fromEntries(book.levels)
+const n=k=>String(k).padStart(2,'0')
+function set(q,content){$(q).textContent=content}
+function move(to){i=(to+list.length)%list.length;draw()}
+function build(){
+  for(const [key,name] of book.levels){
+    const h=document.createElement('h3'),code=document.createElement('code')
+    code.textContent=key==='links'?'↔':key
+    h.append(code,name);shelf.append(h)
+    const opt=document.createElement('optgroup')
+    opt.label=code.textContent+'　'+name;mobile.append(opt)
+    list.forEach((t,index)=>{
+      if(t.level!==key)return
+      const a=document.createElement('button'),counter=document.createElement('i')
+      counter.textContent=n(index+1)
+      if(t.extra)a.className='extra'
+      if(!t.extra)a.append(counter)
+      const text=t.extra?'↳　'+t.label:t.title
+      a.append(text)
+      const label=t.title+'　'+t.label
+      if(t.ref){
+        const film=document.createElement('small')
+        film.textContent='V6';a.append(film)
+      }
+      a.title=label;a.onclick=()=>move(index)
+      shelf.append(a);btn[index]=a
+      opt.append(new Option(n(index+1)+'　'+label+(t.ref?'　· V6':''),index))
+    })
+  }
+  set('#build','离线版校验　')
+  for(const k of ['current','previous','legacy']){
+    const code=document.createElement('code')
+    code.textContent=({current:'V7　当前',previous:'V7　调整前',legacy:'V6.3　参考'})[k]+'　'+book[k]
+    $('#build').append(document.createElement('br'),code)
+  }
+}
+function size(){
+  const twin=pair.classList.contains('twins'),vertical=twin&&matchMedia('(max-width:640px)').matches
+  const x=twin&&!vertical?2:1,y=vertical?2:1
+  const w=Math.max(0,Math.min(1152,(stage.clientWidth-8*(x-1))/x,(stage.clientHeight-8*(y-1))*4/(3*y)))
+  pair.style.width=(x*w+(x-1)*8)+'px';pair.style.height=(y*w*.75+(y-1)*8)+'px'
+}
+function wipe(){
+  const v=holding?0:+range.value
+  pair.style.setProperty('--at',v+'%')
+  $('#rule').hidden=v===0||v===100
+  $('.b .badge').hidden=view==='split'&&v>76
+  $('.a .badge').hidden=view==='split'&&v<24
+  range.setAttribute('aria-valuetext','左侧调整前 '+v+'%，右侧当前 '+(100-v)+'%')
+}
+async function draw(){
+  const t=list[i],id=++loadID
+  delete pair.dataset.ready
+  if(!t.ref&&view==='legacy')view='both'
+  const legacy=view==='legacy',single=view==='single'
+  const unit=t.level==='links'?'↔':t.level
+  mobile.value=i
+  document.title=t.title+' · POOL–03 光照对照'
+  set('#level',unit)
+  set('h2',t.title)
+  set('#caption',t.label)
+  set('#counter',n(i+1)+' / '+list.length)
+  btn.forEach((b,k)=>b.setAttribute('aria-current',k===i))
+  const rect=btn[i].getBoundingClientRect(),base=shelf.getBoundingClientRect()
+  if(rect.top<base.top+8||rect.bottom>base.bottom-8)shelf.scrollTop+=rect.top-base.top-base.height*.42
+  $$('[data-view]').forEach(b=>{
+    b.setAttribute('aria-pressed',b.dataset.view===view)
+    if(b.dataset.view==='legacy'){
+      b.disabled=!t.ref
+      b.title=t.ref?'旧版同类空间参考':'选择带 V6 标记的机位'
+    }
+  })
+  $$('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode))
+  set('.a .badge',legacy?'V6.3　参考':'V7　调整前')
+  const file=(legacy?'v6/'+t.ref:'a/'+t.name)+'-'+mode+'.png'
+  const next='b/'+t.name+'-'+mode+'.png'
+  pair.className=single?'single':view==='split'?'split':'twins'
+  const j=mode==='clay'?1:0
+  const stop=k=>t[k][j].ev.toFixed(2)
+  const hint=legacy?'两代地图的相近场景，机位与层高不同。':single?'当前版本　·　4:3':view==='split'?'拖动分隔线对照同机位实机。':'同一机位　·　同一时刻'
+  set('#hint',hint)
+  set('#meter',legacy?'':'大区反差　'+(single?'':stop('a')+' → ')+stop('b')+' 档')
+  set('#rawA',legacy?'V6.3 原图 ↗':'调整前原图 ↗')
+  $('#rawA').href=file;$('#rawA').hidden=single
+  $('#rawB').href=next
+  const o=t.optic
+  set('#camera',groupNames[t.level]+'　·　'+t.title+'　·　'+t.label+'　／　世界坐标 ('+
+    o.centre.map(x=>x.toFixed(3)).join(', ')+') 米，垂直视场 '+o.vfov.toFixed(1)+'°。')
+  holding=false;wipe();size()
+  pair.style.visibility='hidden'
+  $('#loading').hidden=false;set('#loading','读取原图…')
+  try{history.replaceState(null,'','#'+t.name+'/'+mode+'/'+view)}catch{}
+  async function display(el,src,label){
+    el.alt=t.title+'　'+label;el.src=src
+    await el.decode()
+  }
+  try{
+    await Promise.all([display($('#now'),next,'当前'),single?null:display($('#before'),file,legacy?'V6.3':'调整前')])
+    if(id!==loadID)return
+    pair.style.visibility='visible'
+    $('#loading').hidden=true
+    pair.dataset.ready=t.name+'/'+mode+'/'+view
+  }catch(e){
+    if(id===loadID)set('#loading','这组实机帧未能打开，请检查图片文件。')
+  }
+}
+range.oninput=wipe
+mobile.onchange=()=>move(+mobile.value)
+$('#next').onclick=()=>move(i+1)
+$('#prev').onclick=()=>move(i-1)
+$$('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;draw()})
+$$('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;draw()})
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.target===mobile||e.target===range)return
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(i+(e.key==='ArrowLeft'?-1:1))}
+  if(e.code==='Space'&&view==='split'&&!e.target.matches('button,summary')){e.preventDefault();holding=true;wipe()}
+  if(['1','2','3'].includes(e.key)){mode=['clean','dv','clay'][Number(e.key)-1];draw()}
+})
+function release(){holding=false;wipe()}
+document.addEventListener('keyup',e=>{if(e.code==='Space')release()})
+window.addEventListener('blur',release)
+new ResizeObserver(size).observe(stage)
+function start(){
+  const [name,look,layout]=location.hash.slice(1).split('/')
+  i=Math.max(0,list.findIndex(t=>t.name===(name||'d3turn')))
+  if(['clean','dv','clay'].includes(look))mode=look
+  if(['both','single','legacy','split'].includes(layout))view=layout
+  draw()
+}
+window.addEventListener('hashchange',start)
+build();start()
+</script></body>
+</html>

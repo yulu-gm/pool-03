@@ -7,7 +7,7 @@ import {reflectedOperator} from '../main/operator'
 import {optics,type View} from './camera'
 import {nextFrame} from './resources'
 import {uploadTexture} from './upload'
-import {sight,fromFloor,flightView} from './sight'
+import {sight,fromFloor,flightView,visibleCar} from './sight'
 import {covers} from './shaft-sight'
 import {returnWindow,waterPanel} from './water-sight'
 import {reflectionWindow,planarEdges} from './reflection-window'
@@ -438,9 +438,20 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
     const surface=reflected(g)
     if(coast.pass){passCount++;reflections++}
     if(coast.active&&!surface)lastPlane='00 water '+coast.height.toFixed(3)
+    // After all reflection cameras have used the resident car, propagate
+    // the F entrance cone to H once and reuse it for the visible hotel mesh.
+    const hotel=g.areas.active.get('H+2'),lift=g.areas.active.get('lift')
+    const hotelSight=cull&&tread==='F'&&hotel?.root.visible?
+      (hotel===origin?current:sight(hotel,mainFrustum,false,mainLimit,tread,hidden)):undefined
+    if(cull&&lift?.root.visible&&hotel&&(
+      !g.tag&&g.floor==='N+1'&&!hotel.root.visible||
+      hotelSight&&!visibleCar(hotelSight,mainFrustum,mainLimit))){
+      lift.root.visible=false
+      preloaded.add(lift)
+    }
     // Reflect first so each layer is tested once per actual camera.
     for(const [id,l] of g.areas.active)if(l.root.visible){
-      const windows=id===g.floor?current:cull&&tread&&id!=='flights'?sight(l,mainFrustum,false,mainLimit,tread,hidden):undefined
+      const windows=id===g.floor?current:hotelSight&&l===hotel?hotelSight:cull&&tread&&id!=='flights'?sight(l,mainFrustum,false,mainLimit,tread,hidden):undefined
       visible(l,cam,cull,false,!!tread||id===g.floor&&!g.tag,windows,undefined,id==='flights'?flight:undefined,hidden)
     }
     renderer.setRenderTarget(camera.base)

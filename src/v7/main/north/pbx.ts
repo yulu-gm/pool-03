@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { seatedCap } from './ferrule'
 import type { Kit, Surface } from '../../shared/kit'
 import { graphic, type, line, fill, border, circle, stain } from '../../../print'
 import { api as a, up, out, pi, along, side, small, paint, round, skin, label, tube, screw, nicks, rng } from '../craft/shop'
@@ -32,11 +33,18 @@ function strip(i:number){
     stain(g,w,h,.134)
   })
 }
+// The patch sockets bear against the front plate at 481 mm. Bury
+// their backs 1 mm into that plate, and bury each cable boot in its
+// ferrule. The tray and frame cover both ends of the top conduits.
+const jack=seatedCap(.017,.049,10)
+const plug=seatedCap(.015,.041,9)
+const boot=seatedCap(.011,.018,8)
+const conduit=new T.CylinderGeometry(.036,.036,.359,11,1,true)
 function patch(k:Kit,x:number,y:number,u:number,v:number,col:Surface){
   for(const [X,Y] of [[x,y],[u,v]]){
-    k.cyl(X,Y,.507,.017,.044,a.brass,10,out)
-    k.cyl(X,Y,.548,.015,.041,col,10,out)
-    k.cyl(X,Y,.568,.011,.018,small(a.ink),9,out)
+    k.mesh(jack,X,Y,.5045,a.brass,out)
+    k.mesh(plug,X,Y,.548,col,out)
+    k.mesh(boot,X,Y,.568,small(a.ink),out)
   }
   const sag=Math.min(y,v)-.137
   tube(k,[[x,y,.565],[x,y-.021,.598],[x+.009,y-.063,.61],[(3*x+u)/4,sag+.051,.61],
@@ -81,7 +89,7 @@ function rack(b:Kit,index:number){
     if(index%3===0)patch(b,-.169,1.309,-.267,1.96,a.red)
   }
   for(const s of side){
-    b.cyl(s*.113,2.621,-.008,.036,.359,a.rim,11)
+    b.mesh(conduit,s*.113,2.621,-.008,a.rim)
     for(const y of [2.457,2.692,2.793])b.cyl(s*.113,y,-.008,.041,.021,a.steel,11)
   }
 }

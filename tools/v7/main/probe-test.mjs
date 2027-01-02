@@ -15,7 +15,11 @@ mainModules((id,p)=>jobs.push(p().then(def=>{
     const j=links.J,a=j.a.world,b=j.b.world
     const [u,h,v]=links.H.path[1]
     const here=id==='J'?x>a[0]&&x<b[0]&&Math.abs(z-a[2])<.95&&y>a[1]&&y<a[1]+2.41:
-      id==='lift'?Math.abs(x-u)<1.102&&Math.abs(z-v)<1.71&&y>h&&y<h+2.282:roomAt(id,x,z)
+      id==='lift'?Math.abs(x-u)<1.102&&Math.abs(z-v)<1.71&&y>h&&y<h+2.282:
+      id==='flights'?s.walks.some(w=>{
+        const c=Math.cos(w.yaw),d=Math.sin(w.yaw),u=x-w.x,v=z-w.z
+        return Math.abs(u*c-v*d)<=w.w/2&&Math.abs(u*d+v*c)<=w.d/2&&y>w.y+.01&&y<w.y+2.3
+      }):roomAt(id,x,z)
     if(!here)bad.push([id,i,'outside room'])
     for(const b of s.solids){
       if(b.motion&&id!=='lift')continue

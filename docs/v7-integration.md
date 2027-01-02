@@ -105,11 +105,13 @@ export const west: ZoneDef = {
 `node tools/v7/review.mjs phase --light-study` 在本地单文件中按同一帧输出 DV、无滤镜及白模，默认 42 个主楼房间和 A–F、H、J，每处一站。额外附加机位名称可以只检查指定站位。旧包通过 `--target=相对路径` 复查。目录 `checks/v7/phase` 中的 `measure.json` 包含感光前辐亮度分位数、12 × 9 格中位数与曝光控制值，`capture.json` 记录包哈希。数值只帮助定位过亮、糊成一片及接缝问题。需要结合各灯组的通断状态、发光面方向、遮挡和现场截图解释。
 
 - 发光面由 `emitterFrame` 统一生成两条正交的切线，CPU 和 GPU 共用。normal 指向接收面，w 和 d 为切线方向的全长。带 sun 的发光面要与实际洞口对齐，遮光格栅单独建模。标记为 transfer 的面只传递间接光，不应在金属件上显出一道悬空的灯。
+- 普通灯板默认漫射。`distribution` 可选 `prism` 棱镜面板、`strip` 工业条灯、`pleated` 褶皱灯罩。前两种沿法线和灯具局部轴分配光通量，最后一种另需 `pleatSection` 指定灯罩上下口、灯泡偏移和尺寸。请按制造尺寸填发光面，格栅和壳体实际挡光。
 - 自制弧面用 `mesh`，静态不透明网格默认按实际三角形遮光，详见 `shared/charts.ts` 的 `castsMesh`。用代理遮挡体时把细模的 `shadow` 设为 false，避免重复记入。用 `contact` 指定台面上表面每米的最低采样数。熄灯后仍可见的灯罩可显式给 `density`。`reflectShade` 是配合灯源 ID `shade` 的局部灯具反光，普通黄铜件用常规探针。
 - 绕本地 Y 轴转约 90° 的门可设 `swingLight:true`，烘焙器为关门和开门姿态各分配一组接收面。运行时共用铰链进度插值，动态阴影仍需独立处理。该选项不能与 `clip` 或 `carrier` 混用。门侧插销和五金应随同一枢轴转动。
 - 仅有固定日照的光图可对所有 `sun` 洞口统一设置 `fixedSun:true`，辅助层此时记录直射遮罩，不能再分出应急通道。最多两种互不重叠的方向，`sunPower` 范围为 0–6.35。透水日照用 `throughWater` 写入层内 XZ 边界 `l,r,t,b` 以及 `level,bottom`。同一张图只可指定一组水域与入射方向，保持水位不动。`P−1` 的 03 厅示例会沿空气和水中两段射线检测遮挡，另给少数上岸受光面保存反照可见性。此选项不会为新场景自动创建可动水面。
 - 针对金属、玻璃和漆面近景，可在 ZoneDef 增加 `probes: [[x,y,z,radius]]`。每个位置在本层空气中，用层内米制坐标，半径不可跨过遮挡物。每个光照组最多 63 个采样点，灯具上限为 1023。程序在同一光图上追踪三档粗糙反射，每层只有一张附加小图，兼容模式跳过下载后的解码和上传。
 - 需要让掠射光照出墙纸压花、砖缝或木料倒角时，可同时设 `directional:true` 和 `probes`。这会将静止、不自发光且未印字的箱形面按面积分配方向采样，在原 `.probe.webp` 末尾追加最多 512 × 512 像素。数据由 `bake/v7/oblique.cpp` 结合直射和反弹光生成，记录法线偏转对照度的局部影响，运行时仍用原遮挡、投影和断电信号。清单的 `probe.revision` 为 2，`probe.gradients` 保存布局校验码、行数、面数和采样数。未设置的区域继续使用版本 1，兼容模式完全跳过。变更后运行 `node tools/v7/main/incidence-test.mjs`，加 `--play` 对照无滤镜与白模。开发模式可在 `await poolQA.wait()` 后用 `poolQA.relief(0)` 暂停当前常驻区的方向响应，用 `poolQA.relief(1)` 恢复。
+- 仅在本层局部标高 0 米的硬质地坪可选 `reflectFloor:true`。它在带方向光数据的探针图底部附加逐灯可见性，探针版本升为 3。现有实现用于 B−2，参考 `main/plant.ts`。兼容档不读取这组数据。不需要此效果的层不要开启。用 `poolQA.floorSpec(false)` 与 `poolQA.floorSpec(true)` 对照地坪反光，`node tools/v7/main/slab-test.mjs` 核对梁柱与车后遮挡。
 - 花墙纸用 `wallpaper: {roll, width, height, contrast}`。函数 `roll()` 在本区载入时生成一块可无缝重复的灰度 Canvas，宽高为图案循环对应的实际米数。明暗取红通道，另外两通道由运行时存放纸面坡度。以层内坐标连续铺贴，转角、分墙和门头沿共用基准接缝。参考 `src/v7/main/hotel/wallcovering.ts`。仍可由每一面墙各自决定纸底色。材质和整图随所在区域释放。
 - 改动构件、灯具、光阑或解算版本需重烘所属层。只移动反射采样点时，可以用 `npm run bake:v7 -- office --probes`，商场加 `--mall` 并换成本方烘焙名。命令校验原始光图、读取现有数据并更新本层 `.probe.webp` 和清单，尺寸、灯板和遮挡回归用 `node tools/v7/main/aperture-test.mjs` 与 `node tools/v7/main/probe-test.mjs`。
 - 进入夜班异门只暂停 L0 追逐。已合闸且未开 C 时，回拨落地或跨过单向推杆会恢复，保留之前取得的钥匙和调查记录。商场无需自行启动主楼追逐或改写 l0 字段。
@@ -139,6 +141,7 @@ export const west: ZoneDef = {
 | 主楼独立构建 | `npm run build:v7 -- --main-only` 生成 dist/main/POOL-03-V7.html。即使联调入口已改接真实商场，也只解析两个替身 |
 | 调试入口 | `/v7.html?qa` 或离线文件加 `?qa`，低配加 `&low`。控制台调用 `await poolQA.place('M1',[-35.45,1.58,-3.62,-35.45,1.4,-5],{night:1})`。数组前后三项是层内眼位和目标点。先 `await poolQA.wait()`，再依次 `poolQA.draw('clean')`、`poolQA.draw('clay')`、`poolQA.draw('dv')`。调试存档与普通试玩隔离 |
 | 主楼审片 | `node tools/v7/review.mjs review --album` 完成后执行 `node tools/v7/album.mjs review`，打开 `checks/v7/book/index.html`。`node tools/v7/album-test.mjs checks/v7/book/index.html --all` 校验本地打开、尺寸和解码。目录中的 images 与 capture.json 随页一起传递。机位数据使用绘制时的光心、姿态和实际镜头倍率。三张原片的光心、视角和游戏时刻逐值一致才会保存。新机位加入 `tools/v7/details.mjs`，按实测所在房间在 `tools/v7/album/list.mjs` 登记。只看一处时可用 `node tools/v7/review.mjs spot desk dawn03 guest501` |
+| 光照复核 | 准备两份固定文件名的 V7 包。用 `node tools/v7/review.mjs earlier --photometry --target=旧包路径` 和 `node tools/v7/review.mjs later --photometry` 分别采集 70 组。构建 V6.3 后用 `node tools/v7/main/legacy-view.mjs` 采集 21 个独立参考。执行 `node tools/v7/album/compare.mjs earlier later` 并运行 `node tools/v7/album/compare-test.mjs checks/v7/comparison/index.html --all` 离线逐张解码。滑动分屏要求两版 V7 的机位、时间和镜头一致。V6 仅并排参考，图中亮度差来自各自场景及相机 |
 | 分段复测 | `node tools/v7/main/detours-test.mjs` 先单独打主楼包，从九个真实通关存档派生 21 段折返、未解锁、逆序和旧档复测。执行 `node tools/v7/main/detours-test.mjs --reuse --images nested` 单独复跑 C、D 平台，脚本会核对存档对应的整包哈希。只在当前构建使用联调替身时可加 `--current`。结果在 `checks/v7/detours*/summary.md` |
 | 通行回归 | 在 Chrome 跑 `node tools/v7/pilot.mjs` 和 `node tools/v7/main/choices-test.mjs --compare`。在真实商场分支给这两项增加 `--main-only` 即可测试独立包。前者用替身检查 J 正反、派工、模拟响铃与回拨。后者专测不经过商场的主楼路线。商场自己的完整流程测试由 tools/v7/mall 维护 |
 

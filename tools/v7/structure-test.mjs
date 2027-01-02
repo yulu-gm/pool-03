@@ -181,8 +181,46 @@ for(const s of [data,flight])for(const l of s.lights){
     assert(l.w<=2.08&&l.d<=2.4&&l.power>0&&l.power<.8)
     continue
   }
+  if(s===flight&&l.id.startsWith('daylight:')){
+    const [nx,ny,nz]=l.normal
+    assert(!ny&&l.circuit===8&&l.power>0)
+    let area=0
+    for(const p of s.parts){
+      if(p.mat.mat!=='sky'||p.mat.mark?.key!=='stairs:wired')continue
+      const e=p.matrix.elements,x=e[12]-l.x,z=e[14]-l.z
+      const across=x*nz-z*nx,up=e[13]-l.y
+      if(Math.abs(nx*x+nz*z+.004)>.0001||Math.abs(across)>l.w/2||Math.abs(up)>l.d/2)continue
+      const w=Math.hypot(e[0],e[2]),h=e[5]
+      assert(Math.abs(across)+w/2<l.w/2+.001&&Math.abs(up)+h/2<l.d/2+.001)
+      assert(s.parts.some(q=>{
+        if(q.mat.mat!=='glass')return false
+        const g=q.matrix.elements
+        return Math.abs(g[12]-e[12]-.019*nx)<.0001&&Math.abs(g[14]-e[14]-.019*nz)<.0001&&
+          Math.abs(g[13]-e[13])<.0001&&Math.abs(Math.hypot(g[0],g[2])-w)<.002&&Math.abs(g[5]-h)<.002
+      }),l.id+' missing wired face')
+      area+=w*h
+    }
+    assert(area>.82*l.w*l.d&&area<=1.008*l.w*l.d,l.id+' missing daylight opening')
+    continue
+  }
   if(!s.parts.some(p=>{
     const e=p.matrix.elements
+    if(s===flight&&p.mat.mat==='lamp'){
+      if(l.id==='marker:C'){
+        const [nx,,nz]=l.normal
+        return Math.hypot(e[12]+e[8]/2-l.x,e[13]-l.y,e[14]+e[10]/2-l.z)<.001&&
+          Math.abs(e[0]*nz-e[2]*nx-l.w)<.001&&Math.abs(e[5]-l.d)<.001
+      }
+      if(l.id.startsWith('flight:')&&Math.min(l.w,l.d)<.1&&p.kind==='mesh'){
+        if(Math.hypot(e[12]-l.x,e[14]-l.z)>.041)return false
+        const {position,color}=p.geometry.attributes
+        let peak=0
+        for(let j=1;j<color.count;j++)if(color.getX(j)>color.getX(peak))peak=j
+        const live=new Vector3(position.getX(peak),0,0).applyMatrix4(p.original)
+        return Math.hypot(live.x-l.x,live.y-l.y-.001,live.z-l.z)<.0001&&
+          Math.abs(Math.hypot(e[0],e[2])/2-Math.min(l.w,l.d))<.0001
+      }
+    }
     return p.mat.mat==='lamp'&&Math.abs(e[12]-l.x)<.001&&Math.abs(e[14]-l.z)<.001&&Math.abs(e[13]-l.y-Math.abs(e[5])/2)<.002
   }))problem(l.id,[l.x,l.y,l.z],'unmatched emitter')
 }

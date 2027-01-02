@@ -1,6 +1,10 @@
 import { rub } from './wear'
+import { seatedCap } from './ferrule'
 import type { Kit, Surface } from '../../shared/kit'
 import { api as a, side, out, small, round, screw } from '../craft/shop'
+
+const catchHead=seatedCap(.0047,.005,6)
+const catchAxis:[number,number,number]=[Math.PI,0,0]
 
 // One complete 2 × 4 lens frame with a hinge on the wall side and
 // spring catches opposite. Keep the original lamp and emitter coordinates.
@@ -8,8 +12,8 @@ export function lens(k:Kit,x:number,z:number){
   for(const s of side){
     const u=z+s*.361
     k.box(x-.271,3.232,u,.028,.011,.116,small(a.steel))
-    k.cyl(x-.281,3.23,u,.006,.12,small(a.iron),8,out)
-    k.cyl(x+.272,3.221,u,.0047,.005,small(a.rim),7)
+    k.cyl(x-.281,3.23,u,.006,.12,small(a.iron),6,out)
+    k.mesh(catchHead,x+.272,3.221,u,small(a.rim),catchAxis)
   }
 }
 

@@ -1,5 +1,5 @@
 import {staged} from '../shared/survey'
-import type { Kit } from '../shared/kit'
+import type { Finish, Kit } from '../shared/kit'
 import { rooms } from '../shared/world'
 import { shell } from './structure'
 import { paint } from './craft/shop'
@@ -14,6 +14,9 @@ export {wallpaper} from './hotel/wallcovering'
 
 const plaster=paint('plaster',0xd4d1bb)
 const ivory=paint('plaster',0xc3bfa9)
+// Keep the full 12 samples/m on the walking surface. Spend the budget
+// from buried slab backs on direct sun through the small gallery panes.
+const floor=(m:Finish,color:number)=>({...paint(m,color),density:4,contact:12})
 export const build=staged(function*(b:Kit){
   // In V7H the atrium and the visitor stair cross the cut plane of the
   // whitebox. Only their roofs are raised. Keep every floor-level opening.
@@ -25,8 +28,8 @@ export const build=staged(function*(b:Kit){
       {axis:'x',line:.7,start:12.02,end:17.43,sill:2.758,head:3.624},
       {axis:'z',line:11.2,start:1.172,end:6.57,sill:2.19,head:3.569}
     ],
-    floors:{court:paint('terrazzo',0x849590,.27),front:paint('marble',0xc3b79d),linen:paint('carpet',0x968670),
-      bridge:paint('stone',0x999987),guest:paint('carpet',0x674e40),party:paint('carpet',0x815b4b)},
+    floors:{court:paint('terrazzo',0x849590,.27),front:floor('marble',0xc3b79d),linen:floor('carpet',0x968670),
+      bridge:floor('stone',0x999987),guest:floor('carpet',0x674e40),party:floor('carpet',0x815b4b)},
     walls:{guest:brocade,party:brocade,court:plaster,front:brocade,bridge:ivory,linen:ivory},
     ceilings:{party:plaster,guest:ivory,front:plaster,bridge:plaster,linen:'ceiling'}
   })

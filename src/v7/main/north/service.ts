@@ -92,7 +92,9 @@ export function corridorDetails(k:Kit,width:number,id:number){
     screw(k,x,1.266,.055,.006)
   }
   if(id===4)monitor(k)
-  if(id===0||id===7||id===9||id===10)rub(k,.047,1.282,.031,.877,.028)
+  // Cart turns into the D stair from the adjacent south bay. Keep its
+  // rub on the approach rail, leaving the blind end bay undisturbed.
+  if(id===2||id===7||id===9||id===10)rub(k,.047,1.282,.031,.877,.028)
   if(id===10||id===3)rub(k,-.116,.331,.001,.873,.234)
   if(id===1||id===8)oxide(k,.135,.021,.021,.413,.106,id)
   if(id===10||id===6){

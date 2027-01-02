@@ -189,7 +189,7 @@ const bowl=(()=>{
   g.setAttribute('color',new T.Float32BufferAttribute(c,3))
   return g
 })()
-export function pendant(b:Kit,x:number,z:number,H:number,stem:number,power:number,tint=warm){
+export function pendant(b:Kit,x:number,z:number,H:number,stem:number,power:number,tint=warm,prismatic=false){
   const y=H-stem
   turned(b,[x,H,z],[[.025,-.076],[.042,-.060],[.052,-.036],[.099,-.025],[.121,-.019],[.121,0]],bronze,20)
   b.cyl(x,H-.006,z,.124,.011,gold,24)
@@ -199,7 +199,7 @@ export function pendant(b:Kit,x:number,z:number,H:number,stem:number,power:numbe
   turned(b,[x,y,z],[[.228,-.141],[.235,-.132],[.231,-.111],[.206,-.087],[.108,-.067],
     [.087,-.032],[.071,-.024],[.061,.011],[.047,.017],[.027,.029],[.018,.031]],bronze,28)
   ring(b,[x,y-.111,z],.228,.0044,gold,up,34)
-  b.mesh(bowl,x,y,z,{mat:'lamp',color:tint,emit:power?.44+.58*power:0,shadow:false})
+  b.mesh(bowl,x,y,z,{mat:'lamp',color:tint,emit:power?(prismatic?power*2.52:.44+.58*power):0,shadow:false})
   ring(b,[x,y-.139,z],.224,.0065,bronze,up,36)
   ring(b,[x,y-.203,z],.138,.0024,small(gold),up,36)
   b.cyl(x,y-.229,z,.045,.012,bronze,20)
@@ -210,5 +210,5 @@ export function pendant(b:Kit,x:number,z:number,H:number,stem:number,power:numbe
     b.rod(x+.231*dx,y-.131,z+.231*dz,x+.19*dx,y-.19,z+.19*dz,.0042,small(bronze),7)
     b.ball(x+.19*dx,y-.19,z+.19*dz,.0078,small(gold),8)
   }
-  if(power)b.light({x,y:y-.182,z,w:.421,d:.421,color:tint,power})
+  if(power)b.light({x,y:y-.182,z,w:.421,d:.421,color:tint,power,distribution:prismatic?'prism':undefined})
 }

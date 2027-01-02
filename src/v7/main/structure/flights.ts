@@ -1,6 +1,7 @@
 import { frame, links } from '../../shared/world'
 import type { Kit } from '../../shared/kit'
 import { ink, trim, pi, sides, nickel, recess, bronze, reveal, plate } from './finish'
+import {barWear,latchLight} from './stair-light'
 import {nosing,strings} from './stair-finishes'
 import {corners,outside,portalBend,railRun,type Cut,type Stair as Tag} from './stair-iron'
 import { enclose, landingShell, shaft, portal, cabinLights } from './shaft'
@@ -108,7 +109,7 @@ function route(b:Kit,tag:Tag){
     })
     if(turn(i+1))b.group(...q,yaw,k=>{
       landing(k,tag,half,turn(i+1))
-      if(tag!=='C'&&tag!=='D'||tag==='D'&&i===6)landingShell(k,tag,half,turn(i+1))
+      if(tag!=='C'&&tag!=='D'||tag==='D'&&i===6)landingShell(k,tag,half,turn(i+1),i===0)
     })
   }
 }
@@ -123,7 +124,9 @@ function backDoor(b:Kit){
       for(const t of sides)k.box(s*.753,1.349,t*.073,.037,2.698,.01,nickel)
     }
     k.box(0,2.751,0,1.716,.106,.136,stock)
+    latchLight(k)
     k.motion({key:'E',hide:true},m=>{
+      barWear(m)
       m.box(0,1.35,0,1.44,2.676,.105,ink('enamel',0x777365))
       m.block(0,1.35,0,1.44,2.676,.105,'fold:E')
       // Rim device, rebated latch and through-bolted kick plate.

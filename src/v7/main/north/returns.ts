@@ -113,8 +113,11 @@ export function warning(k:Kit){
   k.box(0,1.88,.05,.443,.171,.1,round(graphite,.009))
   k.box(0,1.887,.104,.368,.134,.022,a.ink)
   k.box(0,1.887,.122,.327,.105,.038,{mat:'led',color:0xe15532,emit:2.78,circuit:7,bevel:.014})
-  k.box(0,1.822,.11,.317,.013,.048,{mat:'led',color:0xe59948,emit:1.18,circuit:7})
-  k.light({x:0,y:1.812,z:.117,w:.313,d:.041,power:.073,color:0xf2964d,circuit:7})
+  // The amber underside is a narrow spill window. Give it less output
+  // than the red face so the wall does not clip to a brighter red than
+  // the warning lens on the 8-bit fallback.
+  k.box(0,1.822,.11,.317,.013,.048,{mat:'led',color:0xe59948,emit:.812,circuit:7})
+  k.light({x:0,y:1.812,z:.117,w:.313,d:.041,power:.047,color:0xf2964d,circuit:7})
   k.light({x:0,y:1.887,z:.144,w:.315,d:.093,power:.037,color:0xf1863a,circuit:7,normal:[0,0,1]})
   for(const s of side){
     const x=s*.193

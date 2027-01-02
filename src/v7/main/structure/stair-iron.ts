@@ -64,7 +64,7 @@ export function spun(rings:Section[],count:number,bolts=false){
 // The paired M8 fixings seat against the dished flange. A smaller
 // internally threaded socket locates each post on the inner bend.
 function socket(radius:number){
-  return spun([[radius,0,0,.26],[radius,.009,.55,.82],[.027,.013,.83,.54],
+  return spun([[radius,0,0,.138],[radius,.004,.08,.366],[radius,.009,.55,.82],[.027,.013,.83,.54],
     [.0218,.034,.24,.84]],8,radius>.045)
 }
 const seat=socket(.052),heel=socket(.042)
@@ -87,7 +87,7 @@ function railing(b:Kit,x:number,y:number,z:number,u:number,v:number,r:number,m:S
   const sides=r>.02?10:7
   // Sample a long handrail between lamps. A single pair of end rings
   // cannot receive the pools of light along the 16.52 m bridge.
-  const spans=Math.max(1,Math.ceil(length/1.25))
+  const spans=Math.max(1,Math.ceil(length/(r>.02?.578:1.25)))
   for(let k=0;k<=spans;k++){
     const f=k/spans,theta=k===0?(t+lo)/2:k===spans?(t+hi)/2:t
     const d=r/cos(t-theta),a=-sin(theta)*d,h=cos(theta)*d
@@ -96,8 +96,10 @@ function railing(b:Kit,x:number,y:number,z:number,u:number,v:number,r:number,m:S
       pos.push(f*(u-x)+l*a,f*(v-y)+l*h,q*r)
       norm.push(-s*l,c*l,q)
       // Wipe polishing on the grip, dirt on its sheltered underside.
-      const rub=.78+.21*l
-      shade.push(rub,rub,.976*rub)
+      const atCut=k===0||k===spans
+      const touch=r>.02&&!atCut?Math.max(0,Math.sin((x+length*f)*2.137+y+.834*z))*.137:0
+      const rub=.74+.207*l+touch*Math.max(l,0)
+      shade.push(rub,rub*(1-touch*.183),(.976-touch*.35)*rub)
     }
     if(k)connect(ix,(k-1)*sides,sides)
   }

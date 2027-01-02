@@ -278,6 +278,16 @@ export function flightView(g:Game,eye:T.Vector3,frustum:T.Frustum,current?:Retur
   }
 }
 
+// During an approach to F the hotel and car are already resident. A
+// primary ray can only see that car through the hotel-side H landing.
+// Test the full padded lift opening against the same angular windows as
+// the receiving floor. The N+1 side also has to pass the dogleg at F.
+export function visibleCar(hotel:ReturnType<typeof sight>,frustum:T.Frustum,limit:T.Box3){
+  const h=mouths.get('H+2')?.find(m=>m.part==='lift')
+  if(!h||!hotel.threshold)return true
+  return frustum.intersectsBox(h.box)&&limit.intersectsBox(h.box)&&hotel.within(h.local,h.room)
+}
+
 export function fromFloor(g:Game,frustum:T.Frustum,layer:Zone,current?:ReturnType<typeof sight>,limit?:T.Box3){
   if(g.closedCar)return layer==='lift'
   if(g.tag||layer===g.floor||g.floor.startsWith('M'))return true

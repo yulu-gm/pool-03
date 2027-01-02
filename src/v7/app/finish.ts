@@ -108,7 +108,7 @@ uniform vec3 localEye;
 uniform vec4 cameraFoot;
 uniform float cartZ;
 uniform float coast;
-uniform float slabRow,clay,time,branch[10],failure,stain,office,backup,copier,quality,gate08,underwater;
+uniform float slabRow,clay,time,branch[10],failure,stain,office,northWing,backup,copier,quality,gate08,underwater;
 uniform vec3 torchDir,actor;
 uniform float torch,actorWeight;
 centroid varying vec2 lm;
@@ -339,6 +339,9 @@ void main(){
       dt=vec2(dot(du,dy),dot(dv,dy));
     }
   }
+  float det=ds.x*dt.y-ds.y*dt.x;
+  vec3 right=normalize((dx*dt.y-dy*ds.y)*sign(det)+vec3(1.e-16));
+  vec3 up=normalize((dy*ds.x-dx*dt.x)*sign(det)+vec3(1.e-16));
   vec2 deriv=max(fwidth(q),vec2(.00001));
   vec2 halfPanel=trim.xy*.5;
   vec2 seam=trim.xy*(.5-abs(st-.5));
@@ -526,12 +529,17 @@ void main(){
     ${hardFinish}
   }else if(m==LAMP_ID){
     if(trim.y>.88&&(trim.x>.39||office>.5&&abs(trim.x-.264)<.003)&&abs(n.y)>.51){
-      if(office>.5){
+      // Only the underside of the 527 by 1125 mm north-wing pan.
+      // The seven crosswise luminaires in the service corridor share
+      // the diffuser, but parallax and dirt follow the rotated fixture.
+      bool northPan=northWing>.5&&n.y<-.5&&abs(trim.x-.527)<.0006&&abs(trim.y-1.125)<.0006;
+      if(office>.5||northPan){
         // A 528 mm diffuser is always one sheet, including the four
         // split fittings. Only its right tube is live in that case.
         bool single=trim.x<.39;
         vec2 uv=st;
         vec2 panOffset=(footprint-.5)*trim.xy;
+        if(northPan)panOffset=right.xz*panOffset.x+up.xz*panOffset.y;
         vec3 lamp=color;
         if(single){
           uv.x=.5*(uv.x+step(.01,emission));
@@ -541,8 +549,9 @@ void main(){
           lamp=texelFetch(tSources,ivec2(fixture,1),0).rgb;
           emission=4.3*2.*texelFetch(tSources,ivec2(fixture,0),0).w;
         }
-        vec2 face=(uv-.5)*vec2(.528,1.126);
-        vec2 edge=vec2(.264,.563)-abs(face);
+        vec2 size=northPan?trim.xy:vec2(.528,1.126);
+        vec2 face=(uv-.5)*size;
+        vec2 edge=.5*size-abs(face);
         float border=min(edge.x,edge.y);
         float pixel=dot(fwidth(footprint)*trim.xy,vec2(1.));
         float seat=smoothstep(.001,.009+.31*min(.022,pixel),border);
@@ -561,7 +570,8 @@ void main(){
         vec2 slopeUV=facets*mix(flank.y*vec2(-1.,1.),vec2(flank.x),side);
         // Let each of the four facets redirect the tube image, with
         // the unresolved cone averaging away over the pixel footprint.
-        float x=face.x-.014*V.x+.0107*slopeUV.x;
+        vec2 sight=northPan?vec2(dot(V,right),dot(V,up)):V.xz;
+        float x=face.x-.014*sight.x+.0107*slopeUV.x;
         float axis=(single?x:abs(x))-.118;
         float core=exp(-axis*axis*399.);
         float scatter=exp(-axis*axis*63.);
@@ -583,7 +593,7 @@ void main(){
         float age=hash(pan+sign(face)*2.11);
         float deposit=core*(1.-end)*(.26+.74*age);
         float dirt=(.218+.234*(1.-frame))*fleck+(.108+.188*(1.-frame)+.059*(1.-end))*pocket;
-        float soil=.068*wide-.83*dirt-.206*ridge+.053-.089*dot(slopeUV,V.xz);
+        float soil=.068*wide-.83*dirt-.206*ridge+.053-.089*dot(slopeUV,sight);
         vec3 paint=vec3(.977,1.,1.062)-vec3(.079,.134,.232)*(1.-end)-vec3(.294,.344,.396)*deposit;
         float mask=(.37+.63*end)*(.59+.41*frame);
         vec3 lens=paint*max(.22,1.+soil)*mask;
@@ -595,6 +605,7 @@ void main(){
           glow-=shoulder*shoulder/(.818+shoulder);
         }
         color=mix(vec3(.142,.126,.101),lens*(single?vec3(.64,.536,.393):color)*(.587+.212*core),seat);
+        if(northPan)slopeUV=right.xz*slopeUV.x+up.xz*slopeUV.y;
         slope+=(grain.rg-.5)*.041+.037*slopeUV;
         gloss=.274;rough=.533;
         emission=0.;
@@ -637,7 +648,8 @@ void main(){
       float gasket=1.-smoothstep(.023,.168,recess+.021*fogging);
       float haze=grime(V.xz*vec2(5.,10.)+V.y*4.1);
       vec3 sunward=roof&&p.y>14.?vec3(.328,1.,.374):vec3(${sunDir.map(v=>v.toFixed(4))});
-      if(!roof&&basin<.5)sunward=abs(n.x)>.9?vec3(1.,.473,-.281):vec3(-.21,.486,-1.);
+      if(northWing>.5)sunward=vec3(-.248,.344,-1.);
+      else if(!roof&&basin<.5)sunward=abs(n.x)>.9?vec3(1.,.473,-.281):vec3(-.21,.486,-1.);
       float sun=pow(sat(dot(-V,normalize(sunward))),11.)*step(.01,-dot(n,sunward));
       vec3 sky=mix(vec3(1.013,1.002,.945),vec3(.571,.752,1.04),up);
       float transmission=clamp(.829+.232*pane+.199*fogging-.562*gasket,.134,1.13);
@@ -677,15 +689,14 @@ void main(){
   if(printed){
     vec4 texel=textureGrad(tPrint,st,ds,dt);
     if(texel.a<(m==TRACE_ID?.028:.16))discard;
-    color*=pow(min(vec3(1.),texel.rgb/max(texel.a,.03)),vec3(2.2));
+    vec3 printInk=pow(min(vec3(1.),texel.rgb/max(texel.a,.03)),vec3(2.2));
+    color*=printInk;
+    if(m==LAMP_ID)glow*=printInk;
     if(m==TRACE_ID){opacity=.76*texel.a;gloss=rough>.82?0.:1.45;}
     else rough=.706;
   }
   // Rounded edge response from the real face dimensions. Only alter the
   // normal inside a narrow band, not the printed graphic's UV derivatives.
-  float det=ds.x*dt.y-ds.y*dt.x;
-  vec3 right=normalize((dx*dt.y-dy*ds.y)*sign(det)+vec3(1.e-16));
-  vec3 up=normalize((dy*ds.x-dx*dt.x)*sign(det)+vec3(1.e-16));
   if(trim.w>.0&&!printed&&abs(det)>1.e-13){
     vec2 bevel=1.-smoothstep(vec2(0.),max(vec2(trim.w),vec2(.000001)),seam);
     bevel*=sign(st-.5)*(.74-.2*rough);
@@ -895,7 +906,7 @@ export function finishesFor(zone:Zone,stock:Record<string,T.Texture>,map:T.Textu
     pixelAngle:value(new T.Vector2()),solar:value(0),sunStep:value(.025),returnBand:value(0),sunPV:value(new T.Matrix4()),courtPV:value(new T.Matrix4()),courtEdges:value(new T.Matrix4()),tGloss:value(stock.tNoise),tMirror:value(stock.tNoise),mirrorPV:value(new T.Matrix4()),realMirror:value(0),polish:value(0),apparent:value(1),basin:value(zone==='P−1'?1:zone==='00'?2:0),drain:value(0),
     tSite:value(stock.tNoise),site:value(new T.Vector4()),tFlow:value(stock.tNoise),tBanks:value(stock.tNoise),tLight:value(map),tPrint:value(prints),tSources:value(table),localFromWorld:value(new T.Matrix4()),
     cartZ:value(0),cameraFoot:value(new T.Vector4(0,0,0,0)),localEye:value(new T.Vector3()),branch:value(new Float32Array(10).fill(1)),copier:value(0),underwater:value(0),
-    slabRow:value(0),paperRoll:value(new T.Vector3(.53,zone==='L0'?.746:.664,.63)),incidentResponse:value(low?0:1),gate08:value(0),coast:value(+(zone==='00')),clay:value(0),failure:value(0),time:value(0),stain:value(0),office:value(zone==='L0'?1:0),backup:value(0),quality:value(low?0:1),
+    slabRow:value(0),paperRoll:value(new T.Vector3(.53,zone==='L0'?.746:.664,.63)),incidentResponse:value(low?0:1),gate08:value(0),coast:value(+(zone==='00')),clay:value(0),failure:value(0),time:value(0),stain:value(0),office:value(zone==='L0'?1:0),northWing:value(zone==='N+1'?1:0),backup:value(0),quality:value(low?0:1),
     ...shadowUniforms(),actor:value(new T.Vector3()),actorWeight:value(0),torchDir:value(new T.Vector3()),torch:value(0),
   }
   for(const [k,v] of Object.entries(stock))u[k]=value(v)

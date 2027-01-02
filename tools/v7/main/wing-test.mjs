@@ -536,13 +536,14 @@ try{
       }
       return {q,room:s.room,eye:s.y,ground:s.ground,pose:s.pose,tripod:s.optic,time:s.time,enter,ev:input.ev,
         programs:s.programs,calls:s.gpu.calls,triangles:s.gpu.triangles,lost:s.lost,
-        stats:s.stats.find(l=>l.id==='N+1'),input,delta}
+        culled:s.culled,stats:s.stats.find(l=>l.id==='N+1'),input,delta}
     },{q,windows:windows[id],cull:has('cull')})
     report.views[id]=audit
     assert.equal(audit.room,id==='returnF'?'F':id==='acrossF'?'back':'south',id)
     assert(audit.ground&&!audit.lost&&audit.stats&&audit.triangles>0&&audit.calls>0,id)
     if(current){
       assert.equal(audit.stats.checksum,stats.checksum)
+      if(id==='returnF')assert(audit.culled.includes('lift')&&audit.calls<74,'Remove the preloaded car behind F')
       const {header,jamb,paint,record,panel,slips}=audit.input.patch
       // An opaque plug in the middle of the jamb lost nearly all of
       // the light on the inner half of the F lintel before this repair.

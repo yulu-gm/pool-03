@@ -105,7 +105,7 @@ async function packing(){
    console.log(d.id,r.faces,'sheets',r.points,'samples',r.rows,'rows',corners,'verified vertices, error',maxError,subdivided,'splits',omitted,'buried')
    count++;total+=r.points;vertices+=corners
  }
- assert.equal(count,6)
+ assert.equal(count,7)
  console.log('PASS',total,'independent addresses and',vertices,'packed surface vertices')
 }
 
@@ -118,8 +118,15 @@ async function eye(){
   await page.goto(local('dist/POOL-03-V7.html')+'?qa'+(low?'&low':''))
   await page.waitForFunction(()=>window.poolQA)
   await page.evaluate(installMeter)
-  const list=['desk','east','tea','lamp501','wallJoint','guest501','tile03','sunlight','backC','service','doorF','claimBay','salt','moon']
-  for(const [floor,shots] of Object.entries(groups)){
+  const flights={
+    'L0':{
+      upperA:[-36.8,1.58,1.02,-34.65,1.79,2.06,0],
+      lowerC:[37.08,-10.07,3.69,36.58,-8.64,9.83,-11.65,{l0C:1,l0Key:1,l0Fuse:1,power:1,tape:1,record:1}],
+      crossingD:[37.38,3.73,-1.72,32.3,2.06,.73,2.15,{l0C:1,l0Key:1,l0Fuse:1,power:1,tape:1,record:1}]
+    }
+  }
+  const list=['upperA','lowerC','crossingD','desk','east','tea','lamp501','wallJoint','guest501','tile03','sunlight','backC','service','doorF','claimBay','salt','moon']
+  for(const [floor,shots] of [...Object.entries(groups),...Object.entries(flights)]){
     for(const [name,q] of Object.entries(shots)){
       if(!list.includes(name))continue
       const rows=await page.evaluate(async({floor,q})=>{

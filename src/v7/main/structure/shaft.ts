@@ -1,4 +1,7 @@
 import type { Kit } from '../../shared/kit'
+import {bendWear} from './stair-use'
+import {footLight} from './stair-light'
+import {inwardWall} from './stair-window'
 import {closure,luminaire} from './stair-finishes'
 import {bracket,serviceDrop,serviceRun} from './stair-services'
 import { ink, trim, sides, nickel, reveal } from './finish'
@@ -10,12 +13,38 @@ const base=trim('rubber',0x655f52)
 const tint:Record<string,number>={A:0xe1ffff,B:0xd3efed,C:0xffdeb6,D:0xd8ecff,E:0xf9e5c3,F:0xffe1b1}
 const clear=2.805
 
-// A vapour-tight fluorescent strip suspended from a sloping soffit or
-// landing slab. The mounting rods are independent of the optical surface.
-function strip(b:Kit,id:string,x:number,y:number,z:number,anchor:number,power=.52,angle=0){
-  const color=tint[id]
-  luminaire(b,x,y,z,color,anchor,angle)
-  b.light({x,y:y-.001,z,w:.174,d:1.121,color,power,circuit:9,id:'flight:'+id})
+// The first two fittings on the common apron have matching transfer
+// sources in L0. Keep both their flux and their open glass distribution.
+type Feed=[power:number,color?:number,side?:number,spread?:boolean]
+function strip(b:Kit,id:string,x:number,y:number,z:number,anchor:number,feed:Feed,angle=0){
+  const [power,shade,side=0,spread=false]=feed
+  const color=shade??tint[id]
+  const watt=side?power*2:power
+  luminaire(b,x,y,z,color,anchor,angle,Math.min(5.32,6.98*watt),side)
+  b.light({x:x+side*.04,y:y-.001,z,w:side?.087:.174,d:1.121,color,power,circuit:9,id:'flight:'+id,
+    distribution:spread?undefined:'prism'})
+}
+// Lamps are listed from the original threshold towards the destination.
+// A warm end-of-life tube and a cool replacement bracket a transfer.
+const feeds:Record<string,Feed[]>={
+  A:[[.343,0xfdf4d7,-1],[.074,0xb7cec6,1],[.181,0xf5eed2,-1],[.096,0xcfe2cf,1]],
+  B:[[.253,0xd6ece2,-1],[.053,0xfbdcaa,1],[.125,0xe1eff7,-1],[.344,0xd0e9db,0,true]],
+  D:[[.528,0xdaebea],[.103,0xf1e3c5,-1],[.318,0xd4e6ff,1]],
+}
+function feed(id:string,grade:number,bays:number,i:number,start:boolean):Feed{
+  if(grade){
+    if(id==='A')return [.482,0xd2ebe8]
+    if(id==='B')return [.558,0xe0faf6]
+    if(id==='F')return grade>0?[.343,0xffd99a,-1]:[.366,0xffdeb5,1]
+    if(id==='E')return [.469,0xffe5bc,0,true]
+  }
+  switch(id){
+    case 'A':return feeds.A[i+(start?0:2)]
+    case 'D':return feeds.D[i]
+    case 'B':return bays>1?feeds.B[i]:[.506,0xc1e5f2]
+    case 'E':return [.52,undefined,0,true]
+    default:return [.474]
+  }
 }
 
 // Keep the outer shell separate from the walkable deck. The cross wall
@@ -62,7 +91,7 @@ export function enclose(b:Kit,id:string,length:number,h:number,s:number,first:bo
       // The outgoing wall owns the entire inside corner. Trim the end
       // of the incoming return, preserving the visible line of the base.
       const width=span-(n===turn?.11:0)
-      if(width>.001)b.box(dx+width/2,(y+top+clear-.14)/2,n*(s+.055),width,clear+Math.abs(h)+.58,.11,h?{...wall,density:14}:wall)
+      if(width>.001)inwardWall(b,id,n,dx,dx+width,s,y-.36,top+clear+.22,h?{...wall,density:14}:wall)
       if(!h){
         const a=first&&s<1?.296:dx, end=length-(last&&s<1?.296:stop)
         if(end>a)b.box((a+end)/2,.077,n*(s-.006),end-a,.154,.012,base)
@@ -77,17 +106,20 @@ export function enclose(b:Kit,id:string,length:number,h:number,s:number,first:bo
     if(!h)serviceRun(b,id,length,bays,clear,s,first,last)
     for(let i=0;i<bays;i++){
       const k=(i+.5)/bays
-      strip(b,id,length*k,h*k+(h?2.55:2.638),0,h*k+clear+.09-.09/Math.cos(r),.52,r)
+      strip(b,id,length*k,h*k+(h?2.55:2.638),0,h*k+clear+.09-.09/Math.cos(r),feed(id,h,bays,i,first),r)
     }
   }
 }
-export function landingShell(b:Kit,id:string,s:number,turn:number){
+export function landingShell(b:Kit,id:string,s:number,turn:number,feed:boolean){
   b.box(s+.055,1.26,0,.11,3.415,2*s,wall)
   b.box(.055,1.26,-turn*(s+.055),2*s+.11,3.415,.11,wall)
   b.box(0,clear+.09,0,2*s,.18,2*s,soffit)
   b.box(s-.006,.077,0,.012,.154,2*s,base)
   b.box(-.006,.077,-turn*(s-.006),2*s-.012,.154,.012,base)
-  strip(b,id,0,2.632,0,clear,.28)
+  bendWear(b,id,s,turn)
+  const bend:Record<string,Feed>={A:[.169,0xe9e3c1,1],B:[.358,0xd7ebf4],D:[.28,undefined,0,true],
+    E:[.191,0xf8d4a7,1],F:feed?[.28,undefined,0,true]:[.123,0xffd495,1]}
+  strip(b,id,0,2.632,0,clear,bend[id])
 }
 
 // A purpose-built combined C/D shaft. The east return passes over the
@@ -106,10 +138,13 @@ export function shaft(b:Kit){
   const low=-11.908
   // Outer stair tower. At the bottom a full-height opening admits C
   // from the east garage door. The last landing floats over J's roof.
+  // Keep the same stepped perimeter. Carry the long walls continuously
+  // across the return, and put the lower joint inside the landing slab.
+  // A vertical joint at z=11.07 split both rail shadows in the close view.
   for(const x of [34.034,37.966]){
-    xWall(x,3.14,11.07,low,-.437)
-    xWall(x,3.252,11.07,-.437,2.931)
-    xWall(x,11.07,11.79,-9.09,2.931)
+    xWall(x,3.14,11.07,low,-9.09)
+    xWall(x,3.14,11.79,-9.09,-.437)
+    xWall(x,3.252,11.79,-.437,2.931)
   }
   zWall(11.846,33.978,38.022,-9.09,2.931)
   flat(34.09,37.91,11.07,11.79,-9.07)
@@ -129,7 +164,7 @@ export function shaft(b:Kit){
   // Shared landing and north tower above the training pool plate.
   flat(30.9,38.46,-2.76,3.14,-.413)
   flat(30.9,38.46,-2.76,3.14,7.196,true)
-  zWall(-2.816,30.9,38.572,-.437,7.23)
+  inwardWall(b,'D',-1,30.9,38.572,2.76,-.437,7.23,wall,true)
   xWall(38.516,-2.76,3.14,-.437,7.23)
   // The shaft mouth is 1.72 m wide. Close just the sides and lintel.
   zWall(3.196,30.9,34.09,-.437,7.23)
@@ -170,12 +205,13 @@ export function shaft(b:Kit){
 }
 
 export function cabinLights(b:Kit){
-  strip(b,'C',31.93,2.753,1.24,4.042,.62)
-  strip(b,'D',31.67,2.667,-1.91,7.122,.44)
-  strip(b,'D',37.602,5.197,-.447,7.122,.83)
-  strip(b,'C',34.95,2.562,4.55,2.783,.58)
-  strip(b,'C',36,.013,10.93,2.783,.83)
-  strip(b,'C',36,-3.179,4,-.392,.62)
-  strip(b,'C',36,-6.088,10.93,-3.1705,.83)
-  strip(b,'C',37.05,-9.093,1.95,-8.879,.54)
+  strip(b,'C',31.93,2.753,1.24,4.042,[.62,undefined,0,true])
+  strip(b,'D',31.67,2.667,-1.91,7.122,[.44,undefined,0,true])
+  strip(b,'D',37.602,5.197,-.447,7.122,[.179,0xd9ebe1,1])
+  strip(b,'C',34.95,2.562,4.55,2.783,[.536,0xffdea3])
+  strip(b,'C',36,.013,10.93,2.783,[.687,0xffe5ba])
+  strip(b,'C',36,-3.179,4,-.392,[.298,0xcadacf,1,true])
+  strip(b,'C',36,-6.088,10.93,-3.1705,[.674,0xffe3ac,0,true])
+  strip(b,'C',37.05,-9.093,1.95,-8.879,[.488,0xe4ecd6,0,true])
+  footLight(b)
 }

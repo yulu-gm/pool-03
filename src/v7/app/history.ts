@@ -116,7 +116,7 @@ export const ceilingFinish=/* glsl */`
     bool hall=office>.5&&abs(trim.x-26.4)<.04;
     if(hall)grid.x+=.5;
     vec2 cell=floor(grid),within=fract(grid)-.5;
-    if(office>.5&&n.y<-.5){
+    if((office>.5||northWing>.5)&&n.y<-.5){
       // Per-room tee grid, centred on the actual 24 by 48 inch stock.
       // Identify each cut by its room and grid address, never the pixel.
       // Use two pixel-centre interpolants for the room centre. Mixing
@@ -147,6 +147,15 @@ export const ceilingFinish=/* glsl */`
       if(hall)vent=vec2(mod(offset.x+3.3528,8.5344)-4.2672,offset.y+1.5242);
       if(abs(trim.x-15.)<.01)vent=offset-vec2(3.048,2.1334);
       if(origin.y< -4.)vent=vec2(5.);
+      if(northWing>.5){
+        // Supply grilles cut into the 24 by 48 grid in north/ceiling.ts.
+        // The back corridor uses wall returns, with no ceiling outlets.
+        if(trim.y>14.)vent=abs(offset)-stock.x*vec2(3.,4.5);
+        else if(trim.x>20.)vent=vec2(5.);
+        else if(trim.x>12.)vent=abs(offset)-stock.x*vec2(0.,2.5);
+        else if(trim.x>10.)vent=vec2(abs(offset.x),offset.y)-stock.x*vec2(3.,-2.5);
+        else vent=offset-sign(offset.x)*stock.x*vec2(3.,-.5);
+      }
       vec2 skirt=abs(vent)-.29;
       float trail=length(max(skirt,vec2(0.)));
       float stainArc=trail+.034*island.r+.077*wide+.056*pulp;

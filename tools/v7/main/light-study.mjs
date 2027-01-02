@@ -12,6 +12,9 @@ export const study={
 }
 export const principal=Object.values(study).flatMap(row=>row.split(' '))
 
+// Additional angles are deliberately kept out of the one-per-space set.
+export const highlights='desk return d3turn d3sun2 d3glass drained valve box17 reserveLight blockedPier nearPier exchange ward guest501 lamp501 railCourt placard wait00 water across'.split(' ')
+
 // Called in an offline QA page after installMeter, before the CCD pipeline.
 // Read a robust population in each of 12 x 9 patches. Both the photometric
 // range and the interplay of broad lights and shadows are useful to review.

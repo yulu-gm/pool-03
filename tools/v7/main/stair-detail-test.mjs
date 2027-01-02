@@ -57,11 +57,33 @@ function inspectStairs(data){
    if(lo<hi)return [lo,hi]
  }
  const rods=parts.filter(o=>o.p.kind==='cyl'&&Math.abs(o.size.x-.018)<.00001)
- const lights=data.lights.filter(l=>!l.transfer)
+ const lights=data.lights.filter(l=>!l.transfer&&l.id?.startsWith('flight:'))
+ const windows=data.lights.filter(l=>l.id?.startsWith('daylight:'))
+ const markers=data.lights.filter(l=>l.id?.startsWith('marker:'))
+ assert.deepEqual(markers.map(l=>l.id),['marker:C','marker:E'])
+ assert.equal(data.lights.length,lights.length+windows.length+markers.length+12)
+ assert.equal(windows.length,7)
+ assert.equal(windows.filter(l=>l.sun).length,6)
+ assert.equal(lights.filter(l=>Math.min(l.w,l.d)<.1).length,20)
  assert.equal(lights.length,39)
  assert.equal(rods.length,lights.length*2)
- for(const {x,y,z} of lights){
-   const stems=rods.filter(o=>Math.abs(o.box.min.y-y-.11)<.001&&Math.abs(Math.hypot(x-o.at.x,z-o.at.z)-.425)<.001)
+ for(const {x,y,z,w,d,power,color} of lights){
+   const centers=bounds.filter(o=>Math.abs(o.at.y-y-.0735)<.0001&&Math.abs(o.size.z-1.19)<.0001&&
+     Math.abs(o.size.x-.208)<.0001&&Math.hypot(o.at.x-x,o.at.z-z)<.045)
+   assert.equal(centers.length,1,'emitter without installed pan')
+   const c=centers[0].at
+   const narrow=Math.min(w,d)
+   const offset=narrow<.1?.04:0
+   assert.equal(narrow,offset?.087:.174)
+   assert(Math.abs(Math.hypot(c.x-x,c.z-z)-offset)<.0001,'tube off axis')
+   assert(Math.abs(w<d?c.z-z:c.x-x)<.0001)
+   const glass=parts.filter(o=>o.p.kind==='mesh'&&o.p.mat.mat==='lamp'&&
+     Math.abs(o.at.x-c.x)<.001&&Math.abs(o.at.z-c.z)<.001&&Math.abs(o.box.min.y-y-.001)<.0001)
+   assert.equal(glass.length,1,'missing tube lens')
+   assert.equal(glass[0].p.mat.color,color)
+   assert.equal(glass[0].p.mat.mark?.key,'stairs:lens:'+(offset?1:0),'print must stay on the luminous cover')
+   assert(Math.abs(glass[0].p.mat.emit-Math.min(5.32,6.98*(offset?2:1)*power))<1e-6)
+   const stems=rods.filter(o=>Math.abs(o.box.min.y-y-.11)<.001&&Math.abs(Math.hypot(c.x-o.at.x,c.z-o.at.z)-.425)<.001)
    assert.equal(stems.length,2,'missing pendant at '+[x,y,z])
    for(const o of stems){
      let stop=Infinity
@@ -72,6 +94,43 @@ function inspectStairs(data){
      assert(Math.abs(stop-o.box.max.y)<.0005,'pendant misses structure at '+o.at.toArray())
    }
  }
+ const panes=new Set(bounds.filter(o=>o.p.mat.mat==='glass'))
+ assert.equal(panes.size,37)
+ const directions=new Map()
+ for(const l of windows){
+   const [nx,ny,nz]=l.normal
+   assert.equal(ny,0)
+   assert.equal(l.circuit,8)
+   const sky=parts.filter(o=>o.p.mat.mat==='sky'&&o.p.mat.circuit===8&&
+     Math.abs((o.at.x-l.x)*nx+(o.at.z-l.z)*nz+.004)<.0001&&Math.abs(o.at.y-l.y)<l.d*.5&&
+     Math.hypot(o.at.x-l.x,o.at.z-l.z)<l.w*.5)
+   assert.equal(sky.length,l.id==='daylight:D'?(l.d<1?3:10):l.id==='daylight:B'?4:6)
+   for(const {p,size,at} of sky){
+     // No doubled glass across a post, missing glass at a transom or
+     // loose backplate out beyond the 15 mm space behind the wire.
+     const backing=at.clone().addScaledVector(new Vector3(nx,ny,nz),.019)
+     const pane=[...panes].find(o=>o.at.distanceTo(backing)<.0001)
+     assert(pane,'missing pane at '+at.toArray())
+     panes.delete(pane)
+     assert(Math.abs(pane.size.z-.008)<.0001)
+     assert(Math.abs(size.x-pane.size.x-.0016)<.0001&&Math.abs(size.y-pane.size.y-.0016)<.0001,'wire size mismatch')
+     const g=p.geometry,{uv}=g.attributes
+     const [u,v]=[p.mat.mark.w-1.2,p.mat.mark.h-1.2]
+     // Physical wire pitch from the printed UVs, for both high and low sashes.
+     for(let j=0;j<uv.count;j++)assert(uv.getX(j)>=0&&uv.getY(j)>=0&&uv.getX(j)<=1&&uv.getY(j)<=1)
+     assert(Math.abs(3*size.x/(u*Math.abs(uv.getX(1)-uv.getX(0)))-.0127)<1.e-6)
+     assert(Math.abs(3*size.y/(v*Math.abs(uv.getY(2)-uv.getY(0)))-.0127)<1.e-6)
+   }
+   if(l.sun){
+     const [sx,sy,sz]=l.sun
+     assert(sy>0&&sx*nx+sz*nz<0,'sun from inside '+l.id)
+     const wing=l.id==='daylight:D'?'north':'pool'
+     const v=new Vector3(sx,sy,sz)
+     if(directions.has(wing))assert(v.distanceTo(directions.get(wing))<1.e-6,'inconsistent sunlight in '+wing)
+     directions.set(wing,v)
+   }
+ }
+ assert.equal(panes.size,0,'unpaired glass')
  const bases=parts.filter(o=>o.p.geometry?.name==='stair-base')
  const posts=parts.filter(o=>o.p.geometry?.name==='stair-post')
  const pos=(p,i)=>new Vector3().fromBufferAttribute(p.geometry.attributes.position,i).applyMatrix4(p.original)
@@ -114,7 +173,7 @@ function inspectStairs(data){
  }
  const inserts=parts.filter(({p})=>p.mat.mark?.key.startsWith('flight:nose:'))
  assert.equal(inserts.length,190)
- return {lamps:lights.length,pendants:rods.length,feet:bases.length,welds:joints,stops,nosings:inserts.length}
+ return {lamps:lights.length,markers:markers.length,windows:windows.length,pendants:rods.length,feet:bases.length,welds:joints,stops,nosings:inserts.length}
 }
 output.structure=inspectStairs(stairs)
 console.log(output.structure)
@@ -167,6 +226,22 @@ const views={
  hotelF:['F',-8.51,7.73,9.22,1.58,-12.81,9.88,9.07],
  reverseF:['F',-12.26,8.85,8.86,1.58,-6.32,7.76,9.07],
 }
+// Cross-light through real exterior openings. Both frames land on
+// the same flight. The texture atlas and exposure mode are unchanged.
+Object.assign(views,{
+ litesA:['A',-79.8,0,1.02,1.58,-77.65,1.79,2.06],
+ spillA:['A',-75.7,0,1.65,1.58,-77.14,1.18,.34],
+ grazingB:['B',-64.00,0,-26.65,1.58,-65.45,1.62,-24.2],
+ railB:['B',-64.25,0,-23.01,1.58,-63.2,1.064,-21.04],
+ backlightB:['B',-64.33,0,-17.61,1.58,-64.22,1.32,-29.32],
+ sillD:['D',-8.05,1.24,-1.75,1.58,-7.091,4.39,-2.71],
+ wallD:['D',-20.82,4.3,1.19,1.58,-21.96,6.62,.02],
+ crossD:['D',-17.56,4.3,.68,1.58,-20.99,5.73,1.85],
+ jambF:['F',-5.49,6.575,6.88,1.58,-4.4,8.38,7.19],
+ cornerLight:['C',-6.12,-10.98,6.09,1.58,-5.17,-8.92,6.723],
+ catchE:['E',-47.39,1.99,17.02,1.58,-49.43,4.72,16.836,{paper:0}],
+ ventF:['F',-5.36,6.575,8.92,1.58,-5.28,8.04,5.01],
+})
 const cameras={}
 for(const tag of 'ABCDEF'){
  const link=links[tag]
@@ -288,6 +363,12 @@ async function traverse({apiFlags,journeys,cameras}){
 // Meter fixed regions directly on the camera input before tape or clay.
 // The paired small windows on each diffuser straddle the gap between tubes.
 const fields={
+ spillA:{sun:[679,237,743,290],cold:[301,309,328,342],mullion:[824,238,845,273]},
+ stackB:{sun:[220,590,246,635],cold:[123,540,149,582]},
+ returnD:{sun:[563,337,590,356],cold:[466,332,506,355]},
+ bottomC:{step:[429,603,607,656],beam:[517,733,677,755]},
+ catchE:{light:[548,414,610,447],leaf:[369,409,391,458]},
+ ventF:{pane:[1037,289,1087,396],wall:[465,263,499,347]},
  lampA:{tube:[571,432,575,436],gap:[574,442,578,446],rim:[406,478,417,484]},
  roofC:{tube:[659,209,665,215],gap:[650,232,656,238],rim:[341,100,351,106]},
  archiveB:{return:[407,155,493,183],sign:[530,155,678,182]},
@@ -328,8 +409,13 @@ try{
      const a=poolQA
      await a.place(floor,q.slice(0,6),q[7],5,q[1]-q[6])
      await a.wait()
+     let clay
+     if(patches){
+       a.draw('clay')
+       clay=inspectLight(patches)
+     }
      const s=a.draw('clean')
-     return {calls:s.gpu.calls,tris:s.gpu.triangles,pass:s.passCount,room:s.room,pose:s.pose,tag:s.tag,ev:inspectLight(patches)}
+     return {clay,calls:s.gpu.calls,tris:s.gpu.triangles,pass:s.passCount,room:s.room,pose:s.pose,tag:s.tag,ev:inspectLight(patches)}
    },{floor,q,patches:fields[name]})
    output.shots[name]={name,floor,q,...s}
    console.log(name,s.room,s.calls,s.tris,s.ev.peak)
@@ -337,6 +423,15 @@ try{
    const {peak,dark,hot,patch}=s.ev
    assert(!hot&&peak>.015&&dark<.12,name+' sensor peak '+peak+' dark fraction '+dark)
    if(!historical){
+     // A real opening must light the wall before tone mapping. Check both
+     // the finished surface and the neutral material at the same camera.
+     if(s.clay)for(const p of [patch,s.clay.patch]){
+       if(p.sun)assert(p.sun.mean>p.cold.mean*(name==='returnD'?1.23:2.02),name+' missing transmitted light')
+       if(p.mullion)assert(p.sun.mean>1.5*p.mullion.mean,'A frame lost its shadow')
+       if(p.step)assert(Math.min(p.step.mean,p.beam.mean)>.005,'C footlight lost the bottom treads')
+       if(p.light)assert(p.light.mean>p.leaf.mean*5,'E interlock lamp')
+       if(p.pane)assert(p.pane.mean>p.wall.mean*4,'F return blocked')
+     }
      if(patch.tube)assert(patch.tube.mean>patch.gap.mean*1.5&&patch.gap.mean>patch.rim.mean*2,name+' diffuser lost contrast')
      if(patch.shade)assert(patch.pool.mean>patch.shade.mean*3,name+' landing light lost')
      if(patch.return)assert(patch.return.mean>.007,name+' dark portal reveal')

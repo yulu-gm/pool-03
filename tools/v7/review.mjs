@@ -1,6 +1,6 @@
 import {launch,local,errors} from './browser.mjs'
 import {installMeter} from './main/linear.mjs'
-import {principal,inspectSceneLighting} from './main/light-study.mjs'
+import {principal,highlights,inspectSceneLighting} from './main/light-study.mjs'
 import {reel,prepareTake} from './reel.mjs'
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
@@ -12,11 +12,11 @@ const hash=data=>createHash('sha256').update(data).digest('hex')
 const file=args.find(x=>x.startsWith('--target='))?.slice(9)||(args.includes('--main-only')?'dist/main/POOL-03-V7.html':'dist/POOL-03-V7.html')
 const sha256=()=>hash(readFileSync(file))
 const modes=args.includes('--one')?['clean']:['clean','dv','clay']
-const light=args.includes('--light-study')
+const book=args.includes('--photometry'),light=book||args.includes('--light-study')
 const extended=light||args.includes('--album')
 const list=reel(extended)
 const selected=args.filter(n=>!n.startsWith('--'))
-if(light&&!selected.length)selected.push(...principal)
+if(light&&!selected.length)selected.push(...principal,...(book?highlights:[]))
 const tasks=list.filter(({name,floor})=>!selected.length||selected.includes(name)||selected.includes(floor))
 for(const n of selected)if(!tasks.some(t=>t.name===n||t.floor===n))throw Error('Unknown shot '+n)
 mkdirSync(dir,{recursive:true})

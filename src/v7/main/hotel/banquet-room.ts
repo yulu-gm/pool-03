@@ -111,18 +111,19 @@ const opal=(()=>{
   g.computeVertexNormals()
   return g
 })()
-function pendant(b:Kit,x:number,z:number,stem:number,power:number){
+function pendant(b:Kit,x:number,z:number,stem:number,power:number,prismatic=false){
   const y=3.70-stem
+  const tint=power>.55?0xffedcb:0xffd19d
   b.cyl(x,3.679,z,.118,.042,bronze,20)
   b.cyl(x,3.656,z,.085,.029,gold,18)
   b.cyl(x,3.695-stem*.5,z,.015,stem,bronze,11)
   b.cyl(x,y+.011,z,.117,.079,bronze,18)
-  b.mesh(opal,x,y,z,{mat:'lamp',color:0xffe0b1,emit:1.6*power+.37,shadow:false,density:0})
+  b.mesh(opal,x,y,z,{mat:'lamp',color:tint,emit:2.71*power,shadow:false,density:0})
   b.cyl(x,y-.095,z,.235,.026,bronze,31)
   ring(b,[x,y-.111,z],.228,.0044,gold,up,25)
   b.cyl(x,y-.214,z,.04,.015,bronze,14)
   b.ball(x,y-.225,z,.019,gold,10)
-  b.light({x,y:y-.177,z,w:.418,d:.418,color:0xffe4bb,power})
+  b.light({x,y:y-.177,z,w:.418,d:.418,color:tint,power,distribution:prismatic?'prism':undefined})
 }
 const selvedge=graphic('H:runner',63,296,(g,w,h)=>{
   for(const x of [3,9,14,w-4,w-10,w-15])line(g,x%2?'#c68f5567':'#351b175a',1.9,x,0,x,h)
@@ -153,15 +154,18 @@ export function banquetRoom(b:Kit){
     const x=s>0?9.35:-9.3
     b.group(x,0,.025,-s*pi/2,k=>panelling(k,12.212))
     b.group(6.77*s,0,-6.15,0,k=>panelling(k,4.947))
-    for(const v of [-3.8,.44,4.38])sconce(b,x,1.824,v,-s*pi/2,v===4.38?.551:.83)
+    for(const [z,power] of [[-3.8,.862],[.44,.655],[4.38,.413]])sconce(b,x,1.824,z,-s*pi/2,power)
     b.group(5.694*s,2.38,-6.15,0,speaker)
-    for(const z of [-2.12,2.588])pendant(b,s*4.8,z,.605,z<0?.76:.62)
-    pendant(b,s*1.868,-4.58,.518,.581)
+    // Narrow beams above the covers and broader opal pendants above
+    // the rostrum. The central bowl is running on the night circuit.
+    pendant(b,s*4.8,-2.12,.605,s<0 ? .762 : .298,true)
+    pendant(b,s*4.8,2.588,.605,s<0 ? .249 : .611,true)
+    pendant(b,s*1.868,-4.58,.518,.465)
     for(const z of [-1.61,2.139])vent(b,s*7.963,z)
     b.box(0,3.609,s*3.298,18.608,.187,.272,brocade)
     b.box(0,3.658,s*3.298,18.606,.095,.35,dark)
     b.box(0,3.511,s*3.298,18.589,.021,.284,darkOak)
   }
-  pendant(b,0,.622,.412,.455)
+  pendant(b,0,.622,.412,.071)
   doorway(b)
 }

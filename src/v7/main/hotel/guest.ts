@@ -134,8 +134,9 @@ export function guest(b:Kit){
   carpet(b)
   cart(b,-6.47,2.78,.04,true)
   b.group(-6.47,0,2.78,.04,handTowel)
-  for(const [x,z,p]of [[-6.45,.79,.38],[-1.56,.79,.27],[3.26,.79,.54],[7.61,.79,.29],[0,-5.747,.44],[5.628,-7.211,.18]]){
-    pendant(b,x,z,3.7,.52,p)
+  for(const [x,z,p]of [[-6.45,.79,.38],[-1.56,.79,.091],[3.26,.79,.407],[7.61,.79,.129],[0,-5.747,.299],[5.628,-7.211,.067]]){
+    if(x < -6)pendant(b,x,z,3.7,.52,p)
+    else pendant(b,x,z,3.7,.52,p,p>.20?0xfff1d4:0xffdec5,true)
   }
   // The raised strip beside the entrance leads back into the corridor.
   b.group(0,0,-8.927,0,k=>{
