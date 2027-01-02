@@ -305,7 +305,7 @@ export const createStory:CreateStory = options=>{
   }
   function note(){
     if(f.stage==='caught')return 'E  重试东廊追逐'
-    if(inGhost()&&flags.night)return '蓝门通商场地下。推杆门回布草间。'
+    if(inGhost()&&flags.night)return flags.l0Posted?'推杆门回布草间。':flags.l0Hatch?'穿过打开的背门。':'蓝门通商场地下。推杆门回布草间。'
     if(f.stage==='blackout')return ''
     if(f.stage==='window')return '沿第五格的水印穿过北墙，或继续调查。'
     const w=rooms.wet

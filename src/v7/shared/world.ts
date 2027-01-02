@@ -48,7 +48,7 @@ export function allowed(tag:string,f:Flags,from:string){
     case 'ghostcloth':return from==='ghost'
     case 'copywet':return !!f.copy
     case 'welllane':return !!f.drain
-    case 'dispatch':return from==='ghost'&&!!f.night
+    case 'dispatch':return from==='ghost'&&!!f.night&&!!f.l0Hatch&&!f.l0Posted
     case 'redial':return from==='phone'&&!!f.night&&!!f.call&&!f.power
     case 'waterdoor':return from==='abyss'&&!!f.power&&!!f.drain
     default:return ['A','B','F'].includes(tag)
@@ -63,5 +63,5 @@ export const arrivals: Record<Rift,{floor:Floor;feet:XYZ;yaw:number}> = {
 export function crossRift(key:Rift,room:string,flags:Flags){
   if(!allowed(key,flags,room))return null
   const {floor,feet:[x,y,z],yaw}=arrivals[key]
-  return {floor,room:anomalies[key].to,pose:frame(floor).pose({x,y,z,yaw,pitch:0}),cut:true}
+  return {floor,room:anomalies[key].to,pose:frame(floor).pose({x,y,z,yaw,pitch:0}),cut:key!=='dispatch'}
 }

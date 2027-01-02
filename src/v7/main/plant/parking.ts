@@ -1,8 +1,8 @@
 import type { Kit } from '../../shared/kit'
 import { graphic, fill, type, line, stain } from '../../../print'
 import { api as a, side, pi, small, paint, round, up, out, along, turned, screw, label } from '../craft/shop'
-import { charcoal, chalk, taxi, zinc, hazard, plate, bulkhead, strip, stencilled, stainAt, seep, slabDrain, dot } from './fixtures'
-import {wetSystem,reserveRun,parkingLightFeed,rampLightFeed,rampDuct,rampBays,entryLamp,endLamp} from './overhead'
+import { charcoal, chalk, taxi, zinc, hazard, plate, lamp, bulkhead, strip, stencilled, stainAt, seep, slabDrain, dot } from './fixtures'
+import {wetSystem,reserveRun,parkingLightFeed,grilleFeed,rampLightFeed,rampDuct,rampBays,entryLamp,endLamp} from './overhead'
 import {garageAir} from './systems'
 import {driveway,rule,dash,chock,cartTrace} from './pavement'
 import {post} from './guards'
@@ -181,6 +181,27 @@ function roller(b:Kit){
   }
 }
 
+// A hooded emergency strip covers the electrical sign on the blind
+// approach from C. Its two cantilevers bear on the back of the screen.
+function boardLight(b:Kit,x:number){
+  b.group(x,2.994,.35,pi/2,k=>{
+    const shell=round(a.sage,.002)
+    for(const s of side){
+      k.box(s*.386,0,.017,.118,.146,.034,shell)
+      k.box(s*.386,.018,.197,.041,.049,.326,shell)
+      screw(k,s*.386,-.048,.034,.008)
+      screw(k,s*.386,.057,.034,.008)
+      k.box(s*.596,-.035,.406,.024,.057,.092,shell)
+    }
+    k.box(0,.018,.412,1.216,.049,.104,shell)
+    k.box(0,-.023,.412,1.168,.033,.068,lamp(7,0xffc67c,2.39))
+    k.box(0,-.035,.458,1.216,.057,.012,shell)
+    k.box(0,-.032,.366,1.168,.051,.012,shell)
+    k.light({x:0,y:-.0405,z:.412,w:1.168,d:.068,color:0xffc67c,
+      power:.528,circuit:7,id:'board-opal'})
+  })
+}
+
 function notice(b:Kit){
   // This partition is deliberately offset from the pipe doorway. It blocks
   // the long C sightline but leaves both ends walkable as in the survey.
@@ -193,7 +214,8 @@ function notice(b:Kit){
     b.box(x+s*.013,.877,.35,.026,.081,6.6,a.rim)
     b.box(x+s*.022,2.264,.35,.044,.687,2.228,a.iron)
     b.print(x+s*.046,2.264,.35,2.193,.665,sign,s*pi/2)
-    bulkhead(b,x,2.788,.35,s*pi/2,.48)
+    if(s>0)boardLight(b,x)
+    else bulkhead(b,x,2.788,.35,-pi/2,.48)
     for(const z of [-2.794,3.496])b.box(x+s*.018,1.535,z,.039,3.07,.094,a.steel)
   }
   b.box(-2.41,.445,3.659,.297,.89,.017,postGuard)
@@ -242,16 +264,18 @@ export function carPark(b:Kit){
     rows.forEach((z,j)=>post(b,x,z,i,j))
     b.box(x,3.217,5.575,.463,.366,21.45,rib)
     const off=x+2.529
-    const lamps=[-2.954,5.85,10.568,14.596].filter(z=>i!==2||z!==10.568)
-    parkingLightFeed(b,off,lamps)
+    const lamps=[-2.954,[4.307,5.85,5.85,6.476][i],10.568,14.596].filter(z=>i!==2||z!==10.568)
+    parkingLightFeed(b,off,i===0?lamps.filter((_,j)=>j!==1):lamps)
     // Separate relamping dates by parking row. The rear row receives
     // spill from the loading door. Preserve a dark interval between C3
     // and the permanently lit return to the emergency breaker.
-    const light=[[.616,.382,.216,.687],[.172,1.019,.414,.167],[.401,.118,.721],[.934,.887,.191,.465]][i]
+    const light=[[.616,.544,.216,.687],[.172,.857,.414,.167],[.401,.18,.721],[.934,.825,.191,.465]][i]
     for(const [j,z] of lamps.entries()){
       const sideGlass=i<2?j===1:i===2?j===2:j<2
-      const color=i===2&&j===2?0xe3ebd4:i===0&&j===1?0xcbdad6:i%2?0xaddfea:0xffcb8f
-      strip(b,off,z,false,light[j],color,2.848,3.4,{diffuse:i===0||i===3||z<0,sideGlass})
+      const grille=i===0&&j===1,lamp=grille?-23.947:off
+      if(grille)grilleFeed(b,lamp,z)
+      const color=i===2&&j===2?0xe3ebd4:grille?0xc0dbe3:i%2?0xaddfea:0xffcb8f
+      strip(b,lamp,z,false,light[j],color,2.848,3.4,{diffuse:i===0||i===3||z<0||i===1&&j===1,sideGlass})
     }
   }
   // Expansion joints in the concrete have rubber inserts, separated from

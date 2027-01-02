@@ -95,6 +95,12 @@ export function port(b:Kit,x:number,z:number,s:number,flux=portFlux){
       for(const a of side)screw(k,t*.309,a*.056,.0858,.0088,cap)
     }
     for(let i=-4;i<=4;i++)k.box(i*.063,0,.111,.009,.15,.012,pin)
+    // Reversed drip edge. The lower return cuts off the upward view
+    // of the lamp but stays clear of the axis of the refractor.
+    const rim=round(iron,.002)
+    k.box(0,.078,.132,.592,.006,.051,rim,[.292,0,0])
+    k.box(0,.060,.155,.592,.022,.005,rim)
+    for(const end of side)k.box(.292*end,.051,.133,.008,.045,.039,rim)
   })
 }
 

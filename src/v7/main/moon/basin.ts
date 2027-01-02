@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {portGain,portTint} from './illumination'
+import {markers} from './markers'
+import {portGain,portTint,depression} from './illumination'
 import {stairRails} from './wading'
 import {strainers} from './strainer'
 import {channel,corner,depositsAt,porcelain,port} from './coping'
@@ -64,7 +65,7 @@ function apron(b:Kit){
       const flux=portGain(k===0)
       port(b,x,v,s,flux)
       b.light({x:x-s*.132,y:-.384,z:v,w:.552,d:.126,color:portTint,
-        power:flux,normal:[-s,-.591,0],distribution:'prism',circuit:9})
+        power:flux,normal:[-s,-depression,0],distribution:'prism',circuit:9})
     }
     for(const v of [-9.05,.433])channel(b,x+s*.693,v)
   }
@@ -76,10 +77,14 @@ function apron(b:Kit){
 function steps(b:Kit,x:number,z:number,direction:number,w:number,key:string){
   for(let i=0;i<4;i++){
     const y=-rise*(i+1),d=z+direction*(i+.5)*run
-    b.box(x,(y+bottom)/2,d,w,y-bottom-.0003,run,tread)
+    // Resolve each little side throw across the glazed tread. Only
+    // the first two steps need this tighter contact grid.
+    const wetFace=i<2?{...tread,contact:44}:tread
+    b.box(x,(y+bottom)/2,d,w,y-bottom-.0003,run,wetFace)
+    if(i<2)markers(b,x,y,z+direction*i*run,direction,w,i)
     b.walk(x,y,d,w,run,'moon:tread'+key+i)
-    b.box(x,y+.003,d+direction*.15,w,.005,.05,deep)
-    for(let j=0;j<3;j++)b.box(x,y+.002,d+direction*(.079-.027*j),w,.005,.007,porcelain)
+    b.box(x,y+.003,d+direction*.15,w,.005,.05,i<2?{...deep,contact:28}:deep)
+    for(let j=0;j<3;j++)b.box(x,y+.002,d+direction*(.079-.027*j),w,.005,.007,i<2?{...porcelain,contact:25}:porcelain)
     // The low riser backs are recessed by two treads. They prevent the
     // player clipping the side of a step but leave 0.221 m for the motor.
     if(i<2)b.block(x,(y+bottom)*.5-.141,d,w-.01,y-bottom-.283,run-.005,'moon:riser')

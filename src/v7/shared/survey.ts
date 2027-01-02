@@ -149,7 +149,15 @@ export function jointMatrix(j:Joint,k:number,m:T.Matrix4,level=0){
   }
   const p=new V(...j.origin),t=p.clone().applyQuaternion(q)
   if(j.carrier)p.y+=level*j.carrier.rise
-  return m.makeRotationFromQuaternion(q).setPosition(p.sub(t).addScaledVector(new V(...j.delta),k))
+  const offset=p.sub(t).addScaledVector(new V(...j.delta),k)
+  // A panic bar travels in the moving leaf's frame. Use the same
+  // hinge for the rendered hardware and the physical blocker.
+  if(j.carrier?.yaw&&level){
+    const hinge=rotation(level*j.carrier.yaw),origin=new V(...j.origin)
+    offset.sub(origin).applyQuaternion(hinge).add(origin)
+    q.premultiply(hinge)
+  }
+  return m.makeRotationFromQuaternion(q).setPosition(offset)
 }
 export function jointVisible(j:Joint,k:number){return !(j.hide&&k>=.5||j.show&&k<.5)}
 export function jointShape(b:MeasuredBlock,joints:Joint[],values:Record<string,number>):Block|undefined{
@@ -161,5 +169,5 @@ export function jointShape(b:MeasuredBlock,joints:Joint[],values:Record<string,n
   if(!k&&!level)return b
   const m=jointMatrix(j,k,new T.Matrix4(),level)
   const {x,y,z}=new V(b.x,b.y,b.z).applyMatrix4(m)
-  return {...b,x,y,z,yaw:b.yaw+(j.turn?.[1]??0)*k}
+  return {...b,x,y,z,yaw:b.yaw+(j.turn?.[1]??0)*k+(j.carrier?.yaw??0)*level}
 }

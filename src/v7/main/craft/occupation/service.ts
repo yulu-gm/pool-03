@@ -6,6 +6,7 @@ import { foldedEdge } from '../storage'
 import { wardrobeMotion } from '../wardrobe'
 import { stockForm, drape } from '../paper'
 import { glaze, rub, tape, touch } from './wear'
+import { dispatchCarrier } from '../records-night'
 import { boxFile } from './stationery'
 
 const torn=graphic('v7-old-staff-tag',127,46,(g,w,h)=>{
@@ -153,9 +154,9 @@ export function returns(b:Kit){
     k.box(.287,1.659,.344,.09,.019,.009,a.iron)
     k.print(1.523,.635,.339,.327,.094,rub[1],0,glaze)
   })
-  b.motion({key:'dispatch',show:true},k=>{
-    // Carry the kick plate, strike and its wear with the disappearing door.
-    k.group(6.73+5*1.444,0,-9.089,0,q=>{
+  // Fit all fasteners and scuff decals to the same local hinge as the leaf.
+  b.group(6.73+5*1.444,0,-9.089,0,k=>{
+    k.motion({key:'dispatch',show:true,...dispatchCarrier},q=>{
       q.box(0,.217,.003,1.105,.28,.006,paint('steel',0x7d7962,.49))
       for(const s of side){
         for(const x of [-.501,0,.501])screw(q,x,.217+.112*s,.006,.006,a.iron)

@@ -121,10 +121,23 @@ export function parkingLightFeed(b:Kit,x:number,sites:number[]){
     b.box(c,3.388,z,.077,.024,.024,iron)
     b.cyl(c,3.374,z,.019,.029,iron,7,out)
   }
-  for(const z of sites){
-    b.box(c,3.373,z,.133,.054,.137,iron)
-    b.box(c,3.342,z,.123,.009,.124,steel)
-  }
+  for(const z of sites)outlet(b,c,z)
+}
+
+function outlet(b:Kit,c:number,z:number){
+  b.box(c,3.373,z,.133,.054,.137,iron)
+  b.box(c,3.342,z,.123,.009,.124,steel)
+}
+
+// A short return above the fire main serves the grille lamp on the wall
+// side of the beam. Its cable comes through a sleeve in the west wall.
+export function grilleFeed(b:Kit,x:number,z:number){
+  const wall=-25.65,c=x-.579,mid=(wall+c-.0665)*.5
+  outlet(b,c,z)
+  b.cyl(mid,3.374,z,.014,c-.0665-wall,steel,7,along)
+  b.cyl(wall+.023,3.374,z,.024,.046,iron,9,along)
+  b.box(mid,3.388,z,.024,.024,.077,iron)
+  b.cyl(mid,3.374,z,.019,.029,iron,7,along)
 }
 
 export function rampLightFeed(b:Kit){

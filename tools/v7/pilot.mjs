@@ -2,6 +2,7 @@
 // visitor, only look and movement axes and physical controls can change pose.
 // A failed stage can be replayed from a diagnostic save with --from=stage.
 import {launch,local,errors} from './browser.mjs'
+import {installDispatchWalk} from './main/dispatch-walk.mjs'
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const plan=JSON.parse(readFileSync('src/v7/shared/plan.json','utf8'))
@@ -29,6 +30,7 @@ try{
     first.flags={l0Wait:+wait}
     await api.load(first)
   },variant==='wait')
+  await page.evaluate(installDispatchWalk)
   await page.evaluate(async({plan,variant})=>{
     const api=window.poolQA,{floors,links}=plan
     const pi=Math.PI,{atan2,hypot,sin,cos,min,max,abs}=Math
@@ -161,8 +163,7 @@ try{
         await run([13.98,1.2],[13.98,-4.91],[13.95,-7.955])
         verify(s.flags.night,'Could not reach the dispatch room')
         await use('夜班',41,[13.95,1.06,-9.03])
-        verify(s.floor==='M−1','Dispatch transport failed')
-        verify(s.room==='sorting'&&Math.abs(s.local.yaw)<.02&&s.local.z>9.6,'Arrival faces away from sorting desk')
+        await window.walkDispatch(tick,()=>s)
         await run([-8.15,8.72]);await use('西门',3,[-8.15,1.32,7.58])
         verify(s.floor==='M1','Fixture transport failed')
         await use('来电',3,[-35.45,1.41,-5]);await use('回拨',3,[-35.45,1.41,-5])

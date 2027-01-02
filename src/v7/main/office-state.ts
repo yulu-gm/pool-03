@@ -4,7 +4,7 @@ export function officeMotion(m:Flags,f:StoryFrame|undefined,s:Flags,dt=0,snap=fa
   m.deskBell=Math.max(0,Math.min(1,((f?.deskBell??0)-1.49)/.103))
   m.C=f?.c??+(!!s.l0C);m.D=f?.d??+(!!s.power);m.E=f?.e??+(!!s.paper)
   m.ghosthall=f?.gap??+(s.shadow===1);m.ghostcloth=f?.escape??0
-  m.copywet=f?.archive??+(!!s.copy);m.dispatch=+(!!s.night)
+  m.copywet=f?.archive??+(!!s.copy);m.dispatch=+(!!s.night&&!s.l0Posted)
   m.redShift=+(!!f&&f.changed>.4)
   // Papers and cords disappear during the blink. The wet footprints
   // are the persistent clue that leads from the relight to the opening.
@@ -21,7 +21,7 @@ export function officeMotion(m:Flags,f:StoryFrame|undefined,s:Flags,dt=0,snap=fa
   // rods. Below .5 both are absent, .5 is the released crash rail.
   const press=f?.action==='dispatch'&&s.night?Math.max(0,Math.min(1,(f.progress-.086)/.795)):0
   travel('dispatchSpring',press*press*(3-2*press),.173)
-  m.dispatchPull=s.night?.5+.5*m.dispatchSpring:0
+  m.dispatchPull=m.dispatch?.5+.5*m.dispatchSpring:0
   const effort=f?.action==='fuse'?Math.max(0,(f.progress-.1)/.9):0
   travel('fuseHandle',m.fuse||.48*effort*effort*(3-2*effort),.174)
   travel('fuseCover',m.fuse,.306)

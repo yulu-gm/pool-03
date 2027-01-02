@@ -69,7 +69,7 @@ export function station(p:Visitor, f:StoryFrame, input:StoryInput, nav:Navigatio
   if(!flags.copy&&(p.x> -18.9?aimed('copySwitch'):aimed('wetSwitch')))
     return {id:'cabinet',text:press('切断复印间照明'),duration:.72} as const
   if(flags.night&&p.x>5.7&&p.z< -3.6){
-    if(aimed('dispatch'))return {id:'dispatch',text:press('推开夜班背门'),duration:.58} as const
+    if(!flags.l0Posted&&!flags.l0Hatch&&aimed('dispatch'))return {id:'dispatch',text:press('推开夜班背门'),duration:.58} as const
     if(aimed('escape'))return {id:'escape',text:'E  压下推杆，回布草间',duration:0} as const
   }
   if(!flags.power&&(aimed('east')||aimed('shutter')))return idle('D 梯上行卷闸断电 · B1 录像回路')

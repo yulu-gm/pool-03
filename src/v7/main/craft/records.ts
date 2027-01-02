@@ -57,7 +57,7 @@ export function ghost(b:Kit){
     const x=6.73+1.444*i
     if(i===5){
       b.motion({key:'dispatch',hide:true},k=>transferBay(k,x,i))
-      b.motion({key:'dispatch',show:true},k=>nightDoor(k,x))
+      nightDoor(b,x)
       crashRail(b,x)
     }else transferBay(b,x,i)
   }

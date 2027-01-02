@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {hatch,landing,offset,office} from '../shared/dispatch'
 import {preparePrograms} from './programs'
 import type {Layer} from './layer'
 import type {Game} from './game'
@@ -406,10 +407,18 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
       await starting
     }
   }
+  const farEye=new T.PerspectiveCamera()
+  const mouth=new T.Box3(new T.Vector3(...office.world(hatch.x-hatch.half,0,hatch.z-.06)),
+    new T.Vector3(...office.world(hatch.x+hatch.half,hatch.head,hatch.z+.06)))
+  let crossings=0,dispatchView=false
   function render(g:Game,dt:number,fixed=false,holdMeter=false){
     if(!loaded||renderer.getContext().isContextLost())return
     const f=g.event,actor=f?.porter
     renderer.info.reset()
+    if(crossings!==g.crossings){
+      crossings=g.crossings
+      camera.translate(...offset)
+    }
     g.body.orient(cam,g.clock,fixed)
     cam.getWorldDirection(worldDir)
     const natural=g.floor==='B−2'&&!g.flags.power?1.065:g.floor==='00'?1.07:g.floor==='P−1'?(g.body.under?.86-.41*T.MathUtils.smoothstep(-g.local.y,4.5,23):.965):1
@@ -422,6 +431,8 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
     sun.reset()
     preloaded.clear()
     mainFrustum.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+    const peer=g.floor==='L0'?g.areas.active.get('M−1'):undefined
+    dispatchView=!!peer&&g.room==='ghost'&&g.motion.dispatchSwing>0&&mainFrustum.intersectsBox(mouth)
     const origin=g.areas.active.get(g.floor)
     if(origin)origin.u.localEye.value.set(...origin.f.local(cam.position.x,cam.position.y,cam.position.z))
     clipLimit(cam,mainLimit)
@@ -435,7 +446,7 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
     for(const [id,l] of g.areas.active){
       l.u.nearCentre.value.w=0
       if(l.suns.length){l.u.solar.value=2;l.u.tBanks.value=stock.tNoise}
-      l.root.visible=!cull||fromFloor(g,mainFrustum,id,current,mainLimit)
+      l.root.visible=l!==peer&&(!cull||fromFloor(g,mainFrustum,id,current,mainLimit))
       if(!l.root.visible){preloaded.add(l);continue}
       const {u}=l,local=l.f
       u.realMirror.value=0;u.apparent.value=1;u.drain.value=g.motion.drain??0
@@ -446,7 +457,10 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
       br.set(l.state.circuits)
       if(id==='P−1')u.gate08.value=g.motion.waterdoor??0
       if(id==='B−2'){br[0]=power;br[7]=1-.74*power}
-      if(id==='L0')u.actorWeight.value=0
+      if(id==='L0'){
+        u.actorWeight.value=0
+        u.seamClosed.value=+(g.motion.ghosthall<.5)
+      }
       if(id==='L0'&&f){
         for(let i=0;i<6;i++)br[i+1]=(f.power?1:.112)*f.lamps[i]
         u.failure.value=+(f.stage!=='quiet'&&f.stage!=='escaped')
@@ -485,7 +499,30 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
       visible(l,cam,cull,false,!!tread||id===g.floor&&!g.tag,windows,undefined,id==='flights'?flight:undefined,hidden)
     }
     renderer.setRenderTarget(camera.base)
-    renderer.render(g.scene,cam)
+    if(dispatchView&&origin&&peer){
+      // The second draw shares the original depth and HDR attachments.
+      // Translate the eye only. Geometry, physics and acoustic sources
+      // stay in the partner's own frame. Never invoke remote interactions.
+      const u=peer.u
+      farEye.copy(cam,false)
+      farEye.position.set(cam.position.x+offset[0],cam.position.y+offset[1],cam.position.z+offset[2])
+      farEye.updateMatrixWorld(true)
+      u.localEye.value.set(...peer.f.local(farEye.position.x,farEye.position.y,farEye.position.z))
+      u.time.value=g.clock;u.clay.value=+(mode==='clay');u.torch.value=torchLevel
+      u.torchDir.value.copy(worldDir).transformDirection(u.localFromWorld.value)
+      u.branch.value.set(peer.state.circuits)
+      visible(peer,farEye,cull,false,true)
+      origin.u.portal.value.set(hatch.x,hatch.z,hatch.head,-hatch.half)
+      u.portal.value.set(landing.x,landing.z,hatch.head,hatch.half)
+      try{
+        renderer.render(g.scene,cam)
+        renderer.autoClear=false;peer.root.visible=true
+        renderer.render(peer.root,farEye)
+      }finally{
+        renderer.autoClear=true;peer.root.visible=false
+        u.portal.value.w=origin.u.portal.value.w=0
+      }
+    }else renderer.render(g.scene,cam)
     const hasWater=[...g.areas.active.values()].some(l=>l.root.visible&&l.mats[0]!==l.mats[2]&&
       (l.def.id!=='L0'||surface?.zone==='L0'&&!surface.mirror))
     const dest=contact.draw(cam,hasWater)
@@ -525,7 +562,7 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
     return {w:camera.base.width,h:camera.base.height,hdr:camera.hdr,samples:camera.base.samples,low,mode,torch,
       secondPlane,secondArea:secondPlane?secondary.scissorTest?secondary.scissor.z*secondary.scissor.w/(secondary.width*secondary.height):1:0,
       returnArea:lastPlane?target.scissorTest?target.scissor.z*target.scissor.w/(target.width*target.height):1:0,
-      localCast:walk?.stats(),porterCast:shadows?.stats(),reflections,lastPlane,passCount,seaPass:coast.pass,seaActive:coast.active,seaArea:coast.area,seaDraws:coast.draws,courtDraws:stone.draws,courtPass:stone.pass,sunFrames:sun.count,solar:sun.sign,cull,culled:[...preloaded].map(l=>l.def.id),gpu:{...renderer.info.render},buffers:{...renderer.info.memory},programs:renderer.info.programs?.length}
+      dispatchView,localCast:walk?.stats(),porterCast:shadows?.stats(),reflections,lastPlane,passCount,seaPass:coast.pass,seaActive:coast.active,seaArea:coast.area,seaDraws:coast.draws,courtDraws:stone.draws,courtPass:stone.pass,sunFrames:sun.count,solar:sun.sign,cull,culled:[...preloaded].map(l=>l.def.id),gpu:{...renderer.info.render},buffers:{...renderer.info.memory},programs:renderer.info.programs?.length}
   }
   return {camera,cam,render,set,init,upload,invalidate,restore,stats,
     polish:stone.set,coast:coast.set,

@@ -3,6 +3,7 @@ import {existsSync,mkdirSync,readFileSync,writeFileSync,statSync} from 'node:fs'
 import {atlasKey} from '../../tools/v7/ownership.mjs'
 import {modules} from '../../tools/v7/import.mjs'
 import {lightManifest,verifyLight} from '../../tools/v7/atlases.mjs'
+import {shutBuffer,joinSeam} from './partition.mjs'
 import {chartBuffer} from './input.mjs'
 import assert from 'node:assert/strict'
 
@@ -76,6 +77,12 @@ for(const name of targets.length?targets:names){
   }else{
     writeFileSync(base+'.dat',chartBuffer(s,atlas,m))
     execFileSync(exe,[base+'.dat',base+'.rgba',String(quality)],{stdio:'inherit'})
+    if(split){
+      writeFileSync(base+'.closed.dat',shutBuffer(s,atlas,m))
+      execFileSync(exe,[base+'.closed.dat',base+'.closed.rgba',String(quality)],{stdio:'inherit'})
+      const banks=base+'.rgba.circuit'
+      writeFileSync(banks,joinSeam(width,readFileSync(base+'.rgba'),readFileSync(base+'.closed.rgba'),readFileSync(banks)))
+    }
   }
   function encode(src,dest,width,height){
   const result=execFileSync(ff,['-loglevel','error','-f','rawvideo','-pixel_format','rgba','-video_size',width+'x'+height,'-i',src,'-pix_fmt','bgra','-c:v','libwebp','-lossless','1','-compression_level',draft?'1':'5','-quality','95','-frames:v','1','-f','webp','pipe:1'],{maxBuffer:5*width*height+8192})

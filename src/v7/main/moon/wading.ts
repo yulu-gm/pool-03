@@ -142,6 +142,11 @@ export function stairRails(b:Kit,x:number,z:number,s:number,span:number,full:boo
     elbow(b,u,z,s,B,r,k===1?pi/2-theta:-pi/2-theta,k===1?0:-pi/2)
     if(full){
       const radius=.112
+      // Swaged socket where the rolled elbow meets the first drawn
+      // length. Keep its raised lip on the bend side and end before
+      // the cope of the upright, 37 mm beyond the tangent.
+      turned(b,[u,tip,z+s*B[0]],[[.033,-.015],[.0358,-.013],[.0361,-.011],
+        [.0357,-.002],[.0352,.002],[.033,.0033]],bead,24,[s*pi/2,0,0])
       // Two stock lengths. A narrow ferrule masks their butt joint
       // between uprights, each length seeing its own local reflection.
       const splice=5.106,metal={...satin,axialStep:.354}

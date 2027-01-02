@@ -17,10 +17,17 @@ assert.deepEqual(links.J.path,[[-9.2,-11.65,12.2],[6.05,-11.65,12.2]])
 assert(!allowed('bayramp',{l0Fuse:1},'bay'))
 assert(!allowed('J',{},'phone')); assert(allowed('J',{power:1},'phone'))
 assert(allowed('J',{power:1},'ramp')); assert(!allowed('J',{power:1},'desk'))
-for(const [k,from,to,flags] of [['dispatch','ghost','sorting',{night:1}],['redial','phone','desk',{night:1,call:1}],['waterdoor','abyss','linen',{drain:1,power:1}]]){
+for(const flags of [{night:1},{l0Hatch:1},{night:1,l0Hatch:1,l0Posted:1}])assert(!crossRift('dispatch','ghost',flags))
+for(const [k,from,to,flags] of [['dispatch','ghost','sorting',{night:1,l0Hatch:1}],['redial','phone','desk',{night:1,call:1}],['waterdoor','abyss','linen',{drain:1,power:1}]]){
   assert(!crossRift(k,to,flags));assert(!crossRift(k,from,{}))
-  const result=crossRift(k,from,flags);assert.equal(result.room,to);assert(result.cut)
-  if(k==='dispatch')assert(Math.abs(frame(result.floor).pose(result.pose,true).yaw)<1e-5,'arrival should face the sorting desk')
+  const result=crossRift(k,from,flags);assert.equal(result.room,to);assert.equal(result.cut,k!=='dispatch')
+  if(k==='dispatch'){
+    // The reference point is not a forced camera pose. The input tests
+    // check actual yaw, pitch and stride on each side of the threshold.
+    assert.equal(result.floor,'M−1')
+    const p=frame(result.floor).pose(result.pose,true)
+    assert(Math.hypot(p.x+8.15,p.y,p.z-9.8)<1e-5)
+  }
 }
 assert(!crossRift('redial','phone',{call:1,night:1,power:1}))
 assert(!allowed('D',{l0Fuse:1},'gate'))

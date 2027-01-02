@@ -59,7 +59,7 @@ export type Motion = {
   key:string; pivot?:XYZ; move?:XYZ; turn?:XYZ; hide?:boolean; show?:boolean; clip?:number
   swingLight?:boolean // sample both end stops of a quarter-turn door
   reflectionOnly?:boolean // No collision or direct-view draw. 0 hides the reflection.
-  carrier?:{key:string;rise:number} // e.g. the moving cab underneath a telescoping door
+  carrier?:{key:string;rise:number;yaw?:number} // e.g. the moving cab underneath a telescoping door
 } // 0 = rest, 1 = move & turn fully, hidden/shown respectively
 export interface Kit {
   // Everything in floor-local metres. Dimensions are full spans. No implicit colliders.

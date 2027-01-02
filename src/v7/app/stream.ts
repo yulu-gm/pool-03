@@ -1,3 +1,4 @@
+import {nearby} from '../shared/dispatch'
 import {frame,links,type Floor,type Pose,type Link,type Zone,type Flags} from '../shared/world'
 import {Regions,type Instance} from '../shared/registry'
 const neighbours:Record<string,Zone[]>={
@@ -52,7 +53,7 @@ export function streaming<T extends Instance>(regions:Regions<T>,ids:Set<Zone>,p
     // landings are staged only when approached, with hysteresis on a U turn.
     // Preload only the visible floor, without claiming the partner's
     // vertical connection slot. A sprint covers 3.9 m in 750 ms.
-    const view=tag?undefined:throughJ(f,p,flags,peer?4.88:3.9)
+    const view=tag?undefined:f==='L0'&&nearby(p,flags)?'M−1':throughJ(f,p,flags,peer?4.88:3.9)
     const key=f+tag+(dest??'')+(view??'')
     if(key===last&&until>now)return
     const keep=new Set<Zone>(group(f))

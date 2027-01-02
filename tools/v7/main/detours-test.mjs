@@ -12,6 +12,7 @@ import {fileURLToPath} from 'node:url'
 import {launch,local,errors} from '../browser.mjs'
 import {sampleDepth} from './read-depth.mjs'
 import {installMeter} from './linear.mjs'
+import {installDispatchWalk} from './dispatch-walk.mjs'
 
 process.chdir(fileURLToPath(new URL('../../../',import.meta.url)))
 const args=process.argv.slice(2),has=s=>args.includes('--'+s)
@@ -34,7 +35,7 @@ const labels={
   west:'逃离后反向穿过茶水间，四处藏身读档',
   unpowered:'未送电跨 C、D 平台再退回',
   tv:'先查断电录像机，送电后放入转存带重播',
-  reroute:'已送电重走夜班背门，改由 J 返回',
+  reroute:'送电后首次走夜班背门，改由 J 返回',
   nested:'C、D 直接往返，迁移两个方向的旧记录',
   wetdoor:'供电后经水痕进入布草间，逆行 F 梯',
   E:'上端试门，抽纸带后双向过 E 梯',
@@ -101,6 +102,7 @@ try{
   await p.goto(local(file)+'?qa'+(low?'&low':''))
   await p.waitForFunction(()=>window.poolQA)
   await p.evaluate(installMeter)
+  await p.evaluate(installDispatchWalk)
   await p.evaluate(install,{plan,saves})
   for(const id of ids){
     const from=faults.length
@@ -211,7 +213,7 @@ function install({plan,saves}){
     const row={key,n:r.ticks,a,b,delta,legacy:migrate?v.pose:undefined,source:v.floor,resumed:s.pose}
     r.replays.push(row)
     if(delta>.015||a[0]!==b[0]||a[1]!==b[1])r.drift.push(row)
-    for(const k of ['power','paper','tape','drain','record','night','mirror','master','badge','l0C','l0Fuse','l0Key'])
+    for(const k of ['power','paper','tape','drain','record','night','l0Hatch','l0Posted','mirror','master','badge','l0C','l0Fuse','l0Key'])
       need(!!original.flags[k]===!!s.flags[k],'Lost '+k+' when loading '+key)
   }
   async function tick(n=1,input={},render=true){
@@ -289,6 +291,8 @@ function install({plan,saves}){
     await tick(n-1,{use:true})
     await tick(2)
   }
+  const toPanel=[[24.86,.35],[3,.35],[-1.12,.35],[-1.12,4.412],[-5.234,4.412],[-5.22,.431],[-12.921,.431],[-12.921,-6.031],[-10.326,-6.031],[-10.326,-9.735],[-7.9,-10.52]]
+  const tv=[[-7.9,-10.52],[-2.55,-10.85],[1,-10.85],[13.668,-10.85],[16.42,-9.22],[18.15,-9.22]]
   const routes={
     async fold(){
       await load('pool')
@@ -400,8 +404,9 @@ function install({plan,saves}){
       await play('seam');await run([13.98,-4.86]);await play('inner')
       need(s.flags.night);await run([13.95,-7.955])
       await look(13.95,1.06,-9.03);await tick(26,{use:true});await play('short');await tick(22,{use:true})
-      need(s.room==='ghost','held E triggered rift after load')
-      await use('夜班',41,[13.95,1.06,-9.03]);await play('sorting')
+      need(s.room==='ghost'&&!s.flags.l0Hatch&&s.motion.dispatchSwing===0,'held E opened the door after load')
+      await use('夜班',41,[13.95,1.06,-9.03]);await window.walkDispatch(tick,()=>s)
+      await play('sorting')
       await run([-8.15,8.72]);await use('西门',3,[-8.15,1.32,7.58])
       await use('来电',3,[-35.45,1.41,-5]);await play('heard');await tick(3);note('reload-test-signal')
       if(s.prompt.includes('来电'))await use('来电',3,[-35.45,1.41,-5])
@@ -467,8 +472,7 @@ function install({plan,saves}){
     },
     async tv(){
       await load('plant');await pass('C')
-      await run([24.86,.35],[3,.35],[-1.12,.35],[-1.12,4.412],[-5.234,4.412],[-5.22,.431],[-12.921,.431],[-12.921,-6.031],[-10.326,-6.031],[-10.326,-9.735],[-7.9,-10.52])
-      const tv=[[-7.9,-10.52],[-2.55,-10.85],[1,-10.85],[13.668,-10.85],[16.42,-9.22],[18.15,-9.22]]
+      await walk(toPanel)
       await walk(tv)
       await play('before');await look(18.15,1.05,-10.45);note('unpowered TV')
       await tick(100,{use:true});need(!s.flags.record&&!s.flags.power)
@@ -477,14 +481,28 @@ function install({plan,saves}){
       await tick(549);await use('重看',41,[18.15,1.05,-10.45]);need(s.flags.record&&s.flags.power)
     },
     async reroute(){
-      await load('return')
-      await run([-5.234,4.412],[-1.12,4.412],[-1.12,.35],[3,.35],[24.86,.35]);await pass('C',true)
+      // The main pilot has already used the one-way door by 'return'.
+      // Let the first opening lapse, survive the chase and restore power
+      // before hearing the footsteps again. Keep the original save intact.
+      await load('dispatch');await tick(482)
+      need(s.clip.stage==='chase'&&!s.flags.night&&!s.flags.l0Posted,'Missed window bypassed the chase')
+      await run([6.3,1.2],[9.4,2.1],[10.56,7.5],[10.56,10.8])
+      await use('送电',84,[11.6,1.34,9.43]);await tick(1,{bell:true})
+      await run([10.56,5.5],[9.2,1.7],[6.4,-.3],[4.22,-3.68],[-1.6,-9.1],[-6.2,-9.57],[-11.6,-8.7],[-12.3,-9.6])
+      await use('托盘',107,[-11.31,1.02,-9.60])
+      await run([-11.4,-8.7],[-6.2,-9.3],[-1.4,-9.1],[4.25,-3.68],[7,-.5],[7.2,.5],[29.5,1.2])
+      await use('钥匙',81,[30.71,.95,1.2]);await tick(65)
+      need(s.clip.stage==='escaped'&&s.motion.C===1)
+      await pass('C');await walk(toPanel);await use('录像回路',64,[-7.90,1.55,-11.67])
+      await walk(tv);await use('转存带',51,[18.15,1.05,-10.45])
+      await walk([...tv].reverse());await walk([...toPanel].reverse());await pass('C',true)
       await run([29.26,1.2],[5.42,1.2]);await use('脚步',3)
       need(s.clip.stage==='window');await play('power-window')
       await run([13.98,1.2],[13.98,-4.91],[13.95,-7.955])
       need(s.flags.night&&s.flags.power)
       note('post-power');check('post-power')
-      await play('dispatch');await use('夜班',41,[13.95,1.06,-9.03]);need(s.room==='sorting')
+      await play('dispatch');await use('夜班',41,[13.95,1.06,-9.03])
+      await window.walkDispatch(tick,()=>s);need(s.room==='sorting')
       await play('sorting');await run([-8.15,8.72]);await use('西门',3,[-8.15,1.32,7.58]);need(s.floor==='M1')
       await play('phone');await look(-35.45,1.41,-5)
       note('post-power-phone');check('phone');await tick(54,{use:true});await tick(3)

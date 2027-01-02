@@ -70,12 +70,23 @@ function saddle(k:Kit){
 
 // Both states occupy the old file bay. Use the door face as datum to keep
 // the separately attached kick plate and latch wear in register.
+export const dispatchCarrier={
+  pivot:[.584,0,.012] as [number,number,number],
+  carrier:{key:'dispatchSwing',rise:0,yaw:-pi/2}
+}
 export function nightDoor(b:Kit,x:number){
-  b.group(x,0,-9.089,0,k=>{
-    k.box(0,1.235,-.493,1.445,2.47,.861,lintel)
-    k.box(0,1.17,-.060,1.174,2.34,.006,gasket)
-    k.box(0,1.177,-.028,1.162,2.278,.056,round(leaf,.004))
-    k.block(0,1.18,-.060,1.33,2.36,.186,'dispatch-door')
+  b.group(x,0,-9.089,0,frame=>{
+   frame.motion({key:'dispatch',show:true},k=>{
+    // The inner jamb returns finish at the sorting room plane.
+    for(const s of side){
+      k.box(s*.652,1.175,-.295,.141,2.35,.464,lintel)
+      k.block(s*.652,1.175,-.264,.141,2.35,.534,'dispatch-jamb')
+      k.box(s*.579,1.151,-.299,.005,2.302,.458,iron)
+      k.box(s*.576,.078,-.297,.002,.156,.445,steel)
+    }
+    k.box(0,2.399,-.295,1.445,.142,.464,lintel)
+    k.box(0,2.321,-.295,1.166,.016,.464,iron)
+    saddle(k)
     for(const s of side){
       k.box(.627*s,1.163,-.027,.079,2.326,.071,lintel)
       k.box(.694*s,1.188,-.045,.052,2.376,.035,iron)
@@ -86,17 +97,24 @@ export function nightDoor(b:Kit,x:number){
     k.box(0,2.357,-.026,1.337,.062,.072,lintel)
     k.box(0,2.429,-.024,1.448,.081,.084,steel)
     k.box(0,2.392,.019,1.441,.005,.003,iron)
+    for(const y of [.231,1.123,2.056]){
+      k.box(.612,y,.01,.048,.114,.003,steel)
+      barrel(k,.584,y,.012,.114,.011)
+      for(const s of side)screw(k,.615,y+s*.037,.012,.0041,a.iron)
+    }
+   })
+   frame.motion({key:'dispatch',show:true,...dispatchCarrier},k=>{
+    k.box(0,1.17,-.060,1.174,2.34,.006,gasket)
+    k.box(0,1.177,-.028,1.162,2.278,.056,round(leaf,.004))
+    k.block(0,1.18,-.018,1.164,2.36,.102,'dispatch-door')
     k.print(0,1.774,.001,.56,.243,label('DISPATCH','M-1    SORTING','#c1b088','#203b3a'))
     // The only direct view of the room beyond is the narrow undercut.
     // Its source belongs to the same disappearing panel as the steelwork.
     k.box(0,.031,-.03,1.16,.014,.058,gasket)
     k.print(0,.031,-.00045,1.15,.013,transom,0,{mat:'paper',color:0xffcf89,emit:.342,circuit:7,density:0})
-    saddle(k)
     for(const y of [.231,1.123,2.056]){
       k.box(.56,y,.001,.042,.114,.002,steel)
-      k.box(.612,y,.01,.048,.114,.003,steel)
-      barrel(k,.584,y,.012,.114,.011)
-      for(const s of side)for(const x of [.555,.615])screw(k,x,y+s*.037,x>.59?.012:.002,.0041,a.iron)
+      for(const s of side)screw(k,.555,y+s*.037,.002,.0041,a.iron)
     }
     // Surface-mounted crash rail. The vertical rod follows the latch edge.
     k.box(0,1.042,.016,.916,.103,.032,iron)
@@ -117,6 +135,7 @@ export function nightDoor(b:Kit,x:number){
     k.rod(.431,2.281,.04,.261,2.297,.138,.011,steel,8)
     k.rod(.261,2.297,.138,.102,2.352,.024,.009,iron,8)
     k.box(.102,2.352,.018,.062,.029,.033,steel)
+   })
   })
 }
 
@@ -125,12 +144,12 @@ export function nightDoor(b:Kit,x:number){
 // actuator, at 1 the plunger and its worn finish sit 28 mm further in.
 export function crashRail(b:Kit,x:number){
   b.group(x,0,-9.089,0,k=>{
-    k.motion({key:'dispatchPull',move:[0,0,-.056],show:true},moving=>{
+    k.motion({key:'dispatchPull',move:[0,0,-.056],show:true,...dispatchCarrier},moving=>{
       moving.box(0,1.064,.101,.84,.069,.084,round(bronze,.008))
       moving.box(.013,1.096,.139,.768,.004,.004,small(a.nickel))
       moving.print(-.194,1.063,.144,.386,.063,touch,0,glaze)
     })
-    k.motion({key:'dispatchPull',move:[0,-.052,0],show:true},moving=>{
+    k.motion({key:'dispatchPull',move:[0,-.052,0],show:true,...dispatchCarrier},moving=>{
       moving.cyl(-.494,1.738,.034,.009,1.208,steel,8)
       moving.box(-.494,2.346,.034,.024,.039,.023,steel)
       moving.cyl(-.494,1.45,.034,.012,.053,iron,8)

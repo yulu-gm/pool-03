@@ -63,6 +63,12 @@ function take(name,l,x,z,power=true){
 const x=a.x+1.425*(c.x-a.x),z=a.z+1.425*(c.z-a.z)
 for(let i=-9;i<=9;i++)take('pier'+i,a,x-i*.103,z+i*.119)
 for(const on of [1,0])take(on?'line':'reserve',pipe,pipe.x+3.81,pipe.z,!!on)
+// Check the two displaced covers independently. Under reserve power
+// the caged lights stay on, but neither fluorescent image can survive.
+const west=light(-23.947,4.307),south=light(2.549,2.918)
+assert(west&&south&&paired.has(west)&&paired.has(south))
+for(const [name,l] of [['grille',west],['elbow',south]])
+  for(const suffix of ['','Off'])take(name+suffix,l,l.x+4.12,l.z,!suffix)
 // Matched incidence, source, distance, frame size and view. Check a
 // moist film from the south saddle against the dry half of the aisle.
 for(const side of [1,-1])for(const [i,distance] of [5.73,5.82,5.91,6.].entries())
@@ -95,7 +101,7 @@ try{
       return {room:state.room,local:state.local,u,v,plain,lit,added:lit.patch.mean-plain.patch.mean}
     },{id,q,mirror})
     result[name]=data
-    assert.equal(data.room,name.startsWith('pier')?'bay':'pipe')
+    assert.equal(data.room,/^(pier|grille)/.test(name)?'bay':'pipe')
     assert(!data.plain.hot&&!data.lit.hot)
     assert(Math.hypot(data.local.x-q[0],data.local.z-q[2])<.005,name+' obstructed')
     assert(Math.hypot(data.u-576,data.v-432)<1,name+' off axis')
@@ -106,8 +112,10 @@ try{
   // Matched linear patches around the actual luminaires, before CCD.
   const photos={}
   const regions={
-    pipe:{warm:[20,22,109,113],cold:[503,354,535,415],shaft:[660,207,690,292],wall:[52,329,187,398]},
-    bay:{cold:[115,342,174,396],warm:[537,431,616,463],shaft:[536,109,627,161],wall:[337,329,403,381]}
+    pipe:{warm:[20,22,109,113],cold:[503,354,535,415],shaft:[660,207,690,292],wall:[52,329,187,398],
+      lit:[461,396,492,434],opposite:[653,396,684,434],aisle:[483,518,666,536]},
+    bay:{cold:[115,342,174,396],warm:[537,431,616,463],shaft:[536,109,627,161],wall:[337,329,403,381],
+      lit:[762,377,799,407],opposite:[656,373,677,409],aisle:[557,491,790,509]}
   }
   for(const [room,patches] of Object.entries(regions)){
     const q=groups[id][room]
@@ -123,14 +131,43 @@ try{
     assert(warm.rgb[0]>warm.rgb[2]*1.45&&cold.rgb[2]>cold.rgb[0]*1.04,room+' lamp balance')
     assert(shaft.mean>.006&&wall.mean>.005,room+' missing diffuse return')
     console.log(room,'warm',warm.rgb,'cold',cold.rgb,'ceiling',shaft.mean,'wall',wall.mean)
+    // The vent and gallery reveal should read against a darker return.
+    // Compare the same materials upstream of the exposure meter.
+    const {lit,opposite,aisle}=photo.patch
+    console.log(room,'end wall',lit.mean,'return',opposite.mean,'aisle',aisle.mean)
+    assert(lit.mean>1.65*opposite.mean&&lit.mean>.4*aisle.mean,room+' lost the end wall')
     assert.equal(photo.hot,0)
   }
+  // Before reaching the breaker the sign is the only instruction at
+  // the C sight break. The reserve strip must light the actual letters.
+  const legend=await page.evaluate(async id=>{
+    const samples=[]
+    for(const power of [0,1]){
+      await poolQA.place(id,[1.152,1.58,.35,-2.24,2.16,.35],{power},5,1.58)
+      await poolQA.wait()
+      poolQA.draw('clean')
+      samples.push(inspectLight({ink:[515,358,736,407]}).patch.ink)
+    }
+    return samples
+  },id)
+  for(const ink of legend)assert(ink.q95>.025&&ink.q95>4*ink.mid&&ink.peak<.55,'Unreadable panel sign')
+  assert(legend[0].mean>1.6*legend[1].mean,'Missing reserve strip')
+  console.log('Sign on reserve and mains',legend.map(p=>p.mean))
   writeFileSync(dir+'/light.json',JSON.stringify(photos,null,2))
   assert.deepEqual(fails,[])
   if(low)assert(Object.values(result).every(v=>v.added===0))
   else{
     assert(result.line.added>.015)
     assert.equal(result.reserve.added,0,'Dead centre tubes must contribute no reflected light')
+    for(const name of ['grille','elbow']){
+      const on=result[name],off=result[name+'Off']
+      const gain=(sample,i)=>sample.lit.patch.rgb[i]-sample.plain.patch.rgb[i]
+      assert(on.added>.002&&gain(on,2)>1.25*gain(on,0),name+' missing cold reflection')
+      // floorSpec controls every footprint, including the amber reserve
+      // strip on the sign. Its red tail can reach the elbow sample.
+      assert.equal(gain(off,2),0,name+' blue reflection on reserve')
+      assert(off.added<.00005,name+' residual reflection on reserve')
+    }
     for(let i=0;i<4;i++){
       const film=result['wet'+i],dry=result['dry'+i]
       assert(film.added>.09&&dry.added>.002&&film.added>3*dry.added,'Missing damp/dry contrast '+i)

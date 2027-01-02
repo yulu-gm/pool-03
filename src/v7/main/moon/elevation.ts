@@ -2,7 +2,7 @@ import * as T from 'three'
 import {pendant} from './pendant'
 import {pendantFlux} from './illumination'
 import {moonRay,moonTint,moonIntensity} from './night'
-import {arcadeRadius as radius,arcadeDepth as gauge,seaward,sill,moonBasin} from './apertures'
+import {arcadeRadius as radius,arcadeDepth as gauge,arcadeSpring as spring,skyHaze,pierPitch,seaward,sill,moonBasin} from './apertures'
 import type { Kit } from '../../shared/kit'
 import { graphic } from '../../../print'
 import { pi, side, paint, rng } from '../craft/shop'
@@ -10,7 +10,7 @@ import { rail, bloom, limestone, black, pin, faience, wet, seam, white } from '.
 
 const crown=paint('stone',0xd0cfbf,.52)
 const pilaster=paint('tile',0xcdd4c7,.36)
-const spring=1.527,n=29
+const n=29
 
 // The pearl-grey cast stones are bedded on a single masonry opening. Each
 // soffit has its own tangent coordinates, so even the springings sample the
@@ -105,7 +105,7 @@ function wall(b:Kit,x:number,z:number,yaw:number,len:number,count:number){
       // turned down in the diffuse pass. For these five windows the same
       // radiance L enters the bake as 5.7*power*tint/(width*height).
       // The central opening includes the scattering halo of the disc.
-      const haze=[.065,.084,.103,.078,.059][i]
+      const haze=skyHaze[i]
       const tint=new T.Color(i===2?0xafcae6:0x91b3dc)
       const color=sky?tint.multiplyScalar(haze/(3.65*tint.g)).getHex():0x91b3dc
       b.light({x:centre.x,y:centre.y,z:centre.z,w,d,normal:inner.toArray(),...sky,
@@ -145,7 +145,7 @@ export function elevations(b:Kit){
   // Four original pairs of structural piers, 0.79 x 0.76 metres. Cross beams
   // carry the lid, and a band of salt staining identifies the prevailing wind.
   for(let i=0;i<4;i++){
-    const z=-4.2625+(i-1.5)*8.64*.59
+    const z=-4.2625+(i-1.5)*pierPitch
     b.box(7.2,3.461,z,16.346,.278,.526,limestone)
     if(i%2===0)pendant(b,13.108,z,pendantFlux[i/2])
     for(const s of side){

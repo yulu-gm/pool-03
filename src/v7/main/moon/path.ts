@@ -1,7 +1,7 @@
 import {Color} from 'three'
-import {pendantFlux,pendantTint,opalOutput,portFlux,centreTrim,portTint} from './illumination'
+import {pendantFlux,pendantTint,opalOutput,portFlux,centreTrim,portTint,depression} from './illumination'
 import {ray,moonTint,moonIntensity} from './night'
-import {moonBasin} from './apertures'
+import {moonBasin,seaward,sill,arcadeDepth,arcadeRadius,arcadeSpring,pierPitch,skyHaze} from './apertures'
 import {extinction00} from '../pools/data'
 
 // The drawn tube approaches one pixel at the far sill. A single
@@ -22,6 +22,7 @@ export const lunarCoverage=/* glsl */`
   }
 `
 
+const east=seaward[0]
 // The widest capture is 10x10 directions. A broader reflected cone
 // converges to the local irradiance times Fresnel; retaining the sharp
 // horizon of that capture would still strobe across a receding rail.
@@ -41,6 +42,62 @@ export const lunarHemisphere=/* glsl */`
     }
     vec3 hemi=sky00*(gloss00*band00);
     shine=mix(shine,hemi,smoothstep(.132,.56,spread00));
+    // The finite opening can be narrower than a reflection probe texel.
+    // Project the reflected direction from each part of the handrail
+    // through the service pier and both faces of the arch, in room
+    // coordinates. Do not add the same sky on top of the probe.
+    bool rail=m==STEEL_ID&&p.y>datum00-.019&&p.y<1.081&&
+       ((p.z> -13.265&&p.z< -11.26&&abs(abs(p.x-2.61)-.921)<.078)||
+        (p.z> -4.35&&p.z<4.732&&abs(abs(p.x-7.2)-1.33)<.078));
+    // Brushed steel sends most of the direct disc into the narrow
+    // specular lobe. A diffuse ceramic response on top of it flattens
+    // the whole tube to the same pale blue.
+    float wetEdge=smoothstep(datum00-.019,datum00+.016,p.y);
+    if(rail)light-=.774*wetEdge*min(light,silver00*sunBeam*activePower);
+    if(rail&&R.x>.14){
+      float a=.019+.782*rough*rough;
+      float water=1.-smoothstep(-a,a,R.y);
+      float base=mix(p.y,2.*datum00-p.y,water);
+      vec2 slope=vec2(R.z,mix(R.y,-R.y,water))/R.x;
+      float x=${east.x}-p.x;
+      vec2 at=vec2(p.z- (${east.z}),base)+x*slope;
+      float pitch=${east.span/east.count};
+      float bay=clamp(floor(at.x/pitch+.5),-2.,2.);
+      at.x-=pitch*bay;
+      vec2 reach=.5*${arcadeDepth}*abs(slope);
+      float rim=min(${arcadeRadius}-length(vec2(abs(at.x)+reach.x,max(.0,at.y+reach.y-${arcadeSpring}))),
+                    at.y-reach.y-${sill});
+      float angle=a+.05*water;
+      float blur=max(.081,x/R.x*angle);
+      float arc=smoothstep(-blur,blur,rim);
+      // The closer row of square piers is offset from the arches.
+      // Filter their projected width instead of toggling a narrow stripe.
+      float pier=p.z- (${east.z})+(14.23-p.x)*slope.x;
+      float post=pier-clamp(floor(pier/${pierPitch})+.5,-1.5,1.5)*${pierPitch};
+      float width=.38+.395*abs(slope.x);
+      float blocked=smoothstep(-width-blur,-width+blur,post)-smoothstep(width-blur,width+blur,post);
+      float cover=arc*(1.-blocked)*smoothstep(.14,.53,R.x);
+      if(water>.0){
+        // A returning ray must really strike the finite basin, then
+        // pass the same spring line. Broaden the image over the water
+        // slopes and apply the water/air interface Fresnel only once.
+        vec2 q=p.xz+R.xz*max(.0,p.y-datum00)/max(.001,-R.y);
+        vec2 inside=min(q-vec2(${moonBasin.l},${moonBasin.t}),vec2(${moonBasin.r},${moonBasin.b})-q);
+        float fresnel=.021+.979*pow(1.-sat(-R.y),5.);
+        cover*=mix(1.,fresnel*smoothstep(-.026,.14,min(inside.x,inside.y)),water);
+      }
+      float radiance=bay< -1.5?${skyHaze[0]}:bay< -.5?${skyHaze[1]}:bay<.5?${skyHaze[2]}:bay<1.5?${skyHaze[3]}:${skyHaze[4]};
+      vec3 sky=mix(vec3(.622,1.,1.564),vec3(.731,1.,1.352),1.-min(1.,abs(bay)));
+      // The finite lunar image uses its angular area, broadened by the
+      // brushed finish. Reuse the actual lunar shadow on the receiver.
+      float visible=sat(sunBeam/max(.001,${moonIntensity}*dot(n,toward00)));
+      float smear=angle*angle+.00602*.00602;
+      float offset=2.*max(.0,1.-dot(R,toward00))/smear;
+      float disc=.00602*.00602/smear/((1.+offset)*(1.+offset));
+      vec3 light00=sky*(radiance*cover*.923)+vec3(.789,.891,1.)*(3.522*visible*disc);
+      float fade=wetEdge*(1.-smoothstep(.42,1.25,spread00));
+      shine=max(shine,light00*(gloss00*activePower*fade));
+    }
   }
 `
 
@@ -66,9 +123,27 @@ export const lunarGlaze=/* glsl */`
     if(moonPool&&m==POOLTILE_ID){
       float resolved=1.-smoothstep(.36,1.18,max(delta.x,delta.y));
       float kiln=hash(id.yx+vec2(7.3,19.1))-.5;
-      float shade=.223*(variation-.5)+.061*kiln;
-      color*=1.+resolved*(1.-joint)*(shade+vec3(.146,.051,-.126)*kiln);
+      float shade=.352*(variation-.5)+.078*kiln;
+      color*=1.+resolved*(1.-joint)*(shade+vec3(.168,.051,-.137)*kiln);
       color*=vec3(1.,1.071,.888);
+      if(n.y>.93){
+        // Firing variation within a sheet and a few replaced sheets
+        // distinguish the blue field from a uniform ceramic coating.
+        vec2 sheet=floor((id+vec2(2.,1.))/vec2(3.,3.));
+        float batch=hash(sheet+vec2(95.,41.))-.5;
+        float renewal=(hash(sheet+vec2(8.,17.))>.939?.081:.0);
+        float firing=(.194*batch+renewal)*resolved;
+        vec2 edge=min(p.xz-vec2(${l},${t}),vec2(${r},${b})-p.xz);
+        // Low flow in wall corners leaves a broken silt band. The
+        // worn centres of the submerged stairs retain less of it.
+        float age=grime(p.xz*.713)+.41*wide;
+        float slack=1.-smoothstep(.054,.68,min(edge.x,edge.y)+.249*age);
+        float used=min(abs(p.x-2.61)+max(.0,edge.y-1.402)*2.9,
+                       abs(p.x-7.2)+max(.0,edge.y-1.375)*2.9);
+        if(p.y> -.753)slack*=smoothstep(.12,.81,used);
+        color*=1.+vec3(.83,1.,1.31)*firing-vec3(.131,.188,.234)*slack*(.83+.35*age);
+        rough+=slack*.096+.035*batch*resolved;
+      }
     }else if(basin>1.5&&n.y>.91&&p.y>-.004&&p.y<.045){
       vec2 d=abs(p.xz-vec2(7.2,-4.2625))-vec2(5.7,8.64);
       float distance=length(max(d,vec2(0.)));
@@ -153,7 +228,7 @@ vec2 aperture00(vec2 local,vec2 origin,vec3 world){
 // eye ray avoids a circular patch glued to the surface.
 float flood00(vec3 toLamp,float side){
   float dist2=dot(toLamp,toLamp);
-  float a=(side*toLamp.x+.591*toLamp.y)*inversesqrt(1.34928*dist2+.016);
+  float a=(side*toLamp.x+${fixed(depression)}*toLamp.y)*inversesqrt(${fixed(1+depression*depression)}*dist2+.016);
   float lobe=max(.0,a);
   return lobe*(.14+2.58*lobe*lobe*lobe*lobe)/(.168+dist2);
 }

@@ -1,3 +1,4 @@
+import {officeTrim} from './shell'
 import {apronPair} from './landing-pair'
 import { TorusGeometry } from 'three'
 import { fireGong, fireLeaf, rebate, pilotBox, pilotLens, pipeTags, brassTrim, returnHeader } from './gate'
@@ -127,11 +128,12 @@ export function doors(b:Kit){
   fireGong(b)
   returnHeader(b)
 
-  // No reveal or base at the false wall. Its wallpaper samples the same
+  // No visible reveal at the false wall. Its wallpaper samples the same
   // physical coordinates as the undisturbed section beside it.
   b.motion({key:'ghosthall',hide:true},m=>{
     m.box(14,1.575,-3.6,2.4,3.15,.2,ochre)
     m.block(14,1.575,-3.6,2.4,3.15,.2,'falseWall')
+    m.group(14,0,-3.6,0,k=>{for(const s of sides)officeTrim(k,0,2.4,s*.1,3.15)})
   })
   b.motion({key:'ghosthall',show:true},m=>{
     for(const s of sides){

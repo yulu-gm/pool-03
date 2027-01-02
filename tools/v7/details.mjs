@@ -1,6 +1,14 @@
 // Player-accessible detail shots. Feet use local Y, zoom is the camera control,
 // and trip counts ticks after pressing the car switch.
 export const details=[
+  {name:"seamHall",floor:"L0",q:[14,1.578,-1.705,14,0.731,-3.5,0,{"night":1,"shadow":2}]},
+  {name:"seamSort",floor:"L0",q:[13.99,1.577,-5.566,14,0.729,-3.702,0,{"night":1,"shadow":2}]},
+  {name:"seamOpen",floor:"L0",q:[14,1.58,-1.705,14,0.731,-3.5,0,{"l0Seen":1,"shadow":1,"l0Window":7}]},
+  {name:"shoeSort",floor:"L0",q:[12.78,0.949,-4.967,13.63,0.103,-3.7,0,{"night":1,"shadow":2}]},
+  {name:"peekThrough",floor:"L0",q:[13.764,1.58,-7.363,14.15,1.46,-9.779,0,{"night":1,"shadow":2,"l0Hatch":1}]},
+  {name:"peekSide",floor:"L0",q:[14.241,1.52,-8.235,13.79,1.172,-9.85,0,{"night":1,"shadow":2,"l0Hatch":1}]},
+  {name:"peekGate",floor:"L0",q:[13.945,1.58,-9.265,13.928,1.29,-10.707,0,{"night":1,"shadow":2,"l0Hatch":1}]},
+  {name:"postGate",floor:"L0",q:[13.916,1.58,-6.922,13.93,1.45,-9.867,0,{"night":1,"shadow":2,"l0Posted":1}]},
   {name:"sash03",floor:"P−1",q:[25.02,1.587,16.157,26.6,1.116,17.17]},
   {name:"sash25",floor:"P−1",q:[-18.025,1.58,15.502,-19.61,1.37,17.13,0,{"drain":1}]},
   {name:"dry03",floor:"P−1",q:[16.64,1.58,15.52,14.52,1.26,15.52]},

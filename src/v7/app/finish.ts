@@ -117,6 +117,7 @@ const wetZone=Object.entries(waters).map(([id,w])=>
   'if(p.x>='+w.l+'&&p.x<='+w.r+'&&p.z>='+w.t+'&&p.z<='+w.b+')return '+w.level+(id==='well'?'-1.914*drain':'')+';'
 ).join('\n')
 const fragment=/* glsl */`
+uniform vec4 portal;
 uniform sampler2D tLight,tPrint,tSources,tWall,tNoise,tWood,tMetal,tCarpet,tTile,tPaper,tBanks,tFlow,tSite;
 uniform vec4 site;
 uniform mat4 localFromWorld,mirrorPV,sunPV,courtPV,courtEdges;
@@ -129,7 +130,7 @@ uniform float cartZ;
 uniform float coast;
 uniform bool plant,hotel;
 uniform int passage;
-uniform float slabRow,clay,time,branch[10],failure,stain,office,northWing,backup,copier,quality,gate08,underwater;
+uniform float seamClosed,slabRow,clay,time,branch[10],failure,stain,office,northWing,backup,copier,quality,gate08,underwater;
 uniform vec3 torchDir,actor;
 uniform float torch,actorWeight;
 centroid varying vec2 lm;
@@ -191,18 +192,20 @@ ${poolBed}
 ${reflectedShadow}
 ${localShadows}
 ${suspendedLight}
-float switchAt(vec3 p){
+float switchAt(vec3 p,out vec2 accessLight){
+  accessLight=vec2(1.);
   if(office<.5)return branch[0];
   float off=branch[0];
-  if(failure>.0){
+  if(failure>.0||seamClosed>.5){
     vec2 coord=lm*vec2(.5,1.);
-    vec3 a=texture2D(tBanks,coord).rgb,b=texture2D(tBanks,coord+vec2(.5,0.)).rgb;
+    vec4 a=texture2D(tBanks,coord),b=texture2D(tBanks,coord+vec2(.5,0.));
     if(vertexLight.w<-.5){
       vec2 other=vertexLight.xy*vec2(.5,1.);
-      a=mix(a,texture2D(tBanks,other).rgb,vertexLight.z);
-      b=mix(b,texture2D(tBanks,other+vec2(.5,0.)).rgb,vertexLight.z);
+      a=mix(a,texture2D(tBanks,other),vertexLight.z);
+      b=mix(b,texture2D(tBanks,other+vec2(.5,0.)),vertexLight.z);
     }
-    off+=dot(a,vec3(branch[1],branch[2],branch[3])-vec3(off))+dot(b,vec3(branch[4],branch[5],branch[6])-vec3(off));
+    if(seamClosed>.5)accessLight=vec2(a.a,b.a);
+    if(failure>.0)off+=dot(a.rgb,vec3(branch[1],branch[2],branch[3])-vec3(off))+dot(b.rgb,vec3(branch[4],branch[5],branch[6])-vec3(off));
     off=clamp(off,.001,1.4);
   }
   float archive=(1.-smoothstep(-5.85,-5.15,p.x))*(1.-smoothstep(-3.62,-3.2,p.z));
@@ -319,6 +322,16 @@ vec3 reflectedRoom(int id,vec3 p,vec3 ray,float rough,vec3 fallback,vec3 light,f
   return mix(fallback,flux*f*(1.-rough*.52),influence*(.62+metal*.273));
 }
 void main(){
+  // Both eyes have the same projection and depth mapping. Split the
+  // rays at the inside of the two jambs, before contact shadows and DV.
+  // In particular do not project a flat video image on the door leaf.
+  if(portal.w!=0.){
+    float from=max(.000015,localEye.z-portal.y);
+    float behind=portal.y-P.z;
+    vec2 gate=mix(localEye.xy,P.xy,from/max(.000015,from+behind));
+    bool through=behind>=0.&&abs(gate.x-portal.x)<abs(portal.w)&&gate.y>-.003&&gate.y<portal.z;
+    if(through!=(portal.w>0.))discard;
+  }
   // In H the car, its wood grain and the two ceiling banks all move
   // together. View direction follows the real eye in the identity shaft.
   if(kind.x==float(SKY_ID)&&kind.z==9.){
@@ -445,9 +458,10 @@ void main(){
       }
     }
   }
-  float activePower=switchAt(p);
+  vec2 accessLight;
+  float activePower=switchAt(p,accessLight)*accessLight.x;
   vec2 occlusion=walkedLight(worldP);
-  vec3 light=max(.04*energy,energy-fixedFlux*occlusion.x)*activePower + .5*aux*aux*vec3(1.,.66,.39)*branch[7]*(1.-occlusion.y);
+  vec3 light=max(.04*energy,energy-fixedFlux*occlusion.x)*activePower + .5*aux*aux*accessLight.y*vec3(1.,.66,.39)*branch[7]*(1.-occlusion.y);
   float outputPower=branch[circuit];
   if(circuit==0)outputPower=activePower;
   float wide,fibre;
@@ -998,11 +1012,11 @@ export function finishesFor(zone:Zone,stock:Record<string,T.Texture>,map:T.Textu
   const u:Record<string,T.IUniform>={
     pixelAngle:value(new T.Vector2()),solar:value(0),sunStep:value(.025),returnBand:value(0),sunPV:value(new T.Matrix4()),courtPV:value(new T.Matrix4()),courtEdges:value(new T.Matrix4()),tGloss:value(stock.tNoise),tMirror:value(stock.tNoise),mirrorPV:value(new T.Matrix4()),realMirror:value(0),polish:value(0),apparent:value(1),basin:value(zone==='P−1'?1:zone==='00'?2:0),drain:value(0),
     tSite:value(stock.tNoise),site:value(new T.Vector4()),tFlow:value(stock.tNoise),tBanks:value(stock.tNoise),tLight:value(map),tPrint:value(prints),tSources:value(table),localFromWorld:value(new T.Matrix4()),
-    cartZ:value(0),cameraFoot:value(new T.Vector4(0,0,0,0)),localEye:value(new T.Vector3()),branch:value(new Float32Array(10).fill(1)),copier:value(0),underwater:value(0),
+    cartZ:value(0),cameraFoot:value(new T.Vector4(0,0,0,0)),localEye:value(new T.Vector3()),portal:value(new T.Vector4(0,0,0,0)),branch:value(new Float32Array(10).fill(1)),copier:value(0),underwater:value(0),
     airLo:value(new T.Vector4()),airSpan:value(new T.Vector4()),extinction:value(0),
     boxRow:value(-1),boxMin:value(new T.Vector3()),boxMax:value(new T.Vector3()),
     passage:value(zone==='flights'?1:zone==='J'?2:0),
-    hotel:value(zone==='H+2'),plant:value(zone==='B−2'),slabRow:value(0),paperRoll:value(new T.Vector3(.53,zone==='L0'?.746:.664,.63)),incidentResponse:value(low?0:1),gate08:value(0),coast:value(+(zone==='00')),clay:value(0),failure:value(0),time:value(0),stain:value(0),office:value(zone==='L0'?1:0),northWing:value(zone==='N+1'?1:0),backup:value(0),quality:value(low?0:1),
+    hotel:value(zone==='H+2'),plant:value(zone==='B−2'),seamClosed:value(0),slabRow:value(0),paperRoll:value(new T.Vector3(.53,zone==='L0'?.746:.664,.63)),incidentResponse:value(low?0:1),gate08:value(0),coast:value(+(zone==='00')),clay:value(0),failure:value(0),time:value(0),stain:value(0),office:value(zone==='L0'?1:0),northWing:value(zone==='N+1'?1:0),backup:value(0),quality:value(low?0:1),
     ...practicalUniforms(stock.tNoise),...shadowUniforms(),actor:value(new T.Vector3()),actorWeight:value(0),torchDir:value(new T.Vector3()),torch:value(0),
   }
   for(const [k,v] of Object.entries(stock))u[k]=value(v)

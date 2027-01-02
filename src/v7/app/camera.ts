@@ -167,6 +167,8 @@ export function optics(renderer:T.WebGLRenderer,low:boolean,grain:T.Texture){
       projection:current.elements.slice()
     }
   }
-  return {sensorInput,cam,base,draw,warmup,restore,resize,cut:()=>{splice=true},hdr,low,
+  // Rebase the previous eye, keeping focus, metering and both tape fields.
+  function translate(x:number,y:number,z:number){previous.multiply(delta.makeTranslation(-x,-y,-z))}
+  return {sensorInput,cam,base,draw,warmup,restore,resize,translate,cut:()=>{splice=true},hdr,low,
     dispose(){++generation;screen.dispose();targets.forEach(t=>t.dispose());parts.forEach(p=>p.dispose())}}
 }

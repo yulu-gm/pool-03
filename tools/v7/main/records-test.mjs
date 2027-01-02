@@ -6,6 +6,7 @@ import {launch,local,errors} from '../browser.mjs'
 import {modules} from '../import.mjs'
 import {groups} from '../cameras.mjs'
 import {installMeter} from './linear.mjs'
+import {installDispatchWalk} from './dispatch-walk.mjs'
 const args=process.argv.slice(2),low=args.includes('--low'),win=args.includes('--win')
 const label=args.find(x=>x.startsWith('--out='))?.slice(6)||('filing'+(low?'-low':win?'-win':''))
 assert(/^[\w-]+$/.test(label))
@@ -87,13 +88,14 @@ for(const opening of [0,.499,.5,1]){
   const active=nightParts.solids.map(q=>jointShape(q,nightParts.joints,{dispatch:opening})).filter(Boolean)
   const door=opening>=.5
   assert.equal(active.filter(q=>q.id==='dispatch-door').length,+door)
+  assert.equal(active.filter(q=>q.id==='dispatch-jamb').length,2*door)
   assert.equal(active.filter(q=>q.id==='files').length,9-door)
   assert.equal(active.filter(q=>q.id==='parcel-cart').length,2)
   for(let i=0;i<9;i++){
     const box=active.find(q=>Math.abs(q.x-6.73-i*1.444)<.0001)
     assert(box)
     if(i===5&&door){
-      close(box.z,-9.149);close(box.w,1.33);close(box.d,.186)
+      close(box.z,-9.107);close(box.w,1.164);close(box.d,.102)
       close(box.y,1.18);close(box.h,2.36)
     }else{close(box.z,-9.559);close(box.w,1.401);close(box.d,.898)}
   }
@@ -245,6 +247,7 @@ try{
     summary.closeUp=closeUp
     // Each route uses real 60 Hz input. Camera placement is only used to
     // reset at the start of an independent path or before a saved branch.
+    await page.evaluate(installDispatchWalk)
     summary.game=await page.evaluate(async({cams})=>{
       const qa=poolQA,{abs,hypot,atan2,min}=Math
       let s=qa.state(),walk=0,ticks=0,frames=0
@@ -303,14 +306,15 @@ try{
       check(s.flags.night&&s.motion.dispatch===1&&s.motion.dispatchPull===.5&&!s.clip.gap,'Night swap')
       await aim(13.95,1.06,-9.03)
       check(s.clip.action==='dispatch','Missing exit rail')
-      await tick(22,{use:true});check(s.progress>.42&&s.room==='ghost','Short hold crossed early')
+      await tick(22,{use:true});check(s.progress>.42&&s.room==='ghost'&&!s.flags.l0Hatch&&s.motion.dispatchSwing===0,'Short hold opened early')
       await tick(3);check(!s.progress,'Incomplete hold')
       const branch=qa.save()
       await tick(44,{use:true});await tick(2);snap()
+      walk+=await window.walkDispatch(tick,()=>s,true);snap()
       check(s.floor==='M−1'&&s.room==='sorting'&&s.flags.night,'Dispatch')
       routes.push({room:s.room,x:s.local.x,z:s.local.z})
       await qa.load(branch);await tick(3)
-      check(s.motion.dispatch===1&&s.room==='ghost'&&s.flags.night,'Door on reload')
+      check(s.motion.dispatch===1&&s.motion.dispatchSwing===0&&s.room==='ghost'&&s.flags.night&&!s.flags.l0Hatch&&!s.flags.l0Posted,'Door on reload')
       await follow([13.96,-6.86],[15.88,-6.99],[16.13,-7.96],[18.42,-7.96],[16.18,-7.96],[15.71,-6.84],[10.718,-6.361],[6.926,-6.894])
       await aim(5.84,1.03,-6.9)
       check(s.clip.action==='escape','Push bar not available')

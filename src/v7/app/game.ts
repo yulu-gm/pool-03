@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {frame,links,roomAt,crossRift,type Floor,type Zone,type Flags,type Pose,type Rift} from '../shared/world'
 import {Regions,type Lifecycle,type Frame,type Save,type Sound,type ZoneDef} from '../shared/registry'
+import {hatch,offset,nearby} from '../shared/dispatch'
 import {jointShape} from '../shared/survey'
 import type {Block} from '../shared/kit'
 import type {Physics} from '../shared/physics'
@@ -49,6 +50,7 @@ export function game(o:Options){
   let disarm=false,caption='',prompt='',objective='',timeLeft=0,progress=0,press='',pressed=false,delay=0
   let loadJob:Promise<void>|null=null,cue='',transferring=false,reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
   let climbing:ReturnType<typeof boarding>|null=null
+  let crossings=0
   let persistentKey='',stepIn=0,lastNotes='',status='',under=false
   let notice='',reading=0,returnTime=-1,returnStep=0
   function say(text:string,seconds=5.9){
@@ -78,7 +80,14 @@ export function game(o:Options){
     Object.assign(visitor,home.pose(p,true));archive=!!flags.copy
     story=createStory({flags,resume:scenes.L0 as StorySave['active'],player:visitor,solids:officeBoxes(),visible,reduced:reduce,
       emit:e=>{
-        if(e.cue==='dispatch')rift('dispatch')
+        if(e.cue==='dispatch'){
+          if(!ids.has('M−1')){say('背门未接通。推开侧门回布草间。');return}
+          if(flags.night&&!flags.l0Posted&&!flags.l0Hatch&&room==='ghost'){
+            flags.l0Hatch=1
+            speak('L0',{cue:'latch',at:[hatch.x,1.06,-9.03]})
+            o.changed()
+          }
+        }
         else speak('L0',{cue:e.cue,at:[e.x,e.y,e.z],gain:e.gain})
         if(e.cue==='fold'||e.cue==='retry'){body.reset();o.cut();tag=''}
       }})
@@ -110,6 +119,12 @@ export function game(o:Options){
   }
   function apply(dt:number,snap=false){
     officeMotion(motion,story?.frame,flags,dt,snap)
+    // Never expose a black hole to a late provider. The safety latch
+    // waits for mounted geometry, even during a restore at the sill.
+    const open=!!flags.l0Hatch&&!!motion.dispatch&&areas.active.has('M−1')&&floor==='L0'
+    const stroke=open?(snap?1:Math.min(1,(motion.dispatchStroke??0)+dt/.659)):0
+    motion.dispatchStroke=stroke
+    motion.dispatchSwing=stroke*stroke*(3-2*stroke)
     motion.deckStart=flags.deckStart??0
     // One droplet falls 3.11 m under gravity. The clock is also used by
     // the ripple and the localized hit, so both survive a pause or a reload.
@@ -182,6 +197,7 @@ export function game(o:Options){
       if(ground?.zone==='flights')source=flightHome(source,ground.id)
     }
     await stream.load(source)
+    if(source==='L0'&&flags.l0Hatch&&nearby(save.pose,flags)&&ids.has('M−1'))await areas.load('M−1')
     arrive(source,save.pose,true,save.crouched)
     // A resumed eye can already be at a portal. Mount the far floor before
     // the first image and before accepting input at an unsupported sill.
@@ -210,7 +226,32 @@ export function game(o:Options){
       else say('商场联调替身 · 西门电话',3.2)
     }).catch(e=>{o.problem(e);stream.reset()}).finally(()=>{loadJob=null;transferring=false;o.changed()})
   }
+  function crossDispatch(){
+    if(floor!=='L0'||!flags.l0Hatch||!areas.active.has('M−1')||room!=='ghost')return
+    const q=home.pose(p,true)
+    if(q.z>hatch.z||Math.abs(q.x-hatch.x)>hatch.half)return
+    if(motion.dispatchSwing<.996){p.z=home.oz+hatch.z+.001;return}
+    const dest=crossRift('dispatch',room,flags)
+    if(!dest)return
+    const x=p.x+offset[0],y=p.y+offset[1],z=p.z+offset[2]
+    if(rig.support(x,y,z)?.zone!==dest.floor){
+      p.z=home.oz+hatch.z+.001
+      say('背门另一侧没有落脚处。侧门回布草间。');return
+    }
+    // This is one continuous step. Do not call arrive(), body.reset()
+    // or the tape cut used for redial. Do not turn a held bar into the
+    // first interaction in the receiving zone.
+    remember()
+    Object.assign(p,{x,y,z})
+    floor=dest.floor;room=dest.room;tag='';story=undefined;setLocal()
+    flags.l0Posted=1;delete flags.l0Hatch;delete flags.l0Seal
+    visited.add(room);counterBell.reset();disarm=pressed=true
+    prompt=press=cue='';progress=delay=0;crossings++
+    sound.cue('dispatch');say(textFor('dispatch'))
+    stream.reset();o.changed()
+  }
   function rift(key:Rift){
+    if(key==='dispatch')return
     const crossing=crossRift(key,room,flags)
     if(!crossing||transferring)return
     transfer(crossing.floor,crossing.pose,key)
@@ -311,6 +352,7 @@ export function game(o:Options){
     counterBell.key(k.use)
     body.move(dt,k,!!story?.frame.hold||lift.active||!!climbing,floor,flags,motion)
     climb(dt)
+    crossDispatch()
     identify()
     prompt='';objective=nextNote(floor,flags,room)
     let landingChime:Sound['at']|undefined
@@ -353,7 +395,7 @@ export function game(o:Options){
     }else if(!tag&&!climbing&&!floor.startsWith('M'))approach(dt,k)
     else progress=0
     if(transferring)return
-    updateArea(dt,k)
+    updateArea(dt,disarm?{...k,use:false}:k)
     if(transferring)return
     apply(dt)
     roomClue(dt)
@@ -393,6 +435,7 @@ export function game(o:Options){
       audio:sound.live,prompt,progress,objective,caption:story?.frame.caption||caption}
   }
   return {scene,areas,sound,p,local,body,rig,boot,save,inspect,tick,installed:(id:Zone)=>ids.has(id),flags,motion,visited,say,
+    get crossings(){return crossings},
     get closedCar(){return lift.active&&!motion.liftTop&&!motion.liftBottom},
     get roomTitle(){return areas.active.get(floor)?.def.titles?.[room]},
     get floor(){return floor},get room(){return room},get tag(){return tag},get clock(){return clock},

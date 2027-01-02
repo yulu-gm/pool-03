@@ -152,8 +152,14 @@ try{
    if(!ghost)await play(flag)
    else{
      await page.keyboard.down('e')
-     await page.waitForFunction(()=>poolQA.state().room==='sorting',null,{timeout:10000})
-     await page.keyboard.up('e')
+     try{await page.waitForFunction(()=>poolQA.state().motion.dispatchSwing>0,null,{timeout:10000})}
+     finally{await page.keyboard.up('e')}
+     await page.waitForFunction(()=>poolQA.state().motion.dispatchSwing>=.999,null,{timeout:10000})
+     assert.equal(await page.evaluate(()=>poolQA.state().room),'ghost')
+     assert.equal((await inspect()).attacks.filter(e=>e.note===frequency).length,0,'Early dispatch sound')
+     await page.keyboard.down('w')
+     try{await page.waitForFunction(()=>poolQA.state().room==='sorting',null,{timeout:10000})}
+     finally{await page.keyboard.up('w')}
    }
    const notes=(await inspect()).attacks.filter(e=>e.note===frequency)
    assert.equal(notes.length,flag==='l0Key'?4:1)

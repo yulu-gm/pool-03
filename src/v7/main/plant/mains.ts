@@ -1,6 +1,6 @@
 import type {Kit, Surface, XYZ} from '../../shared/kit'
 import { graphic, type, fill, line, circle, stain, serviceLabel } from '../../../print'
-import { api as a, side, pi, paint, small, round, out, along, tube, screw, label, danger, bail, nicks } from '../craft/shop'
+import { api as a, side, pi, paint, small, round, out, along, tube, ring, screw, label, danger, bail, nicks } from '../craft/shop'
 import { disconnect, indicator } from '../craft/controls'
 import { plate, bulkhead, strip, zinc, charcoal, slabDrain, dot, seep } from './fixtures'
 import {insulation,station} from './systems'
@@ -39,6 +39,7 @@ const gauge=graphic('B1:psi',189,189,(g,w,h)=>{
 })
 const steel=paint('steel',0xa6aaa1,.47)
 const cast=paint('enamel',0x525f5c,.56)
+const support=paint('enamel',0x545f5c,.409,.005)
 const fireMain=paint('enamel',0xa44932,.31)
 const returnMain=paint('enamel',0x647a72,.348)
 const lightBlue=paint('paint',0x596964,.42)
@@ -106,14 +107,14 @@ export function gallery(b:Kit){
     }
     for(let i=0;i<6;i++){
       const x=1.9+i*4.28,post=.35+s*4.2
-      b.box(x,1.7,post,.108,3.399,.101,cast)
+      b.box(x,1.7,post,.108,3.399,.101,support)
       b.block(x,1.7,post,.143,3.4,.161,'pipe:frame')
       for(const h of [.019,3.382]){
-        b.box(x,h,post,.338,.036,.243,cast)
+        b.box(x,h,post,.338,.036,.243,support)
         for(const t of side)b.cyl(x+.118*t,h<1?.051:3.352,post,.022,.034,zinc,6)
       }
       for(const y of [.77,1.73,2.69]){
-        b.box(x,y-.276,z+s*.004,.092,.064,.835,cast)
+        b.box(x,y-.276,z+s*.004,.092,.064,.835,support)
         b.rod(x,y-.47,post,x,y-.318,z,.022,hardware,6)
         b.cyl(x,y,z,.254,.065,zinc,16,along)
         b.cyl(x,y-.043,post-s*.061,.017,.063,zinc,6,out)
@@ -133,9 +134,27 @@ export function gallery(b:Kit){
     // Overhead continuous rack and return feeds. Tees actually leave the
     // primary pipe, bend through a radius and terminate through a ceiling sleeve.
     for(const x of [5.21,19.664]){
-      tube(b,[[x,2.69,z-s*.201],[x,2.69,z-s*.75],[x,2.788,z-s*.933],[x,2.978,z-s*1.003],[x,3.396,z-s*1.003]],.09,steel,18,14)
-      b.cyl(x,3.35,z-s*1.003,.137,.1,cast,15)
-      b.cyl(x,2.69,z-s*.291,.129,.077,cast,15,out)
+      // A long-radius steel elbow, with tangent runs either side of the
+      // 250 mm bend. Two circumferential beads catch the passing light.
+      const path:XYZ[]=[[x,2.69,z-s*.201],[x,2.69,z-s*.655]]
+      for(let k=0;k<=6;k++){
+        const a=k*pi/12
+        path.push([x,2.94-.25*Math.cos(a),z-s*(.753+.25*Math.sin(a))])
+      }
+      path.push([x,3.038,z-s*1.003],[x,3.396,z-s*1.003])
+      tube(b,path,.09,paint('steel',0xa2a59d,.236),24,18)
+      ring(b,[x,2.69,z-s*.719],.089,.005,a.iron,0,18)
+      ring(b,[x,2.974,z-s*1.003],.089,.005,a.iron,out,18)
+      // The socket is welded to the branch neck. A split cover traps
+      // the packing against the concrete sleeve.
+      b.cyl(x,2.69,z-s*.235,.103,.073,steel,18,out)
+      b.cyl(x,2.69,z-s*.291,.129,.077,cast,18,out)
+      b.cyl(x,2.69,z-s*.338,.103,.017,zinc,18,out)
+      const end=z-s*1.003
+      b.cyl(x,3.35,end,.137,.1,cast,18)
+      b.cyl(x,3.293,end,.155,.014,zinc,18)
+      b.cyl(x,3.281,end,.104,.01,charcoal,18)
+      for(const d of side)b.cyl(x+.123*d,3.277,end,.014,.018,zinc,6)
     }
     const rack=.35+s*1.465
     for(let i=0;i<3;i++){
@@ -144,7 +163,7 @@ export function gallery(b:Kit){
     }
     for(let i=0;i<8;i++){
       const x=1.445+3.199*i
-      b.box(x,2.956,rack,.065,.047,.722,cast)
+      b.box(x,2.956,rack,.065,.047,.722,support)
       for(const t of side){
         b.cyl(x,3.148,rack+t*.321,.01,.479,zinc,7)
         b.cyl(x,2.924,rack+t*.321,.018,.019,hardware,6)
@@ -175,11 +194,12 @@ export function gallery(b:Kit){
   }
   station(b)
   for(let i=0;i<5;i++){
-    // The replacement diffusers throw along the transverse racks. Keep
-    // the central prismatic lens over the drip line and its two gauges.
+    // One opal batten beyond the south rack washes the far valve and
+    // the parking door reveal. The centre diffuser keeps the drip line.
     const power=[1.103,.361,1.109,.212,.952][i]
-    strip(b,2.549+5.12*i,.35,false,power,i%2?0xffdfab:0xaedbea,2.848,3.4,
-      {diffuse:i!==2,sideGlass:i%2===0})
+    const z=i===0?2.918:i===1?-.434:.35
+    strip(b,i===1?6.935:2.549+5.12*i,z,false,power,i%2?0xffdfab:0xaedbea,2.848,3.4,
+      {diffuse:true,sideGlass:i%2===0})
   }
   plate(b,25.648,2.871,.35,-pi/2,1.929,.41,'SERVICE STAIR','OFFICES  •  UPPER LEVELS','C',false,true)
   for(const z of [-1.583,2.286])bulkhead(b,25.649,2.036,z,-pi/2,.359)

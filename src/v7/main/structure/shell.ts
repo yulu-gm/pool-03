@@ -36,6 +36,16 @@ const spa = ink('poolTile',0xd9e0d7)
 const lining = ink('paint',0xb2b5a9)
 const bead = trim('rubber',0x635448,.52)
 const ceilingTrim = trim('enamel',0xb7b39f,.59)
+// Continuous three-piece skirting and ceiling angle on both faces
+// of each sealed office partition. The disappearing bay uses this
+// exact section, including the 12 mm foot and 7 mm cap bead.
+export function officeTrim(k:Kit,center:number,length:number,face:number,top:number){
+  const d=Math.sign(face)
+  k.box(center,.059,face+d*.006,length,.118,.012,cove)
+  k.box(center,.12,face+d*.009,length,.007,.014,bead)
+  k.box(center,.006,face+d*.017,length,.012,.015,recess)
+  k.box(center,top-.012,face+d*.012,length,.024,.024,ceilingTrim)
+}
 const write = new Map<string,[string,string,string]>([
   ['desk',['REGISTRATION','VISITORS','01']],
   ['hall',['EAST CORRIDOR','','E']],
@@ -207,7 +217,8 @@ export function shell(b: Kit, floor: Floor, o: ShellOptions={}) {
           const left=lo+returns(lo),right=hi-returns(hi),length=right-left
           if(length<.008)continue
           const d=e.sign,center=(left+right)/2
-          const rounded=hotel||l0
+          if(l0){officeTrim(k,center,length,d*thick/2,H);continue}
+          const rounded=hotel
           if(rounded||floor==='N+1'){
             k.box(center,.059,d*(thick/2+.006),length,.118,.012,hotel?bronze:cove)
             if(rounded){
@@ -215,7 +226,6 @@ export function shell(b: Kit, floor: Floor, o: ShellOptions={}) {
               k.box(center,.006,d*(thick/2+.017),length,.012,.015,recess)
             }
           }
-          if(l0)k.box(center,H-.012,d*(thick/2+.012),length,.024,.024,ceilingTrim)
         }
       }
     })
