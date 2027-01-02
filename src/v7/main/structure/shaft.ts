@@ -2,11 +2,10 @@ import type { Kit } from '../../shared/kit'
 import {bendWear} from './stair-use'
 import {footLight} from './stair-light'
 import {inwardWall} from './stair-window'
-import {closure,luminaire} from './stair-finishes'
+import {closure,luminaire,stairWall as wall} from './stair-finishes'
 import {bracket,serviceDrop,serviceRun,sealLanding} from './stair-services'
 import { ink, trim, sides, nickel, reveal } from './finish'
 
-const wall=ink('paint',0xaaa69a,.71)
 const soffit=ink('concrete',0xbfbbaa,.74)
 const rough=ink('concrete',0x918d81,.75)
 const base=trim('rubber',0x655f52)

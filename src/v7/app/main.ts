@@ -447,7 +447,7 @@ async function init(){
         return {texture,width,height,rows}
       },
       relief:(strength:number)=>{for(const layer of g.areas.active.values())layer.u.incidentResponse.value=Math.min(1,Math.max(0,strength))},
-      porterShadow:view.porterShadow,torch:()=>view.light(),stabilize:()=>g.body.stabilize(),
+      practical:view.practical,porterShadow:view.porterShadow,torch:()=>view.light(),stabilize:()=>g.body.stabilize(),
       point:(pose:Partial<Pose>)=>{Object.assign(g.p,pose);return state()},
       image:()=>canvas.toDataURL('image/png'),
       renderFrame:()=>view.render(g,1/60,true),

@@ -1,3 +1,4 @@
+import {localShadows,practicalUniforms} from './practical-shadow'
 import {directShadow,reflectedShadow} from './direct-shadow'
 import * as T from 'three'
 import {poolGlaze} from '../main/pools/glaze'
@@ -182,6 +183,7 @@ float waterline(vec3 p){
 }
 ${directShadow}
 ${reflectedShadow}
+${localShadows}
 float switchAt(vec3 p){
   if(office<.5)return branch[0];
   float off=branch[0];
@@ -372,6 +374,9 @@ void main(){
     energy=mix(energy,next.rgb*next.rgb*6.5025,vertexLight.z);
     enc.a=mix(enc.a,next.a,vertexLight.z);
   }
+  // Practical fractions are relative to the unshadowed atlas. A solar
+  // eclipse must not shrink the fluorescent component a second time.
+  vec3 fixedFlux=energy;
   float aux=0.;
   float sunBeam=0.,film00=0.;
   vec3 refracted00=vec3(0.);
@@ -426,7 +431,8 @@ void main(){
     }
   }
   float activePower=switchAt(p);
-  vec3 light=energy*activePower + .5*aux*aux*vec3(1.,.66,.39)*branch[7];
+  vec2 occlusion=walkedLight(worldP);
+  vec3 light=max(.04*energy,energy-fixedFlux*occlusion.x)*activePower + .5*aux*aux*vec3(1.,.66,.39)*branch[7]*(1.-occlusion.y);
   float outputPower=branch[circuit];
   if(circuit==0)outputPower=activePower;
   float wide,fibre;
@@ -975,7 +981,7 @@ export function finishesFor(zone:Zone,stock:Record<string,T.Texture>,map:T.Textu
     cartZ:value(0),cameraFoot:value(new T.Vector4(0,0,0,0)),localEye:value(new T.Vector3()),branch:value(new Float32Array(10).fill(1)),copier:value(0),underwater:value(0),
     boxRow:value(-1),boxMin:value(new T.Vector3()),boxMax:value(new T.Vector3()),
     hotel:value(zone==='H+2'),plant:value(zone==='B−2'),slabRow:value(0),paperRoll:value(new T.Vector3(.53,zone==='L0'?.746:.664,.63)),incidentResponse:value(low?0:1),gate08:value(0),coast:value(+(zone==='00')),clay:value(0),failure:value(0),time:value(0),stain:value(0),office:value(zone==='L0'?1:0),northWing:value(zone==='N+1'?1:0),backup:value(0),quality:value(low?0:1),
-    ...shadowUniforms(),actor:value(new T.Vector3()),actorWeight:value(0),torchDir:value(new T.Vector3()),torch:value(0),
+    ...practicalUniforms(stock.tNoise),...shadowUniforms(),actor:value(new T.Vector3()),actorWeight:value(0),torchDir:value(new T.Vector3()),torch:value(0),
   }
   for(const [k,v] of Object.entries(stock))u[k]=value(v)
   const solid=new T.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:fragment,toneMapped:false})

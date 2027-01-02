@@ -96,12 +96,21 @@ export const wallFinish=/* glsl */`
 export const officePile=/* glsl */`
       if(office>.5&&atFloor>.5){
         vec2 at=p.xz;
-        float lateral=at.y+.095*sin(at.x*.484)+.068*wide;
+        // Pile rebounds at the end of each cleaner pass. As the machine
+        // swings round a desk or through a narrow doorway its overlapping
+        // strokes drift out of phase with the next length of carpet.
+        float pass=grain(at*vec2(.037,.18)+vec2(.174,.39));
+        float swing=grain(at*vec2(.014,.059)+vec2(.712,.27));
+        float lateral=at.y+.092*sin(at.x*.484)+.068*wide;
         float bend=smoothstep(1.53,2.95,abs(at.y-1.16));
         float cut=1.-smoothstep(.622,1.15,abs(at.x+12.30));
         float run=(1.-bend)*(1.-cut*.47);
         vec2 strip=vec2(at.x+.048*sin(at.y*.782)+.062*wide,lateral);
-        vec2 passes=sin(6.154*strip+.115*sin(strip*2.33));
+        // At the crosscuts the strips are brushed square. Elsewhere
+        // the cleaner wanders across the stitching as it changes lane.
+        vec2 relative=abs(at-(at.x<6.4?vec2(-1.471,1.731):vec2(14.625,1.804)));
+        float crossLap=smoothstep(.6,2.44,relative.x+max(.0,relative.y-1.16));
+        vec2 passes=sin(6.154*strip+.115*sin(strip*2.33)+(pass*1.56+swing*.93)*crossLap);
         float swath=mix(passes.x,passes.y,run);
         float brush=smoothstep(-.29,.31,swath+.208*fibre)*2.-1.;
         float mm=max(deriv.x,deriv.y);
@@ -115,7 +124,11 @@ export const officePile=/* glsl */`
         float wearLine=clamp(trail*1.21+.326*wide+.13*seed,.0,1.);
         float dirt=smoothstep(.07,.97,.15+wearLine+.058*seed+fibre*.21);
         float change=mix(V.z,V.x,run)+.199*V.x;
-        float rake=brush*change*(.037+.126*wearLine+.132*seed)*(1.-smoothstep(.036,.184,mm));
+        float standing=1.-smoothstep(.38,.97,dirt);
+        float reset=smoothstep(-.26,.342,pass+.36*wide-.088*seed);
+        float lay=mix(brush,(brush*.773+.227*tanh(6.02*swing))*(.63+.24*reset+.13*standing),.33+.67*crossLap);
+        float rake=lay*change*(.061+.119*wearLine+.103*seed)*(1.-smoothstep(.034,.147,mm));
+        color*=1.+.074*swing+.072*pass-.065*wearLine*grain(.23*at);
         color*=vec3(.958,.985,.901)*(1.+(nap-.184)*.403+.247*wide+.136*seed+.244*fibre);
         color*=max(vec3(.159),.346+.654*yarn);
         color*=1.+foot*((tuft.r-.5)*.314+.219*fibre+.177*matting)+rake;
@@ -123,8 +136,7 @@ export const officePile=/* glsl */`
         color*=1.-vec3(.212,.214,.168)*dirt;
         // Two stock widths have been cut out and re-seamed at the cashier
         // and at the far end of the corridor. 4 mm blackened hot tape.
-        vec2 edge=at.x<6.4?abs(at-vec2(-1.471,1.731))-vec2(.721,.441):
-                           abs(at-vec2(14.625,1.804))-vec2(.974,.394);
+        vec2 edge=relative-(at.x<6.4?vec2(.721,.441):vec2(.974,.394));
         float splice=max(edge.x,edge.y)+.0042*fibre;
         float edgeFilter=max(.0021,.63*mm);
         float insertWeight=1.-smoothstep(-edgeFilter,edgeFilter,splice);

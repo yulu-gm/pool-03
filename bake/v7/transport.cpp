@@ -467,7 +467,19 @@ float pleatedLight(V p,V n,const Light& l,int id,float su,float sv){
   }
   return min(9.f,5.7f*l.power*sum/count);
 }
-C direct(V p,const Patch& f,const vector<int>& candidates,int id,int seed){
+// Procedural luminaires may be shadowed by the walking photographer.
+// Only actual direct light is eligible. Keep two independent contributions
+// after visibility, angular falloff, colour and housing attenuation.
+struct PrincipalLights {
+  int a=0,b=0,emergency=0;
+  float x=0,y=0,standby=0;
+  void add(int index,V rgb){
+    const float v=rgb.dot({.228f,.682f,.09f});
+    if(v>x){b=a;y=x;a=index+1;x=v;}
+    else if(v>y){b=index+1;y=v;}
+  }
+};
+C direct(V p,const Patch& f,const vector<int>& candidates,int id,int seed,PrincipalLights* brightest=nullptr){
   C out={};
   for(int lid:candidates){
     const Light& l=lights[lid];
@@ -475,7 +487,9 @@ C direct(V p,const Patch& f,const vector<int>& candidates,int id,int seed){
     const float su=rand01(key),sv=rand01(key^11748);
     const V to=l.p-p;float side=to.dot(f.n),back=-to.dot(l.n),dd=to.sq();
     if(l.circuit&512){
-      out.rgb=out.rgb+l.c*pleatedLight(p,f.n,l,id,su,sv);
+      const V visible=l.c*pleatedLight(p,f.n,l,id,su,sv);
+      if(brightest)brightest->add(lid,visible);
+      out.rgb=out.rgb+visible;
       continue;
     }
     if(back<.0001f)continue;
@@ -560,10 +574,16 @@ C direct(V p,const Patch& f,const vector<int>& candidates,int id,int seed){
     }
     const float incident=min(9.f,sum*5.7f*l.power/n);
 #ifndef FIXED_SUN
-    if(l.bank()==7)out.reserve+=incident;
+    if(l.bank()==7){
+      out.reserve+=incident;
+      if(brightest&&!(l.circuit&8192)&&l.area<4.f&&incident>brightest->standby){
+        brightest->emergency=lid+1;brightest->standby=incident;
+      }
+    }
     else
 #endif
     {
+      if(brightest&&!l.remote()&&l.sun.sq()<.1f&&l.area<4.f&&!(l.circuit&8192))brightest->add(lid,l.c*incident);
       out.rgb=out.rgb+l.c*incident;
       if(l.bank()>0&&l.bank()<=banks)out.mix[l.bank()-1]+=incident*l.c.y;
     }

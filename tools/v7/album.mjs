@@ -1,7 +1,8 @@
 // Build a file:// review book without re-encoding any captured framebuffer.
 // node tools/v7/review.mjs review --album
 // node tools/v7/album.mjs review [--out=checks/v7/book]
-import {constants,copyFileSync,existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {renameSync,constants,copyFileSync,existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
@@ -60,8 +61,13 @@ for(const [level,id,text] of index){
       assert.deepEqual([b.readUInt32BE(16),b.readUInt32BE(20)],[capture.width,capture.height])
       unique.add(sum)
       const dest=out+'/images/'+file
-      if(!existsSync(dest)||digest(readFileSync(dest))!==sum)
-        copyFileSync(folder+'/'+file,dest,constants.COPYFILE_FICLONE)
+      if(!existsSync(dest)||digest(readFileSync(dest))!==sum){
+        const stage=dest+'.stage',source=folder+'/'+file
+        if(process.platform==='darwin')execFileSync('cp',['-c',source,stage])
+        else copyFileSync(source,stage,constants.COPYFILE_FICLONE)
+        assert.equal(digest(readFileSync(stage)),sum,'Image copy changed '+file)
+        renameSync(stage,dest)
+      }
       bytes+=b.length
     }
     assert.equal(unique.size,3,name+' duplicated render mode')

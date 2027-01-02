@@ -2,13 +2,13 @@ import {BufferGeometry,Float32BufferAttribute} from 'three'
 import {graphic,fill,line,circle} from '../../../print'
 import type {Kit,Surface,XYZ} from '../../shared/kit'
 import {trim,ink,pi,sides,bronze,nickel,reveal} from './finish'
-import {catchBow,condensationTray,hinge,sillFastener} from './stair-sash'
+import {catchBow,condensationTray,glareScreen,hinge,sillFastener} from './stair-sash'
 import {wirePitch,wireScale} from './stair-optics'
 
 // World axes in this module are those of L0. Outside A and B the pool
 // side of the building faces south-west. D sits above the north wing.
 // These are the local, inward-looking frames of the four exposed walls.
-type LightWell={x:number;y:number;w:number;h:number;n:number;flux:number;sun?:XYZ;hood?:boolean}
+type LightWell={x:number;y:number;w:number;h:number;n:number;flux:number;sun?:XYZ;hood?:boolean;screen?:boolean}
 const south:XYZ=[.647,.246,-1],west:XYZ=[-1,.246,-.647]
 const north:XYZ=[-.248,.344,-1]
 const westStair:LightWell[]=[{x:3.86,y:1.782,w:2.087,h:1.302,n:3,flux:1.26,sun:south}]
@@ -21,7 +21,7 @@ const service:LightWell[]=[{x:8.12,y:2.25,w:1.94,h:.63,n:3,flux:.762,hood:true}]
 const east:LightWell[]=[{x:1.09,y:1.79,w:1.791,h:1.496,n:3,flux:1.286}]
 const returnWell:LightWell[]=[
   {x:33.515,y:6.412,w:.898,h:.615,n:3,flux:.32,sun:north,hood:true},
-  {x:35.954,y:4.679,w:3.784,h:2.117,n:5,flux:3.62,sun:north}
+  {x:35.954,y:4.679,w:3.784,h:2.117,n:5,flux:3.62,sun:north,screen:true}
 ]
 
 const sash={...ink('enamel',0x777963,.48),density:7}
@@ -198,6 +198,7 @@ function windowBay(b:Kit,id:string,p:LightWell){
     }else{
       // Spring catch above the hopper, and two pairs of pin hinges on
       // the meeting rail. No handles on the fixed lower pane.
+      if(p.screen&&i===0)glareScreen(b,x,span,-v,head)
       for(const s of sides)hinge(b,x+span*.298*s,head)
       b.box(x,head+.047,-.089,span,.029,.087,sash)
       b.box(x,v-.014,-.097,.071,.061,.106,reveal)

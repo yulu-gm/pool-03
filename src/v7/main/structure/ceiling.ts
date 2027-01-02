@@ -114,9 +114,9 @@ export function suspended(b:Kit){
     if(id==='hall'){
       for(let q=0;q<6;q++){
         const i=7*q, circuit=1+q
-        light(i,0,[1.01,.154,1.117,.318,1.058,.49][q],circuit)
-        light(i+1,-2,[.14,.23,.096,.15,.405,.068][q],circuit)
-        if(q!==2&&q!==4)light(i-1,2,q===3?.59:.126,circuit)
+        light(i,0,[.673,.187,1.003,.248,.368,.152][q],circuit)
+        light(i+1,-2,[.162,.283,.057,.171,.513,.076][q],circuit)
+        if(q!==2&&q!==4)light(i-1,2,[.182,.087,0,.645,0,.115][q],circuit)
         if(q%2===0)vent(i+3,1,true)
         else vent(i-2,-1)
         alarm(b,M+(i+1.8)*cell,y,Z+.29)
@@ -137,17 +137,19 @@ export function suspended(b:Kit){
       vent(0,1,true)
     }else{
       const span=r.w>11.6?6:5
-      const desk=[.955,.693,.28,.426,0,.22,.724,.803,.16]
+      const desk=[.922,.732,.205,.317,0,.135,.658,.761,.204]
       const tea=[.813,.32,.121,1.06,.34,.215,1.113,.55]
       // Keep the return dim along the double pipe. The west pair was
       // relamped over the board lineup. C retains its half-lit lens.
-      const gate=[.149,.967,.547,.385,.534,.982,.186,1.034,.31]
+      const gate=[.284,.386,.756,.385,.392,.982,.186,1.034,.31]
       const levels=id==='meet'?[.419,.83,1.029,.573,.857,.474,.291]:
         id==='wait'?[.69,.412,.66,.288,1.03,.336,.863]:undefined
       for(const i of [-span,0,span])for(const k of [-2,0,2]){
         if(id==='tea'&&k===0&&i===0)continue
         if(!close&&k===0&&i!==0)continue
-        light(i,k,id==='desk'?desk[j]:id==='gate'?gate[j]:id==='tea'?tea[j]:levels?.[j]??.85)
+        // Bring the visitor desk's low-glare lens forward a grid bay.
+        // Its short side used to wash the pier across the reading area.
+        light(id==='desk'&&j===6?i-1:i,k,id==='desk'?desk[j]:id==='gate'?gate[j]:id==='tea'?tea[j]:levels?.[j]??.85)
       }
       vent(-2,1,true); vent(2,-1)
     }

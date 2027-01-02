@@ -36,7 +36,7 @@ providers((id,p)=>tasks.push(p().then(def=>{
   if(paths.has(path))throw Error('Repeated bake key '+path)
   paths.add(path)
   const scene=measure(def.build)
-  verifyLight(lightManifest(name.split('/').pop(),scene,charts(scene),probeLayout(def.probes,def.directional?incidence(scene):undefined)),'assets/v7/'+path,fast?0:22)
+  verifyLight(lightManifest(name.split('/').pop(),scene,charts(scene),probeLayout(def.probes,def.directional?incidence(scene):undefined,def.practical)),'assets/v7/'+path,fast?0:22)
   zones.push(name)
 })),()=>{})
 await Promise.all(tasks)

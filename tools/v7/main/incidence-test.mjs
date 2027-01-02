@@ -33,7 +33,7 @@ async function packing(){
    const s=measure(d.build),atlas=charts(s)
    const r=incidence(s)
    assert.deepEqual(r,await incidenceLive(s,skip))
-   const field=probeLayout(d.probes,r)
+   const field=probeLayout(d.probes,r,d.practical)
    const meta=JSON.parse(readFileSync('assets/v7/main/'+d.bake+'.json','utf8'))
    assert.deepEqual(field,meta.probe)
    assert.equal(atlas.checksum,meta.checksum)
@@ -90,6 +90,14 @@ async function packing(){
      const n=ordinals[r.rect[i]+512*r.rect[i+1]]
      if(n===4)continue
      const p=s.parts[Math.floor(i/24)],tank=liquidId(p,d.id)
+     if(p.geometry?.userData.flatReceiver){
+       assert.equal(i/4%6,2)
+       assert(p.mat.reflectFloor&&p.geometry.userData.lightFace===2)
+       assert.equal(n,p.geometry.attributes.position.count)
+       assert(n>4)
+       subdivided++
+       continue
+     }
      assert(tank)
      const shape=refractionMesh(p,box,tank)
      const normal=shape.attributes.normal,axis=(i/4%6)>>1,sign=(i&4)?-1:1
@@ -105,7 +113,7 @@ async function packing(){
    console.log(d.id,r.faces,'sheets',r.points,'samples',r.rows,'rows',corners,'verified vertices, error',maxError,subdivided,'splits',omitted,'buried')
    count++;total+=r.points;vertices+=corners
  }
- assert.equal(count,8)
+ assert.equal(count,9)
  console.log('PASS',total,'independent addresses and',vertices,'packed surface vertices')
 }
 

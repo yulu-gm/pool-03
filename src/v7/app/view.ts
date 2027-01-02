@@ -13,6 +13,7 @@ import {returnWindow,waterPanel} from './water-sight'
 import {reflectionWindow,planarEdges} from './reflection-window'
 import {floorCapture,secondaryTarget} from './stone'
 import {coastCapture} from './coast'
+import {walkingShadow} from './walking-shadow'
 import {daylight} from './sun-shadow'
 import {contacts} from './contact'
 import {mirrorPose,planeFor} from './surfaces'
@@ -152,6 +153,7 @@ function dust(){
 export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<string,T.Texture>){
   const camera=optics(renderer,low,stock.tNoise),cam=camera.cam,visible=visibility(()=>!cull)
   const figure=porter(),air=dust(),sun=daylight(renderer,low)
+  const walk=low?undefined:walkingShadow(renderer)
   const shadows=low?undefined:porterShadow(renderer,figure,stock.tNoise)
   const secondary=secondaryTarget(low,camera.base.texture.type)
   const stone=floorCapture(renderer,low,secondary,stock.tNoise)
@@ -172,7 +174,7 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
   const reflective=new Set<Layer>()
   let operator:ReturnType<typeof reflectedOperator>|undefined
   function detach(){
-    sun.detach()
+    walk?.detach();sun.detach()
     operator?.coat.material.dispose();operator?.coat.geometry.dispose()
   }
   function reflected(g:Game){
@@ -270,7 +272,7 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
   function remember(l:Layer){
     mounted.add(l)
     const dispose=l.dispose
-    if(l.def.id==='H+2'||l.def.id==='L0'||l.def.id==='00'||l.suns.length){
+    if(l.def.id==='H+2'||l.def.id==='L0'||l.def.id==='00'||l.suns.length||l.practicalRow){
       reflective.add(l)
       operator??=reflectedOperator(low)
     }
@@ -321,6 +323,7 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
       })
       if(reflective.has(l)&&operator)materials.add(operator.coat.material)
       if(l.suns.length)materials.add(sun.paint)
+      if(walk&&l.practicalRow)materials.add(walk.material)
       for(const m of materials){
         if(!active())return
         await warm(m)
@@ -404,7 +407,10 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
     const hidden=cull&&tread&&shaft?.screens?covers(cam.position,shaft.screens,mainFrustum):undefined
     const current=cull&&origin?sight(origin,mainFrustum,false,mainLimit,tread,hidden):undefined
     const flight=cull&&shaft?flightView(g,cam.position,mainFrustum,current,mainLimit):undefined
+    const walkZone=g.tag==='H'?'lift':g.tag==='J'?'J':tread?'flights':g.floor
+    walk?.reset()
     for(const [id,l] of g.areas.active){
+      l.u.nearCentre.value.w=0
       if(l.suns.length){l.u.solar.value=2;l.u.tBanks.value=stock.tNoise}
       l.root.visible=!cull||fromFloor(g,mainFrustum,id,current,mainLimit)
       if(!l.root.visible){preloaded.add(l);continue}
@@ -425,6 +431,7 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
         u.actorWeight.value=+!!actor?.visible
         if(actor)u.actor.value.set(actor.x,actor.y,actor.z)
       }
+      if(id===walkZone&&operator&&l.practicalRow)walk?.cast(g,cam,l,operator)
       if(l.def.id===g.floor&&l.suns.length&&operator&&castShadow)sun.cast(g,cam,l,operator)
       if(l.def.id===g.floor)l.hooks.render?.(l.state)
     }
@@ -494,10 +501,11 @@ export function viewSystem(renderer:T.WebGLRenderer,low:boolean,stock:Record<str
   function stats(){
     return {w:camera.base.width,h:camera.base.height,hdr:camera.hdr,samples:camera.base.samples,low,mode,torch,
       returnArea:lastPlane?target.scissorTest?target.scissor.z*target.scissor.w/(target.width*target.height):1:0,
-      porterCast:shadows?.stats(),reflections,lastPlane,passCount,seaPass:coast.pass,seaActive:coast.active,seaArea:coast.area,seaDraws:coast.draws,courtDraws:stone.draws,courtPass:stone.pass,sunFrames:sun.count,solar:sun.sign,cull,culled:[...preloaded].map(l=>l.def.id),gpu:{...renderer.info.render},buffers:{...renderer.info.memory},programs:renderer.info.programs?.length}
+      localCast:walk?.stats(),porterCast:shadows?.stats(),reflections,lastPlane,passCount,seaPass:coast.pass,seaActive:coast.active,seaArea:coast.area,seaDraws:coast.draws,courtDraws:stone.draws,courtPass:stone.pass,sunFrames:sun.count,solar:sun.sign,cull,culled:[...preloaded].map(l=>l.def.id),gpu:{...renderer.info.render},buffers:{...renderer.info.memory},programs:renderer.info.programs?.length}
   }
   return {camera,cam,render,set,init,upload,invalidate,restore,stats,
     polish:stone.set,coast:coast.set,
+    practical(enabled:boolean){walk?.set(enabled)},
     sunlight(enabled:boolean){castShadow=enabled},
     porterShadow(enabled:boolean){shadows?.set(enabled)},
     culling(enabled:boolean){cull=enabled},

@@ -35,6 +35,7 @@ export type ZoneDef = {
   wallpaper?:{roll:()=>HTMLCanvasElement;width:number;height:number;contrast:number}
   wear?:(s:Survey,low:boolean)=>Promise<{image:HTMLCanvasElement;left:number;top:number;width:number;height:number}>
   directional?:boolean
+  practical?:boolean // two locally occludable lamps on each directional receiver
   probes?:import('./probes').Probe[]
   ambience:Ambience; bake?:string // e.g. mall/west. Only main-building providers may omit their prefix.
   beds?:Recording[]

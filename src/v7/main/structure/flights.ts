@@ -54,7 +54,7 @@ function run(b:Kit,tag:Tag,i:number,len:number,height:number,half:number,tail:bo
       const edge=x-Math.sign(height)*(.5*tread)
       nosing(b,tag,edge,y,Math.sign(height),half,j)
     }
-    strings(b,tag,len,height,half)
+    strings(b,tag,len,height,half,i)
   }else{
     b.box(len/2,-.129,0,len,.258,2*half,surface)
     b.walk(len/2,0,0,len,2*half,tag)

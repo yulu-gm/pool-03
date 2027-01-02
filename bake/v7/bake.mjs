@@ -41,11 +41,13 @@ for(const name of targets.length?targets:names){
   import {shell} from './src/v7/main/structure/shell'
   import {suspended} from './src/v7/main/structure/ceiling'
   export const build=b=>{shell(b,'L0');suspended(b)}
-  `:`export {coatings,directional} from './src/v7/main/coatings';export {build} from './src/v7/main/${name}'`
+  `:`export {coatings,directional,practical} from './src/v7/main/coatings';export {build} from './src/v7/main/${name}'`
   const m=await modules(kit+chunk),s=m.measure(mall?other.get(name).build:m.build),atlas=m.charts(s)
   const {width,height,count,checksum}=atlas
   const oblique=!early&&(mall?other.get(name).directional:m.directional(name))?m.incidence(s):undefined
-  const probe=early?undefined:m.probeLayout(mall?other.get(name).probes:m.coatings[name],oblique)
+  const practical=!early&&(mall?other.get(name).practical:m.practical(name))
+  if(practical&&(!oblique||s.lights.length>255))throw Error('Local lamp fields require directional receivers and at most 255 lights')
+  const probe=early?undefined:m.probeLayout(mall?other.get(name).probes:m.coatings[name],oblique,practical)
   if(oblique&&!probe)throw Error('Directional charts require a probe texture')
   const manifest=lightManifest(name,s,atlas,probe)
   if(captureOnly&&!probe)continue
@@ -63,7 +65,8 @@ for(const name of targets.length?targets:names){
     verifyLight(manifest,out+'/'+name,quality)
     continue
   }
-  const base=(quality<22||early?out:path)+'/'+name
+  // Probe refresh only needs one working set, even for the full building.
+  const base=(quality<22||early?out:path)+'/'+(captureOnly&&args.includes('--compact')?'field-tmp':name)
   const ff=process.env.FFMPEG||'ffmpeg'
   const saved=captureOnly?verifyLight(lightManifest(name,s,atlas),out+'/'+name,quality):null
   if(captureOnly){
@@ -108,7 +111,7 @@ for(const name of targets.length?targets:names){
       if(captureOnly)writeFileSync(base+'.dat',chartBuffer(s,atlas,m))
       const table=base+'.slopes.dat',extra=base+'.slopes.rgba'
       writeFileSync(table,Buffer.concat([Buffer.from(new Int32Array([oblique.rows]).buffer),Buffer.from(oblique.rect.buffer)]))
-      execFileSync(cmd,[base+'.dat',base+'.rgba',table,extra],{stdio:'inherit'})
+      execFileSync(cmd,[base+'.dat',base+'.rgba',table,extra,...(practical?['pairs']:[])],{stdio:'inherit'})
       writeFileSync(raw,Buffer.concat([readFileSync(raw),readFileSync(extra)]))
     }
     probeBytes=encode(raw,out+'/'+name+'.probe.webp',probe.width,probe.height)

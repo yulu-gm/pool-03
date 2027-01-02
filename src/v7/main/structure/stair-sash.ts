@@ -1,6 +1,6 @@
 import {graphic,fill,line,circle} from '../../../print'
 import type {Kit} from '../../shared/kit'
-import {bronze,nickel,reveal,sides,trim} from './finish'
+import {bronze,ink,nickel,reveal,sides,trim} from './finish'
 
 const groove=trim('rubber',0x383831,.77)
 const tongue=trim('steel',0x938d78,.604)
@@ -35,6 +35,29 @@ const drip={...trim('enamel',0x979583,.744),mark:channel,density:13}
 export function condensationTray(b:Kit,x:number,bottom:number,span:number){
   b.box(x,bottom+.002,-.0865,span-.002,.004,.045,drip)
   b.box(x,bottom+.005,-.063,span-.003,.01,.002,tongue)
+}
+
+// A fixed glare screen in the westmost lower light of the tower. The
+// east and west banks of C sit below this pane. The fins turn towards
+// the upper landing, admitting oblique sky and intercepting the narrow
+// strip of direct sun that reaches the bottom of the shaft.
+export function glareScreen(b:Kit,x:number,span:number,sill:number,transom:number){
+  const finish={...ink('enamel',0x83806e,.591),density:8}
+  const top=transom-.032,base=sill+.01,mid=(top+base)/2
+  const width=span-.004,height=top-base,z=-.0665
+  for(const s of sides){
+    b.box(x,mid+s*(height/2-.007),z,width,.014,.09,finish)
+    b.box(x+s*(width/2-.0055),mid,z,.011,height-.028,.09,finish)
+    for(const end of sides){
+      // Shim the 2 mm installation gap against the fixed frame,
+      // behind the brass reveal and clear of the removable glass bead.
+      b.box(x+s*(width/2+.001),mid+end*(height/2-.042),-.082,.002,.032,.036,nickel)
+      const u=x+s*(width/2-.032),y=mid+end*(height/2-.007)
+      b.rod(u,y,-.0215,u,y,-.018,.005,nickel,6)
+    }
+  }
+  const pitch=(width-.022)/11
+  for(let i=-5;i<=5;i++)b.box(x+pitch*i,mid,z,.0042,height-.028,.097,finish,[0,-.49,0])
 }
 
 // Recessed spring catch. The operator's hook goes through a bow on the

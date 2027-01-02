@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
-import {Vector3} from 'three'
+import {Ray,Vector3} from 'three'
 
 // Work on the measured meshes, not the ideal line of the guard or the
 // unit bounding boxes generated for their lightmaps.
-export function checkHardware({parts,bounds,pos,cuts,markers,stock}){
+export function checkHardware({parts,bounds,pos,cuts,markers,stock,windows}){
   const mesh=name=>parts.filter(({p})=>p.geometry?.name===name).map(o=>o.p)
   const ties=mesh('stair-tie'),welds=mesh('stair-weld'),lites=mesh('stair-wire')
   const walls=bounds.filter(o=>o.p.kind==='box'&&['paint','concrete'].includes(o.p.mat.mat))
@@ -55,6 +55,48 @@ export function checkHardware({parts,bounds,pos,cuts,markers,stock}){
   for(const [x,z] of [[34.034,3.196],[36,3.084],[37.966,3.196]]){
     assert(walls.some(w=>w.box.containsPoint(new Vector3(x,2.93,z))&&
       Math.abs(w.box.max.y-head.box.min.y)<.0001),'Missing C/D bearing')
+  }
+  // Reprojecting switchbackC (414,410) and (421,485) gives two paths
+  // through D's westernmost fixed light. The louvres must intercept the
+  // sun before it enters C, including the edges of the solar disc.
+  const tower=windows.find(l=>l.id==='daylight:D'&&l.w>3)
+  const sun=new Vector3(...tower.sun)
+  const u=new Vector3(sun.y,-sun.x,0).normalize(),v=sun.clone().cross(u)
+  const screen=bounds.filter(o=>o.p.kind==='box'&&o.p.mat.shadow!==false&&o.at.z>tower.z&&o.at.z<tower.z+.18)
+  const fins=screen.filter(o=>o.size.y>1.2&&o.size.x<.005&&Math.abs(o.p.matrix.elements[8])>.04)
+  assert.equal(fins.length,11)
+  for(const fin of fins)for(const side of ['min','max']){
+    const at=fin.at.clone().setY(fin.box[side].y)
+    assert(screen.some(o=>o.size.x>.6&&o.size.y<.02&&o.box.distanceToPoint(at)<.00001),
+      'Louvre misses channel at '+at.toArray())
+  }
+  const side=new Vector3(...tower.normal),centre=new Vector3(tower.x,tower.y,tower.z)
+  for(const [x,y]of [[37.829,-.287],[37.797,-1.301]])for(let i=0;i<=16;i++){
+    const a=Math.PI*i/8,r=i?.00465:0
+    const direction=sun.clone().addScaledVector(u,r*Math.sin(a)).addScaledVector(v,r*Math.cos(a)).normalize()
+    const ray=new Ray(new Vector3(x,y,11.789),direction)
+    const depth=side.dot(centre.clone().sub(ray.origin))/side.dot(direction)
+    const at=ray.at(depth,new Vector3())
+    if(Math.abs(at.x-tower.x)>tower.w*.5||Math.abs(at.y-tower.y)>tower.d*.5)continue
+    assert(screen.some(o=>{
+      const hit=ray.clone().applyMatrix4(o.inv).intersectBox(stock,new Vector3())
+      return hit&&hit.applyMatrix4(o.p.matrix).distanceTo(ray.origin)<depth-.009
+    }),'Unscreened solar sliver at C '+[x,y,i])
+  }
+  // The unbroken stair wall must remain flush between the rail and
+  // the landing light. Along the first turn a proud 6 mm cover formed
+  // a floating outline in side light and in the screen contact pass.
+  for(const z of [4.9,5.1,5.42,6,6.4,7.8,8.92,9.83]){
+    const level=-2.9125*(z-5.1)/4.73
+    for(const h of [.83,1.04,1.21,1.42]){
+      const point=new Vector3(34.09,level+h,z)
+      assert(walls.some(w=>w.box.distanceToPoint(point)<.00001),'Missing plaster at C '+point.toArray())
+      const ray=new Ray(new Vector3(point.x+.01,point.y,z),new Vector3(-1,0,0))
+      for(const o of parts)if(o.p.mat.mat==='paint'&&o.box.distanceToPoint(point)<.01){
+        const hit=ray.clone().applyMatrix4(o.inv).intersectBox(stock,new Vector3())
+        if(hit)assert(hit.applyMatrix4(o.p.matrix).x-point.x<.0007,'Proud cover at C '+point.toArray())
+      }
+    }
   }
   const covers=mesh('stair-cage')
   assert.equal(covers.length,1)

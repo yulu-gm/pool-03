@@ -58,7 +58,8 @@ V moment(V p,const Patch& f,const vector<int>& src,int id,int seed,float mean){
 
 #ifndef POOL_DERIVATIVE_TEST
 int main(int argc,char**argv){
-  if(argc!=5)return 2;
+  const bool pairs=argc==6&&string(argv[5])=="pairs";
+  if(argc!=5&&!pairs)return 2;
   FILE* f=fopen(argv[1],"rb");if(!f)return 3;
   int header[4];if(fread(header,sizeof(int),4,f)!=4)return 4;
   width=header[0];height=header[1];faces.resize(header[2]);lights.resize(header[3]);
@@ -80,6 +81,10 @@ int main(int argc,char**argv){
       float v=buf[i*4+k]*.01f;
       field[i].rgb[k]=v*v;
     }
+#ifndef FIXED_SUN
+    const float backup=max(0.f,(int(buf[i*4+3])-32)*.01f);
+    field[i].reserve=.5f*backup*backup;
+#endif
   }
   FILE* coords=fopen(argv[3],"rb");int count;
   // Appended proxy triangles block rays but carry no additional chart.
@@ -90,6 +95,11 @@ int main(int argc,char**argv){
   vector<vector<int>> sources(cells.size());
   vector<unsigned char> map(512*count*4,128),occupied(512*count);
   for(size_t i=3;i<map.size();i+=4)map[i]=255;
+  if(pairs&&lights.size()>255)return 11;
+  vector<unsigned char> local(pairs?map.size():0);
+  // Alpha must stay non-zero. The codec can discard RGB on transparent
+  // pixels. 63 steps per contribution suffice on a dot-averaged receiver.
+  for(size_t i=3;i<local.size();i+=4)local[i]=1;
   int total=0;
   for(int i=0;i<int(cells.size());i++){
     const auto& cell=cells[i];const auto& patch=faces[i];
@@ -122,13 +132,35 @@ int main(int argc,char**argv){
       int k=((count-1-cell.y-y)*512+cell.x+x)*4;
       int u=cell.w==1?faces[j].nx/2:int(float(x)/(cell.w-1)*(faces[j].nx-1)+.5f);
       int v=cell.h==1?faces[j].ny/2:int(float(y)/(cell.h-1)*(faces[j].ny-1)+.5f);
-      float mean=field[offset(faces[j],u,v)].rgb.dot(luma);
-      if(mean<.0021f)continue;
-      V m=moment(point(patch,x,y),patch,sources[j],j,j*1873+v*5+u,mean);
+      const C& baked=field[offset(faces[j],u,v)];
+      float mean=baked.rgb.dot(luma);
+      if(mean<.0021f&&(!pairs||baked.reserve<.001f))continue;
+      const int id=j*1873+v*5+u;
+      V hit=point(patch,x,y);
+      V m=mean<.0021f?V{}:moment(hit,patch,sources[j],j,id,mean);
+      if(pairs){
+        PrincipalLights l;
+        C flux=direct(hit,patch,sources[j],j,id,&l);
+        // Leave all diffuse inter-reflection and other lamps untouched.
+        const float total=max({.008f,mean,flux.rgb.dot(luma)});
+        const int a=clamp(int(lroundf(63.f*l.x/total)),0,63);
+        const int b=clamp(int(lroundf(63.f*l.y/total)),0,63-a);
+        local[k]=a?l.a:0;local[k+1]=a;
+        local[k+2]=b?l.b:0;local[k+3]=b+1;
+        // Reserve light has a separate denominator and power supply. Give
+        // it the second slot only where its own direct term is significant.
+        if(l.standby>.0014f&&l.standby>l.y*.09f){
+          const float aux=max({.004f,baked.reserve,flux.reserve});
+          const int portion=clamp(int(lroundf(63.f*l.standby/aux)),0,63);
+          if(portion>=2){local[k+2]=l.emergency;local[k+3]=portion+1;}
+        }
+      }
       for(int c=0;c<3;c++)map[k+c]=clamp(128+4*int(roundf(12*m[c])),0,252);
     }
   });
-  FILE* out=fopen(argv[4],"wb");if(!out||fwrite(map.data(),1,map.size(),out)!=map.size())return 10;
+  FILE* out=fopen(argv[4],"wb");if(!out)return 10;
+  if(pairs&&fwrite(local.data(),1,local.size(),out)!=local.size())return 10;
+  if(fwrite(map.data(),1,map.size(),out)!=map.size())return 10;
   fclose(out);
   printf("Directional irradiance, %d samples, %d rows\n",total,count);
 }

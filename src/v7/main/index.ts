@@ -1,12 +1,12 @@
 import type {Ambience,Provider} from '../shared/registry'
 import type {Kit} from '../shared/kit'
 import {mainFloors,type Floor,type Zone} from '../shared/world'
-import {coatings,directional} from './coatings'
+import {coatings,directional,practical} from './coatings'
 import {useMarks} from './use-marks'
 type Module=()=>Promise<{build:(b:Kit)=>void;prepare?:()=>Promise<void>;clear?:()=>void}>
 export function mainModules(add:(id:Zone,p:Provider)=>void){
   function define(id:Zone,bake:string,load:Module,bed:Ambience['bed'],gain:number,wet:number,decay:number,events:string[],entities:string[]=[]){
-    add(id,async()=>({id,bake,directional:directional(bake),probes:coatings[bake],...await load(),
+    add(id,async()=>({id,bake,practical:practical(bake),directional:directional(bake),probes:coatings[bake],...await load(),
       wear:mainFloors.includes(id as Floor)?(s,low)=>useMarks(id as Floor,s,low):undefined,ambience:{bed,gain,wet,decay},events,entities}))
   }
   define('L0','office',()=>import('./office'),'office',.29,.12,.60,['blackout','copywet','chase','dispatch'],['porter'])

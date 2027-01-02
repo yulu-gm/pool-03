@@ -2,7 +2,7 @@ import {launch,local,errors} from './browser.mjs'
 import {installMeter} from './main/linear.mjs'
 import {principal,highlights,inspectSceneLighting} from './main/light-study.mjs'
 import {reel,prepareTake} from './reel.mjs'
-import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {mkdirSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const args=process.argv.slice(2)
@@ -23,7 +23,10 @@ mkdirSync(dir,{recursive:true})
 const source=sha256()
 const browser=await launch()
 try{
-  const width=Number(process.env.WIDTH||1152),height=width*.75
+  // Match the camera's 8 x 6 render grid and 680k budget by default.
+  // A larger explicit viewport is a display test: all three images must
+  // use its compositor scale, while the light meter retains native pixels.
+  const width=Number(process.env.WIDTH||(args.includes('--low')?952:1152)),height=width*.75
   if(width%4||width<4)throw Error('Use an integral 4:3 viewport')
   const page=await browser.newPage({viewport:{width,height},offline:true,deviceScaleFactor:1})
   const failures=errors(page)
@@ -40,7 +43,7 @@ try{
       for(const mode of modes){
         const {pose,at,eye,optic,png}=await page.evaluate(mode=>{
           const api=window.poolQA,s=api.draw(mode)
-          return {optic:s.optic,pose:s.pose,at:s.time,eye:s.y,png:mode==='dv'?null:api.image()}
+          return {optic:s.optic,pose:s.pose,at:s.time,eye:s.y,png:mode==='dv'||s.w!==innerWidth||s.h!==innerHeight?null:api.image()}
         },mode)
         assert.deepEqual([pose,at,eye,optic],[p.pose,p.at,p.eye,p.optic],'Tripod changed '+name)
         if(light&&mode!=='dv'){
@@ -50,8 +53,8 @@ try{
         const path=dir+'/'+name+'-'+mode+'.png'
         const data=png?Buffer.from(png.split(',')[1],'base64'):await page.screenshot()
         assert.deepEqual([data.readUInt32BE(16),data.readUInt32BE(20)],[width,height],'Capture size')
-        writeFileSync(path,data)
         shots[mode]=hash(data)
+        if(!existsSync(path)||hash(readFileSync(path))!==shots[mode])writeFileSync(path,data)
         if(failures.length)throw Error(failures[0].slice(0,280))
       }
       saved.push({...take,...p,shots})

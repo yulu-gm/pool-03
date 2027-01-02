@@ -28,13 +28,19 @@ function* plan(s:Survey):Generator<void,Incidence>{
         shell&&shell[a]!==v))throw Error('Invalid static reflection box')
       shell=q
     }
-    if(p.kind!=='box'||m.emit||m.mark||m.bakeOnly||reject.has(m.mat))continue
+    // Use the same physical receiver as the per-pixel lightmap. The
+    // perforations are cut in the index buffer. Restrict the slab and
+    // woven runner to the exposed face, never a chart under the drain.
+    const punched=p.kind==='mesh'&&m.reflectFloor&&p.geometry?.userData.flatReceiver&&p.geometry.userData.lightFace===2
+    const rug=p.kind==='box'&&m.mat==='carpet'&&m.mark
+    if((p.kind!=='box'&&!punched)||m.emit||(m.mark&&!rug)||m.bakeOnly||reject.has(m.mat))continue
     // The ceiling lights and the car skin translate together. Exclude
     // doors and plungers that slide independently of this rest frame.
     if(p.moving>=0&&s.joints[p.moving].key!=='liftTravel')continue
     const a=p.matrix.elements
     for(let t=0;t<3;t++)sizes[t+1]=Math.hypot(a[t*4],a[t*4+1],a[t*4+2])
     for(let face=0;face<6;face++){
+      if((punched||rug)&&face!==2)continue
       const [,b,c]=axes[face],x=sizes[Math.abs(b)],y=sizes[Math.abs(c)],area=x*y
       if(area<.002||Math.min(x,y)<.008)continue
       const rate=area>14?1.13:area>4?1.81:area>.47?2.5:3.2

@@ -29,7 +29,7 @@ export async function layer(def:ZoneDef,stock:Record<string,T.Texture>,low:boole
   try{
     // Decode all three in parallel. A late bitmap has to be closed even
     // if one of the other decoders already found a corrupt asset.
-    const maps=await Promise.allSettled([irradiance(def.bake,atlas),circuitMap(def.bake,atlas),reflectionField(def.bake,capture,incidence,low)])
+    const maps=await Promise.allSettled([irradiance(def.bake,atlas),circuitMap(def.bake,atlas),reflectionField(def.bake,capture,incidence,low,def.practical)])
     for(const r of maps)if(r.status==='fulfilled'&&r.value)textures.push(r.value)
     for(const r of maps)if(r.status==='rejected')throw r.reason
     const [light,circuit,gloss]=maps.map(r=>r.status==='fulfilled'?r.value:null)
@@ -52,7 +52,7 @@ export async function layer(def:ZoneDef,stock:Record<string,T.Texture>,low:boole
       u.boxMax.value.set(box[3],box[4],box[5])
       u.boxRow.value=low?0:Math.ceil(probes!.length/8)*48
     }
-    if(gloss&&!low&&incidence?.floorRows)u.slabRow.value=gloss.image.height-incidence.rows-incidence.floorRows
+    if(gloss&&!low&&incidence?.floorRows)u.slabRow.value=gloss.image.height-incidence.rows*(def.practical?2:1)-incidence.floorRows
     u.returnBand.value=atlas.returnRows/atlas.height
     // Inverse of directionalScale() in the offline solver.
     const beams=survey.lights.filter(l=>l.sun)
@@ -94,6 +94,7 @@ export async function layer(def:ZoneDef,stock:Record<string,T.Texture>,low:boole
     if(gloss)stats.texels+=gloss.image.width*gloss.image.height
     if(site)stats.texels+=site.image.width*site.image.height
     if(flow)stats.texels+=flow.image.width*flow.image.height
+    const practicalRow=(!low&&def.practical&&gloss&&incidence)?gloss.image.height-incidence.rows:0
     const porterBoxes=def.id==='L0'&&!low?shadowBoxes(survey.parts):undefined
     const screens=def.id==='flights'?flightScreens(survey.parts,bundle.root.matrix):undefined
     survey.parts.length=0
@@ -101,7 +102,7 @@ export async function layer(def:ZoneDef,stock:Record<string,T.Texture>,low:boole
       mats.push(item.material);textures.push(item.texture)
       stats.texels+=item.texture.image.width*item.texture.image.height
     }
-    return {def,signal,stats,f,porterBoxes,suns:atlas.suns,root:bundle.root,screens,moving:bundle.moving,meshes:bundle.meshes,u,solids,walks,joints,lights,mats,textures,
+    return {def,signal,stats,f,practicalRow,porterBoxes,suns:atlas.suns,root:bundle.root,screens,moving:bundle.moving,meshes:bundle.meshes,u,solids,walks,joints,lights,mats,textures,
       update(m:Record<string,number>){
         bundle.update(m)
         for(const item of equipment)item.update(m)

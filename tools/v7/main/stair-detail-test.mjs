@@ -214,7 +214,7 @@ function inspectStairs(data){
  }
  const inserts=parts.filter(({p})=>p.mat.mark?.key.startsWith('flight:nose:'))
  assert.equal(inserts.length,190)
- const fittings=checkHardware({parts,bounds,pos,cuts,markers,stock})
+ const fittings=checkHardware({parts,bounds,pos,cuts,markers,stock,windows})
  return {...fittings,lamps:lights.length,markers:markers.length,windows:windows.length,exposureChecks,pendants:rods.length,feet:bases.length,welds:joints,stops,nosings:inserts.length}
 }
 output.structure=inspectStairs(stairs)
@@ -428,7 +428,8 @@ const fields={
  lampA:{tube:[571,432,575,436],gap:[574,442,578,446],rim:[406,478,417,484]},
  roofC:{tube:[659,209,665,215],gap:[650,232,656,238],rim:[341,100,351,106]},
  archiveB:{return:[407,155,493,183],sign:[530,155,678,182]},
- switchbackC:{shade:[476,274,519,316],pool:[462,451,524,498]},
+ switchbackC:{shade:[476,274,519,316],pool:[462,451,524,498],
+   westHigh:[409,402,422,415],westLow:[417,481,426,490]},
  deviceE:{bar:[456,422,672,437],leaf:[391,601,673,634]}
 }
 const browser=await launch()
@@ -502,6 +503,7 @@ try{
        if(p.sun)assert(p.sun.mean>p.cold.mean*(name==='returnD'?1.23:2.02),name+' missing transmitted light')
        if(p.mullion)assert(p.sun.mean>1.5*p.mullion.mean,'A frame lost its shadow')
        if(p.step)assert(Math.min(p.step.mean,p.beam.mean)>.005,'C footlight lost the bottom treads')
+       if(p.westHigh)assert(Math.max(p.westHigh.peak,p.westLow.peak)<p.pool.mean,'C solar spots returned')
        if(p.light)assert(p.light.mean>p.leaf.mean*5,'E interlock lamp')
        if(p.pane)assert(p.pane.mean>p.wall.mean*4,'F return blocked')
      }

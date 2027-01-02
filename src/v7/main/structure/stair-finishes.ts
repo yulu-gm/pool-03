@@ -106,9 +106,10 @@ const forms=[0,1].map(i=>graphic('stairs:shutter:'+i,367,58,(g,w,h)=>{
   }
 }))
 
+export const stairWall=ink('paint',0xaaa69a,.71)
 // Exposed strings and sloping waist over the lower landings. The ends
 // sit in the landing slabs. Only C and D have a visible underside.
-export function strings(b:Kit,tag:Stair,length:number,rise:number,s:number){
+export function strings(b:Kit,tag:Stair,length:number,rise:number,s:number,section:number){
   const r=Math.atan2(rise,length),c=Math.cos(r),d=Math.hypot(rise,length)
   // Locate a cap on the actual sloping plate. Translating it straight
   // up leaves its downhill end cantilevered past the exposed cheek.
@@ -132,13 +133,23 @@ export function strings(b:Kit,tag:Stair,length:number,rise:number,s:number){
     }
   }
   if(tag==='C'){
-    // Washable lower wall on the outer face of the four switchbacks.
-    // Align the receiver to the rail. With vertical lightmap rows the
-    // narrow shadow jumps one row per step on the warm back-lit run.
-    const lower={...ink('paint',0xa29d8e,.56),density:23}
-    b.box(length*.5,rise*.5+.726,s-.003,d-.12,1.04*c,.006,lower,[0,0,r])
-    const [x,y]=offset(.726,1.04)
-    b.box(x,y,s-.0045,d-.12,.008,.009,trim('paint',0x989381),[0,0,r])
+    // Align the skim coat's sampling grid to the rail, carrying it past
+    // the shadow of both mitres. Only the backlit elbow under the first
+    // fitting needs to resolve the sharp return onto the level landing.
+    const density=section===3?60:26
+    const skim=new T.PlaneGeometry(d+1.04/c,1.218*c)
+    skim.rotateY(pi)
+    const {position:p,uv}=skim.attributes
+    for(let i=0;i<p.count;i++){
+      const y=p.getY(i),x=p.getX(i)+y*Math.tan(r)
+      p.setX(i,x)
+      // Use wall coordinates for edge wear. The chart ends inside the
+      // same coat of paint, short of the two 1.72 m landings.
+      uv.setXY(i,.5-(c*x-Math.sin(r)*y)/(length+4*s),.5+(c*y+Math.sin(r)*x)/(Math.abs(rise)+2.805))
+    }
+    skim.userData.lightFace=5
+    skim.userData.flatReceiver=true
+    b.mesh(skim,length*.5,rise*.5+.786,s-.0004,{...stairWall,density,shadow:false},[0,0,r])
   }
   // Painted skirting follows the nosing line, not the horizontal DATUM.
   // The folded return at the top of the incline closes the sawtooth void.
