@@ -76,6 +76,17 @@ struct Light{
   int circuit;
   float sunPower,left,right,top,bottom,level,bed;
   int bank()const{return circuit&255;}
+  // A pure off-site disc has no local fluorescent/diffuse power. Keep
+  // its colour consistent on the airborne, transmitted and return legs.
+  bool remote()const{return (circuit&2048)!=0;}
+  float angularRadius()const{return remote()?.00602f:.00465f;}
+  V spectrum()const{return remote()?c:V{1.f,.92f,.755f};}
+  bool covers(V q)const{
+    // The distant disc is parallel across all receivers. Its reference
+    // plane is a travel bound and never truncates the apparent diameter
+    // on the outermost piers. The real openings still occlude every ray.
+    return remote()||(fabsf(u.dot(q))<=u.sq()&&fabsf(v.dot(q))<=v.sq());
+  }
   // Split the hemispherical output between a Lambertian return and
   // the prismatic lobe of the two tubes. With t=cos^2(theta),
   // integral_0^1 (0.14 + 2.58*t*t) dt = 1. No energy is added.
@@ -314,6 +325,18 @@ C lookup(const vector<C>& field,const Hit& h){
 #ifdef FIXED_SUN
 V firstSun{};
 float solarScale=40;
+float directionalScale(){
+  bool disc=false;
+  float peak=0;
+  for(const auto& l:lights){
+    if(l.sun.sq()<=.1f)continue; // Non-directional rows still carry the 3.15 default.
+    disc=disc||l.remote();
+    peak=max(peak,l.sunPower);
+  }
+  // A near-grazing lunar beam reaches the shallow bed at about 0.04.
+  // Keep its penumbra in the signed channel without clipping a dry wall.
+  return peak>3.175f?20:disc&&peak<=1.5875f?80:40;
+}
 #endif
 // 03's windows see a fixed, clear water surface. The attenuated beam
 // enters the diffuse solve, so its second and third bounces inherit the
@@ -375,7 +398,7 @@ float reflectedSun(V p,const Patch& f,const Light& l,int id,float su,float sv){
     if(!l.within(q))continue;
     float t=(q-l.p).dot(l.n)/max(.0001f,-d.dot(l.n));
     V prj=q+d*t-l.p;
-    if(t<=0||fabsf(l.u.dot(prj))>l.u.sq()||fabsf(l.v.dot(prj))>l.v.sq())continue;
+    if(t<=0||!l.covers(prj))continue;
     if(trace<true>(q,d,t-.009f,id).id>=0||trace<true>(p,back,path,id).id>=0)continue;
     float value=1-pass(slope,sqrtf(1-eta*eta*(1-slope*slope)));
     result+=value*face*min(1.75f,slope/(-back.y*n.y));
@@ -458,13 +481,13 @@ C direct(V p,const Patch& f,const vector<int>& candidates,int id,int seed){
     if(back<.0001f)continue;
     const bool wet=l.wet(p);
 #ifdef FIXED_SUN
-    if((f.mask&96)&&l.level>l.bed){
+    if((f.mask&96)&&l.level>l.bed&&l.sunPower>0){
       float back=reflectedSun(p,f,l,id,su,sv);
-      out.rgb=out.rgb+V{1,.92f,.755f}*back;
+      out.rgb=out.rgb+l.spectrum()*back;
       out.returned+=back;
     }
 #endif
-    if(l.sun.sq()>.1f){
+    if(l.sun.sq()>.1f&&l.sunPower>0){
       const V axis=wet?transmit(l.sun):l.sun;
       const float cosSun=axis.dot(f.n),den=-l.sun.dot(l.n);
       if(cosSun>.001f&&den>.01f){
@@ -473,21 +496,31 @@ C direct(V p,const Patch& f,const vector<int>& candidates,int id,int seed){
         const float du=min(.055f,f.w/max(1,f.nx-1)),dv=min(.055f,f.h/max(1,f.ny-1));
         int unblocked=0;
         for(int k=0;k<rays;k++){
-          const float r=.00465f*sqrtf((k+.5f)/rays),angle=(su+k*.61803399f)*2*pi;
+          const float r=l.angularRadius()*sqrtf((k+.5f)/rays),angle=(su+k*.61803399f)*2*pi;
           const V dir=l.sun+A*(r*cosf(angle))+B*(r*sinf(angle));
-          const V o=p+f.u*((2*fract(sv+.754877666f*k)-1)*du)+f.v*((2*fract(su+.56984029f*k)-1)*dv);
+          V o=p+f.u*((2*fract(sv+.754877666f*k)-1)*du)+f.v*((2*fract(su+.56984029f*k)-1)*dv);
+          // A jittered texel on a reveal can begin beyond the ceiling,
+          // or inside the next tile's pier, looking through a backface.
+          // Only a finite patch which is reachable from its centre can
+          // admit distant light. Keep sampling the disc at clipped edges.
+          if(l.remote()){
+            const V local=o-f.p,jitter=o-p;
+            const float span=sqrtf(jitter.sq());
+            if(fabsf(local.dot(f.u))>=f.w||fabsf(local.dot(f.v))>=f.h||
+              (span>.00015f&&trace<true>(p,jitter/span,span+.0002f,id).id>=0))o=p;
+          }
           const V under=wet?transmit(dir.norm()):dir;
           const float path=wet?max(0.f,l.level-o.y)/under.y:0;
           const V entry=o+under*path;
           if(wet&&!l.within(entry))continue;
           const float t=(entry-l.p).dot(l.n)/max(.0001f,-dir.dot(l.n));
           const V prj=entry+dir*t-l.p;
-          if(t<=0||fabsf(l.u.dot(prj))>l.u.sq()||fabsf(l.v.dot(prj))>l.v.sq())continue;
+          if(t<=0||!l.covers(prj))continue;
           if(trace<true>(entry,dir,t-.009f,id).id>=0)continue;
           if(!wet||trace<true>(o,under,path,id).id<0)unblocked++;
         }
         float beam=cosSun*l.sunPower*unblocked/rays;
-        V spectrum={1.f,.92f,.755f};
+        V spectrum=l.spectrum();
         if(wet){
           beam*=pass(l.sun.y,axis.y)*l.sun.y/axis.y;
           spectrum=spectrum*poolFilter((l.level-p.y)/axis.y);
@@ -560,6 +593,8 @@ void waterApertures(vector<unsigned char>& out,int rows){
   for(const Light& l:lights)if(l.level>l.bed&&l.sun.y>.0f)windows.push_back(&l);
   if(windows.empty())return;
   const Light& box=*windows.front();
+  float radius=.00465f;
+  for(const auto* l:windows)if(l->sunPower>0)radius=l->angularRadius();
   const V axis=box.sun, A=axis.cross(fabsf(axis.z)>.99f?V{1,0,0}:V{0,0,1}).norm(),B=axis.cross(A);
   const int rays=quality>=8?24:quality?6:1;
   const float dx=(box.right-box.left)/cols,dz=(box.bottom-box.top)/high;
@@ -572,7 +607,7 @@ void waterApertures(vector<unsigned char>& out,int rows){
       float fill=0;
       int visible=0;
       for(int k=0;k<rays;k++){
-        const float r=.00465f*sqrtf((k+.5f)/rays),a=(su+k*.61803399f)*2*pi;
+        const float r=radius*sqrtf((k+.5f)/rays),a=(su+k*.61803399f)*2*pi;
         const V d=axis+A*(r*cosf(a))+B*(r*sinf(a));
         const V o=p+V{dx*(fract(sv+.754877666f*k)-.5f),0,dz*(fract(su+.56984029f*k)-.5f)};
         bool hit=false;
@@ -580,8 +615,11 @@ void waterApertures(vector<unsigned char>& out,int rows){
           const Light& l=*win;
           const float t=(o-l.p).dot(l.n)/max(.0001f,-d.dot(l.n));
           const V q=o+d*t-l.p;
-          if(!hit&&t>.009f&&fabsf(l.u.dot(q))<=l.u.sq()&&fabsf(l.v.dot(q))<=l.v.sq())
+          if(!hit&&l.sunPower>0&&t>.009f&&l.covers(q))
             hit=trace<true>(o,d,t-.009f,-1).id<0;
+          // A separate off-site disc supplies only the direct beam.
+          // A finite portal with sunPower=0 supplies only the sky term.
+          if(l.remote())continue;
           const V skyRay=l.p+l.u*(2*fract(su+(k+.5f)/rays)-1)+l.v*(2*fract(sv+.61803399f*k)-1)-p;
           const float rr=skyRay.sq(),len=sqrtf(rr);
           if(skyRay.y<=0||len<.01f)continue;
@@ -732,7 +770,7 @@ int main(int argc,char**argv){
   fclose(file);
 #ifdef FIXED_SUN
   for(const auto& l:lights)if(l.sun.sq()>.1f){firstSun=l.sun;break;}
-  for(const auto& l:lights)if(l.sunPower>3.175f)solarScale=20;
+  solarScale=directionalScale();
 #endif
   quality=atoi(argv[3]);samples=quality==0?5:quality*5;
   threads=min(8,max(2,int(thread::hardware_concurrency())-2));

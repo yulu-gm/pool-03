@@ -125,12 +125,15 @@ export function bloom(b:Kit,x:number,y:number,z:number,yaw:number,w:number,h:num
 }
 
 // Local +Z faces the room. The glazed dado stops short of both returns.
+// A paler glazed toe below the green wall tile. A rounded shoulder
+// catches the apron reflection without a floating white bead.
+const plinth={...round(paint('ceramic',0x81958a,.209),.004),density:21}
 export function dado(b:Kit,x:number,z:number,yaw:number,w:number,h=.897){
   b.group(x,0,z,yaw,k=>{
     k.box(0,h*.5,.012,w,h,.024,deep)
     k.box(0,h+.036,.018,w,.071,.036,faience)
     k.box(0,h+.076,.015,w,.011,.031,small(white))
-    k.box(0,.061,.023,w,.121,.047,faience)
+    k.box(0,.061,.023,w,.121,.047,plinth)
     k.box(0,.016,.031,w,.032,.066,frame)
     for(let i=0;i<Math.floor(w/.6096);i++)
       k.box((i+.5)*.6096-w/2,h+.034,.0368,.0025,.067,.002,seam)

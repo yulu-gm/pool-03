@@ -31,6 +31,40 @@ function shelves(items:Drop[],w:number,tight:boolean,keep?:Map<string,number[]>)
   }
   return h
 }
+// Mixed-height tapes waste most of a shelf. Scan the upper edge of the
+// occupied region and use a monotone queue for the maximum under the
+// current drop. O(sheet width) per drop, independent of its dimensions.
+// Only try this on large, poorly filled sheets after the simple pack.
+function skyline(items:Drop[],w:number){
+  const row=new Uint16Array(w),head=new Uint16Array(w)
+  const cells=new Map<string,number[]>()
+  let h=0
+  for(const item of items){
+    const width=item.w+2*gutter,height=item.h+2*gutter
+    let x=0,y=Infinity,gap=Infinity,left=0,right=0,sum=0
+    for(let i=0;i<w;i++){
+      const j=i-width+1
+      if(j>0){
+        sum-=row[j-1]
+        if(head[left]<j)left++
+      }
+      sum+=row[i]
+      while(right>left&&row[head[right-1]]<=row[i])right--
+      head[right++]=i
+      if(j<0)continue
+      const top=row[head[left]],empty=top*width-sum
+      if(top<y||top===y&&empty<gap){
+        x=j;y=top;gap=empty
+        if(!top)break
+      }
+    }
+    if(y+height>cap)return
+    row.fill(y+height,x,x+width)
+    h=Math.max(h,y+height)
+    cells.set(item.mark.key,[x+gutter,y+gutter,item.w,item.h])
+  }
+  return {cells,w,h}
+}
 export function layout(marks:Mark[],low:boolean){
   const cells=new Map<string,number[]>()
   if(!marks.length)return {cells,w:1,h:1,scale:1}
@@ -51,6 +85,10 @@ export function layout(marks:Mark[],low:boolean){
         if(H*W>=best)continue
         w=W;h=H;tight=fill;best=H*W
       }
+    }
+    if(best>4*1024*1024&&best>area*1.18&&area<=cap*maximum){
+      const compact=skyline(sizes,maximum)
+      if(compact&&compact.w*compact.h<best*.95)return {...compact,scale}
     }
     if(w){
       shelves(sizes,w,tight,cells)

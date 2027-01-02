@@ -432,9 +432,9 @@ async function init(){
       floorSpec:(enabled:boolean)=>{for(const {u} of g.areas.active.values())u.slabRow.value=Math.abs(u.slabRow.value)*(enabled?1:-1)},
       // Read back the exact texture bound by the water pass. A control
       // frame switches only this material to the generic shallow pool.
-      waterEntry(enabled=true){
-        const layer=g.areas.active.get('P−1')
-        if(!layer)throw Error('Pool wing is not loaded')
+      waterEntry(enabled=true,zone:'P−1'|'00'='P−1'){
+        const layer=g.areas.active.get(zone)
+        if(!layer)throw Error('Water layer is not loaded '+zone)
         const water=layer.mats[2].uniforms
         const map=layer.u.tLight.value
         const {width,height}=map.image

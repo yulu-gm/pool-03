@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {waveOptics} from './ripple'
+import {moonWater} from '../main/moon/path'
 import {ray as moonRay} from '../main/moon/night'
 import {basinHeight,moonBasin} from '../main/moon/apertures'
 import {seenWater} from './water-sight'
@@ -65,6 +66,7 @@ vec4 sampleReflection(vec2 uv){
 }
 ${directShadow}
 ${poolRadiance}
+${moonWater}
 ${waveOptics}
 ${bankProfile}
 vec2 swell(vec2 x){
@@ -163,11 +165,15 @@ void main(){
   }
   vec3 coefficient=vec3(.35,.096,.071);
   vec3 scattering=mix(vec3(.025,.164,.166),vec3(.0018,.0092,.0142),night);
+  bool indoor00=pool&&night>.5&&returnBand>.0;
   bool day03=night<.5&&pool&&returnBand>.0&&floorPoint.x>=${waters.sun.l-.01};
   vec2 opening=vec2(.0);
   if(day03){
     opening=aperture03(floorPoint,floorPoint,p);
     transmission=column03(transmission,T,min(behind,column/max(.23,-T.y)),floorPoint,p,opening);
+  }else if(indoor00){
+    opening=aperture00(floorPoint,floorPoint,p);
+    transmission=transmit00(transmission,T,min(behind,column/max(.23,-T.y)),floorPoint,p,opening);
   }else if(under<.5){
     vec3 absorb=exp(-coefficient*min(35.,behind));
     float fall=exp(-.078*behind);
@@ -240,6 +246,8 @@ void main(){
     float alignment=sat(dot(reflect(-V,N),sun03));
     float shine=pow(alignment,1670.)*(.53+3.86*fresnel)+.078*pow(alignment,119.);
     c+=vec3(1.,.928,.789)*shine*opening.x*sat(path*7.);
+  }else if(indoor00){
+    c+=glance00(reflect(-V,N),opening,mirrored,fresnel)*sat(path*7.);
   }else if(under<.5&&ocean<.5){
     // Small glints from the real reflected aperture. Never place a sun
     // highlight under a closed ceiling or on a dry patch of the tank.

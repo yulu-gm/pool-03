@@ -111,6 +111,6 @@ export function taskLights(b:Kit){
     // Service strips take their feed from the adjacent battery plant.
     // They cantilever from opposite ends of the live rack above the tags.
     b.group(pbx.x+s*2.25,2.347,pbx.z+s*(2.62-.4915),s>0?pi:0,q=>
-      wash(q,'rack',.631,.271,.051,0xd3e7dc,.302,9))
+      wash(q,'rack',.631,.271,s<0?.043:.051,s<0?0xffdeb1:0xd3e7dc,.302,9))
   }
 }

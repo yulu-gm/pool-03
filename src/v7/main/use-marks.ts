@@ -115,6 +115,11 @@ export async function useMarks(f:Floor,s:Survey,low:boolean) {
     path([-25.2,-6.67,-16.42,-5.67,-8.41,-5.21,-.4,-5.6,3.21,-3.02],1.87,.48)
     path([-27,7.94,-17.28,7.66,-13.88,8,3.02,7.38,25.3,7.78],1.93,.47)
     path([-25.56,-7.14,-23.23,-5.27,-15.39,-5.5,-7.23,-5.33,-2.35,-5.62,1.97,-4.8,6.23,-2.56],.67,.46,'#0000ff')
+    // The operator leaves the service rack at its free end to read
+    // the paper console behind the bank. Keep wear out of the cabinets.
+    path([-13.67,6.31,-12.716,6.161,-12.603,5.263,-12.682,4.197,-14.91,4.124],.812,.54)
+    spot(-13.697,6.253,.479,.331,.49,'#00ff00')
+    spot(-14.893,4.083,.493,.294,.417,'#00ff00')
   }else if(f==='B−2'){
     slabHistory(s,g,spot,path,rand)
   }else if(f==='H+2'){

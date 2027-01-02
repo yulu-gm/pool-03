@@ -58,7 +58,9 @@ export function daylight(renderer:T.WebGLRenderer,low:boolean){
     if(!l.suns.length||g.body.under||g.flags.diving)return
     let frames=apertures.get(l)
     if(!frames){
-      frames=l.lights.filter(light=>light.sun).map(q=>apertureHull(q,l.suns[0]))
+      // Cast only at the local openings, not across the broad support
+      // used to represent the remote disc in the offline solver.
+      frames=l.lights.filter(light=>light.sun&&!light.tintedSun).map(q=>apertureHull(q,l.suns[0]))
       apertures.set(l,frames)
     }
     const p=g.p

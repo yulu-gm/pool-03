@@ -2,9 +2,11 @@ import {directShadow,reflectedShadow} from './direct-shadow'
 import * as T from 'three'
 import {polished,fenestration,lensCover,poolGlass} from '../main/pools/light-finish'
 import {wallLamp} from '../../lampProfile'
+import {exchangeAisle} from '../main/north/aisle'
 import {slabFinish} from '../main/plant/slab-finish'
 import {returnLight} from '../main/pools/return-light'
 import {waveOptics} from './ripple'
+import {moonFrame,lunarCoverage,lunarHemisphere,lunarGlaze,lunarFilm} from '../main/moon/path'
 import {ray as moonRay} from '../main/moon/night'
 import {wallFinish,officePile,ceilingFinish,timberFinish,hardFinish} from './history'
 import {finishes} from '../shared/kit'
@@ -36,6 +38,7 @@ varying vec4 kind,profile;
 varying vec3 P,N,worldP;
 centroid varying vec2 recordUV;
 flat out vec4 lamps;
+flat out float tankId;
 void main(){
   vec4 world=modelMatrix*vec4(position,1.);
   vec3 localN=mat3(localFromWorld)*mat3(modelMatrix)*normal;
@@ -93,6 +96,8 @@ void main(){
       else vertexLight=mix(vertexLight,textureLod(tLight,chart.zw,0.),turn);
     }
   }
+  // apparentDepth strips tank bits before interpolating mixed dry rims.
+  tankId=floor(surface.z/32.);
   ${apparentDepth}
   gl_Position=projectionMatrix*viewMatrix*world;
 }
@@ -132,6 +137,7 @@ centroid varying vec2 recordUV;
 uniform float incidentResponse;
 uniform vec3 paperRoll;
 flat in vec4 lamps;
+flat in float tankId;
 ${kinds}
 ${waveOptics}
 ${receivedShadows}
@@ -157,6 +163,7 @@ vec2 tileUV(vec3 n,vec3 p){
   vec3 b=abs(n);
   return b.y>max(b.x,b.z)?p.xz:(b.x>b.z?vec2(p.z,p.y):p.xy);
 }
+${moonFrame}
 float waterline(vec3 p){
   if(basin<.5)return -85.;
   if(basin>1.5){
@@ -318,6 +325,7 @@ void main(){
   vec2 sx=vec2(0.),sy=vec2(0.);
   vec2 ds=dFdx(footprint),dt=dFdy(footprint);
   vec3 dx=dFdx(p),dy=dFdy(p);
+  float arc00=basin>1.5?length(fwidth(n)):0.;
   if(translucent){
     // At a grazing silhouette a helper lane can fall past the tangent
     // plane. A new occluded glass draw must not change the texel footprint.
@@ -357,14 +365,22 @@ void main(){
     enc.a=mix(enc.a,next.a,vertexLight.z);
   }
   float aux=0.;
-  float sunBeam=0.;
+  float sunBeam=0.,film00=0.;
+  vec3 refracted00=vec3(0.);
   vec3 entry=worldP;
-  bool brightPool=basin==1.&&kind.z>31.5&&kind.z<63.5&&p.y<${waters.sun.level};
+  bool brightPool=basin==1.&&tankId==1.&&p.y<${waters.sun.level};
+  bool moonPool=basin>1.5&&tankId==5.&&p.y<datum00;
   if(solar==0.)aux=max(0.,enc.a*2.55-.32);
   else{
     float beam=(enc.a*255.-128.)*sunStep;
-    vec3 spectrum=vec3(1.,.92,.755);
-    if(brightPool){
+    vec3 incident=basin>1.5?silver00:vec3(1.,.92,.755);
+    vec3 spectrum=incident;
+    if(moonPool){
+      vec3 under=-refract(-source00,vec3(.0,1.,.0),.7502);
+      float length00=(datum00-p.y)/under.y;
+      entry+=under*length00;
+      spectrum*=exp(-sigma00*length00);
+    }else if(brightPool){
       // The photographer interrupts rays in air, before refraction.
       vec3 air=normalize(vec3(${sunDir.map(v=>v.toFixed(4))}))*vec3(-1.,1.,1.);
       vec3 wet=-refract(-air,vec3(0.,1.,0.),.7502);
@@ -375,15 +391,18 @@ void main(){
     float lost=eclipse(beam,entry);
     energy=max(energy*.04,energy-spectrum*lost);
     sunBeam=max(0.,abs(beam)-lost);
+    if(moonPool)refracted00=spectrum*sunBeam;
     // The reflected ray is independent of the direct shadow above.
     // The lightmap stores its mean contribution plus all diffuse fill.
     // Modulate only that contribution over the matching Fourier field.
-    if(lm.y<returnBand&&trim.w>.0&&p.y>${waters.sun.level}){
+    float level=basin>1.5?datum00:${waters.sun.level};
+    if(lm.y<returnBand&&trim.w>.0&&p.y>level){
       float scale=2.55*texture2D(tLight,lm+vec2(0.,1.-returnBand)).r;
       float back=scale*scale;
       if(back>.001){
         vec3 backRay=vec3(${sunDir.map(v=>v.toFixed(4))})*vec3(-1.,-1.,1.);
-        float travel=(${waters.sun.level}-p.y)/backRay.y;
+        if(basin>1.5)backRay=source00*vec3(1.,-1.,1.);
+        float travel=(level-p.y)/backRay.y;
         vec3 hit=worldP+travel*backRay;
         float rayLength=length(backRay)*travel;
         float blocked=waveEclipse(back,hit,rayLength,-normalize(backRay).y);
@@ -394,7 +413,7 @@ void main(){
         float farPath=smoothstep(1.,15.,rayLength);
         float fluct=mix(.631,.294,farPath)*swell+mix(.383,.041,farPath)*fine;
         float delta=clamp(fluct,-.405,.688)*(1.-smoothstep(.043,.19,deriv.x+deriv.y));
-        energy=max(.04*energy,energy+vec3(1.,.92,.755)*((back-blocked)*delta-blocked));
+        energy=max(.04*energy,energy+incident*((back-blocked)*delta-blocked));
       }
     }
   }
@@ -492,6 +511,8 @@ void main(){
     color=mix(color,grout*(.88+.25*wide-.246*basisWet),joint*(m==MARBLE_ID?.4:.71));
     rough+=.115*(cloud-.54)+joint*.31-.093*wear;
     microBump=.048;gloss=1.38;
+    ${lunarGlaze}
+    ${exchangeAisle}
     float level=waterline(p);
     if(m==POOLTILE_ID&&abs(n.y)<.18){
       float line=abs(p.y-max(-.102,level)+.017*wide);
@@ -507,13 +528,18 @@ void main(){
       // the tiles grows as the tank fills. Normals, phase and wind are
       // sampled in the same world coordinates as the reflected surface.
       float depth=max(.0,level-p.y);
-      vec2 surface=brightPool?entry.xz:worldP.xz+vec2(-.423,.698)*depth;
+      vec2 surface=brightPool||moonPool?entry.xz:worldP.xz+vec2(-.423,.698)*depth;
       float caustic=waveLens(surface*1.03,time*.917).z;
       float focus=.021+.979*smoothstep(.0,.715,depth);
       float strength=brightPool?.132+.916*smoothstep(.034,.67,sunBeam):.156+.584*smoothstep(.048,.91,light.g);
       strength*=focus*exp(-.103*depth);
       gloss*=mix(.17,.62,smoothstep(.06,.81,depth));
-      light*=1.+strength*max(-.45,caustic)*(1.-smoothstep(.036,.18,deriv.x+deriv.y));
+      float ripple=max(-.45,caustic)*(1.-smoothstep(.036,.18,deriv.x+deriv.y));
+      if(moonPool){
+        // Restrict strong focusing to the transmitted beam. A sealed
+        // flood below the water surface cannot cast overhead caustics.
+        light+=min(light,refracted00*activePower)*(.954*focus*ripple);
+      }else light*=1.+strength*ripple;
     }
   }else if(m==CONCRETE_ID||m==PLASTER_ID||m==GROUT_ID||m==RUST_ID){
     float aggregate=texture2D(tWall,q*.31).r;
@@ -730,6 +756,7 @@ void main(){
   vec2 detail=microBump*variation+cutSlope;
   n=normalize(n+right*detail.x+up*detail.y+relief);
   float NoV=max(.0,dot(n,V));
+  ${lunarCoverage}
   rough=clamp(rough,.075,.99);
   if(clay>.5&&m!=GLASS_ID&&m!=SKY_ID&&m!=LAMP_ID&&emission<.01){
     color=vec3(.51);gloss=.29;rough=.83;n=normalize(N);
@@ -773,6 +800,8 @@ void main(){
   if(steel>.1)shine*=1./(1.+.24*light);
   int bay=int(lamps.w)>>10;
   if(bay>0&&clay<.5&&rough<.77)shine=reflectedRoom(bay,p,R,rough,shine,light,activePower,steel,rim);
+  ${lunarHemisphere}
+  ${lunarFilm}
   if(m==BRASS_ID)shine*=vec3(1.03,.673,.328);
   vec3 objectColor=color*(1.-steel*.71);
   ${polished}

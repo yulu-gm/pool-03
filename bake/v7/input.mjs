@@ -46,7 +46,7 @@ export function chartBuffer(s,atlas,{axes,emitterFrame,castsMesh}){
     put(l.x,l.y,l.z);emit(u.multiplyScalar(l.w*.5));emit(v.multiplyScalar(l.d*.5));emit(n)
     put(color.r,color.g,color.b);emit(new V(...(l.sun||[0,0,0])).normalize())
     const pleated=l.distribution==='pleated'
-    put(l.w*l.d,l.power);ints((l.circuit??0)|(l.distribution==='batwing'?4096:pleated?512:l.distribution==='prism'?256:l.distribution==='strip'?1024:0))
+    put(l.w*l.d,l.power);ints((l.circuit??0)|(l.tintedSun?2048:0)|(l.distribution==='batwing'?4096:pleated?512:l.distribution==='prism'?256:l.distribution==='strip'?1024:0))
     // Fixed wall lights share the last six floats with water apertures.
     if(pleated){
       const [r,t,h,y,b,a]=l.pleatSection

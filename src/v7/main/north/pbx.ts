@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { seatedCap } from './ferrule'
+import { directory, shelfY, patches, end, jackBank, jumper } from './jacks'
 import type { Kit, Surface } from '../../shared/kit'
-import { graphic, type, line, fill, border, circle, stain } from '../../../print'
+import { graphic, type, line, fill, circle, stain } from '../../../print'
 import { api as a, up, out, pi, along, side, small, paint, round, skin, label, tube, screw, nicks, rng } from '../craft/shop'
 import { pile, penCup, pencil } from '../craft/paper'
 import { phone } from '../craft/machines'
@@ -14,25 +15,6 @@ const amber:Surface={mat:'led',color:0xf89738,emit:1.711}
 const green:Surface={mat:'led',color:0x82e48a,emit:1.296}
 const red:Surface={mat:'led',color:0xdc4827,emit:1.126}
 const frameColour=[graphite,mint,blue,pine]
-function strip(i:number){
-  return graphic('N-rack-blade-'+i,304,78,(g,w,h)=>{
-    const r=rng(i+691)
-    fill(g,'#4d5954',0,0,w,h)
-    border(g,'#242722',2,2,w-4,h-4,2)
-    for(let j=0;j<12;j++){
-      const x=9+24*j
-      fill(g,j%4===1?'#b2b4a1':'#a39f86',x,6,22,h-12)
-      fill(g,'#34423d',x+2,19,18,41)
-      type(g,String(1+j),x+11,12,10,'#25241e',18,'bold monospace')
-      for(const y of [29,49]){
-        circle(g,'#968955',x+11,y,7.7)
-        circle(g,'#161815',x+11,y,5.6)
-      }
-      fill(g,r()>.78?'#b18754':'#46483b',x+4,63,13,6)
-    }
-    stain(g,w,h,.134)
-  })
-}
 // The patch sockets bear against the front plate at 481 mm. Bury
 // their backs 1 mm into that plate, and bury each cable boot in its
 // ferrule. The tray and frame cover both ends of the top conduits.
@@ -40,12 +22,13 @@ const jack=seatedCap(.017,.049,10)
 const plug=seatedCap(.015,.041,9)
 const boot=seatedCap(.011,.018,8)
 const conduit=new T.CylinderGeometry(.036,.036,.359,11,1,true)
-function patch(k:Kit,x:number,y:number,u:number,v:number,col:Surface){
+function patch(k:Kit,x:number,y:number,u:number,v:number,col:Surface,service:boolean){
   for(const [X,Y] of [[x,y],[u,v]]){
     k.mesh(jack,X,Y,.5045,a.brass,out)
     k.mesh(plug,X,Y,.548,col,out)
     k.mesh(boot,X,Y,.568,small(a.ink),out)
   }
+  if(service)return jumper(k,x,y,u,v,col)
   const sag=Math.min(y,v)-.137
   tube(k,[[x,y,.565],[x,y-.021,.598],[x+.009,y-.063,.61],[(3*x+u)/4,sag+.051,.61],
     [(x+u)/2,sag,.619],[(x+3*u)/4,sag+.034,.618],[u,v-.063,.61],[u,v-.01,.593],[u,v,.564]],.0058,col,21,7)
@@ -70,9 +53,12 @@ function rack(b:Kit,index:number){
   b.cyl(.225,2.262,.498,.013,.007,index===6?red:index%4===2?amber:green,13,out)
   const phase=Math.floor(r()*7)
   for(let i=0;i<6;i++){
-    const y=.421+i*.303
-    b.box(0,y,.455,.643,.244,.052,slateDoor)
-    b.print(0,y,.482,.622,.171,strip((phase+i)%7))
+    const y=shelfY(i)
+    if(!index&&i>=3)jackBank(b,i,slateDoor)
+    else{
+      b.box(0,y,.455,.643,.244,.052,slateDoor)
+      b.print(0,y,.482,.622,.171,directory((phase+i)%4))
+    }
     b.box(0,y-.133,.467,.696,.029,.071,pale)
     for(const s of side){
       b.box(s*.348,y,.488,.031,.168,.022,a.steel)
@@ -84,9 +70,11 @@ function rack(b:Kit,index:number){
   }
   for(let i=0;i<7;i++)b.box(.184,2.091-i*.013,-.484,.191,.005,.008,a.rim)
   if(index%3!==1){
-    patch(b,-.268,.443,.268,.999,index%2?a.crock:a.red)
-    patch(b,-.123,1.354,.169,1.658,index%2?a.ink:a.sage)
-    if(index%3===0)patch(b,-.169,1.309,-.267,1.96,a.red)
+    const colours=[index%2?a.crock:a.red,index%2?a.ink:a.sage,a.red]
+    for(const [i,[from,to]] of patches.entries()){
+      if(i===2&&index%3!==0)continue
+      patch(b,...end(from),...end(to),colours[i],index===0)
+    }
   }
   for(const s of side){
     b.mesh(conduit,s*.113,2.621,-.008,a.rim)

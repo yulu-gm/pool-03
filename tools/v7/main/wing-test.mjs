@@ -166,20 +166,24 @@ function checkFaces(){
 function checkSeats(){
   const box=new T.BoxGeometry(),m=new T.MeshBasicMaterial({side:T.DoubleSide})
   const heads=data.parts.filter(p=>p.geometry?.userData.flushHead)
+  // Service panels in the exchange use the same countersunk heads as
+  // the south wing. Test each screw against the actual nearby parts.
   const seats=[]
   for(const p of data.parts){
-    if(p.matrix.elements[12]<r.l-1||p.mat.bakeOnly||p.kind==='print'||p.geometry?.userData.flushHead)continue
+    if(p.mat.bakeOnly||p.kind==='print'||p.geometry?.userData.flushHead)continue
     const geom=p.geometry??(p.kind==='cyl'?new T.CylinderGeometry(.5,.5,1,p.seg):box)
     const mesh=new T.Mesh(geom,m)
     mesh.matrixWorld.copy(p.original??p.matrix)
-    seats.push(mesh)
+    if(!geom.boundingBox)geom.computeBoundingBox()
+    seats.push({mesh,box:geom.boundingBox.clone().applyMatrix4(mesh.matrixWorld).expandByScalar(.023)})
   }
   assert(heads.length>240)
   for(const p of heads){
     const direction=new T.Vector3(0,0,-1).transformDirection(p.original)
     const centre=new T.Vector3().setFromMatrixPosition(p.original)
     const ray=new T.Raycaster(centre.clone().addScaledVector(direction,-.004),direction,0,.022)
-    const mount=ray.intersectObjects(seats,false)[0]
+    const targets=seats.filter(s=>s.box.containsPoint(centre)).map(s=>s.mesh)
+    const mount=ray.intersectObjects(targets,false)[0]
     assert(mount&&Math.abs(mount.distance-.004)<.00005,'off-seat head '+centre.toArray())
   }
   return heads.length

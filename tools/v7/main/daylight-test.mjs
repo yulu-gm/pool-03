@@ -17,9 +17,9 @@ try{
   for(const [floor,id,direct] of [
     ['L0','desk',false],['B−2','pipe',false],['P−1','westBeam',true],['P−1','onDeck',true],
     ['P−1','dive',false],['N+1','blindShadow',true],['H+2','sunCourt',true],
-    ['H+2','guest501',false],['00','moon',false]
+    ['H+2','guest501',false],['00','camera',false],['00','moonShadow',true]
   ]){
-    const q=groups[floor][id]
+    const q=id==='moonShadow'?[1.121,1.58,-3.301,-1.091,1.28,-2.53]:groups[floor][id]
     const {off,on,...r}=await page.evaluate(async ([floor,q,photos])=>{
       const a=window.poolQA
       await a.place(floor,q.slice(0,6),q[7]||{},5,q[1]-(q[6]||0))

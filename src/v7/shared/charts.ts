@@ -168,6 +168,10 @@ function* plan(s:Survey):Generator<void,Charts>{
       if(!l.pleatSection||l.throughWater||l.sun||l.circuit)throw Error('Invalid fixed wall lamp')
       for(const a of [17839,...l.pleatSection])hash(a)
     }
+    if(l.tintedSun){
+      if(!(l.fixedSun&&l.sun&&l.transfer&&l.sunPower!==undefined&&l.power===0))throw Error('A tinted beam needs a pure directional transfer source')
+      hash(34878)
+    }
     if(l.sunPower!==undefined){
       if(!l.fixedSun||!l.sun||!(l.sunPower>=0&&l.sunPower<=6.35))throw Error('Sun strength outside fixed-light encoding')
       hash(84327);hash(l.sunPower)

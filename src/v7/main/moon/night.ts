@@ -5,6 +5,8 @@ import {pi,rng} from '../craft/shop'
 // not the position of a near object. 00 has local X = world +Z and Z = -X.
 export const azimuth=-.3514,altitude=.0831
 export const moonRay=[Math.cos(azimuth)*Math.cos(altitude),Math.sin(altitude),Math.sin(azimuth)*Math.cos(altitude)]
+export const moonTint=0x819ebe
+export const moonIntensity=1.22
 export const ray=moonRay.map(n=>n.toFixed(7)).join(',')
 export const radius=106,top=62,foot=-9
 const coverage=(top-foot)/(2*pi*radius)

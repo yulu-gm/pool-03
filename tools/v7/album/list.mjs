@@ -27,7 +27,7 @@ export const index=[
  ['B−2','tv','video 录像工作站/control 录带回放/crt 监视器/splicing 台面/pocket 索引卡/filmRack 磁带架/cableTray 桥架'],
  ['B−2','ramp','ramp 卸货道/serviceJ J 连廊入口'],
  ['N+1','back','back 回廊西向/doorD 维修门/onReturn 方向牌/carrier 回风表/landing F 梯指示牌/alert 警示灯/clamp 管箍/cover 穿墙处/fan 风机控制柜/starter 电流与启动/duct 风管/acrossF 南梯方向'],
- ['N+1','pbx','pbx 交换机列/exchange 话务台/rearRack 机架背面/paper 接通前/afterCall 接通后/doorE 后梯出口/towardF 通往酒店'],
+ ['N+1','pbx','pbx 交换机列/exchange 话务台/rearRack 机架背面/paper 接通前/afterCall 接通后/doorE 后梯出口/towardF 通往酒店/pbxHead 01 机架工位灯/pbxStraight 套口与编号/pbxFoil 跳线侧面/pbxRed 插头护套/pbxFloor 机架底座'],
  ['N+1','post','post 收件车/slots 信件分类格/folded 退信人/reserve 预留件'],
  ['N+1','claim','claim 案卷区/claimBay 侧架/claimRows 柜列/claimParcel 纸箱/claimDrive 手摇轮/claimTray 索引盘/claimReturn 柜端/claimTag 档案标签'],
  ['N+1','med','med 医务区入口/ward 病床/clinic 护士站/tray 器械盘/blindShadow 百叶投影'],

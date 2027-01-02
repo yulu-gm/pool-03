@@ -37,6 +37,7 @@ export type Source = {
   // Opt all sun apertures of a fixed-light module into direct-sun masks.
   // The auxiliary channel then carries sun visibility instead of circuit 7.
   fixedSun?:boolean
+  tintedSun?:boolean // Use this transfer source’s colour for both the direct and reflected beam.
   sunPower?:number // normal irradiance in air. Default 3.15. Limit 6.35 on a fixed-sun map.
   // Fixed tank in floor coordinates, independent of the aperture's own frame.
   throughWater?:{l:number;r:number;t:number;b:number;level:number;bottom:number}

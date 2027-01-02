@@ -45,7 +45,10 @@ export async function layer(def:ZoneDef,stock:Record<string,T.Texture>,low:boole
     if(gloss)u.tGloss.value=gloss
     if(gloss&&incidence?.floorRows)u.slabRow.value=gloss.image.height-incidence.rows-incidence.floorRows
     u.returnBand.value=atlas.returnRows/atlas.height
-    if(survey.lights.some(l=>(l.sunPower??0)>3.175))u.sunStep.value=.05
+    // Inverse of directionalScale() in the offline solver.
+    const beams=survey.lights.filter(l=>l.sun)
+    if(beams.some(l=>(l.sunPower??3.15)>3.175))u.sunStep.value=.05
+    else if(beams.some(l=>l.tintedSun)&&beams.every(l=>(l.sunPower??3.15)<=1.5875))u.sunStep.value=.0125
     u.tBanks.value=circuit??stock.tNoise
     const water=survey.parts.some(p=>p.mat.mat==='water')
     // A 14 mm film on vinyl has capillary rings but no deep-water caustics.

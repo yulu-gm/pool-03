@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {pendant} from './pendant'
-import {moonRay} from './night'
-import {arcadeRadius as radius,arcadeDepth as gauge,seaward,sill} from './apertures'
+import {moonRay,moonTint,moonIntensity} from './night'
+import {arcadeRadius as radius,arcadeDepth as gauge,seaward,sill,moonBasin} from './apertures'
 import type { Kit } from '../../shared/kit'
 import { graphic } from '../../../print'
 import { pi, side, paint, rng } from '../craft/shop'
@@ -95,7 +95,10 @@ function wall(b:Kit,x:number,z:number,yaw:number,len:number,count:number){
       // One recessed rectangular source behind each opening. The cut
       // stones, cap, rail and piers occlude the diffuse field.
       const centre=new T.Vector3(x,1.521,z).addScaledVector(along,mid).addScaledVector(inner,-.378)
-      b.light({x:centre.x,y:centre.y,z:centre.z,w:3.349,d:2.596,normal:inner.toArray(),
+      // These five portals transmit finite sky irradiance including
+      // refraction. Only the remote disc below supplies a direct beam.
+      const sky=count>4?{sun:[...moonRay] as [number,number,number],fixedSun:true,sunPower:0,throughWater:moonBasin}:undefined
+      b.light({x:centre.x,y:centre.y,z:centre.z,w:3.349,d:2.596,normal:inner.toArray(),...sky,
         circuit:8,color:i%3===2?0xa5c9ee:0x91b3dc,power:count>4?.161:.346})
     }
     for(let i=0;i<=count;i++){
@@ -120,13 +123,14 @@ export function elevations(b:Kit){
   // Room bounds meet closed return walls at either end. East is +X in the
   // floor-local frame, south is +Z. The building transform rotates by 90°.
   for(const {x,z,yaw,span,count} of seaward)wall(b,x,z,yaw,span,count)
-  // Integrate a distant patch around the disc, in the same direction
-  // as the sky and its sea reflection. It is far enough for the rays
-  // through separate piers to stay parallel. Only masonry and fittings
-  // cut the light. The disc itself is already present in the reflection.
+  // Build the support of the remote disc perpendicular to the sky ray.
+  // The solver samples the 0.00602 rad angular radius and shadows each
+  // segment independently. The directional flux replaces the old area
+  // approximation. Never add the latter on top of the transmitted beam.
   const [u,h,v]=moonRay,range=2688,span=range*.012
   b.light({x:7.2+u*range,y:1.52+h*range,z:-4.2625+v*range,w:span,d:span,
-    normal:[-u,-h,-v],power:.323*range*range,color:0x5f7b97,circuit:9,
+    normal:[-u,-h,-v],power:0,color:moonTint,circuit:9,
+    sun:[u,h,v],sunPower:moonIntensity,fixedSun:true,tintedSun:true,throughWater:moonBasin,
     id:'moon:direct',transfer:true})
   // Four original pairs of structural piers, 0.79 x 0.76 metres. Cross beams
   // carry the lid, and a band of salt staining identifies the prevailing wind.
