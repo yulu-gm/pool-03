@@ -1,3 +1,4 @@
+import { inflateLocal } from './pack-stream.mjs'
 import { gzipSync } from 'node:zlib'
 import { gunzipSync } from 'fflate'
 import { parseAst } from 'vite'
@@ -7,7 +8,7 @@ import assert from 'node:assert/strict'
 // Only pool the static parts of ordinary template literals, principally
 // Three's GLSL library and our material shaders. Interpolations stay in the
 // original JS program. No eval, dynamic import or network loader.
-export async function packText(source) {
+export async function packText(source, { cooperative = false } = {}) {
   const table = [],
     edits = []
   const key = '__poolText'
@@ -34,15 +35,18 @@ export async function packText(source) {
     start = edit.end
   }
   chunks.push(source.slice(start))
+  // The template references stay lexical in both builds. Yield to the
+  // browser's gzip stream before starting the application in V7.
+  const encoded = data.toString('base64')
+  const sync = key + "=JSON.parse(new TextDecoder().decode(gunzipSync(Uint8Array.from(atob('" + encoded + "'),c=>c.charCodeAt(0)))))"
+  const asyncLoad = inflateLocal.toString() +
+    "\nconst s='" + encoded + "';" +
+    "const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),c=>c.charCodeAt(0));" +
+    key + "=inflateLocal(bytes,gunzipSync).then(b=>JSON.parse(new TextDecoder().decode(b)))"
   const load = await build({
     stdin: {
       resolveDir: process.cwd(),
-      contents:
-        "import {gunzipSync} from 'fflate';" +
-        key +
-        "=JSON.parse(new TextDecoder().decode(gunzipSync(Uint8Array.from(atob('" +
-        data.toString('base64') +
-        "'),c=>c.charCodeAt(0)))))",
+      contents: "import {gunzipSync} from 'fflate';" + (cooperative ? asyncLoad : sync),
     },
     bundle: true,
     write: false,
@@ -51,7 +55,9 @@ export async function packText(source) {
     minify: true,
     legalComments: 'inline',
   })
-  const result = '(()=>{let ' + key + ';' + load.outputFiles[0].text + chunks.join('') + '})();'
+  const header = cooperative ? '(async()=>{let ' : '(()=>{let '
+  const ready = cooperative ? key + '=await ' + key + ';' : ''
+  const result = header + key + ';' + load.outputFiles[0].text + ready + chunks.join('') + '})();'
   assert(result.length < source.length, 'Template packing must save space')
   return result
 }

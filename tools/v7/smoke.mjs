@@ -1,0 +1,43 @@
+import {launch,local,errors} from './browser.mjs'
+import {mkdirSync} from 'node:fs'
+import assert from 'node:assert/strict'
+const dir='checks/v7/smoke'
+mkdirSync(dir,{recursive:true})
+const browser=await launch()
+try{
+  const page=await browser.newPage({viewport:{width:1152,height:864}})
+  const failures=errors(page),requests=[]
+  page.on('request',r=>{if(r.url().startsWith('http'))requests.push(r.url())})
+  await page.goto(process.env.V7_TARGET||local('dist/POOL-03-V7.html'))
+  await page.waitForSelector('body[data-ready="1"]',{timeout:24000})
+  await page.waitForTimeout(150)
+  await page.screenshot({path:dir+'/start.png'})
+  assert(await page.evaluate(()=>!window.poolQA))
+  await page.locator('#play').click()
+  await page.waitForSelector('#osd',{state:'visible'})
+  await page.waitForTimeout(270)
+  await page.screenshot({path:dir+'/born.png'})
+  await page.keyboard.down('w');await page.waitForTimeout(1280);await page.keyboard.up('w')
+  await page.keyboard.press('v')
+  await page.waitForTimeout(240)
+  await page.screenshot({path:dir+'/after.png'})
+  await page.keyboard.press('j')
+  await page.waitForSelector('#record')
+  await page.screenshot({path:dir+'/record.png'})
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('pool03:v7:main:1')))
+  const v=await read()
+  assert(v&&v.floor==='L0'&&v.pose.x> -58.1,'The saved visitor did not walk')
+  console.log('Saved',v.pose,v.elapsed,v.visited)
+  await page.reload()
+  await page.waitForSelector('body[data-ready="1"]',{timeout:20000})
+  assert.match(await page.locator('#play').textContent(),/读取记录/)
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(270)
+  await page.keyboard.press('p')
+  await page.waitForSelector('#menu')
+  const again=await read()
+  assert(Math.abs(again.pose.x-v.pose.x)<.025)
+  assert.equal(requests.length,process.env.V7_TARGET?requests.length:0)
+  assert.deepEqual(failures,[])
+  console.log('Offline, controls, casebook, pause, save and resume passed')
+}finally{await browser.close()}

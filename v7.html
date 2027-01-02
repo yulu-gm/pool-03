@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#090a09">
+<link rel="icon" href="data:,">
+<title>POOL–03 · 失踪登记</title>
+<link rel="stylesheet" href="./src/v7/app/film.css">
+</head>
+<body>
+<main>
+  <section id="finder" aria-label="取景器">
+    <canvas id="screen" aria-label="第一人称场景"></canvas>
+    <div id="osd" class="mono" hidden>
+      <div id="rec"><i></i>REC</div>
+      <div id="tc">0:00:00</div>
+      <div id="date">JUL 18 1998</div>
+      <div id="battery"><span></span></div>
+    </div>
+    <div id="captions">
+      <div id="hint" hidden><span></span><i></i></div>
+      <div id="talk" aria-live="polite" hidden></div>
+    </div>
+    <div id="splice" hidden></div>
+    <div id="slate" class="mono"><span id="load">INSERT TAPE</span><div><b></b></div></div>
+    <section id="menu" hidden>
+      <header class="mono"><span id="track">DV SP</span><span>18 JUL 1998</span></header>
+      <div id="title">
+        <small class="mono">PORT ALDER &nbsp; / &nbsp; MUNICIPAL BATHS</small>
+        <h1>POOL<span>–</span>03</h1>
+        <p id="intro"></p>
+      </div>
+      <nav>
+        <button id="play" disabled><i></i><span>开始调查</span></button>
+        <button id="journal">记录</button>
+        <button id="settings">操作</button>
+        <button id="restart" hidden>重新开始</button>
+      </nav>
+      <aside id="warning">含追逐和闪烁灯光。可在操作中减弱闪烁。</aside>
+    </section>
+    <section id="paper" aria-labelledby="ref" hidden>
+      <div class="sheet">
+        <header><small id="ref" class="mono"></small><button id="close">返回</button></header>
+        <div id="record" hidden>
+          <h2>失踪登记</h2>
+          <p id="who"></p>
+          <p id="objective"></p>
+          <dl id="evidence"></dl>
+        </div>
+        <div id="keys" hidden>
+          <h2>操作与取景</h2>
+          <div id="keyboard">
+            <p><kbd>W A S D</kbd>行走　<kbd>Shift</kbd>跑　<kbd>C</kbd>蹲下</p>
+            <p><kbd>鼠标</kbd>转头或拖动　<kbd>滚轮</kbd>变焦　<kbd>方向键</kbd>转向</p>
+            <p><kbd>E</kbd>按住操作或轻点躲藏　<kbd>R</kbd>试铃　<kbd>F</kbd>手电</p>
+            <p><kbd>E</kbd>上下池梯　08 深潜池 <kbd>空格</kbd>上浮　<kbd>C</kbd>下潜</p>
+            <p><kbd>J</kbd>查记录　<kbd>Esc</kbd>暂停　<kbd>H</kbd>隐藏提示</p>
+            <p><kbd>V</kbd>原始画面　<kbd>G</kbd>减弱手持　<kbd>M</kbd>静音</p>
+          </div>
+          <div id="touchguide">左杆移动，推出圆环奔跑。滑动转头，双指开合变焦。按住「操作」使用设备，轻点「躲藏」进入柜子或桌下。对准池梯按住「操作」上下池。08 深潜池可按「浮」或「潜」。</div>
+          <div class="toggles">
+            <button id="film"></button><button id="steady"></button>
+            <button id="quiet"></button><button id="flashes"></button>
+          </div>
+          <section id="memory">
+            <div class="toggles">
+              <button id="export">导出存档</button>
+              <button id="import">导入存档</button>
+            </div>
+            <input id="file" type="file" accept="application/json,.json" hidden>
+            <p id="saved" role="status"></p>
+          </section>
+        </div>
+        <div id="importSheet" hidden>
+          <h2>读入这份存档？</h2>
+          <p id="stamp"></p>
+          <p id="replaceNote">读入后，这份存档会替换本机的当前记录。</p>
+          <div class="toggles">
+            <button id="keep">取消</button>
+            <button id="replace">确认读入</button>
+          </div>
+        </div>
+        <div id="confirm" hidden>
+          <h2>从登记处重新开始？</h2>
+          <p>当前进度将被新记录取代。</p>
+          <button id="erase">开始新调查</button>
+        </div>
+      </div>
+    </section>
+    <div id="fault" hidden><h2>播放中断</h2><p></p><button id="again">重新载入</button></div>
+  </section>
+  <div id="pad" hidden>
+    <div id="ring"><div id="stick"></div></div>
+    <button data-key="ShiftLeft" id="run">跑</button>
+    <button data-key="KeyP" id="pause" aria-label="暂停">Ⅱ</button>
+    <button data-key="KeyJ" id="log">记录</button>
+    <button data-key="KeyF" id="lamp">手电</button>
+    <button data-key="KeyE" id="use">操作</button>
+    <button data-key="KeyR" id="bell">试铃</button>
+    <button data-key="KeyC" id="duck">蹲</button>
+    <button data-key="Space" id="up">浮</button>
+  </div>
+</main>
+<script type="module" src="./src/v7/app/main.ts"></script>
+</body>
+</html>

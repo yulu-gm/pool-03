@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>POOL-03　主楼实机审片</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+ <symbol id="left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+ <symbol id="right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+ <symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+ <symbol id="shrink" viewBox="0 0 24 24"><path d="M10 4v6H4m16 0h-6V4m0 16v-6h6M4 14h6v6"/></symbol>
+ <symbol id="open" viewBox="0 0 24 24"><path d="M14 5h5v5m0-5l-9 9m0-8H5v13h13v-5"/></symbol>
+ <symbol id="meta" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.1"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
+<header>
+ <div class="brand"><b>POOL-03</b><i></i><span>主楼审片</span></div>
+ <div class="tools">
+  <div id="modes" role="group" aria-label="显示模式">
+   <button data-mode="dv" title="1  DV">DV</button>
+   <button data-mode="clean" title="2  无滤镜">无滤镜</button>
+   <button data-mode="clay" title="3  白模光照">白模</button>
+   <button data-mode="wipe" title="4  滑动对比 DV 与无滤镜">DV 对照</button>
+   <button data-mode="light" title="5  滑动对比无滤镜与白模">光照对照</button>
+  </div>
+  <div class="cmd">
+   <button id="info" aria-label="机位数据和快捷键" title="机位数据和快捷键 · I"><svg><use href="#meta"/></svg></button>
+   <a id="original" target="_blank" rel="noopener" aria-label="打开当前原图" title="打开当前原图"><svg><use href="#open"/></svg></a>
+   <button id="full" aria-label="全屏看图" title="全屏 · F"><svg><use href="#expand"/></svg></button>
+  </div>
+ </div>
+</header>
+<aside id="nav">
+ <div id="navtop">拍摄目录<small>V7　/　4∶3</small></div>
+ <nav id="rooms" aria-label="楼层和房间"></nav>
+ <div id="summary"></div>
+</aside>
+<main>
+ <div id="line">
+  <div id="trail"><strong id="floor"></strong><span id="place"></span><span id="caption"></span></div>
+  <span id="id"></span>
+  <select id="jump" aria-label="跳转至房间"></select>
+ </div>
+ <div id="stage">
+  <div id="frame">
+   <div id="canvas"></div>
+   <div id="split" hidden>
+    <span id="labelA"></span><span id="labelB"></span>
+    <div id="divider"><b>‹ ›</b></div>
+    <input id="bar" type="range" aria-label="对照分界线" min="0" max="100" value="50">
+   </div>
+   <div id="notice" role="alert" hidden></div>
+  </div>
+  <button id="leave" title="退出全屏" aria-label="退出全屏"><svg><use href="#shrink"/></svg></button>
+ </div>
+ <footer>
+  <button id="prev" aria-label="上一机位" title="上一机位 · ←"><svg><use href="#left"/></svg></button>
+  <div id="strip" aria-label="相邻机位"></div>
+  <button id="next" aria-label="下一机位" title="下一机位 · →"><svg><use href="#right"/></svg></button>
+  <output id="number" aria-live="polite"></output>
+ </footer>
+</main>
+<dialog id="details">
+ <div><b>机位记录</b><button id="exit" aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+ <dl id="readout"></dl>
+ <div id="files"></div>
+ <p>三张原图来自同一游戏时刻与同一视角。白模保留现场照明。数值取无滤镜帧，包括镜面等附加绘制。</p>
+ <p id="shortcuts">← → 切换机位　 1–5 显示模式　 F 全屏　 I 机位记录</p>
+ <a id="metadata" href="capture.json" target="_blank" rel="noopener">查看完整坐标与校验值</a>
+</dialog>
+<script>const book=/*DATA*/</script>
+<script>/*VIEW*/</script>
+</body>
+</html>

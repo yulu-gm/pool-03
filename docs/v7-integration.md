@@ -1,0 +1,145 @@
+# POOL-03 V7 联调约定
+
+基线是 fbb3960。主楼分支用 feature/v7-main-building。保留 V6.3 入口 index.html、构建 tools/package.mjs、资产和 whitebox/v7h 原有测试。V7 使用独立入口 v7.html，运行 npm run dev 后打开 /v7.html。离线构建和主楼测试分别使用 npm run build:v7 和 npm run test:v7。仅在本地开发。
+
+## 代码审查与所有权
+
+V6 的 main.ts 直接导入商场、剧情、输入、渲染和进度，render.ts 同时装入各区光图、反射、探针与材质。simulation.ts 引用多层固定坐标，audio.ts 依赖旧声区，plan.ts 同时描述烘焙几何和碰撞。V6 处在不同的测量基准，直接把它的地图平移会错置镜像层、楼梯和门锁。新入口只复用无关卡依赖的摄像机、工艺和着色器功能。保留先预热可见材质、控制显存、隐区停更和上下文恢复的策略。
+
+| 维护者 | 文件 | 责任 |
+|---|---|---|
+| 公共架构 | src/v7/shared、v7.html、src/v7/app、tools/v7、bake/v7 下的通用工具 | 坐标、注册表、碰撞与导航注册、渲染和混响、存档格式、接口回归 |
+| 主楼 | src/v7/main、assets/v7/main、bake/v7/main、tools/v7/main 及 structure、craft、story 测试 | 6 层 42 室和 A–F、H，含 J 连廊本身 |
+| 商场 | src/v7/mall、assets/v7/mall、bake/v7/mall、tools/v7/mall | M1、M2、M−1，K、L、M、N 及商场内部剧情、照明、寻路 |
+| 联调用替身 | src/v7/stubs | 只实现接口落点和可回程的设备。真实商场提供者接入时整体撤掉 |
+
+不在共用文件里写区域剧情。新增公共契约或改门边界时，两边先跑 node tools/v7/interfaces.mjs。不要通过重新生成另一方的资产来修接缝。更改白盒后先运行 node tools/v7/survey.mjs，比对清单，确认后追加 --write。生成器只在开发期运行，读取 model、assembly、caseflow，保留商场定位基准，排除商场内部家具和程序。
+
+## 坐标与门
+
+一格在各层尺寸不同。plan.json 已是米制，+Y 向上，北为楼层局部 −Z。Player 脚底为基点，yaw=0 朝 −Z，yaw=−π/2 朝 +X。房间、发光面、碰撞、事件、导航、灯图均在同一层内坐标生成。以 frame(f).world(x,y,z) 合楼，逆向用 .local，朝向用 .heading，套用一次。楼层变换来自 place(f,0)。镜像层需翻回印刷 UV、修正旋向和面绕序。
+
+| 层 | 原点 XYZ | 局部方向 |
+|---|---|---|
+| L0 | −43, 0, 0 | 恒等 |
+| P−1 | −43, −5.45, −14.4 | X 反向 |
+| B−2 | −35, −11.65, 1 | 恒等 |
+| N+1 | −43, 4.30, 0 | 恒等 |
+| H+2 | −39.5, 8.85, 2.7 | X 反向 |
+| 00 | −40.0125, −16.2, 38.06 | (x,z) → (−z,x) |
+| M1 | 47, −11.65, 6.25 | 恒等 |
+| M2 | 51.7, −5.85, −8.8 | 恒等 |
+| M−1 | 55.4, −16.2, 10.25 | 恒等 |
+
+M1 三点复核为 phone 西门 (−40.95,5.95) → (6.05,−11.65,12.2)，phone 中心 (−34.3,5.95) → (12.7,−11.65,12.2)，lab 中心 (−23.65,−15.95) → (23.35,−11.65,−9.70)。楼梯首末脚位、全程路径和门扇边界以 links 为准。
+
+| 接口 | 触发与落点 | 保持的状态 |
+|---|---|---|
+| J | 双向实体连廊，从 ramp 局部 (25.8,0,11.2)，合楼 (−9.2,−11.65,12.2) 走 15.25 m 到 phone 西门。名义开口宽 2.4 m。bay→ramp 与商场回程要求 power | 连续行走。预载接收区，保留方向、速度、光圈和声场过渡 |
+| dispatch | 已持 night，从 ghost 夜班背门单向到 M−1 sorting 局部 (−8.15,0,9.8)，朝 −Z，yaw 为 0 | 接收区就绪后再换位置，清运动、曝光和隔行历史，保留证据 |
+| redial | 在 phone 有 night、call 且无 power 时回拨 041，到 L0 desk 局部 (−12.3,0,1.2) | 与 dispatch 同为单向异门。没有反向寻路边 |
+
+J 的合楼交接面为 X=6.05，中心 Z=12.20，地坪 Y=−11.65。西门在 M1 局部面 X=−40.95，中心 Z=5.95，地坪 Y=0。两端各自把走面铺到交接线。V7H 的 2.4 m 为轴网预留，当前联调门框内净宽 2.24 m、净高 2.41 m。J 端套口左右各伸到距中线 1.172 m，包住 52 mm 门边。扶手之间通行净宽 1.64 m。卷帘、开门机构与断电挡体都向 M1 一侧安装。要实测接缝，跑 `node tools/v7/main/threshold-test.mjs` 和 `node tools/v7/main/bridge-test.mjs --play --images`，再从 phone 一侧拉闸折返。
+
+J 两端在送电后能互见。`throughJ` 沿两道净宽 1.91 m 的截面向外延伸视线，再留 3.90 m 的冲刺预取量。侧移超过 4.88 m 的余量才卸载对岸。原地读档和异常落点也先等可见的对面加载完成。这个范围只影响资源驻留，不改变挡体或通行条件。验收用 `node tools/v7/main/j-sight-test.mjs --images` 走双向并检查远处的墙面和两侧门框。
+
+另有主楼内部 waterdoor，power 且 drain 后由 abyss 单向进 linen。所有异门由 crossRift 核验源房间和条件，不加入普通门图。power 是车库总电，l0Fuse 只控制办公室追逐，l0C 控制检修梯。D 要 power，E 要 paper，H 要 mirror。商场可写 repair、film、call、roller、view，共享字段为数值，区域私有键以 mall 或 l0 等前缀隔离。V7 存档独立于 V6，保存合楼脚位、视角、楼层、已访房间、flags、经过时间。不要持久化网格、音频节点或 WebGL 资源。
+
+## 商场接入步骤
+
+商场分支准备好后，在 `src/v7/app/retail.ts` 将唯一的导出换成 `export {mallModules as retail} from '../mall'`。无需改核心注册表、总存档或打包名单。商场分支的 `src/v7/mall/index.ts` 可以按下例接入。注册阶段只声明 ID 和异步函数。没有写好的楼层先省略，联调前请补齐 M1 和 M−1 两个落点。
+
+```ts
+import type { Partner } from '../app/providers'
+export const mallModules: Partner = add => {
+  add('M1',  async () => (await import('./west')).west)
+  add('M2',  async () => (await import('./upper')).upper)
+  add('M−1', async () => (await import('./lower')).lower)
+}
+```
+
+以下是 `west.ts` 中各字段的用法。示例省去了实际测量、开口和电话设备，应由商场生成器提供。减号统一用 U+2212。
+
+```ts
+import type { ZoneDef } from '../shared/registry'
+import { build, roomAt, atReceiver, upperLanding } from './floor-one'
+export const west: ZoneDef = {
+  id: 'M1', bake: 'mall/west', build, roomAt,
+  ambience: { bed: 'plant', wet: .24, decay: 1.5, gain: .22 },
+  titles: { phone: '西门电话' },
+  entities: [], events: ['redial'],
+  approaches: [{ to: 'M2', at: upperLanding, radius: 5 }],
+  connect(api) {
+    let was = false
+    return {
+      update(s) {
+        const pressed = s.use && !was
+        was = s.use
+        if (s.room !== 'phone' || !atReceiver(s.feet)) return
+        if (s.flags.night && s.flags.call && !s.flags.power) {
+          api.prompt('E  回拨 041')
+          if (pressed) api.rift('redial')
+        }
+      },
+      restore() { was = false },
+    }
+  },
+}
+```
+
+### 坐标、物理和预取
+
+- `build(kit)` 只做确定性生成。打包器、烘焙器和浏览器以相同种子、尺寸和次序调用它。浏览器专用资源在 `prepare`、`wear` 或 `install` 阶段生成，模块顶层不能访问 DOM。`clear` 清理准备阶段的缓存。
+- 需要分帧生成时从 `shared/survey` 导入 `staged`，例如 `build: staged(function* (b) { westWing(b); yield; phoneBooth(b) })`。CLI 同步走完同一个生成器，运行时在到达 `yield` 且时间片用满 7 ms 后交还主线程。每个小段仍是同步调用，切勿等全部房间画完才插 `yield`。对同一设计分别测 `measure` 与 `measureLive` 的结果，包含零件顺序、照明图集、碰撞和印刷标记。
+- 形体和通行面都在层内以米为单位。`box`、`cyl`、`mesh` 生成画面。`walk` 用中心、脚底高、整宽和整深给支撑面。`block` 用中心和整长宽高给刚体。墙、玻璃、柜子、门扇要显式登记。用 `motion({key,pivot,move,turn},draw)` 把可动网格和碰撞放在一起。状态 0 为初始、1 为完全动作。命名加区域前缀，活动件不投静态烘焙阴影。
+- `roomAt(x,z)` 返回白盒房间 ID。`titles` 提供暂停页中文名。导航使用同一份 walk、block 和当前动态几何。Hook 的 `clear(from,to)` 以层内坐标检测实体通行视线，第三参 true 时视线可透过 ID 为 `transom:glass` 的挡体。它仅测线段，玩家、实体宽度要另做扫掠。实体和剧情由区域自己驱动，`entities/events` 列出登记名。
+- 每条商场内部实体连通由有且仅有一方生成楼梯、走面与扶手。两端各声明一条本层局部 `approaches`。半径需要覆盖过渡段和预载距离，可用 `when(flags)` 限定。预取仅决定相邻资源的驻留。门锁与走面仍由几何控制。越界时以脚下支撑面的所属层切换。J 由主楼持有，商场只在西端留口并按 power 控制门扇，不给 J 再加一段楼梯或预取边。
+- 楼梯切换要覆盖未踏入中间房间的连续换梯。C、D 在 L0 门外共用平台，直接换梯时以脚下实际梯段重新确定两端，保留进度、世界位置与朝向。门槛处恢复旧记录会先等相邻层装好，不要求原地折返。用 `node tools/v7/main/landing-transfer-test.mjs --images` 检验双向换梯、旧档和无调试接口的普通离线页面。不要从最近的 XZ 坐标推断上下重叠的楼层。
+- `Regions` 合并同层请求。玩家在预载中折返时，挂载收到中断信号。生成器在下个分帧点退出，已完成解码的位图随即关闭。同层重入会等待上个任务清理完毕，禁止绕过宿主另开上传队列。若 `prepare` 仅部分完成，`clear` 也必须能收尾。独立设备的 `dispose` 不应依赖 `connect` 已经发生。用 `node tools/v7/main/turnback-test.mjs --win --loss` 验证中途离开、再进入与恢复，追加 `--low` 测兼容档。
+- 经 dispatch 落地时玩家位于 sorting 设备前。接收区应能安全离开。电话真实响铃和 `call` 证据由商场负责。替身上的第二次 E 只给本次 redial 条件，不留 `call` 证据。分拣台到电话的临时跳转只给替身使用。实际路线由商场维护。
+
+### 烘焙与局部反射
+
+- 发光面由 `emitterFrame` 统一生成两条正交的切线，CPU 和 GPU 共用。normal 指向接收面，w 和 d 为切线方向的全长。带 sun 的发光面要与实际洞口对齐，遮光格栅单独建模。标记为 transfer 的面只传递间接光，不应在金属件上显出一道悬空的灯。
+- 自制弧面用 `mesh`，静态不透明网格默认按实际三角形遮光，详见 `shared/charts.ts` 的 `castsMesh`。用代理遮挡体时把细模的 `shadow` 设为 false，避免重复记入。用 `contact` 指定台面上表面每米的最低采样数。熄灯后仍可见的灯罩可显式给 `density`。`reflectShade` 是配合灯源 ID `shade` 的局部灯具反光，普通黄铜件用常规探针。
+- 绕本地 Y 轴转约 90° 的门可设 `swingLight:true`，烘焙器为关门和开门姿态各分配一组接收面。运行时共用铰链进度插值，动态阴影仍需独立处理。该选项不能与 `clip` 或 `carrier` 混用。门侧插销和五金应随同一枢轴转动。
+- 仅有固定日照的光图可对所有 `sun` 洞口统一设置 `fixedSun:true`，辅助层此时记录直射遮罩，不能再分出应急通道。最多两种互不重叠的方向，`sunPower` 范围为 0–6.35。透水日照用 `throughWater` 写入层内 XZ 边界 `l,r,t,b` 以及 `level,bottom`。同一张图只可指定一组水域与入射方向，保持水位不动。`P−1` 的 03 厅示例会沿空气和水中两段射线检测遮挡，另给少数上岸受光面保存反照可见性。此选项不会为新场景自动创建可动水面。
+- 针对金属、玻璃和漆面近景，可在 ZoneDef 增加 `probes: [[x,y,z,radius]]`。每个位置在本层空气中，用层内米制坐标，半径不可跨过遮挡物。每个光照组最多 63 个采样点，灯具上限为 1023。程序在同一光图上追踪三档粗糙反射，每层只有一张附加小图，兼容模式跳过下载后的解码和上传。
+- 需要让掠射光照出墙纸压花、砖缝或木料倒角时，可同时设 `directional:true` 和 `probes`。这会将静止、不自发光且未印字的箱形面按面积分配方向采样，在原 `.probe.webp` 末尾追加最多 512 × 512 像素。数据由 `bake/v7/oblique.cpp` 结合直射和反弹光生成，记录法线偏转对照度的局部影响，运行时仍用原遮挡、投影和断电信号。清单的 `probe.revision` 为 2，`probe.gradients` 保存布局校验码、行数、面数和采样数。未设置的区域继续使用版本 1，兼容模式完全跳过。变更后运行 `node tools/v7/main/incidence-test.mjs`，加 `--play` 对照无滤镜与白模。开发模式可在 `await poolQA.wait()` 后用 `poolQA.relief(0)` 暂停当前常驻区的方向响应，用 `poolQA.relief(1)` 恢复。
+- 花墙纸用 `wallpaper: {roll, width, height, contrast}`。函数 `roll()` 在本区载入时生成一块可无缝重复的灰度 Canvas，宽高为图案循环对应的实际米数。明暗取红通道，另外两通道由运行时存放纸面坡度。以层内坐标连续铺贴，转角、分墙和门头沿共用基准接缝。参考 `src/v7/main/hotel/wallcovering.ts`。仍可由每一面墙各自决定纸底色。材质和整图随所在区域释放。
+- 改动构件、灯具、光阑或解算版本需重烘所属层。只移动反射采样点时，可以用 `npm run bake:v7 -- office --probes`，商场加 `--mall` 并换成本方烘焙名。命令校验原始光图、读取现有数据并更新本层 `.probe.webp` 和清单，尺寸、灯板和遮挡回归用 `node tools/v7/main/aperture-test.mjs` 与 `node tools/v7/main/probe-test.mjs`。
+- 进入夜班异门只暂停 L0 追逐。已合闸且未开 C 时，回拨落地或跨过单向推杆会恢复，保留之前取得的钥匙和调查记录。商场无需自行启动主楼追逐或改写 l0 字段。
+
+### 更新、资源和存档
+
+1. 宿主按需加载。重复请求合并，撤销后晚到的对象立即释放。`connect(api)` 每次挂载一次，`update(frame)` 接收当前活动层脚位、时间、按键、共享进度及 `motion`。按 `dt` 推进状态，允许重置时 dt 为零。`use` 是按住状态，单次动作请自己检测按下沿。预载层不会替玩家触发剧情。可通过 `objective`、`prompt`、`narrate`、`sound`、`rift` 反馈。禁止直接改玩家世界坐标来模拟跨楼。
+2. `render(frame)` 是当前可见活动层的绘制前回调。公共材质使用 `kit.ts` 的 Finish，颜色为 sRGB，粗糙度 0–1。`light` 的面积为 w × d，发光面贴灯罩出光侧，power=1 约为标准双管灯。回路 0 普通，1–6 为办公室顺序灯，7 应急，8 日光，9 持续。每层独立的 `circuits[0..9]` 调发光和对应通道，办公室另有逐灯比例图。一般烘焙图只分常电和应急，不会自动烘出十份独立间接光。局部 `exposure` 为正增益，宿主限幅后连续过渡。异门清对焦和曝光时间历史。
+3. `wear` 可返回本层磨损图与覆盖范围。独立动态设备用 `install(root,time,low)` 返回 Extra 数组。每件设备交给宿主一个小纹理、着色材质、`update(motion)` 和 `dispose()`。宿主预热材质、排队上传贴图、恢复上下文及清理纹理和材质，设备释放自己的几何、监听和定时器。不要另起主循环。离开视野后停更动态贴图和反射。兼容档限制分辨率和上传频率。
+4. `ambience` 指定循环、混响湿声、衰减秒数及增益。`ambienceAt(room,flags)` 可按房间切换。自有录音放 `assets/v7/mall/`，例如 `beds:['v7/mall/west']` 对应 west.mp3。空间音效 `sound({cue,at,gain})` 用层内米制坐标。各区资源名只允许本区前缀和字母、数字、下划线、短横线。
+5. `snapshot` 返回独立可序列化快照。卸载、手动暂停或自动存档会调用。重新挂载、读档与新开局都调用 `restore`，undefined 表示复位。`dispose` 在移除刚体、网格和纹理前调用。跨区条件写入数值 flags，私有对象保存在 scenes[楼层 ID] 中。
+
+暂停后从「操作」导出当前 V7 记录为本地 JSON。另一份离线文件的标题页或暂停页都能导入，先展示位置和计时。取消时不写入。导入会核对版本、数值、结构、走面和身体净空，成功后才替换本地记录，失败回到原记录。商场快照须为有限数值和可序列化数据组成的普通对象，避免使用保留属性名。文件上限 1 MiB，嵌套深度至多 32。存档不会上传。跑 `node tools/v7/main/backup-test.mjs --play --images` 检验，另加 `--touch` 复测触屏。
+
+6. `visited` 记录到访，`clues` 记录已实际显示至少 1.2 s 的房间提示，旧档缺失时按空表处理。`crouched` 保留低洞下的身体姿态。不要在转场、攀梯、移动轿厢、藏入与离开设施的中间态、熄灯演出或被捕瞬间覆盖最后一个稳定档。`save()` 在这些情况返回 null，等待下一个有效快照。
+
+### 本地验收
+
+| 操作 | 命令与产物 |
+|---|---|
+| 安装依赖与开发 | `npm ci`，`npm run dev` 后访问 `/v7.html`。已有正式烘焙图，无需为试玩安装编译器 |
+| 核对主楼与白盒 | `node tools/v7/survey.mjs`、`node tools/v7/interfaces.mjs`、`node tools/v7/contract.mjs`。最后一项仅装三个空提供者，检查所有权、普通预取、卸载和读档 |
+| 独立烘焙 | 使用 C++17 和支持无损 WebP 的 FFmpeg，可用 CXX 与 FFMPEG 环境变量指定程序。`npm run bake:v7 -- office`，商场为 `npm run bake:v7 -- --mall west`。后者只解析商场提供者 |
+| 几何和质量校验 | 加 `--inspect` 只测量，加 `--verify` 查尺寸、校验值、质量和字节。未指定名称时仅处理本方全部图。未安装商场时 `--mall` 会明确报没有光图 |
+| 试烘 | 加 `--draft` 或 `--review` 将结果隔离在 bake/tmp/v7/各区/draft 或 review，正式构建不会读它们。最终图写入 assets/v7/各区 |
+| 联调构建 | `npm run build:v7` 生成 dist/POOL-03-V7.html，内嵌所有已注册的资源。默认只装主楼与两个小替身 |
+| 主楼独立构建 | `npm run build:v7 -- --main-only` 生成 dist/main/POOL-03-V7.html。即使联调入口已改接真实商场，也只解析两个替身 |
+| 调试入口 | `/v7.html?qa` 或离线文件加 `?qa`，低配加 `&low`。控制台调用 `await poolQA.place('M1',[-35.45,1.58,-3.62,-35.45,1.4,-5],{night:1})`。数组前后三项是层内眼位和目标点。先 `await poolQA.wait()`，再依次 `poolQA.draw('clean')`、`poolQA.draw('clay')`、`poolQA.draw('dv')`。调试存档与普通试玩隔离 |
+| 主楼审片 | `node tools/v7/review.mjs review --album` 完成后执行 `node tools/v7/album.mjs review`，打开 `checks/v7/book/index.html`。`node tools/v7/album-test.mjs checks/v7/book/index.html --all` 校验本地打开、尺寸和解码。目录中的 images 与 capture.json 随页一起传递。机位数据使用绘制时的光心、姿态和实际镜头倍率。三张原片的光心、视角和游戏时刻逐值一致才会保存。新机位加入 `tools/v7/details.mjs`，按实测所在房间在 `tools/v7/album/list.mjs` 登记。只看一处时可用 `node tools/v7/review.mjs spot desk dawn03 guest501` |
+| 分段复测 | `node tools/v7/main/detours-test.mjs` 先单独打主楼包，从九个真实通关存档派生 21 段折返、未解锁、逆序和旧档复测。执行 `node tools/v7/main/detours-test.mjs --reuse --images nested` 单独复跑 C、D 平台，脚本会核对存档对应的整包哈希。只在当前构建使用联调替身时可加 `--current`。结果在 `checks/v7/detours*/summary.md` |
+| 通行回归 | 在 Chrome 跑 `node tools/v7/pilot.mjs` 和 `node tools/v7/main/choices-test.mjs --compare`。在真实商场分支给这两项增加 `--main-only` 即可测试独立包。前者用替身检查 J 正反、派工、模拟响铃与回拨。后者专测不经过商场的主楼路线。商场自己的完整流程测试由 tools/v7/mall 维护 |
+
+在 `?qa` 模式里，`poolQA.state()` 给出本地脚位、世界脚位、活动层、支撑面、进度标记和反射情况。`poolQA.step(60,{forward:1},true)` 按 60 Hz 模拟一秒并逐帧绘制。`poolQA.submissions()` 采集一帧的实际提交，`eye` 区分主相机与其他视图，`poolQA.sensorInput()` 提供滤镜前的纹理句柄，读回示例见 `tools/v7/main/linear.mjs`。普通试玩不挂这些入口。
+
+回归时先构建，再运行 `node tools/v7/verify.mjs whitebox logic walk`，其余组可单独选 `office hotel stairs locations waters lighting sight streaming performance`。`all` 串行运行全部组，结果在 `checks/v7/verification/`，每组记录开始时间、命令、退出码和日志，浏览器组另记包体和 SHA-256。运行中保持离线文件不变。性能组单独复测，避开烘焙、其余浏览器和屏幕录制。Win32 路径模拟无法替代 Windows 实机验证。
+
+合并前重做双侧首末步、关门退回、加载途中折返、异常条件不足与异门读档，核对同机位中性光照、无滤镜与 DV。两方在同一组开发坐标下核验后，才替换交接端的测试夹具。

@@ -1,0 +1,407 @@
+// Flight coordinates are world metres from the original V7H route. Resolve
+// an actual tread under the eye rather than the ramp through the nosings.
+// node tools/v7/main/stair-detail-test.mjs --play --images switchbackC lampA
+// --camera-list writes all positions, --one saves clean images only.
+// Optional --profile and --recovery work on the local release HTML.
+// --win simulates the Win32 render path on the machine running Chrome.
+import assert from 'node:assert/strict'
+import {writeFileSync,mkdirSync,statSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {launch,local,errors} from '../browser.mjs'
+import {modules} from '../import.mjs'
+import {installMeter} from './linear.mjs'
+const args=process.argv.slice(2),flags=new Set(args),low=flags.has('--low'),win=flags.has('--win')
+const selected=args.filter(a=>!a.startsWith('--'))
+const outName=args.find(a=>a.startsWith('--out='))?.slice(6)??('stairs'+(win?'-win':'')+(low?'-low':''))
+assert(/^[\w-]+$/.test(outName))
+const target=args.find(a=>a.startsWith('--target='))?.slice(9)
+const out='checks/v7/'+outName,file=target||(flags.has('--main-only')?'dist/main/POOL-03-V7.html':'dist/POOL-03-V7.html')
+const {build,measure,frame,links,physics,charts,layout,pack,ShaderMaterial,Vector3,Box3}=await modules(`
+ export {build} from './src/v7/main/flights'
+ export {measure} from './src/v7/shared/survey'
+ export {links,frame} from './src/v7/shared/world'
+ export {physics} from './src/v7/shared/physics'
+ export {charts} from './src/v7/shared/charts'
+ export {layout} from './src/v7/shared/print-layout'
+ export {pack} from './src/v7/app/pack'
+ export {Vector3,Box3,ShaderMaterial} from 'three'
+`)
+const stairs=measure(build),rig=await physics(),open={l0C:1,l0Key:1,l0Fuse:1,copy:1,power:1,paper:1,record:1,tape:1}
+rig.add('flights',stairs)
+rig.sync({C:1,D:1,E:1})
+const output={shots:{},shape:{}}
+const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex')
+const contract=digest([stairs.walks,stairs.solids,stairs.joints,stairs.lights])
+console.log('Flight surfaces, solids, joints and lights',contract)
+// The sloping soffits require an oriented section, not a world AABB.
+// Measure all joints in L0 metres, independent of the loaded neighbours.
+function inspectStairs(data){
+ const stock=new Box3(new Vector3(-.5,-.5,-.5),new Vector3(.5,.5,.5))
+ const parts=data.parts.filter(p=>p.moving<0).map(p=>({
+   p,inv:p.matrix.clone().invert(),box:stock.clone().applyMatrix4(p.matrix),
+   size:new Vector3().setFromMatrixScale(p.matrix),at:new Vector3().setFromMatrixPosition(p.matrix)
+ }))
+ const bounds=parts.filter(({p})=>p.kind==='box'||p.kind==='cyl')
+ const fixed=bounds.filter(o=>o.p.kind==='box'&&o.size.x*o.size.z>.16)
+ const masonry=fixed.filter(o=>['paint','concrete'].includes(o.p.mat.mat))
+ const planes=(x,z,o)=>{
+   const {inv:{elements:e},box:{min,max}}=o
+   if(x<min.x||x>max.x||z<min.z||z>max.z)return
+   let lo=-Infinity,hi=Infinity
+   for(let i=0;i<3;i++){
+     const a=e[i]*x+e[i+8]*z+e[i+12],d=e[i+4]
+     if(Math.abs(d)<1e-8){if(Math.abs(a)>.50001)return;continue}
+     const u=(-.5-a)/d,v=(.5-a)/d
+     lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v))
+   }
+   if(lo<hi)return [lo,hi]
+ }
+ const rods=parts.filter(o=>o.p.kind==='cyl'&&Math.abs(o.size.x-.018)<.00001)
+ const lights=data.lights.filter(l=>!l.transfer)
+ assert.equal(lights.length,39)
+ assert.equal(rods.length,lights.length*2)
+ for(const {x,y,z} of lights){
+   const stems=rods.filter(o=>Math.abs(o.box.min.y-y-.11)<.001&&Math.abs(Math.hypot(x-o.at.x,z-o.at.z)-.425)<.001)
+   assert.equal(stems.length,2,'missing pendant at '+[x,y,z])
+   for(const o of stems){
+     let stop=Infinity
+     for(const obj of fixed){
+       const pair=planes(o.at.x,o.at.z,obj)
+       if(pair&&pair[0]>o.box.min.y+.018)stop=Math.min(stop,pair[0])
+     }
+     assert(Math.abs(stop-o.box.max.y)<.0005,'pendant misses structure at '+o.at.toArray())
+   }
+ }
+ const bases=parts.filter(o=>o.p.geometry?.name==='stair-base')
+ const posts=parts.filter(o=>o.p.geometry?.name==='stair-post')
+ const pos=(p,i)=>new Vector3().fromBufferAttribute(p.geometry.attributes.position,i).applyMatrix4(p.original)
+ assert(bases.length>300&&posts.length===bases.length)
+ for(const {p} of bases){
+   for(let j=0;j<8;j++){
+     const {x,y,z}=pos(p,j)
+     assert(fixed.some(o=>Math.abs(planes(x,z,o)?.[1]-y)<.0005),'unseated foot '+[x,y,z])
+   }
+ }
+ const cuts=new Map()
+ let joints=0,stops=0
+ for(const {p,box} of parts){
+   if(p.geometry?.name!=='stair-rail')continue
+   const n=p.geometry.userData.ring,length=p.geometry.attributes.position.count
+   const obstructions=masonry.filter(o=>o.box.intersectsBox(box))
+   for(let j=0;j<length;j+=n){
+     const ring=Array.from({length:n},(_,i)=>pos(p,i+j))
+     const mid=ring.reduce((p,q)=>p.add(q),new Vector3()).divideScalar(n)
+     assert(!obstructions.some(o=>ring.some(v=>o.box.containsPoint(v)&&stock.containsPoint(v.clone().applyMatrix4(o.inv)))),
+       'rail through masonry '+mid.toArray())
+     if(j&&j+n<length)continue
+     const key=mid.toArray().map(x=>Math.round(x*10000)).join()
+     if(!cuts.has(key))cuts.set(key,[])
+     cuts.get(key).push({mid,ring})
+   }
+ }
+ for(const [a,b,...extra] of cuts.values()){
+   const at=a.mid.toArray().map(x=>x.toFixed(4)).join()
+   assert(!extra.length,'duplicate cut '+at)
+   if(b){
+     assert(a.ring.length===b.ring.length&&a.ring.every(v=>b.ring.some(w=>w.distanceTo(v)<.0001)),'unwelded cut '+at)
+     joints++
+   }else{
+     const mounted=bounds.some(o=>o.box.distanceToPoint(a.mid)<.00001&&
+       stock.distanceToPoint(a.mid.clone().applyMatrix4(o.inv))<.0001)
+     assert(mounted,'open tube at '+at)
+     stops++
+   }
+ }
+ const inserts=parts.filter(({p})=>p.mat.mark?.key.startsWith('flight:nose:'))
+ assert.equal(inserts.length,190)
+ return {lamps:lights.length,pendants:rods.length,feet:bases.length,welds:joints,stops,nosings:inserts.length}
+}
+output.structure=inspectStairs(stairs)
+console.log(output.structure)
+const views={
+ // route, X, approximate ground, Z, eye, target X/Y/Z, optional flags
+ inductionA:['A',-76.91,0,1.22,1.58,-77.4,2.18,.32],
+ trunkA:['A',-80.84,0,.97,1.58,-77.4,2.59,1.2],
+ westFeed:['A',-75.44,0,1.15,1.58,-82.4,1.14,1.26],
+ firstDrop:['A',-81.42,0,1.27,1.58,-86.8,-1.43,1.23],
+ pushUp:['A',-85.65,-2.42,1.41,1.58,-81.3,.52,1.1],
+ treadA:['A',-84.19,-1.51,1.53,.929,-83.49,-1.05,1.99],
+ lampA:['A',-85.18,-2.11,1.54,1.58,-83.96,1.25,1.2],
+ bendA:['A',-87.35,-2.725,1.16,1.58,-87.54,-1.48,-1.59],
+ poolFeed:['A',-87.41,-5.45,-7.19,1.58,-80.31,-4.1,-7.18],
+ grilleB:['B',-64.67,0,-29.02,1.58,-63.24,2.15,-28.376],
+ bridgeB:['B',-57.91,-.878,-33.59,1.58,-54.5,-1.49,-33.32],
+ stackB:['B',-64.29,0,-32.91,1.58,-64.2,1.4,-16],
+ archiveB:['B',-64.02,0,-19.07,1.58,-64.2,1.36,-14.91],
+ cornerB:['B',-63.25,0,-33.52,.929,-64.87,.74,-33.87],
+ gateC:['C',-11.31,0,1.31,1.58,-7.82,1.21,1.49],
+ roofC:['C',-10.87,0,1.18,1.58,-10.7,2.79,1.25],
+ switchbackC:['C',-8.04,0,3.7,1.58,-7.38,-.18,10.48],
+ guardC:['C',-7.76,-1.53,7.54,1.58,-5.99,-2.97,7.88],
+ seatC:['C',-8.12,-1.88,8.27,.929,-8.81,-1.52,7.75],
+ pullC:['C',-7.34,-2.91,10.86,1.58,-6.98,-1.41,11.72],
+ beamC:['C',-7.81,-6.89,6.89,1.58,-8.79,-6.241,4.74],
+ socketC:['C',-8.04,-8.74,10.67,.929,-8.734,-8.247,11.389],
+ apronC:['C',-11.24,0,1.14,1.58,-10.19,.71,.31],
+ platformC:['C',-7.89,-2.91,10.91,1.58,-6.97,-1.64,5.72],
+ anchorC:['C',-7.67,-2.91,10.45,1.58,-6.39,-.31,10.87],
+ crossC:['C',-6.07,-5.82,4.19,1.58,-7.42,-4.91,8.25],
+ underC:['C',-8.02,-6.84,6.94,1.58,-6,-3.8,9.6],
+ bottomC:['C',-5.92,-11.65,3.69,1.58,-6.42,-8.64,9.83],
+ exitC:['C',-5.95,-11.65,1.35,1.58,-9.64,-10.17,1.42],
+ throatD:['D',-11.61,0,-1.571,1.58,-10.22,2.37,-1.756,{power:0}],
+ shutD:['D',-11.14,0,-1.91,1.58,-10.17,1.38,-1.87,{power:0}],
+ riseD:['D',-11.46,0,-1.75,1.58,-6.38,2.84,-1.92],
+ voidD:['D',-5.62,2.15,-1.72,1.58,-10.7,2.06,.73],
+ meetD:['D',-7.63,2.86,.95,1.58,-11.85,4.75,.92],
+ returnD:['D',-11.48,4.3,.93,1.58,-6.06,3.18,.8],
+ longD:['D',-24.81,4.3,.86,1.58,-12.17,5.62,.98],
+ reverseE:['E',-50.89,2.867,17.19,1.58,-49.43,3.262,17.113,{paper:0},'N+1'],
+ // Last crouch view before the broken exchange returns the player to L0.
+ deviceE:['E',-47.29,1.971,17.14,.929,-49.4,3.21,17.01,{paper:0}],
+ foldE:['E',-45.98,1.13,16.87,1.58,-49.407,3.44,17.041,{paper:0}],
+ repairedE:['E',-45.98,1.13,16.87,1.58,-49.407,3.44,17.041],
+ shoeE:['E',-49.14,2.15,17.33,.929,-49.49,2.41,17.79],
+ shoulderF:['F',-11.64,4.3,5.1,1.58,-6.94,7.367,5.02],
+ rackF:['F',-5.23,6.575,6.31,1.58,-5.79,7.98,9.48],
+ hotelF:['F',-8.51,7.73,9.22,1.58,-12.81,9.88,9.07],
+ reverseF:['F',-12.26,8.85,8.86,1.58,-6.32,7.76,9.07],
+}
+const cameras={}
+for(const tag of 'ABCDEF'){
+ const link=links[tag]
+ for(const key of ['a','b']){
+   const [x,y,z]=link[key].world
+   const [u,,v]=link.path[key==='a'?1:link.path.length-2],dx=Math.sign(u-x),dz=Math.sign(v-z)
+   for(const [side,dist,across,eye] of [['left',.68,-.29,1.58],['right',.86,.293,.929],['door',.398,.06,1.58]]){
+     const name=tag+key.toUpperCase()+'_'+side
+     const X=x+dx*dist-dz*across,Z=z+dz*dist+dx*across
+     views[name]=[tag,X,y,Z,eye,x-dx*1.84+dz*across*.67,y+(side==='door'?2.38:1.444),z-dz*1.84-dx*across*.67,{},link[key].f]
+   }
+ }
+}
+for(const [name,[tag,x,Y,z,eye,tx,ty,tz,story,origin]] of Object.entries(views)){
+ const support=rig.support(x,Y,z,.28)
+ assert.equal(support?.id,tag,name+' ground')
+ const y=support.y
+ const floor=origin??(tag==='E'?'L0':links[tag].a.f)
+ const f=frame(floor)
+ const q=[...f.local(x,y+eye,z),...f.local(tx,ty,tz),y-f.oy,{...open,...story}]
+ cameras[name]={floor,q,tag}
+ rig.sync({C:1,D:+!!q[7].power,E:+!!q[7].paper})
+ assert(rig.canStand({x,y,z,yaw:0,pitch:0}),name+' clearance')
+ assert(Math.abs(eye+y-(q[1]+f.oy))<1e-8)
+}
+for(const name of selected)assert(cameras[name],'Unknown camera '+name)
+console.log(Object.keys(cameras).length,'cameras on supported treads')
+if(flags.has('--camera-list')){
+  mkdirSync(out,{recursive:true})
+  writeFileSync(out+'/cameras.json',JSON.stringify(cameras,null,2))
+}
+rig.dispose()
+globalThis.requestAnimationFrame=f=>queueMicrotask(f)
+const a=charts(stairs),marks=new Map(stairs.parts.filter(p=>p.mat.mark).map(p=>[p.mat.mark.key,p.mat.mark]))
+const {cells,w,h,scale}=layout([...marks.values()],low)
+for(const [k,[l,t,d,b]] of cells)cells.set(k,[(l+.6)/w,1-(t+b-.6)/h,(d-1.2)/w,(b-1.2)/h])
+const geom=await pack('flights',stairs,a,cells,[0,1,2].map(()=>new ShaderMaterial()))
+let bytes=0,tris=0
+geom.root.traverse(o=>{
+ if(!o.isMesh)return
+ for(const v of [o.geometry.index,...Object.values(o.geometry.attributes)])bytes+=v.array.byteLength
+ tris+=o.geometry.index.count/3
+})
+geom.dispose()
+output.shape={bytes,tris,parts:stairs.parts.length,marks:marks.size,print:[w,h,scale],atlas:[a.width,a.height,a.checksum],lights:stairs.lights.length,solids:stairs.solids.length,walks:stairs.walks.length,contract}
+console.log(output.shape)
+if(!['--images','--play','--profile','--recovery'].some(k=>flags.has(k)))process.exit()
+mkdirSync(out,{recursive:true})
+output.html=statSync(file).size
+// Traverse each direction using input axes only after spawning inside
+// the origin room. The camera list is independent of these trajectories.
+const journeys=[]
+for(const tag of 'ABCDEF')for(const reverse of [false,true]){
+  const {path,a,b}=links[tag],origin=reverse?b:a,dest=reverse?a:b
+  const track=reverse?[...path].reverse():[...path]
+  const beyond=([x,y,z],[u,,v])=>[x+.824*Math.sign(x-u),y,z+.824*Math.sign(z-v)]
+  const start=beyond(track[0],track[1])
+  track.push(beyond(track.at(-1),track.at(-2)))
+  const f=frame(origin.f),q=[...f.local(...start),...f.local(...track[0])]
+  q[1]+=1.58;q[4]+=1.58
+  journeys.push({tag,reverse,track,origin,dest,q})
+}
+async function traverse({apiFlags,journeys,cameras}){
+  const a=poolQA,result=[]
+  const {atan2,min,hypot,abs}=Math
+  for(const {tag,reverse,track,origin,dest,q} of journeys){
+    await a.place(origin.f,q,apiFlags)
+    let s=await a.wait(),steps=0,peak=0,distance=0,frames=0,entry=false
+    const check=(ok,reason)=>{
+      if(!ok)throw Error(tag+' '+origin.room+' '+reason+' '+JSON.stringify([s.pose,s.room,s.floor,s.flags]))
+    }
+    check(s.room===origin.room,'start')
+    for(const [i,[x,,z]] of track.entries()){
+      const final=i===track.length-1
+      for(let k=0;;k++){
+        const p=s.pose,dx=p.x-x,dz=p.z-z,d=hypot(dx,dz)
+        if(d<(final?.053:.112))break
+        check(k<620,'blocked on waypoint '+i)
+        const turn=p.yaw-atan2(dx,dz)
+        s=await a.step(1,{forward:min(1,d*(final?1.75:3.47)),sprint:reverse,dx:turn,dy:p.pitch})
+        if(s.tag&&!entry){
+          check(s.tag===tag,'unexpected entrance')
+          entry=true;s=await a.wait()
+        }
+        const h=abs(p.y-s.pose.y)
+        peak=Math.max(peak,h);steps++
+        distance+=hypot(dx-(s.pose.x-x),dz-(s.pose.z-z))
+        check(h<.206&&s.ground,'lost footing')
+      }
+      a.renderFrame();frames++
+    }
+    s=await a.step(14)
+    check(entry&&s.floor===dest.f&&s.room===dest.room&&!s.tag,'incorrect exit')
+    result.push({tag,from:origin.room,to:dest.room,sprint:reverse,steps,frames,peak,distance})
+  }
+  const lock=journeys.find(p=>p.tag==='C'&&!p.reverse)
+  await a.place(lock.origin.f,lock.q,{})
+  await a.wait()
+  const denied=await a.step(56,{forward:1})
+  if(denied.tag||denied.room!==lock.origin.room||denied.pose.x>=-12.26)throw Error('C bypass before key')
+  result.push({gate:'lockC',room:denied.room,at:denied.pose})
+  // D still blocks from the common vestibule when the outer C gate
+  // is open. E must return to L0 only while its circuit is broken.
+  for(const name of ['shutD','foldE']){
+    const {floor,q}=cameras[name]
+    await a.place(floor,q.slice(0,6),q[7],4,q[1]-q[6])
+    let s=await a.wait()
+    if(name==='shutD'){
+      s=await a.step(60,{forward:1})
+      if(s.tag!=='D'||s.pose.x>=-10.26||s.motion.D>.001)throw Error('D shutter bypass')
+    }else{
+      for(let i=0;i<110&&!s.flags.fold;i++)s=await a.step(1,{forward:1})
+      if(!s.flags.fold||s.floor!=='L0'||s.room!=='stair'||hypot(s.local.x,s.local.z-14.5)>.01)throw Error('E failed to fold')
+    }
+    result.push({gate:name,room:s.room,at:s.pose})
+  }
+  return result
+}
+// Meter fixed regions directly on the camera input before tape or clay.
+// The paired small windows on each diffuser straddle the gap between tubes.
+const fields={
+ lampA:{tube:[571,432,575,436],gap:[574,442,578,446],rim:[406,478,417,484]},
+ roofC:{tube:[659,209,665,215],gap:[650,232,656,238],rim:[341,100,351,106]},
+ archiveB:{return:[407,155,493,183],sign:[530,155,678,182]},
+ switchbackC:{shade:[476,274,519,316],pool:[462,451,524,498]},
+ deviceE:{bar:[456,422,672,437],leaf:[391,601,673,634]}
+}
+const browser=await launch()
+try{
+ const page=await browser.newPage({viewport:{width:1152,height:864},offline:true})
+ if(win)await page.addInitScript(low=>{
+   Object.defineProperty(navigator,'platform',{get:()=> 'Win32'})
+   Object.defineProperty(navigator,'deviceMemory',{get:()=>low?4:8})
+ },low)
+ const faults=errors(page)
+ const start=performance.now()
+ await page.goto(local(file)+'?qa'+(low&&!win?'&low':''))
+ await page.waitForFunction(()=>window.poolQA,null,{timeout:35000})
+ output.startupMs=Math.round(performance.now()-start)
+ output.profile=await page.evaluate(()=>{
+   const {w,h,hdr,low,samples,programs,stats}=poolQA.state()
+   return {w,h,hdr,low,samples,programs,platform:navigator.platform,flights:stats.find(o=>o.id==='flights')}
+ })
+ console.log(output.profile,'ready',output.startupMs,'ms')
+ const historical=!!target&&output.profile.flights?.checksum!==a.checksum
+ if(!historical)assert.equal(output.profile.flights?.checksum,a.checksum,'Build the offline release again')
+ if(historical)output.reference=target
+ if(win)assert.equal(output.profile.platform,'Win32')
+ if(win||low)assert.equal(output.profile.samples,0)
+ if(low)assert(output.profile.low&&!output.profile.hdr)
+ if(flags.has('--play')){
+   output.game=await page.evaluate(traverse,{apiFlags:open,journeys,cameras})
+   console.log(output.game.map(p=>p.gate??(p.from+' → '+p.to+' '+p.steps+' steps, '+p.peak.toFixed(3)+' m')))
+ }
+ await page.evaluate(installMeter)
+ if(flags.has('--images'))for(const [name,{floor,q,tag}] of Object.entries(cameras)){
+   if(selected.length&&!selected.includes(name))continue
+   const s=await page.evaluate(async({floor,q,patches})=>{
+     const a=poolQA
+     await a.place(floor,q.slice(0,6),q[7],5,q[1]-q[6])
+     await a.wait()
+     const s=a.draw('clean')
+     return {calls:s.gpu.calls,tris:s.gpu.triangles,pass:s.passCount,room:s.room,pose:s.pose,tag:s.tag,ev:inspectLight(patches)}
+   },{floor,q,patches:fields[name]})
+   output.shots[name]={name,floor,q,...s}
+   console.log(name,s.room,s.calls,s.tris,s.ev.peak)
+   assert.equal(s.tag,tag,name+' stair mismatch')
+   const {peak,dark,hot,patch}=s.ev
+   assert(!hot&&peak>.015&&dark<.12,name+' sensor peak '+peak+' dark fraction '+dark)
+   if(!historical){
+     if(patch.tube)assert(patch.tube.mean>patch.gap.mean*1.5&&patch.gap.mean>patch.rim.mean*2,name+' diffuser lost contrast')
+     if(patch.shade)assert(patch.pool.mean>patch.shade.mean*3,name+' landing light lost')
+     if(patch.return)assert(patch.return.mean>.007,name+' dark portal reveal')
+     if(patch.bar)assert(Math.min(patch.bar.mean,patch.leaf.mean)>.003,name+' unreadable door')
+   }
+   for(const mode of flags.has('--one')?['clean']:['clean','dv','clay']){
+     const dest=out+'/'+name+'-'+mode+'.png'
+     const png=await page.evaluate(mode=>{
+       poolQA.draw(mode)
+       return mode==='dv'?null:poolQA.image()
+     },mode)
+     if(png)writeFileSync(dest,Buffer.from(png.split(',')[1],'base64'))
+     else await page.screenshot({path:dest})
+   }
+   // A paused inspection must also be a position a player can hold.
+   // In particular, the landing beyond the last E step can fold to L0.
+   if(flags.has('--play')){
+     const live=await page.evaluate(async crouch=>{
+       const s=await poolQA.step(5,{crouch})
+       return [s.tag,s.pose.x,s.pose.y,s.pose.z]
+     },q[1]-q[6]<1.25)
+     assert(live[0]===tag&&Math.hypot(live[1]-s.pose.x,live[2]-s.pose.y,live[3]-s.pose.z)<.01,name+' moved on resume')
+   }
+ }
+ if(flags.has('--profile')){
+   output.timing={}
+   const views=selected.length?selected:['firstDrop','poolFeed','switchbackC','voidD','repairedE','hotelF']
+   for(const name of views){
+     const data=await page.evaluate(async({floor,q})=>{
+       const a=poolQA
+       await a.place(floor,q.slice(0,6),q[7],5,q[1]-q[6]);await a.wait()
+       a.draw('dv');a.play();a.resetTiming()
+       for(let k=0;k<88;k++)await new Promise(requestAnimationFrame)
+       a.pause()
+       const {samplesMs,gpu,buffers,programs,passCount,lost,tag}=a.state()
+       const times=samplesMs.slice(16).sort((a,b)=>a-b)
+       const at=p=>+times[Math.floor(p*(times.length-1))]?.toFixed(2)
+       return {frames:times.length,median:at(.5),p95:at(.95),max:at(1),gpu,buffers,programs,passCount,lost,tag}
+     },cameras[name])
+     assert(!data.lost&&data.frames>=64&&data.median>0&&data.tag===cameras[name].tag,'Unstable live camera '+name+' '+JSON.stringify(data))
+     output.timing[name]=data
+     console.log(name,data.frames,'DV frames',data.median,'ms p95',data.p95,'ms')
+   }
+ }
+ if(flags.has('--recovery')){
+   const before=await page.evaluate(async({floor,q})=>{
+     const a=poolQA
+     await a.place(floor,q.slice(0,6),q[7],5,q[1]-q[6]);await a.wait()
+     const gl=document.getElementById('screen').getContext('webgl2')
+     const ext=gl.getExtension('WEBGL_lose_context')
+     const s=a.draw('clean')
+     gl.canvas.addEventListener('webglcontextlost',()=>setTimeout(()=>ext.restoreContext(),255),{once:true})
+     ext.loseContext()
+     return {tag:s.tag,pose:s.pose,n:s.recoveries}
+   },cameras.switchbackC)
+   await page.waitForFunction(n=>poolQA.state().recoveries>n&&!poolQA.state().lost,before.n,{timeout:28000})
+   const after=await page.evaluate(()=>{
+     const s=poolQA.draw('clean')
+     return {tag:s.tag,pose:s.pose,n:s.recoveries,field:inspectLight()}
+   })
+   assert.equal(after.tag,before.tag);assert.deepEqual(after.pose,before.pose)
+   assert(after.field.peak>.02&&after.field.dark<.07&&after.field.hot===0)
+   output.recovery={before,after}
+   console.log('WebGL context restored on',after.tag)
+ }
+ assert.deepEqual(faults,[])
+ writeFileSync(out+'/summary.json',JSON.stringify(output,null,2))
+}finally{await browser.close()}

@@ -1,3 +1,4 @@
+import { inflateLocal } from './pack-stream.mjs'
 import { readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { gzipSync } from 'node:zlib'
@@ -40,9 +41,10 @@ function pack(bytes) {
   return 'unpackPhysics("' + encoded + '",' + bytes.length + ',"' + alphabet + '")'
 }
 
-// The compatibility build ships its own wasm as a long base64 string.
-// Keep the wasm bytes unchanged and the single-file version network-free.
-export function compactPhysics() {
+// The compatibility build ships the wasm as a long base64 string. Rapier
+// awaits module_or_path, so V7 can inflate those same bytes during texture
+// decode. Both modes stay self-contained and preserve the checked payload.
+export function compactPhysics({ cooperative = false } = {}) {
   let packed = false
   return {
     name: 'compress-inline-rapier',
@@ -57,6 +59,7 @@ export function compactPhysics() {
             const zipped = gzipSync(original, { level: 9 })
             assert(original.equals(gunzipSync(zipped)), 'Physics data did not round trip')
             packed = true
+            if (cooperative) return 'inflateLocal(' + pack(zipped) + ',expandPhysics)'
             return 'expandPhysics(' + pack(zipped) + ').buffer'
           }
         )
@@ -66,6 +69,7 @@ export function compactPhysics() {
             "import { gunzipSync as expandPhysics } from 'fflate'\nconst unpackPhysics=" +
             unpack.toString() +
             ';\n' +
+            (cooperative ? inflateLocal.toString() + '\n' : '') +
             code,
           loader: 'js',
         }

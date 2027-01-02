@@ -51,7 +51,16 @@
     "field-guide": "node tools/field-guide.mjs",
     "test:press": "node tools/print-test.mjs && node tools/ceiling-test.mjs && node tools/return-test.mjs",
     "test:controls": "node tools/reach-test.mjs && node tools/reach-test.mjs --mobile",
-    "test:shift": "node tools/shift-test.mjs && node tools/shift-test.mjs --mobile && node tools/shift-test.mjs --quiet"
+    "test:shift": "node tools/shift-test.mjs && node tools/shift-test.mjs --mobile && node tools/shift-test.mjs --quiet",
+    "dev:v7": "vite --open /v7.html",
+    "build:v7": "node tools/v7/package.mjs",
+    "bake:v7": "node bake/v7/bake.mjs",
+    "test:v7:logic": "node tools/v7/verify.mjs whitebox logic",
+    "test:v7:play": "node tools/v7/verify.mjs walk office hotel locations",
+    "test:v7:lighting": "node tools/v7/verify.mjs lighting sight",
+    "test:v7:stability": "node tools/v7/verify.mjs performance",
+    "test:v7:all": "npm run check && npm run bake:v7 -- --verify && npm run build:v7 && node tools/v7/verify.mjs all",
+    "test:v7": "npm run check && node tools/v7/survey.mjs && node tools/v7/interfaces.mjs && node tools/v7/structure-test.mjs && node tools/v7/story.mjs && node tools/v7/main/motion.mjs && node bake/v7/bake.mjs --verify && npm run build:v7 && node tools/v7/smoke.mjs"
   },
   "type": "module",
   "dependencies": {
