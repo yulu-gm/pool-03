@@ -80,6 +80,10 @@ struct Light{
   // the prismatic lobe of the two tubes. With t=cos^2(theta),
   // integral_0^1 (0.14 + 2.58*t*t) dt = 1. No energy is added.
   float profile(float t)const{
+    // Wide-angle lenses above the high-reflectance typing surfaces.
+    // t = cos². The projected integral of t(1 - .85t) is 13/60.
+    // Move flux into the shoulders without increasing input power.
+    if(circuit&4096)return .115f+(53.1f/13.f)*t*(1.f-.85f*t);
     return circuit&256?.14f+2.58f*t*t:1.f;
   }
   // The pressed metal reflector stops short of the side walls of

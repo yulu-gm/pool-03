@@ -32,8 +32,12 @@ vec2 tileBase(int i){
   return vec2(float(i&1),float(i>>1))*.5+.25;
 }
 float closer(vec2 m,float d,float bias){
-  float z=(1.-m.x/max(.0001,m.y))*8.;
-  return m.y*smoothstep(bias,bias+.045,d-z);
+  // MAX resolves distance times coverage and coverage into RGBA8. At
+  // less than one code the two moments can both round to the same value,
+  // pulling a fully occluded silhouette forward to the light itself.
+  float coverage=m.y*smoothstep(1./255.,2./255.,m.y);
+  float z=(1.-m.x/max(1./255.,m.y))*8.;
+  return coverage*smoothstep(bias,bias+.045,d-z);
 }
 `
 

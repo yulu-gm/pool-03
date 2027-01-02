@@ -6,6 +6,7 @@ import {api as a,small,side,paint,pi,out,rng,screw} from '../craft/shop'
 import {dust,rub,spray,spall,scour} from './wear'
 import {zinc} from './fixtures'
 import {card} from './storage'
+import {vinyl} from './resilient'
 
 const steel=small(a.iron),dark=small(a.rim)
 const heel=graphic('B1:heel',109,96,(g,w,h)=>{
@@ -29,7 +30,7 @@ const heel=graphic('B1:heel',109,96,(g,w,h)=>{
 })
 
 function vct(b:Kit,cx:number){
-  const r=rng(cx>0?667:121),cell=.3048
+  const r=rng(cx>0?667:121),cell=vinyl.pitch
   // At the boundaries of old and new batches the wax takes differently.
   // Tops are 1.4 mm above the slab and leave a 1.6 mm dark joint.
   const tiles=cx>0?
@@ -37,7 +38,7 @@ function vct(b:Kit,cx:number){
     [[1,15],[2,15],[7,7],[8,7],[17,1],[18,1],[19,1],[30,7],[39,-1],[39,0]]
   for(const [i,j] of tiles){
     const patch=paint('vinyl',j%3?0x8b8c7a:0x969181,.34+r()*.26,.0004)
-    b.box(cx+(i+.5)*cell,.0007,-10.85+(j+.5)*cell,cell-.0016,.0014,cell-.0016,small(patch))
+    b.box(cx+(i+.5)*cell,.0007,vinyl.z+(j+.5)*cell,cell-vinyl.joint,.0014,cell-vinyl.joint,small(patch))
   }
   const paths=cx>0?
     [[1.35,-10.9],[4.93,-10.53],[8.3,-10.77],[15.4,-10.26],[17.615,-9.273],[20.49,-9.847],[24.41,-11.221]]:
@@ -110,7 +111,7 @@ function junction(k:Kit){
 
 export function archiveWear(b:Kit){
   for(const s of side){
-    vct(b,s*12.9)
+    vct(b,s*vinyl.x)
     b.group(25.65*s,0,-10.85,-s*pi/2,k=>{
       if(s<0)junction(k)
       else {

@@ -3,7 +3,7 @@ import {trolleyGauge} from '../continuity'
 import { graphic, fill, line, type, border, stain } from '../../../print'
 import { api as a, side, pi, small, paint, round, rng, screw } from '../craft/shop'
 import {whip} from './systems'
-import {trapped} from './sump-floor'
+import {pits,trapped} from './sump-floor'
 import {tide} from './wear'
 export {stainAt,seep} from './wear'
 
@@ -20,13 +20,15 @@ const porcelain=small(a.abs), iron=small(a.iron)
 
 // A vapour-tight, two-lamp strip light. Suspension drops end on either
 // ceiling inserts or the underside of a crossing structural rib.
-export function strip(b:Kit,x:number,z:number,alongWall=false,watts=1,color=0xe4fae0,y=2.848,ceiling=3.4){
+export function strip(b:Kit,x:number,z:number,alongWall=false,watts=1,color=0xe4fae0,y=2.848,ceiling=3.4,optics:{diffuse?:boolean;sideGlass?:boolean}={}){
   b.group(x,y,z,alongWall?pi/2:0,k=>{
     whip(k,ceiling-y)
     // A spent tube still sits between both porcelain caps. The
     // surviving one also moves the luminous aperture off centre.
     const split=watts<.318,working=x<0?1:-1
     const rod=ceiling-y-.114
+    const edge=optics.sideGlass?.131*watts:0
+    const main=watts-2*edge
     for(const s of side){
       k.box(s*.46,ceiling-y-.013,0,.105,.026,.102,iron)
       k.cyl(s*.46,.098+rod*.5,0,.009,rod,zinc,6)
@@ -34,13 +36,22 @@ export function strip(b:Kit,x:number,z:number,alongWall=false,watts=1,color=0xe4
       k.box(s*.628,.041,0,.049,.115,.173,porcelain)
       k.box(s*.561,.032,0,.017,.108,.201,zinc)
       const intact=!split||s===working
-      k.cyl(0,0,s*.042,.021,1.208,lamp(0,intact?color:0xa59d86,intact?watts*(split?10.2:5.65):0),10,[0,0,pi/2])
+      k.cyl(0,0,s*.042,.021,1.208,lamp(0,intact?color:0xa59d86,intact?main*(split?10.2:5.65):0),10,[0,0,pi/2])
     }
     k.box(0,.069,0,1.242,.058,.183,a.sage)
     k.box(0,.031,0,1.212,.016,.177,porcelain)
     k.box(0,.002,0,1.21,.074,.166,small(a.glass))
-    k.light({x:0,y:-.042,z:split?working*.042:0,w:1.208,d:split?.063:.153,power:watts,
-      color,distribution:'strip',circuit:0,id:split?'single-tube':'twin-tube'})
+    // A clear channel diffuser ends on each side of these deeper opal
+    // replacement covers. The two return faces share the tube flux with
+    // the underside, including its colour and circuit. Leave the original
+    // pressed-metal sides on the remaining luminaires.
+    if(edge>0)for(const s of side){
+      k.box(0,-.007,s*.0815,1.104,.052,.002,lamp(0,color,edge*10.2))
+      k.light({x:0,y:-.007,z:s*.083,normal:[0,0,s],w:1.104,d:.052,power:edge,
+        color,circuit:0,id:'opal-strip-side'})
+    }
+    k.light({x:0,y:-.042,z:split?working*.042:0,w:1.208,d:split?.063:.153,power:main,
+      color,distribution:optics.diffuse?undefined:'strip',circuit:0,id:split?'single-tube':'twin-tube'})
   })
 }
 
@@ -158,9 +169,13 @@ export function tracks(b:Kit,path:[number,number][],gauge=trolleyGauge,width=.07
     }
   }
 }
-export function drain(b:Kit,x:number,z:number,yaw=0,deep=false){
+export function slabDrain(b:Kit,room:keyof typeof pits,index:number){
+  const [x,z,yaw]=pits[room][index]
+  drain(b,x,z,yaw,true,room!=='pipe')
+}
+export function drain(b:Kit,x:number,z:number,yaw=0,deep=false,wheels=false){
   tide(b,x,z,yaw,deep)
-  if(deep){b.group(x,0,z,yaw,k=>trapped(k,z>0));return}
+  if(deep){b.group(x,0,z,yaw,k=>trapped(k,z>0,wheels));return}
   b.group(x,0,z,yaw,k=>{
     k.box(0,.003,0,.79,.006,.284,charcoal)
     for(const s of side){

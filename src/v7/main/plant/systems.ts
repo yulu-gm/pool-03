@@ -1,6 +1,5 @@
 // Small equipment fitted against the surveyed walls, frames and ductwork.
 // Nothing projects into the shaft, rolling curtain or walking openings.
-import * as T from 'three'
 import type {Kit} from '../../shared/kit'
 import {graphic,type,fill,line,stain,border} from '../../../print'
 import {api as a,side,pi,small,paint,round,out,along,up,screw,tube,label,rng,skin} from '../craft/shop'
@@ -194,42 +193,11 @@ export function insulation(k:Kit){
   k.print(.374,1.532,.393,.077,.184,abrasions,0,dust)
 }
 
-const tile=graphic('B1:VCT',360,360,(g,w,h)=>{
-  const r=rng(271)
-  for(let i=0;i<10;i++){
-    const z=i*36,x=i*36
-    line(g,'#3739364e',.69,x,0,x,h)
-    line(g,'#3939354d',.69,0,z,w,z)
-    for(let j=0;j<10;j++){
-      const y=j*36
-      g.globalAlpha=r()*.031
-      fill(g,r()>.4?'#524e46':'#837966',x,y,36,36)
-    }
-    g.globalAlpha=1
-  }
-})
-
-// Ten 12-inch squares to a repeat. End runs die just inside the base cove.
-// The grout-scale seams stay off the concrete of the neighbouring bays.
+// Floor joints, wax direction and wear are now evaluated on the VCT
+// itself in slab-finish.ts. Retain the same cove and replacement pieces.
 export function archiveFinish(b:Kit){
   for(const s of side){
     const x=s*12.9
-    for(let i=-4;i<=4;i++){
-      for(let j=-2;j<=2;j++){
-        const x0=x+i*3.048,z=-10.85+j*3.048
-        const dx=i===0?0:Math.sign(i)*Math.max(0,Math.abs(x0-x)+1.524-12.773)
-        const dz=j===0?0:Math.sign(j)*Math.max(0,Math.abs(z+10.85)+1.524-5.473)
-        if(!dx&&!dz)b.print(x0,.00078,z,3.048,3.048,tile,up,dust)
-        else{
-          // Crop the perimeter cuts instead of shrinking a run of tiles.
-          const w=3.048-Math.abs(dx),d=3.048-Math.abs(dz)
-          const g=new T.PlaneGeometry(w,d),uv=g.attributes.uv
-          for(let k=0;k<uv.count;k++)uv.setXY(k,(uv.getX(k)*w-Math.min(0,dx))/3.048,
-            (uv.getY(k)*d+Math.max(0,dz))/3.048)
-          b.mesh(g,x0-dx*.5,.00078,z-dz*.5,{...dust,mark:tile},up)
-        }
-      }
-    }
     b.box(x,.062,-16.291,25.52,.124,.018,iron)
     b.box(x+s*12.739,.062,-10.85,.022,.124,10.91,iron)
     b.box(x-s*12.789,.062,-7.458,.023,.124,4.194,iron)

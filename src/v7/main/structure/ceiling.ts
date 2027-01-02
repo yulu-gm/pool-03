@@ -30,7 +30,10 @@ function troffer(
   if(flux>0){
     b.box(X,h+.006,z,lit,.012,d,{...trim('lamp',tint,.43),density:7,circuit,emit:4.3*power})
     // The emitter follows only the working half of a split diffuser.
-    b.light({x:X,y:h-.0008,z,w:lit,d,color:tint,power:flux,distribution:'prism',circuit,id:id+':'+index})
+    // Low-glare lenses over the typing bench, plan drawers and
+    // visitor card table. Keep the narrow lenses in the chase aisle.
+    const wide=id==='typing'&&(index===2||index===6||index===9)||id==='desk'&&index===6
+    b.light({x:X,y:h-.0008,z,w:lit,d,color:tint,power:flux,distribution:wide?'batwing':'prism',circuit,id:id+':'+index})
   }else b.box(x,h+.006,z,w,.012,d,{...trim('lamp',0xb2ae98,.56),density:7,emit:0})
   for(const s of sides){
     b.box(x+.273*s,h+.004,z,.017,.024,1.16,putty)
@@ -119,7 +122,7 @@ export function suspended(b:Kit){
         alarm(b,M+(i+1.8)*cell,y,Z+.29)
       }
     }else if(id==='typing'){
-      for(const i of [-9,-3,3,9])for(const s of sides)light(i,2*s,s<0?(i===3?.134:i===-9?.296:1.05):(i===-3?.101:i===9?.228:.91))
+      for(const i of [-9,-3,3,9])for(const s of sides)light(i,2*s,s<0?(i===3?.134:i===-9?.296:i===-3?.832:.786):(i===-3?.101:i===9?.228:.91))
       for(const i of [-6,6])light(i,0,i<0?.28:.805)
       vent(-6,-2,true); vent(5,2); vent(10,0,true)
     }else if(id==='ghost'){
@@ -134,7 +137,7 @@ export function suspended(b:Kit){
       vent(0,1,true)
     }else{
       const span=r.w>11.6?6:5
-      const desk=[.955,.693,.28,.426,0,.22,1.03,.874,.16]
+      const desk=[.955,.693,.28,.426,0,.22,.724,.803,.16]
       const tea=[.813,.32,.121,1.06,.34,.215,1.113,.55]
       // Keep the return dim along the double pipe. The west pair was
       // relamped over the board lineup. C retains its half-lit lens.

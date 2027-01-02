@@ -198,6 +198,7 @@ function continuity(){
   }
   const g=pattern(),{position,joints}=g.attributes
   const frame=gait(),eye=new Vector3(),elbow=new Vector3(),a=new Vector3(),b=new Vector3()
+  const dart=new Vector3(),fold=new Vector3(),expected=new Vector3()
   let samples=0,depth=Infinity,hand=Infinity,radius=Infinity
   const candidates=[]
   for(let i=0;i<position.count;i++){
@@ -214,15 +215,24 @@ function continuity(){
       const d=Math.abs(p.x-v.x),side=(v.z-p.z)*dir
       frame.pose(v,f.time+9,f.changed,d,side,1.58)
       eye.set(side,1.58,-d)
-      elbow.set(.265,1.484,0).applyMatrix4(M[14])
-      for(const i of [15,19])assert(elbow.distanceTo(a.set(.265,1.484,0).applyMatrix4(M[i]))<1e-6,'split elbow')
-      assert(a.set(.265,.877,0).applyMatrix4(M[15]).distanceTo(b.set(.265,.877,0).applyMatrix4(M[16]))<1e-6,'split wrist')
+      for(const side of [-1,1]){
+        const x=.265*side,upper=side<0?7:14,lower=upper+1
+        elbow.set(x,1.484,0).applyMatrix4(M[upper])
+        assert(elbow.distanceTo(a.set(x,1.484,0).applyMatrix4(M[lower]))<1e-6,'split elbow')
+        assert(a.set(x,.877,0).applyMatrix4(M[lower]).distanceTo(b.set(x,.877,0).applyMatrix4(M[lower+1]))<1e-6,'split wrist')
+        // The dart is a tailoring bone. Its centre follows the inside of
+        // the bend, while the upper and lower arms share one joint.
+        fold.set(0,1,0).transformDirection(M[upper]).sub(b.set(0,1,0).transformDirection(M[lower]))
+        expected.copy(elbow).addScaledVector(fold,.008*fold.length())
+        dart.set(x,1.484,0).applyMatrix4(M[side<0?18:19])
+        assert(dart.distanceTo(expected)<1e-6&&dart.distanceTo(elbow)<=.032001,'floating sleeve dart')
+      }
       for(const i of candidates){
         const lo=joints.getX(i),hi=joints.getY(i)
         a.fromBufferAttribute(position,i)
         b.copy(a).applyMatrix4(M[hi])
         a.applyMatrix4(M[lo]).lerp(b,joints.getZ(i))
-        if(Math.abs(position.getY(i)-1.484)<.009&&(lo===19||hi===19))radius=Math.min(radius,elbow.distanceTo(a))
+        if(Math.abs(position.getY(i)-1.484)<.009&&(lo===19||hi===19))radius=Math.min(radius,dart.distanceTo(a))
         depth=Math.min(depth,d+a.z)
         hand=Math.min(hand,eye.distanceTo(a))
         const wz=v.z-dir*a.x
@@ -231,7 +241,7 @@ function continuity(){
       samples++
     }
   }
-  assert(depth>.12&&hand<.32&&radius>.059&&radius<.11,'aperture or elbow volume')
+  assert(depth>.12&&hand<.32&&radius>.059&&radius<.11,'aperture or sleeve radius '+[depth,hand,radius])
   g.dispose()
   return {samples,minDepth:round(depth),nearestHand:round(hand),elbowRadius:round(radius)}
 }

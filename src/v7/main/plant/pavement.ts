@@ -4,6 +4,7 @@ import {graphic,line,fill,circle} from '../../../print'
 import {api as a,pi,up,side,paint,rng,small} from '../craft/shop'
 import {dust,scour,spall,rub} from './wear'
 import {reflector} from './guards'
+import {trolleyGauge} from '../continuity'
 
 // A thin curved receiver, laid along the front axle path. Twin tracks are
 // sampled at constant arc length. The outer tyre travels farther during the
@@ -48,16 +49,16 @@ const tread=(i:number)=>graphic('B1:tyre:'+i,74,522,(g,w,h)=>{
   for(const t of [0,.13,.87,1])wall.addColorStop(t,t===0||t===1?'black':'#00000000')
   g.fillStyle=wall;g.fillRect(0,0,w,h)
 })
-function run(b:Kit,points:number[][],offset:number,seed:number,subdued=false){
-  const curve=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,.0032,z)))
-  const n=Math.max(7,Math.ceil(curve.getLength()/.25))
+function run(b:Kit,points:number[][],offset:number,seed:number,subdued=false,cart=false){
+  const curve=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,cart?.004:.0032,z)))
+  const n=Math.max(7,Math.ceil(curve.getLength()/(cart?.094:.25)))
   for(const s of side){
     const pos:number[]=[],st:number[]=[],index:number[]=[]
     const direction=(seed+s*.5+.5)%2
     for(let i=0;i<=n;i++){
       const f=i/n,p=curve.getPointAt(f),v=curve.getTangentAt(f)
       for(const t of side){
-        const d=s*offset+t*(subdued?.102:.148)
+        const d=s*offset+t*(cart?.037:subdued?.102:.148)
         pos.push(p.x-v.z*d,p.y,p.z+v.x*d)
         st.push(.5+t*s*.5,direction?f:1-f)
       }
@@ -71,6 +72,13 @@ function run(b:Kit,points:number[][],offset:number,seed:number,subdued=false){
     geom.userData.lightFace=2
     b.mesh(geom,0,0,0,{...dust,density:8,color:subdued?0xc1bdb1:0xffffff,mark:tread(seed%2)})
   }
+}
+
+// A loaded maintenance trolley turns around the return wall. Use the
+// same gauge as at J and let both tyres follow the actual corner.
+export function cartTrace(b:Kit){
+  run(b,[[-6.979,.341],[-4.681,.308],[-3.883,.664],[-3.573,1.619],[-3.592,3.326],
+    [-3.264,4.117],[-2.671,4.439],[-1.186,4.384]],trolleyGauge*.5,2,true,true)
 }
 
 const stripe=(short:boolean)=>graphic('B1:stripe:'+short,short?27:31,short?277:516,(g,w,h)=>{
@@ -254,8 +262,9 @@ export function driveway(b:Kit){
     }
   }
   run(b,[[-6.07,5.655],[-10.862,5.689],[-15.66,5.43],[-18.45,6.642],[-19.16,8.93],[-19.07,13.73]],.75,1)
-  run(b,[[-4.341,5.11],[-10.22,5.27],[-13.89,5.652],[-15.818,8.511],[-16.02,11.154],[-16.045,13.68]],.717,2,true)
-  run(b,[[-4.41,5.534],[-7.92,6.071],[-9.99,8.84],[-10.314,11.519],[-10.41,13.718]],.8,0)
+  run(b,[[-4.341,4.965],[-10.22,5.27],[-13.89,5.652],[-15.818,8.511],[-16.02,11.154],[-16.045,13.68]],.717,2,true)
+  // The near wheel clears the slot in the maintenance-side catch pit.
+  run(b,[[-4.41,5.851],[-7.92,6.071],[-9.99,8.84],[-10.314,11.519],[-10.41,13.718]],.8,0)
   run(b,[[-5.47,6.694],[-5.279,8.505],[-4.529,10.153],[-2.394,11.102],[1.343,11.211],[6.511,11.152]],.751,3)
   run(b,[[-.135,11.33],[4.221,11.164],[9.684,11.042],[16.038,11.281],[24.72,11.193]],.781,2)
   run(b,[[4.826,11.423],[8.493,11.401],[13.72,11.536],[19.06,11.22],[23.396,11.022]],.743,1,true)

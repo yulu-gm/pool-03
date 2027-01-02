@@ -2,10 +2,11 @@ import type {Kit, Surface, XYZ} from '../../shared/kit'
 import { graphic, type, fill, line, circle, stain, serviceLabel } from '../../../print'
 import { api as a, side, pi, paint, small, round, out, along, tube, screw, label, danger, bail, nicks } from '../craft/shop'
 import { disconnect, indicator } from '../craft/controls'
-import { plate, bulkhead, strip, zinc, charcoal, drain, dot, seep } from './fixtures'
+import { plate, bulkhead, strip, zinc, charcoal, slabDrain, dot, seep } from './fixtures'
 import {insulation,station} from './systems'
 import {bonnet,needle,purge} from './instrument'
 import {flange} from './coupling'
+import {serviceLamp} from './service-lamp'
 import {pipeSides,pipeID,spindle,corrosion} from './valve'
 
 const gauge=graphic('B1:psi',189,189,(g,w,h)=>{
@@ -59,7 +60,8 @@ function valve(k:Kit,x:number,y:number,z:number,yaw:number,index:number){
     if(index===4)purge(b)
     for(let i=0;i<5;i++){
       const t=(i+.12)*pi*.4
-      b.rod(0,0,.707,.323*Math.sin(t),.323*Math.cos(t),.684,.014,small(a.red),9)
+      const centre=index===1||index===4
+      b.rod(0,0,.707,.323*Math.sin(t),.323*Math.cos(t),.684,.014,centre?a.red:small(a.red),centre?13:9)
     }
     // Keep the entire protruding handwheel out of the player capsule.
     b.block(0,0,.533,.696,.697,.561,'pipe:valve')
@@ -113,16 +115,16 @@ export function gallery(b:Kit){
         b.cyl(x,y,z,.254,.065,zinc,16,along)
         b.cyl(x,y-.043,post-s*.061,.017,.063,zinc,6,out)
       }
-      if(i%2===(s<0?0:1)){
-        bulkhead(b,x,2.335,post-s*.052,yaw,.224)
-        b.cyl(x,2.904,post-s*.061,.009,.942,zinc,6)
+      if(i===(s<0?2:3)){
+        serviceLamp(b,x,post,s)
+        b.cyl(x,3.111,post-s*.066,.009,.524,zinc,6)
       }
     }
     for(const X of [4.479,12.564,21.024]){
       const x=X+(s<0?0:.613)
       valve(b,x,s<0?1.73:.77,z,yaw,(s>0?3:0)+(X<7?0:X<16?1:2))
       if(X===12.564){
-        drain(b,x,z-s*.894,0,true)
+        slabDrain(b,'pipe',s<0?0:1)
       }
     }
     // Overhead continuous rack and return feeds. Tees actually leave the
@@ -146,11 +148,31 @@ export function gallery(b:Kit){
         b.box(x,3.381,rack+t*.321,.092,.038,.074,cast)
       }
       b.box(x,2.992,rack,.061,.025,.522,hardware)
+      if(i===1||i===6){
+        // Keep the centre of the aisle clear. The four reserve fittings
+        // on the two outer valve stations throw across the pipes.
+        const y=2.783
+        b.box(x,2.818,rack,.152,.231,.021,cast)
+        b.box(x,2.924,rack,.152,.019,.151,cast)
+        for(const t of side)b.cyl(x,2.907,rack+t*.056,.012,.019,zinc,6)
+        b.cyl(x+.105,3.107,rack-s*.105,.009,.579,zinc,8)
+        b.box(x+.105,3.388,rack-s*.105,.098,.024,.053,cast)
+        b.rod(x+.105,2.827,rack-s*.105,x+.105,2.827,rack+s*.041,.009,zinc,8)
+        bulkhead(b,x,y,rack+s*.0105,s<0?pi:0,i===6?.413:.336)
+      }
     }
-    b.box(12.912,.106,z+s*.784,25.469,.212,.198,paint('concrete',0x837e70))
+    // The splash board sits on the curb. Its back terminates on the
+    // same blockwork at ±5.5 m as the upper lining.
+    b.box(12.875,.106,z+s*.8125,25.55,.212,.255,paint('concrete',0x837e70))
   }
   station(b)
-  for(let i=0;i<5;i++)strip(b,2.549+5.12*i,.35,true,[.873,.261,.964,.171,.718][i],i%2?0xffe7ba:0xc5e6e7)
+  for(let i=0;i<5;i++){
+    // The replacement diffusers throw along the transverse racks. Keep
+    // the central prismatic lens over the drip line and its two gauges.
+    const power=[1.103,.361,1.109,.212,.952][i]
+    strip(b,2.549+5.12*i,.35,false,power,i%2?0xffdfab:0xaedbea,2.848,3.4,
+      {diffuse:i!==2,sideGlass:i%2===0})
+  }
   plate(b,25.648,2.871,.35,-pi/2,1.929,.41,'SERVICE STAIR','OFFICES  •  UPPER LEVELS','C',false,true)
   for(const z of [-1.583,2.286])bulkhead(b,25.649,2.036,z,-pi/2,.359)
   for(const x of [1.633,6.739,11.854,16.96,22.066])b.box(x,.0016,.35,.014,.0031,10.815,charcoal)

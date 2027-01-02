@@ -109,10 +109,41 @@ export function corrosion(b:Kit,x:number,y:number,z:number,sign:number,wet:boole
   })
 }
 
+// Alkyd paint around the rim. Wrap the wear onto the same torus that
+// throws the shadow. Two burnished grip areas intersect its mould line.
+const handRub=(seed:number)=>graphic('B1:wheel grip:'+seed,681,51,(g,w,h)=>{
+  const r=rng(2917+seed)
+  fill(g,'#c6412c',0,0,w,h)
+  g.lineCap='round'
+  for(let i=0;i<1821;i++){
+    const x=r()*w,y=r()*h
+    g.globalAlpha=.037+r()*.301
+    line(g,i%2?'#772309':'#c68859',.37+1.23*r(),x,y,x+1+r()**5*23,y+.63*r())
+  }
+  for(const centre of [.077,.409,.657,.932]){
+    for(let i=0;i<92;i++){
+      const d=(r()-.5)*.117*w
+      const x=w*centre+d,y=h*(.442+(r()-.5)*.745)
+      const l=.491+r()**3*14,m=.382+r()**4*4.83
+      g.globalAlpha=.54+.46*r()
+      line(g,'#4e291e',m+.89,x-.75,y+.67,x+l,y+.42)
+      line(g,i%4?'#a49377':'#eee6cb',m,x,y,x+l,y-.39)
+      if(i%3===0)line(g,'#564738',m*.49,x,y+.14,x+l-.42,y-.17)
+    }
+  }
+  g.globalAlpha=.6
+  line(g,'#884121',.92,0,h*.5,w,h*.5)
+})
+
 // One turned rim. The red enamel is rubbed through to grey iron where a
 // maintenance worker can actually grip it. No second coincident surface.
 function handwheel(b:Kit,seed:number){
-  const g=new T.TorusGeometry(.331,.022,7,46)
+  const central=seed===583||seed===586
+  const g=new T.TorusGeometry(.331,.022,central?12:7,central?78:46)
+  if(central){
+    b.mesh(g,0,0,.684,{...paint('enamel',0xbfbfbc,.312),density:15,mark:handRub(seed)})
+    return
+  }
   const pos=g.attributes.position
   const rgb=new T.BufferAttribute(new Float32Array(pos.count*3),3)
   const red=new T.Color(0x95311e),metal=new T.Color(0x98947f),painted=red.clone()

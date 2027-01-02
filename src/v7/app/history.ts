@@ -219,6 +219,31 @@ export const timberFinish=/* glsl */`
       cutSlope=trim.x<trim.y?vec2(cut,0.):vec2(.0,cut);
     }
     microBump=.011+.019*strength;
+    if(office>.5&&m==LAMINATE_ID&&n.y>.92&&trim.y>.68&&trim.x>1.56){
+      // Low-pressure linen print under a clear resin surface. Fibres in
+      // the printed stock do not change the slope of the hard finish.
+      vec2 top=p.xz;
+      vec2 threads=vec2(grain(top*vec2(.043,2.66)),grain(top*vec2(2.44,.058)+.42));
+      float strand=dot(threads,vec2(.134,.126));
+      float cloud=grime(top*vec2(1.39,.85));
+      vec4 pigment=texture2D(tNoise,vec2(.754,.907)*top+.034*cloud);
+      float flake=smoothstep(.171,.388,pigment.a-.5+.227*(pigment.g-.5));
+      float cut=1.-smoothstep(.0,.016,toEdge);
+      // Yellowed edge and buffed elbow area at the working side. Avoid
+      // the lip facing the tack board. Station centres match the crank.
+      float touched=0.;
+      if(p.z>7.959&&p.z<8.98&&p.x>7.4&&abs(p.y-.823)<.004){
+        float origin=p.x>10.?14.13:8.34;
+        vec2 line=vec2((fract((p.x-origin-.099)/1.754+.5)-.5)*1.754,p.z-8.84);
+        touched=exp(-3.82*line.x*line.x-44.*line.y*line.y);
+      }
+      color*=max(.4,1.+strand+.147*cloud+.098*(pigment.b-.5)-.141*flake);
+      color*=vec3(1.)-vec3(.126,.161,.207)*cut-vec3(.038,.052,.069)*touched;
+      float hair=grain(mat2(.014,.121,.003,2.47)*top);
+      rough+=.075*cloud+.112*flake-.119*touched+.091*hair;
+      microBump+=.015;
+      gloss*=.79+.33*touched;
+    }
 `
 export const hardFinish=/* glsl */`
     bool coating=m==ENAMEL_ID||m==PAINT_ID;

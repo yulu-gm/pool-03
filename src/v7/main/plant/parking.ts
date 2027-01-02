@@ -1,15 +1,15 @@
 import type { Kit } from '../../shared/kit'
 import { graphic, fill, type, line, stain } from '../../../print'
 import { api as a, side, pi, small, paint, round, up, out, along, turned, screw, label } from '../craft/shop'
-import { charcoal, chalk, taxi, zinc, hazard, plate, bulkhead, strip, stencilled, tracks, stainAt, seep, drain, dot } from './fixtures'
+import { charcoal, chalk, taxi, zinc, hazard, plate, bulkhead, strip, stencilled, stainAt, seep, slabDrain, dot } from './fixtures'
 import {wetSystem,reserveRun,parkingLightFeed,rampLightFeed,rampDuct,rampBays,entryLamp,endLamp} from './overhead'
 import {garageAir} from './systems'
-import {driveway,rule,dash,chock} from './pavement'
+import {driveway,rule,dash,chock,cartTrace} from './pavement'
 import {post} from './guards'
 
 const shutterFrame = paint('enamel',0x616862,.54)
 const wall = paint('concrete',0xa7a498,.67)
-const rib = paint('concrete',0x89897d,.74)
+const rib = paint('concrete',0x93948b,.74)
 const black = small(a.ink)
 const postGuard=paint('rubber',0x282a25,.54)
 const apron=paint('paint',0xbe842b,.63)
@@ -93,6 +93,21 @@ function roller(b:Kit){
         })
       }
       k.box(0,3.172,s*.388,5.693,.033,.023,a.rim)
+    }
+    // Two 134 mm steel end bars keep the cut slab edges from spalling.
+    // The 155 mm rubber seal seats on concrete between them, with 3.5 mm
+    // clearance on either side. The tyres pass over both flush shoulders.
+    const nosing=small(paint('steel',0x716d61,.396,.0012))
+    for(const s of side)for(const n of [-1,0,1]){
+      const centre=n*1.633,offset=s*.148
+      k.box(centre,.00265,offset,1.629,.0053,.134,nosing)
+      for(const t of side){
+        k.box(centre,.00591,offset+t*.039,1.619,.00122,.0024,charcoal)
+        for(const q of [.258,.732]){
+          k.cyl(centre+t*q,.00568,offset,.011,.00076,small(a.iron),12)
+          k.cyl(centre+t*q,.00623,offset,.005,.00044,charcoal,6)
+        }
+      }
     }
     const travel=3.028,pitch=.137
     for(let i=0;i<21;i++){
@@ -198,9 +213,19 @@ function notice(b:Kit){
   })
   seep(b,-2.557,3.09,2.424,-pi/2,.424,1.857,1)
   plate(b,-2.263,1.376,2.243,pi/2,1.982,.402,'←    MAIN PANEL','B1   •   RECORDER','',true,true)
-  tracks(b,[[-7.01,.35],[-3.55,.35],[-3.55,4.41],[-1.25,4.41]])
-  drain(b,-4.586,4.656)
+  cartTrace(b)
+  slabDrain(b,'bay',0)
 
+  // Stop the hydraulic-room cut at its stainless sill plate.
+  b.box(0,.00273,.35,.429,.00546,2.901,small(paint('steel',0x7b786b,.498,.0014)))
+  for(const s of side){
+    for(const v of [.021,.043,.065,.087])
+      b.box(s*v,.00589,.35,.002,.00086,2.866,small(a.iron))
+    for(const z of [-.916,-.114,.814,1.616]){
+      b.cyl(.162*s,.00582,z,.011,.00072,small(a.iron),14)
+      b.cyl(.162*s,.00637,z,.005,.00038,charcoal,6)
+    }
+  }
   b.box(0,3.07,.35,.284,.66,3.2,rib)
   b.block(0,3.07,.35,.284,.66,3.2,'bay:lintel')
   for(const s of side){
@@ -222,9 +247,10 @@ export function carPark(b:Kit){
     // Separate relamping dates by parking row. The rear row receives
     // spill from the loading door. Preserve a dark interval between C3
     // and the permanently lit return to the emergency breaker.
-    const light=[[.78,.483,.224,.682],[.252,1.04,.451,.241],[.592,.197,.88],[.752,.795,.108,.461]][i]
+    const light=[[.97,.561,.247,.741],[.286,1.08,.543,.239],[.692,.185,1.013],[.878,.968,.108,.507]][i]
     for(const [j,z] of lamps.entries()){
-      strip(b,off,z,false,light[j],i%2?0xc1e3e9:0xffe4b6)
+      const sideGlass=i<2?j===1:i===2?j===2:j<2
+      strip(b,off,z,false,light[j],i%2?0xaddfea:0xffcb8f,2.848,3.4,{diffuse:i===0||i===3||z<0,sideGlass})
     }
   }
   // Expansion joints in the concrete have rubber inserts, separated from
@@ -243,13 +269,14 @@ export function carPark(b:Kit){
   }
   wetSystem(b)
   for(const s of side){
-    const z=5.6+s*10.647
-    for(const x of (s>0?[-12.95]:[-19.78,-5.891])){
-      const width=s>0?25.427:(x< -13?11.68:11.429)
-      b.box(x,.105,z,width,.21,.126,rib)
-    }
+    // Keep both curb faces in their surveyed positions. The backs butt
+    // the inner face of each wall, including the deeper north partition.
+    const wallZ=s>0?16.3:-5.15,face=5.6+s*10.584
+    const z=(wallZ+face)/2,depth=Math.abs(face-wallZ)
+    const runs=s>0?[[-25.65,-.1]]:[[-25.65,-14.1],[-11.7,-.1]]
+    for(const [lo,hi] of runs)b.box((lo+hi)/2,.105,z,hi-lo,.21,depth,rib)
   }
-  b.box(-25.586,.102,5.6,.124,.205,21.39,rib)
+  b.box(-25.588,.1025,5.6,.124,.205,21.168,rib)
   b.box(-25.644,1.075,5.6,.012,.476,21.407,apron)
   reel(b,-25.65,-1.76)
   bulkhead(b,-25.651,2.394,-2.72,pi/2,.327)
@@ -272,7 +299,10 @@ export function loading(b:Kit){
   for(const [i,{column:x,lamp}] of rampBays.entries()){
     b.box(x,3.217,11.175,.435,.366,10.25,rib)
     for(const s of side)post(b,x,11.2+3.46*s,i,s+1,true)
-    strip(b,lamp,11.2,true,[.887,.238,1.052,.338][i],i===2?0xf1efce:0xd3eadc)
+    // The first pair of loading bays was relamped with wide opals.
+    // Preserve the low-contrast approach to J beyond the third rib.
+    const color=[0xbce2e8,0xffddb0,0xffdda9,0xd3eadc][i]
+    strip(b,lamp,11.2,true,[1.079,.238,1.052,.338][i],color,2.848,3.4,{diffuse:i<2})
   }
   strip(b,entryLamp,11.2,true,.44,0xffdf9e)
   strip(b,endLamp,11.2,true,.636,0xe2efee)
@@ -293,8 +323,8 @@ export function loading(b:Kit){
   driveway(b)
   garageAir(b)
   stainAt(b,14.21,10.558,1.023,.78,4)
-  drain(b,1.274,9.347,pi/2)
-  drain(b,20.268,9.32,pi/2)
+  slabDrain(b,'ramp',0)
+  slabDrain(b,'ramp',1)
   seep(b,12.489,2.562,16.298,pi,1.13,1.796)
   plate(b,25.649,2.868,11.2,-pi/2,2.012,.398,'WEST ENTRANCE','DEPARTMENT STORE','J',false,true)
   b.print(25.644,1.76,8.013,1.495,1.264,stencilled('J',138),-pi/2)

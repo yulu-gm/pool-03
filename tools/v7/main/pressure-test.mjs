@@ -6,7 +6,8 @@ import {writeFileSync,mkdirSync} from 'node:fs'
 import {modules} from '../import.mjs'
 import {launch,local,errors} from '../browser.mjs'
 import {installMeter} from './linear.mjs'
-const {T,build,measure,jointMatrix,frame,physics,pressure,manometer,bleed,hits,fixtures}=await modules(`
+const {T,build,measure,jointMatrix,frame,physics,pressure,manometer,bleed,hits,fixtures,pits}=await modules(`
+  export {pits} from './src/v7/main/plant/sump-floor'
   export * as T from 'three'
   export {build} from './src/v7/main/plant'
   export {measure,jointMatrix} from './src/v7/shared/survey'
@@ -64,15 +65,20 @@ assert(Math.abs(e.z-4.016)+bleed.radius<.1235)
 // Pierce all horizontal surfaces, including both translucent deposits.
 // Rays in a slot should meet a recessed trap or its strainer, never a
 // floating stain. A vertical ray beside each cut must still see the slab.
-const slab=s.parts.find(p=>p.geometry?.userData.flatReceiver)
-assert(slab&&slab.geometry.userData.lightFace===2)
+const slabs=s.parts.filter(p=>p.geometry?.userData.flatReceiver)
+assert.equal(slabs.length,3)
+assert(slabs.every(p=>p.geometry.userData.lightFace===2))
+assert.deepEqual(pits.pipe,[[12.564,-3.316,0],[13.177,4.016,0]])
+assert.deepEqual(pits.bay,[[-4.586,4.656,0]])
+assert.deepEqual(pits.ramp,[[1.274,9.347,Math.PI/2],[20.268,9.32,Math.PI/2]])
 const test=new T.Raycaster(),cube=new T.BoxGeometry(),mat=new T.MeshBasicMaterial({side:T.DoubleSide})
 let surveyed=0,wheels=0
-for(const [x,z] of [[12.564,-3.316],[13.177,4.016]]){
+for(const [room,holes] of Object.entries(pits))for(const [x,z,yaw] of holes){
+  const co=Math.cos(yaw),si=Math.sin(yaw),rise=room==='pipe'?.0092:.0051
   const pit=s.parts.flatMap(p=>{
     const m=p.matrix.elements
-    const support=p.kind==='box'&&Math.abs(m[0]-25.8)<.01&&Math.abs(m[13]+.197)<1e-6
-    if(!support&&p!==slab&&(Math.abs(m[12]-x)>1||Math.abs(m[14]-z)>1||m[13]>.04||p.moving>=0))return []
+    if(!slabs.includes(p)&&(Math.abs(m[12]-x)>1||Math.abs(m[14]-z)>1||m[13]>.04||p.moving>=0)&&
+      !p.mat.mark?.key.startsWith('B1:tyre:'))return []
     const g=p.geometry??(p.kind==='box'?cube:p.kind==='cyl'?new T.CylinderGeometry(.5,.5,1,p.seg):null)
     if(!g)return []
     const mesh=new T.Mesh(g,mat)
@@ -81,28 +87,48 @@ for(const [x,z] of [[12.564,-3.316],[13.177,4.016]]){
     return [mesh]
   })
   const ray=(dx,dz)=>{
-    test.set(new T.Vector3(x+dx,.03,z+dz),new T.Vector3(0,-1,0))
+    test.set(new T.Vector3(x+dx*co+dz*si,.03,z+dz*co-dx*si),new T.Vector3(0,-1,0))
     const hits=test.intersectObjects(pit,false)
     surveyed++
     return hits[0]
   }
   for(let j=-11;j<=11;j++)for(const dz of [-.097,-.073,-.032,.019,.078,.1]){
     const hit=ray(j*.033,dz)
-    assert(hit.point.y>=.00918&&hit.point.y<.0101)
+    assert(hit.point.y>=rise-.00002&&hit.point.y<rise+.0009)
     wheels++
     if(j<11)for(const w of [.011,.014,.017,.021]){
       const slat=ray(j*.033+w,dz)
-      assert(slat&&slat.point.y<-.07,'Slot blocked '+[x,j,w,dz,slat?.point.y])
+      assert(slat&&slat.point.y<-.07&&slat.point.y>=-.14401,'Slot blocked '+[x,j,w,dz,slat?.point.y])
     }
   }
   for(const a of [-1,1])for(let k=-50;k<=50;k++){
     for(const [dx,dz] of [[.462*a,.002*k],[.0073*k,.201*a]]){
       const top=ray(dx,dz)
-      assert(top.point.y>=-1e-6&&top.point.y<.0031,'Crack beside grating')
+      assert(top.point.y>=-1e-6&&top.point.y<.0031,'Crack beside grating '+[room,x,z,dx,dz,top?.point.y,top?.object.userData.p.mat.mark?.key])
     }
   }
 }
 console.log(surveyed,'cover rays,',wheels,'bearing surfaces')
+// The glass and light use the same pivot and point at the indicated
+// valve. A ray should start immediately outside the actual front face.
+const lamps=s.lights.filter(l=>l.id==='service-opal')
+assert.equal(lamps.length,2)
+for(const lamp of lamps){
+  assert.equal(lamp.circuit,7)
+  const n=new T.Vector3(...lamp.normal),p=new T.Vector3(lamp.x,lamp.y,lamp.z)
+  const goal=lamp.z<0?new T.Vector3(12.564,1.913,-3.74):new T.Vector3(13.177,.968,4.016)
+  const found=s.parts.filter(q=>{
+    if(q.mat.mat!=='lamp'||q.mat.circuit!==7)return false
+    return new T.Vector3(0,0,.5).applyMatrix4(q.matrix).distanceTo(p)<.0011
+  })
+  assert.equal(found.length,1)
+  const glass=found[0].matrix
+  close(new T.Vector3().setFromMatrixColumn(glass,0).length(),lamp.w)
+  close(new T.Vector3().setFromMatrixColumn(glass,1).length(),lamp.d)
+  close(n.dot(new T.Vector3(0,0,1).transformDirection(glass)),1)
+  assert(n.dot(goal.sub(p).normalize())>.99999)
+  assert(p.y>.0&&p.y-.5*lamp.d>2.32)
+}
 let sounds=0,falls=0
 const events=[],audio=fixtures((cue,at)=>{if(cue==='drop')events.push(at)})
 const p=f.pose({x:13.25,y:0,z:3,yaw:Math.PI,pitch:0})
@@ -178,7 +204,7 @@ try{
 }finally{rig.dispose()}
 assert.equal(blocks,27);assert.equal(below,9)
 console.log('B−2 ·',below,'safe crouch/stand returns,',blocks,'blocked valve approaches,',Object.keys(poses).length,'tripods')
-if(!flag('images')&&!flag('play'))process.exit()
+if(!flag('images')&&!flag('play')&&!flag('loss'))process.exit()
 const out='checks/v7/'+(arg('out')||'pressure'+(low?'-low':'')+(win?'-win':''))
 assert(/^checks\/v7\/[a-zA-Z0-9-]+$/.test(out))
 mkdirSync(out,{recursive:true})
@@ -233,6 +259,28 @@ try{
     }
     report.frames=turns.length
     console.log('312 frames · circuit, opening shutter, both gauges and bleed')
+  }
+  if(flag('loss')){
+    report.loss=await page.evaluate(async q=>{
+      const api=window.poolQA,canvas=document.querySelector('#screen')
+      const gl=canvas.getContext('webgl2'),extension=gl.getExtension('WEBGL_lose_context')
+      if(!extension)throw Error('Context-loss extension missing')
+      await api.place('B−2',q.slice(0,6),q[7],5.64,q[1])
+      await api.wait()
+      const before=api.draw('clean'),frame=api.image(),start=performance.now()
+      canvas.addEventListener('webglcontextlost',()=>setTimeout(()=>extension.restoreContext(),150),{once:true})
+      extension.loseContext()
+      while(gl.isContextLost()||api.state().lost||api.state().recoveries===before.recoveries){
+        if(performance.now()-start>22000)throw Error('Failed to restore the valve room')
+        await new Promise(requestAnimationFrame)
+      }
+      const after=api.draw('clean')
+      return {same:frame===api.image(),room:after.room,ms:Math.round(performance.now()-start),
+        power:after.flags.power,fall:after.motion.drip35-before.motion.drip35,gl:gl.getError()}
+    },poses.line35)
+    console.log('V-35 loss',report.loss)
+    assert.equal(report.loss.room,'pipe')
+    assert(report.loss.same&&report.loss.power&&report.loss.fall===0&&!report.loss.gl)
   }
   assert.deepEqual(failures,[])
   writeFileSync(out+'/report.json',JSON.stringify(report,null,2))

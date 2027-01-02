@@ -160,9 +160,9 @@ function* plan(s:Survey):Generator<void,Charts>{
   if(pool&&returnRows>=82)hash(510320)
   for(const l of s.lights){
     for(const v of [l.x,l.y,l.z,l.w,l.d,l.power,l.color,l.circuit??0,+!!l.transfer,...l.normal??[],...l.sun??[]])hash(v)
-    if(l.distribution==='prism'||l.distribution==='strip'){
+    if(l.distribution==='prism'||l.distribution==='strip'||l.distribution==='batwing'){
       if(l.sun||l.throughWater||l.transfer)throw Error('Prismatic diffuser on incompatible emitter')
-      hash(l.distribution==='prism'?198411:79119)
+      hash(l.distribution==='batwing'?73024:l.distribution==='prism'?198411:79119)
     }
     if(l.distribution==='pleated'){
       if(!l.pleatSection||l.throughWater||l.sun||l.circuit)throw Error('Invalid fixed wall lamp')

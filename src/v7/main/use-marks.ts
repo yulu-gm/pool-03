@@ -1,3 +1,4 @@
+import {slabHistory} from './plant/slab-history'
 import type {Survey} from '../shared/survey'
 import {floors,rooms,type MainRoom,type Floor} from '../shared/world'
 
@@ -115,41 +116,7 @@ export async function useMarks(f:Floor,s:Survey,low:boolean) {
     path([-27,7.94,-17.28,7.66,-13.88,8,3.02,7.38,25.3,7.78],1.93,.47)
     path([-25.56,-7.14,-23.23,-5.27,-15.39,-5.5,-7.23,-5.33,-2.35,-5.62,1.97,-4.8,6.23,-2.56],.67,.46,'#0000ff')
   }else if(f==='B−2'){
-    // Counter-steering front and trailing rear tyres approaching the row.
-    for(const X of [-21.91,-19.03,-16.15,-13.27,-10.39,-7.51]){
-      for(const side of [-1,1])for(let k=0;k<3;k++){
-        const v=rand()*.24+side*.8
-        g.globalAlpha=.054+rand()*.12;g.lineWidth=.175+.029*rand()
-        g.strokeStyle='#00ff00'
-        g.beginPath();g.moveTo(-.45,5.2+v)
-        g.bezierCurveTo(X+4.1,5.31+v,X+v,5.07+v,X+v,10.75)
-        g.lineTo(X+v*.95,13.446)
-        g.stroke()
-      }
-    }
-    g.globalAlpha=1
-    path([-.1,11.05,6.8,11.39,14.73,11.2,23,11.19],2.92,.47)
-    spot(-19.92,10.03,2.28,1.45,.64);spot(20.48,.86,3.57,1.71,.6)
-    spot(-5,9.3,5.4,1.55,.74,'#0000ff',.25)
-    // The south draw-off still leaks onto the grating. Overlapping,
-    // broken fronts stop at the cut joint. A less pronounced tide line
-    // remains at the opposite valve, where the handwheel is now dry.
-    spot(13.126,4.013,.774,.459,.784,'#0000ff',-.166)
-    spot(13.503,3.885,.263,.388,.646,'#0000ff',.18)
-    spot(12.783,4.11,.362,.327,.582,'#0000ff',.07)
-    spot(12.592,-3.324,.805,.476,.628,'#0000ff',.238)
-    for(let i=0;i<13;i++){
-      const t=rand()*Math.PI*2
-      spot(13.238+.518*Math.cos(t),3.954+.309*Math.sin(t),.09+.157*rand(),.082+.122*rand(),.145+rand()*.428,'#0000ff',t)
-    }
-    path([4.5,.8,11.779,.532,15.301,.347,19.11,.274,25.07,.326],1.46,.26)
-    path([12.728,.52,13.31,1.83,13.452,2.681,13.745,3.441],.59,.286)
-    for(const z of [-2.632,3.54]){
-      for(const c of [-1,1])spot((z<0?12.75:13.248)+.243*c,z,.173,.344,.331,'#00ff00',c*.32)
-    }
-    // A wheel rut picks up the moisture, with progressively weaker
-    // deposits at the first, second and third turn of the caster.
-    for(let i=0;i<3;i++)spot(13.657+.111*i,3.352-.369*i,.062,.225,.5-i*.119,'#0000ff',.31)
+    slabHistory(s,g,spot,path,rand)
   }else if(f==='H+2'){
     // Repeated polishing from the 501 corridor across the atrium to 07
     // and the desk downstairs. The protected edge still carries old wax.

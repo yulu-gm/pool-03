@@ -96,7 +96,11 @@ try{
         const bed=name==='stride'?inspectLight({
           forward:[580,791,690,835],between:[556,732,571,759],planted:[484,750,539,788]
         }).patch:null
-        return {s,bytes,bed,created}
+        // Check the linear render target too. The 8-bit display can
+        // conceal an invalid shadow that reached a nearby solid wall.
+        let wall
+        if(name==='torchWall'||name==='wall')inspectLight({},false,field=>{wall=field})
+        return {s,bytes,bed,created,wall}
       }
       const primed=changes.firstUse,off=sample(false)
       const pre={...changes},on=sample(true),s=on.s
@@ -109,7 +113,9 @@ try{
         if(d< -8)bright++
         peak=Math.max(peak,d)
       }
-      return {different,dark,bright,below,peak,bed:off.bed?[off.bed,on.bed]:undefined,pose:s.pose,body:s.clip.porter,stage:s.clip.stage,time:s.clip.time,
+      let leaks=0
+      if(off.wall)for(let i=0;i<off.wall.length;i++)if(i%4!==3&&off.wall[i]!==on.wall[i])leaks++
+      return {different,dark,bright,below,peak,leaks,bed:off.bed?[off.bed,on.bed]:undefined,pose:s.pose,body:s.clip.porter,stage:s.clip.stage,time:s.clip.time,
         branch:s.clip.lamps,torch:s.torch,pass:s.porterCast?.passes??0,off:off.s.porterCast?.passes??0,
         lights:s.porterCast?.source,extra:s.gpu.calls-off.s.gpu.calls,count:s.gpu.calls,triangles:s.gpu.triangles,
         programs:s.programs,queries:changes.firstUse-primed,links:changes.links-pre.links,created:on.created+off.created,buffers:s.buffers}
@@ -121,6 +127,7 @@ try{
     }
     run.checks.push({name,...result})
     console.log(name,result.pass,'views',result.extra,'draws',result.dark,'darker',result.bright,'lighter')
+    assert.equal(result.leaks,0,name+' leaked into linear scene target')
     assert.equal(result.off,0,name+' disabled')
     assert.equal(result.queries,0,name+' cold coat')
     assert.equal(result.links,0,name+' compile')

@@ -2,6 +2,7 @@ import {directShadow,reflectedShadow} from './direct-shadow'
 import * as T from 'three'
 import {polished,fenestration,lensCover,poolGlass} from '../main/pools/light-finish'
 import {wallLamp} from '../../lampProfile'
+import {slabFinish} from '../main/plant/slab-finish'
 import {returnLight} from '../main/pools/return-light'
 import {waveOptics} from './ripple'
 import {ray as moonRay} from '../main/moon/night'
@@ -110,6 +111,7 @@ uniform vec3 localEye;
 uniform vec4 cameraFoot;
 uniform float cartZ;
 uniform float coast;
+uniform bool plant;
 uniform float slabRow,clay,time,branch[10],failure,stain,office,northWing,backup,copier,quality,gate08,underwater;
 uniform vec3 torchDir,actor;
 uniform float torch,actorWeight;
@@ -222,7 +224,7 @@ vec3 glint(int id,vec3 p,vec3 n,vec3 eye,float rough,float gloss,bool slab){
   float live=branch[int(tint.w+.01)];
   vec2 size=vec2(U.w,W.w);
   float d=sqrt(r2);
-  float a=max(.009,rough*rough),g=max(.006,d*a*.94);
+  float a=max(slab?.004:.009,rough*rough),g=max(.006,d*a*.94);
   float incidence=-dot(R,facing);
   vec3 intercept=R*(receive*d/max(.045,incidence))-v;
   vec2 off=vec2(dot(intercept,U.xyz),dot(intercept,W.xyz));
@@ -234,6 +236,14 @@ vec3 glint(int id,vec3 p,vec3 n,vec3 eye,float rough,float gloss,bool slab){
     lobes*=1.+slope*slope;
   }
   vec2 lit=.5*(tail(off+size,lobes)-tail(off-size,lobes));
+  if(slab&&abs(min(size.x,size.y)-.0765)<.0001){
+    // Two T12 lamps at +/-42 mm under the same clear cover. Keep the
+    // total flux when the two images merge on the rough shoulders.
+    int j=size.x<size.y?0:1;
+    vec2 bands=off[j]+vec2(-.042,.042);
+    vec2 pair=.5*(tail(bands+.021,lobes[j])-tail(bands-.021,lobes[j]));
+    lit[j]=mix((pair.x+pair.y)*1.82,lit[j],smoothstep(.001,.009,lobes[j]));
+  }
   float card=lit.x*lit.y*smoothstep(.02,.25,incidence);
   float area=size.x*size.y*4.;
   float luma=min(5.3,src.w*1.23/max(.05,area));
@@ -408,7 +418,11 @@ void main(){
   float compaction=history.g*(.808+.43*wide);
   float puddle=smoothstep(.37,.76,history.b+.312*wide+.245*(paperNoise(.62*q)-.645)+.082*fibre);
   vec2 slope=vec2(0.),cutSlope=vec2(0.);
-  if(m==WALLPAPER_ID){
+  bool paved=plant&&n.y>.963&&atFloor>.5&&(m==CONCRETE_ID||m==VINYL_ID||m==TRACE_ID);
+  bool slab=paved&&abs(slabRow)>.0;
+  if(paved&&m!=TRACE_ID){
+    ${slabFinish}
+  }else if(m==WALLPAPER_ID){
     ${wallFinish}
   }else if(m==CARPET_ID||m==FABRIC_ID){
     vec2 coord=q*(m==CARPET_ID?.59:1.65);
@@ -516,6 +530,18 @@ void main(){
     microBump=m==PLASTER_ID?.04:.115;rough+=wide*.12;
   }else if(m==STEEL_ID||m==BRASS_ID||m==MIRROR_ID||m==ENAMEL_ID||m==PAINT_ID){
     ${hardFinish}
+    if(plant&&p.x>.109&&abs(n.x)<.07){
+      // A glossy alkyd topcoat on the exposed sections of the three
+      // pipe barrels. Protect the oxide on clamps, valves and saddles.
+      vec2 crossSection=vec2(p.y-.77-.96*clamp(round((p.y-.77)/.96),0.,2.),abs(p.z-.35)-4.56);
+      if(abs(length(crossSection)-.24)<.003){
+        float dirt=sat(.24+2.13*oxide+.467*wide+.582*max(.0,n.y));
+        rough=mix(m==STEEL_ID?.229:.143,.418,dirt);
+        gloss*=mix(m==STEEL_ID?1.33:3.28,.957,dirt);
+        color*=1.028+.16*wide-.166*dirt;
+        microBump=.014+.018*dirt;
+      }
+    }
   }else if(m==LAMP_ID){
     if(basin==1.&&abs(trim.x-.197)<.001&&abs(trim.y-1.222)<.001&&abs(n.y)>.9){
       ${lensCover}
@@ -660,13 +686,7 @@ void main(){
     color*=1.+.115*wide+.065*fibre;
     rough+=.07*wide-.06*wear;
   }
-  bool slab=abs(slabRow)>.0&&n.y>.963&&atFloor>.5&&(m==CONCRETE_ID||m==VINYL_ID||m==TRACE_ID);
-  if(slab&&m==CONCRETE_ID){
-    float sheen=sat(.44+wide*.89+.46*compaction+.78*history.b-.23*fibre);
-    rough=clamp(rough-.107-.145*sheen+.052*fibre,.165,.66);
-    gloss=1.08+.74*sheen;
-    microBump=.046-.025*sheen;
-  }
+
   if(n.y>.87&&atFloor>.0){
     light*=1.-atFloor*.577*history.r;
     if(m==CONCRETE_ID||m==TILE_ID||m==POOLTILE_ID||m==MARBLE_ID){
@@ -694,7 +714,7 @@ void main(){
     color*=printInk;
     if(m==LAMP_ID)glow*=printInk;
     if(m==TRACE_ID){opacity=.76*texel.a;gloss=rough>.82?0.:1.45;}
-    else rough=.706;
+    else if(!(plant&&m==ENAMEL_ID))rough=.706;
   }
   // Rounded edge response from the real face dimensions. Only alter the
   // normal inside a narrow band, not the printed graphic's UV derivatives.
@@ -726,7 +746,7 @@ void main(){
     light*=1.+presence*incidentResponse*clamp(contrast,-.49,.61);
   }
   vec3 directSpec=vec3(0.);
-  if(gloss>.04&&rough<.815&&dot(light,vec3(.3))>.006&&clay<.5){
+  if(gloss>.04&&rough<.815&&dot(light,vec3(.3))>.006&&clay<.5&&(!paved||slab)){
     vec4 ids=lamps;
     if(slab){
       vec3 reflected=reflect(-V,n);
@@ -908,7 +928,7 @@ export function finishesFor(zone:Zone,stock:Record<string,T.Texture>,map:T.Textu
     pixelAngle:value(new T.Vector2()),solar:value(0),sunStep:value(.025),returnBand:value(0),sunPV:value(new T.Matrix4()),courtPV:value(new T.Matrix4()),courtEdges:value(new T.Matrix4()),tGloss:value(stock.tNoise),tMirror:value(stock.tNoise),mirrorPV:value(new T.Matrix4()),realMirror:value(0),polish:value(0),apparent:value(1),basin:value(zone==='P−1'?1:zone==='00'?2:0),drain:value(0),
     tSite:value(stock.tNoise),site:value(new T.Vector4()),tFlow:value(stock.tNoise),tBanks:value(stock.tNoise),tLight:value(map),tPrint:value(prints),tSources:value(table),localFromWorld:value(new T.Matrix4()),
     cartZ:value(0),cameraFoot:value(new T.Vector4(0,0,0,0)),localEye:value(new T.Vector3()),branch:value(new Float32Array(10).fill(1)),copier:value(0),underwater:value(0),
-    slabRow:value(0),paperRoll:value(new T.Vector3(.53,zone==='L0'?.746:.664,.63)),incidentResponse:value(low?0:1),gate08:value(0),coast:value(+(zone==='00')),clay:value(0),failure:value(0),time:value(0),stain:value(0),office:value(zone==='L0'?1:0),northWing:value(zone==='N+1'?1:0),backup:value(0),quality:value(low?0:1),
+    plant:value(zone==='B−2'),slabRow:value(0),paperRoll:value(new T.Vector3(.53,zone==='L0'?.746:.664,.63)),incidentResponse:value(low?0:1),gate08:value(0),coast:value(+(zone==='00')),clay:value(0),failure:value(0),time:value(0),stain:value(0),office:value(zone==='L0'?1:0),northWing:value(zone==='N+1'?1:0),backup:value(0),quality:value(low?0:1),
     ...shadowUniforms(),actor:value(new T.Vector3()),actorWeight:value(0),torchDir:value(new T.Vector3()),torch:value(0),
   }
   for(const [k,v] of Object.entries(stock))u[k]=value(v)

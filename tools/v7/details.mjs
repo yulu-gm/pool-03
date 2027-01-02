@@ -2,6 +2,8 @@
 // and trip counts ticks after pressing the car switch.
 export const details=[
   // L0
+  {name:"writing",floor:"L0",q:[10.30,1.58,8.38,11.665,.823,8.376]},
+  {name:"lowEye",floor:"L0",q:[10.30,.938,8.38,11.665,.823,8.376]},
   {name:"startup",floor:"L0",q:[-16.27,1.58,2.35,-15.294058123384387,1.5489900658479612,2.131969145605499]},
   {name:"wide",floor:"L0",q:[-12.38,1.58,5.327,-14.456,1.165,-0.68]},
   {name:"enter",floor:"L0",q:[-16.27,1.58,2.35,-15.187,1.436,-0.293]},

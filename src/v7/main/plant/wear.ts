@@ -90,11 +90,57 @@ const deposit=(variant:number)=>graphic('B1:oil:'+variant,216,144,(g,w,h)=>{
 export function stainAt(b:Kit,x:number,z:number,w:number,h:number,s:number){
   b.print(x,.0023,z,w,h,deposit(s%3),[-pi/2,0,s*.81],moist)
 }
+// The iron seat leaves a rectangular tide mark. A dark oxide lip
+// follows the steel. The outer pale margin is left by an earlier flood.
+// The uncut mark is still used on the J side of the connector.
+const bleed=(service:boolean)=>graphic('B1:runoff:'+service,197,117,(g,w,h)=>{
+  const r=rng(service?571:809)
+  const seed=r()*pi
+  g.translate(.5*w,.5*h)
+  for(const [width,rgba,gain] of [[22,'#ac9b7c',.126],[19,'#786449',.221],
+    [11,'#7a5337',.238],[6,'#503c2f',.337],[4,'#3f392c',.402]] as const){
+    g.beginPath()
+    for(let j=0;j<166;j++){
+      const t=j*pi/83,c=Math.cos(t),s=Math.sin(t)
+      const fade=.762+.207*c-.146*Math.sin(t*3.1+seed)+.167*Math.cos(t*7+seed)+.294*r()
+      const film=width*fade
+      g.lineTo(Math.sign(c)*Math.pow(Math.abs(c),.526)*(42+film*1.218),
+        Math.sign(s)*Math.pow(Math.abs(s),.447)*(15+film))
+    }
+    g.closePath()
+    g.fillStyle=rgba;g.globalAlpha=gain;g.fill()
+    g.strokeStyle=width===19?'#c6b38e':'#5a3822';g.lineWidth=r()*.971+.318;g.globalAlpha=gain*.831;g.stroke()
+  }
+  for(let i=0;i<1821;i++){
+    const x=(r()-.5)*w*.926,y=(r()-.5)*h*.851
+    const proximity=Math.hypot(Math.max(0,Math.abs(x)-41),Math.max(0,Math.abs(y)-15))
+    const coverage=1-Math.min(1,proximity/39)
+    g.globalAlpha=coverage**1.48*(.156+.453*r())
+    circle(g,i%4===1?'#a68d67':i%3===1?'#844628':'#332e26',x,y,.12+r()**5*.841)
+  }
+  g.translate(-.5*w,-.5*h)
+  scour(g,w,h,r,1137,.714)
+})
+const edgeBleed=graphic('B1:grate edge',182,87,(g,w,h)=>{
+  const r=rng(1447)
+  // Rust leaches out under the riveted corners and around a subset
+  // of the ribs. Clean channels remain between those early failures.
+  for(let n=-11;n<=11;n++){
+    const amount=n===1||n===-8||n===9?14:2+r()*5.8
+    for(let j=0;j<26;j++){
+      const side=r()>.52?1:-1,x=w*.5+n*5.54+(r()-.5)*7
+      const y=h*.5+side*19,d=2+amount*r(),t=(r()-.5)*3
+      g.globalAlpha=.052+r()*.317
+      line(g,j%5?'#6d351c':'#472f1d',.37+r()**3*2.31,x,y,x+t,y+side*d)
+    }
+  }
+  scour(g,w,h,r,347,.53)
+})
 export function tide(b:Kit,x:number,z:number,yaw:number,cut=false){
   b.group(x,0,z,yaw,k=>{
     if(cut){
-      k.mesh(perforated(1.89,1.106,[[0,0]]),0,.00185,0,{...moist,mark:deposit(3)})
-      k.mesh(perforated(1.047,.521,[[.047,-.066]]),-.047,.00245,.066,{...dust,mark:deposit(1)})
+      k.mesh(perforated(1.89,1.106,[[0,0]]),0,.00185,0,{...moist,mark:bleed(x>0&&z<6)})
+      k.mesh(perforated(1.086,.612,[[0,0]]),0,.00245,0,{...dust,mark:edgeBleed})
       return
     }
     k.print(0,.00185,0,1.89,1.106,deposit(3),up,moist)

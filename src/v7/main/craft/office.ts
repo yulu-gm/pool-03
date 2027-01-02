@@ -3,6 +3,7 @@ import { rooms } from '../../shared/world'
 import { api as a, side, up, along, paint, round, small, bail, screw, pi, label, nicks, turned, skin, tube } from './shop'
 import { pile, penCup, pencil, stockForm } from './paper'
 import { glazing, signIn, clerkShelf, cardRack } from './desk-counter'
+import {benchEdge} from './bench'
 import { terminal } from './machines'
 import { visitorPhone } from './desk-line'
 import { issueBoard } from './desk-board'
@@ -185,7 +186,8 @@ export function hall(b:Kit){
 function typingBank(b:Kit,x:number,n:number){
   const width=n*1.754
   b.group(x,0,8.47,0,k=>{
-    k.box(0,.795,0,width,.056,.994,{...round(a.formica,.006),contact:142})
+    k.box(0,.795,0,width,.056,.994,{...round(a.formica,.006),color:0xc5b89f,rough:.526,contact:142})
+    if(n===3)benchEdge(k,width)
     k.box(0,.792,.495,width-.01,.025,.012,a.walnut)
     k.box(0,.451,-.433,width-.047,.632,.043,a.stone)
     k.block(0,.411,0,width,.823,.994,'typing-bench')

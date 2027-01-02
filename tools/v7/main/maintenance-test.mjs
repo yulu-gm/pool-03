@@ -87,13 +87,18 @@ for(const p of flow){
 assert.equal(marked('valve ID').length,6)
 assert.equal(marked('psi').length,6)
 const strip=marked('tyre:')
-assert.equal(strip.length,12)
+assert.equal(strip.length,14)
+let narrow=0
 const obstacles=s.solids.filter(q=>q.id.startsWith('pier:')||['cone','wheel-stop','roller:guard'].includes(q.id))
 let clearance=Infinity
 for(const p of strip){
   const {position:v,normal:n}=p.geometry.attributes
+  const width=j=>Math.hypot(v.getX(j)-v.getX(j+1),v.getZ(j)-v.getZ(j+1))
+  const trolley=width(0)<.1
+  if(trolley)narrow++
   for(let j=0;j<v.count;j++){
-    assert(n.getY(j)>.9999&&v.getY(j)>.0012&&v.getY(j)<.0039,'Inverted or suspended track')
+    assert(n.getY(j)>.9999&&Math.abs(v.getY(j)-(trolley?.004:.0032))<.00001,'Inverted or suspended track')
+    if(!(j%2))assert((trolley?[.074]:[.204,.296]).some(m=>Math.abs(width(j)-m)<.00001),'Incorrect swept width')
     if(j<2||j%2)continue
     for(const q of obstacles){
       // Conservative enclosure of the swept pair of edges, including
@@ -107,15 +112,21 @@ for(const p of strip){
   }
 }
 assert(clearance>.04,'Tyre stroke touches an obstacle, '+clearance)
-for(const p of marked('VCT')){
-  if(!p.geometry)continue
-  const uv=p.geometry.getAttribute('uv'),edge=p.geometry.attributes.position
-  for(const j of [1,2]){
-    const coverage=Math.hypot(uv.getX(j)-uv.getX(0),uv.getY(j)-uv.getY(0))
-    const metres=Math.hypot(edge.getX(j)-edge.getX(0),edge.getY(j)-edge.getY(0))
-    assert(Math.abs(metres/coverage-3.048)<.00001,'Wrong pitch at cut vinyl tile')
-  }
+assert.equal(narrow,2,'Two trolley tyres and twelve road tyres')
+// The painted VCT seam overlays have been replaced with shader joints.
+// Check the actual setting-out beneath the worn and replaced tiles.
+assert.equal(marked('VCT').length,0)
+const replaced=s.parts.filter(p=>p.kind==='box'&&p.mat.mat==='vinyl'&&Math.abs(p.matrix.elements[13]-.0007)<1.e-6)
+assert.equal(replaced.length,24)
+const squares=new Set()
+for(const part of replaced){
+  const m=part.matrix.elements
+  const x=(m[12]-Math.sign(m[12])*12.9)/.3048-.5,z=(m[14]+10.85)/.3048-.5
+  assert(Math.abs(x-Math.round(x))<1e-5&&Math.abs(z-Math.round(z))<1e-5,'Off-pitch vinyl tile')
+  assert(Math.abs(m[0]-.3032)<1e-6&&Math.abs(m[10]-.3032)<1e-6&&Math.abs(m[5]-.0014)<1e-6)
+  squares.add([Math.sign(m[12]),Math.round(x),Math.round(z)].join('/'))
 }
+assert.equal(squares.size,24)
 console.log('B−2 • 30 pipes, 24 compressed gaskets, 18 wrapped markers, 6 gauges • tyre sweep gap ≥ '+Math.floor(clearance*1000)+' mm')
 const rig=await physics()
 try{
