@@ -289,36 +289,41 @@ function init(o){
       return draw.apply(this,arguments)
     }
   }
-  // A dedicated readback pass compares every RGBA texel to the original
-  // opaque circuit bitmap. Keep this synchronous check out of timing passes.
+  // Compare split recovery with a single upload of the decoded bitmap.
+  // A 2D canvas would premultiply the RGB weights by the two new wall
+  // visibility masks. Use a temporary reference only in this untimed test.
   window.checkCircuit=()=>{
     if(!circuit)throw Error('No completed circuit texture')
     const gl=gfx,{image,handle}=circuit,{width,height}=image
     const old=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING),fb=gl.createFramebuffer()
-    const c=document.createElement('canvas')
-    c.width=width;c.height=64
-    const ctx=c.getContext('2d',{alpha:false,willReadFrequently:true})
-    const memory=new Uint8Array(width*c.height*4)
-    let diff=0,max=0
-    try{
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,fb)
-      gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,handle,0)
+    const bound=gl.getParameter(gl.TEXTURE_BINDING_2D),ref=gl.createTexture()
+    const rows=64,actual=new Uint8Array(width*rows*4),expected=new Uint8Array(actual.length)
+    const read=(texture,y,h,data)=>{
+      gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0)
       if(gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Cannot read circuit')
-      for(let y=0;y<height;y+=c.height){
-        const h=Math.min(c.height,height-y)
-        ctx.drawImage(image,0,y,width,h,0,0,width,h)
-        const row=ctx.getImageData(0,0,width,h).data
-        gl.readPixels(0,y,width,h,gl.RGBA,gl.UNSIGNED_BYTE,memory)
-        for(let i=0;i<row.length;i++){
-          const d=Math.abs(row[i]-memory[i])
+      gl.readPixels(0,y,width,h,gl.RGBA,gl.UNSIGNED_BYTE,data)
+    }
+    let diff=0,max=0,masked=0
+    try{
+      gl.bindTexture(gl.TEXTURE_2D,ref)
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,image)
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER,fb)
+      for(let y=0;y<height;y+=rows){
+        const h=Math.min(rows,height-y)
+        read(ref,y,h,expected)
+        read(handle,y,h,actual)
+        for(let i=0;i<width*h*4;i++){
+          const d=Math.abs(expected[i]-actual[i])
           if(d)diff++
           if(d>max)max=d
+          if(i%4===3&&expected[i]<255)masked++
         }
       }
-      return {width,height,diff,max}
+      if(gl.getError()!==gl.NO_ERROR)throw Error('Circuit readback failed')
+      return {width,height,diff,max,masked}
     }finally{
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER,old);gl.deleteFramebuffer(fb)
-      c.width=c.height=1;circuit=null
+      gl.bindTexture(gl.TEXTURE_2D,bound);gl.deleteTexture(ref);circuit=null
     }
   }
   window.mark=(s)=>{phase=s;delta.length=0;record(s)}
@@ -546,6 +551,7 @@ async function one(name,o){
       await mark('readback-circuit')
       const pixels=a.pixels=await p.evaluate(()=>window.checkCircuit())
       assert.equal(y,pixels.height)
+      assert(pixels.masked>0,'night wall visibility was lost')
       assert.equal(pixels.diff,0,'trimmed circuit pixels differ')
       await snap('verified-circuit')
       await steady('circuit')

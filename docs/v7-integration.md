@@ -102,6 +102,8 @@ export const west: ZoneDef = {
 
 ### 烘焙与局部反射
 
+L0 夜班入口按打开与封闭分别计算三次漫反射。两次共用相同的光图坐标，闭墙时的常电与备用电可见比例分别存入 `office.circuit.webp` 左右半幅的 alpha，六路供电权重保留在 RGB。主楼执行 `node bake/v7/bake.mjs office` 会一并生成，不要预乘或丢弃 alpha。商场无需增加纹理或修改自己的烘焙流程。
+
 办公室登记台和打字台上方四盏灯使用 `batwing` 蝙蝠翼配光，把部分轴向光送到桌面两侧。其余棱晶灯仍用 `prism`，均可接顺序断电回路。切换配光会改变烘焙校验值。办公室低眩光灯还在对应发光面设置 `Surface.batwing`，使眼睛看向灯盘的方向性与接收面一致。用 `node tools/v7/main/worktop-test.mjs --images` 核对桌面的线性亮度与高光占比，兼容档加 `--win --low`。联调时请保留本区的灯值、曝光目标及灯罩几何在本区目录内。
 
 `node tools/v7/review.mjs phase --light-study` 在本地单文件中按同一帧输出 DV、无滤镜及白模，默认 42 个主楼房间和 A–F、H、J，每处一站。额外附加机位名称可以只检查指定站位。旧包通过 `--target=相对路径` 复查。目录 `checks/v7/phase` 中的 `measure.json` 包含感光前辐亮度分位数、12 × 9 格中位数与曝光控制值，`capture.json` 记录包哈希。数值只帮助定位过亮、糊成一片及接缝问题。需要结合各灯组的通断状态、发光面方向、遮挡和现场截图解释。

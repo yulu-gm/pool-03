@@ -59,7 +59,11 @@ try{
   },[locations[id],mode,shots[id]])
   for(const [id]of Object.entries(shots)){
     const {light:l,meta}=await step(id)
-    assert(l.dark<.09&&l.ev>0&&l.peak>.05&&l.hot===0,id+' clipped shadow or HDR outlier')
+    // The extinguished 506 fitting just reaches the 0.05 linear floor.
+    // Check the representable value on the fallback sRGB8 framebuffer.
+    const code=Math.round((1.055*.05**(1/2.4)-.055)*255)
+    const floor=id==='dark506'&&!l.hdr?((code/255+.055)/1.055)**2.4:.05
+    assert(l.dark<.09&&l.ev>0&&l.peak>=floor&&l.hot===0,id+' clipped shadow or HDR outlier')
     console.log(id,l.ev,l.peak,...Object.entries(l.patch).map(([k,q])=>k+' '+q.mean+' ('+q.lo+'–'+q.hi+')'))
     result[id]={...l,meta}
     if(id==='guest501'){
@@ -80,7 +84,9 @@ try{
   assert(arm.mean<.84*Math.min(left.mean,right.mean),'missing shadow under the return arm')
   assert(clean.sigma>5&&clean.step>4&&dv.sigma>3.2&&dv.step>1.75&&dv.mean<248,'washed-out upper pleats')
   assert(skirt.mean>up.mean*1.10&&up.mean>side.mean*2.5&&skirt.mean>under.mean*1.2)
-  assert(side.mean>leaf.mean*2&&result.dark506.patch.cold.mean<skirt.mean*.25)
+  const cold=result.dark506.patch.cold
+  assert(side.mean>leaf.mean*2&&cold.mean<skirt.mean*.25)
+  assert(cold.lo>.008&&cold.hi>cold.lo*1.15,'unlit 506 shade lost reflected light or detail')
   assert(cloth.mean>wall.mean*2&&rib.mean>plate.mean*1.5&&cloth.hi>cloth.lo*1.4)
   assert(flute.mean>paint.mean*3&&paint.mean>door.mean*2&&cart.mean>door.mean)
   assert.deepEqual(issues,[])

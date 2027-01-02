@@ -446,7 +446,9 @@ async function traverse({apiFlags,journeys,cameras}){
 // The paired small windows on each diffuser straddle the gap between tubes.
 const fields={
  spillA:{sun:[695,180,754,239],cold:[301,309,328,342],mullion:[890,182,911,228]},
- stackB:{sun:[98,437,153,492],cold:[10,437,65,492]},
+ // B's paired panes land on the same plaster on each side of the
+ // centre mullion. Stay clear of the horizontal bar at y=437.
+ stackB:{sun:[15,297,78,354],cold:[125,303,153,365],otherPane:[178,306,221,350]},
  returnD:{sun:[563,337,590,356],cold:[466,332,506,355]},
  bottomC:{step:[429,603,607,656],beam:[517,733,677,755]},
  catchE:{light:[548,414,610,447],leaf:[369,409,391,458]},
@@ -527,6 +529,7 @@ try{
      // the finished surface and the neutral material at the same camera.
      if(s.clay)for(const p of [patch,s.clay.patch]){
        if(p.sun)assert(p.sun.mean>p.cold.mean*(name==='returnD'?1.23:2.02),name+' missing transmitted light')
+       if(p.otherPane)assert(p.otherPane.mean>p.cold.mean*2.02,name+' second pane blocked')
        if(p.mullion)assert(p.sun.mean>1.5*p.mullion.mean,'A frame lost its shadow')
        if(p.step)assert(Math.min(p.step.mean,p.beam.mean)>.005,'C footlight lost the bottom treads')
        if(p.westHigh)assert(Math.max(p.westHigh.peak,p.westLow.peak)<p.pool.mean,'C solar spots returned')
